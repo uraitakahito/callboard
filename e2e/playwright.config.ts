@@ -18,7 +18,9 @@ import { join } from 'node:path';
 // その環境変数を読む（webServer は並びの順に 1 つずつ起き、worker はみな起きた後に起きる）。
 // 試験の側で空いた port を取って放してから渡すと、渡すまでの間に、ほかの物に同じ port が渡ることがある（t-x36a）。
 // 出した版の castlist・pagetray は、取った port を出さないので、listen-port.sh が OS に聞いて代わりに出す。
-const listening = (name: string) => ({ stdout: new RegExp(` listen=127\\.0\\.0\\.1:(?<${name}>[1-9][0-9]*) `) });
+// port の後に、空白か行の終わりが要る（届きかけの行の頭の数字だけを port と読まないため）。:0 の行（出した版の castlist・pagetray が
+// 出す設定の字）には当たらない。
+const listening = (name: string) => ({ stdout: new RegExp(` listen=127\\.0\\.0\\.1:(?<${name}>[1-9][0-9]*)\\s`) });
 // 設定は、試験を流す worker の中でも読み直される。DB は初めの 1 度だけ決め、環境変数で worker に渡す。
 process.env.CALLBOARD_E2E_DB ??= join(mkdtempSync(join(tmpdir(), 'callboard-e2e-')), 'castlist.db');
 // pagetray は、DB の隣に記録の folder（logs/）を作るので、DB ごとに folder を分ける。
