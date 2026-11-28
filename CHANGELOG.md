@@ -2,6 +2,19 @@
 
 版ごとに、画面と、呼ぶ先（castlist・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。
 
+## 1.8.0
+
+頭の帯から、callboard の外の画面（usagescope・authzdesk）へ移れるようにした版（t-f97g。Product Manager の答え「「案 A: 頭の帯に 2 つの link だけ」で実装計画を立ててください。」「この計画で進めて」）。席の使った額を見る usagescope と、権限の付け外しの authzdesk へは、URL を覚えて打つしかなかった。
+
+- **ほかの画面**（#45）: どの画面の頭の帯にも、今の画面の link の右に、区切りの線を置いて `usagescope ↗`・`authzdesk ↗` を出す。押すと新しい tab で開く（`target="_blank" rel="noopener"`）。名は画面の名のままで訳さない（読み上げの名は「usagescope（新しいタブで開く）」の形で、英語にも替わる）。どちらも入口（`<頭>/`）を指す。callboard は 2 つの画面に聞かないので、止まっていても印は付けない（押すと browser の「つながらない」）。authzdesk でサインインしていなければ、authzdesk の入口でサインインして入口に戻る。
+- **狭い画面の帯**（#45）: 帯を、callboard・今の画面・ほかの画面・言語の行ごとに折る（今までは nav の中だけで折った）。link は語の中で折らない。
+- **設定を 2 つ足した**（#45）: `CALLBOARD_USAGESCOPE_LINK_URL`（既定 `http://127.0.0.1:8804`）・`CALLBOARD_AUTHZDESK_LINK_URL`（既定 `http://127.0.0.1:8805`。authzdesk の `AUTHZDESK_PUBLIC_URL` と同じ字にする）。形は `CALLBOARD_PAGETRAY_LINK_URL` と同じ `http://<host>:<port>`。**既定があるので、今の動かし方のままでよい**（入れ替えで env を足さない）。
+- 止める合図（SIGTERM・SIGINT）の受け口を、待ち受ける前に作る（#44。起きた行を見てすぐ合図を送る物の合図も、受けてから閉じる）。
+- 生成した呼ぶ側の crate の、使わない TLS の features（`rustls`・`default-https-client`）を外し、古い rustls 0.21 を `Cargo.lock` から外した（#40）。
+- 試験と CI だけの直し（画面と動かし方は変わらない）: CI の相手を castlist 2.2.1・pagetray 2.1.0 にした（#38・#44）・試験の「つながらない先」を `127.0.0.1:1` に（#39）・e2e の server の口を server 自身に取らせる（#42）・字の見張りが空白を含む path で黙って通るのを直した（#41）・`.claude/roles/config.jsonc` の古い注を消した（#43）。
+- **呼ぶ先の要る版は変わらない**: castlist は 1.1.0 から（使用量は 2.1.0 から）、pagetray は 1.3.0 から。呼ぶ先の訳の字を画面の言語で出すには、castlist 2.2.0・pagetray 2.1.0 から。
+- image の中身（binary 1 つ）は変わらない。CSP は変わらない。
+
 ## 1.7.0
 
 英語の画面に、呼ぶ先（castlist・pagetray）と callboard 自身の日本語の誤りの字が混じるのを、減らす版（AI-48・t-c96q）。画面の言語を、呼ぶ先への頼みの `Accept-Language` で伝えるようにし、相関図の誤りの字を、選んだ言語で出すようにした。**今の castlist（2.1.1 まで）・pagetray（2.0.0 まで）は `Accept-Language` を読まないので、この版だけでは、呼ぶ先が断った訳の字は日本語のまま。**英語になるのは、呼ぶ先を castlist 2.2.0・pagetray 2.1.0 に上げてから。
