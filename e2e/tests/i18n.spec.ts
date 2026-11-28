@@ -4,7 +4,7 @@ import { expect, test, type APIRequestContext, type Browser, type Page } from '@
 import { CASTLIST, collectProblems, openLive, placePage, putMessage, reply, reviewMarks } from './helpers';
 
 /** 頭の帯の画面の link の字（出た順）。 */
-const navTexts = (page: Page) => page.locator('header.bar nav a').allTextContents();
+const navTexts = (page: Page) => page.locator('header.bar nav.screens a').allTextContents();
 
 const JA_NAV = ['アクター', 'タイムライン', '相関図', '使用量', 'ページ', 'メッセージ'];
 const EN_NAV = ['Actors', 'Timeline', 'Network', 'Usage', 'Pages', 'Messages'];
@@ -32,7 +32,7 @@ test('ブラウザーが英語なら、帯を英語に差し替え、lang を en
   expect(await navTexts(page)).toEqual(EN_NAV);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('html')).not.toHaveClass(/i18n-wait/);
-  await expect(page.locator('header.bar nav')).toHaveAttribute('aria-label', 'Screens');
+  await expect(page.locator('header.bar nav.screens')).toHaveAttribute('aria-label', 'Screens');
   await expect(page.locator('#lang-switch')).toBeVisible();
   await expect(page.locator('#lang-switch button[data-lang="en"]')).toHaveAttribute('aria-pressed', 'true');
   expect(problems).toEqual([]);
