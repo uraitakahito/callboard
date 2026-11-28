@@ -9,7 +9,7 @@
 # 前の画面の字と「費え」は、画面の字を持つ code（Rust の crates/server/src と、callboard が配る script の static/*.js）でも見る
 # （誤りの文に前の字「居た間」が残っていた。t-5dhg）。取り込んだ物（static/vendor）は見ない。
 # 見る形: 語の Mac（macOS は当てない）・/Users/<名>・札・上の前の字・費え
-# 1 つでも当たれば、file と行を出して exit 1。見る path が無い時と、見る file を読めない時も exit 1（黙って通さない）。
+# 1 つでも当たれば、file と行を出して exit 1。見る path が無い時と、見る file や folder を読めない時も exit 1（黙って通さない）。
 # 使い方: ci/check-wording.sh [path…]（既定は README.md・CHANGELOG.md・docs/src・templates・画面の日本語の字 static/locales/ja.json。前の画面の字と「費え」は crates/server/src と static/*.js も）
 # file の名は配列で持ち、1 つずつ渡す（空白を含む path に clone しても当たる。字の列で持つと空白で割れ、割れた名を grep が
 # 読めずに「当たらない」と同じ扱いになって、黙って通っていた）。macOS の bash（3.2）でも動く書き方にする。
@@ -27,15 +27,19 @@ if [ "$#" -eq 0 ]; then
   for dir in "$root/crates/server/src" "$root/static"; do
     [ -d "$dir" ] || ng "見る folder が無い: $dir"
   done
+  # find は <(…) の中で流すので、落ちても止まらない（読めない folder を黙って飛ばす）。先に 1 度、外で流して見る。
+  { find "$root/crates/server/src" -type f && find "$root/static" -maxdepth 1 -type f -name '*.js'; } >/dev/null ||
+    ng "見る folder の中を読めない（上の行）"
   while IFS= read -r -d '' f; do
     code+=("$f")
   done < <({ find "$root/crates/server/src" -type f -print0; find "$root/static" -maxdepth 1 -type f -name '*.js' -print0; } | LC_ALL=C sort -z)
 fi
 
-# find は <(…) の中で流すので、落ちても止まらない。見る path が在るかは先に見る。
+# find は <(…) の中で流すので、落ちても止まらない。見る path が在るか・中を読めるかは先に見る。
 for path in "$@"; do
   [ -e "$path" ] || ng "見る path が無い: $path"
 done
+find "$@" -type f >/dev/null || ng "見る folder の中を読めない（上の行）"
 files=()
 while IFS= read -r -d '' f; do
   files+=("$f")

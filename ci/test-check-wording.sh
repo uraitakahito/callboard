@@ -81,14 +81,14 @@ printf '# 見張りの試し\n\nmacOS でも動く。ラベルで絞り込む。
 "$here/check-wording.sh" "$tmp/good.md" >/dev/null 2>&1 || fail "当たらない file で落ちた"
 
 # 見る path が無ければ exit 1（ほかの path が在っても）。
-for args in "$tmp/nothing-here" "$tmp/good.md $tmp/nothing-here"; do
-  status=0
-  # shellcheck disable=SC2086 # 空白で割って、path を 1 つか 2 つ渡す。
-  "$here/check-wording.sh" $args >/dev/null 2>&1 || status=$?
-  [ "$status" -eq 1 ] || fail "見る path が無いのに exit 1 でない（${status}）: $args"
-done
+status=0
+"$here/check-wording.sh" "$tmp/nothing-here" >/dev/null 2>&1 || status=$?
+[ "$status" -eq 1 ] || fail "見る path が無いのに exit 1 でない（${status}）"
+status=0
+"$here/check-wording.sh" "$tmp/good.md" "$tmp/nothing-here" >/dev/null 2>&1 || status=$?
+[ "$status" -eq 1 ] || fail "在る file と無い path を並べて exit 1 でない（${status}）"
 
-# 読めない file は、当たらないと同じに扱わず exit 1（root は読めるので、root でない時だけ見る）。
+# 読めない file と、中を読めない folder は、当たらないと同じに扱わず exit 1（root は読めるので、root でない時だけ見る）。
 if [ "$(id -u)" -ne 0 ]; then
   printf 'ok\n' >"$tmp/unreadable.md"
   chmod 000 "$tmp/unreadable.md"
@@ -96,6 +96,15 @@ if [ "$(id -u)" -ne 0 ]; then
   "$here/check-wording.sh" "$tmp/unreadable.md" >/dev/null 2>&1 || status=$?
   chmod 600 "$tmp/unreadable.md"
   [ "$status" -eq 1 ] || fail "読めない file で exit 1 でない（${status}）"
+  mkdir -p "$tmp/docs/locked"
+  cp "$here/testdata/bad-wording.md" "$tmp/docs/locked/bad.md"
+  # 読める file も並べる（無いと「見る file が無い」で落ち、読めない folder を飛ばしたかを見ない）。
+  cp "$tmp/good.md" "$tmp/docs/good.md"
+  chmod 000 "$tmp/docs/locked"
+  status=0
+  "$here/check-wording.sh" "$tmp/docs" >/dev/null 2>&1 || status=$?
+  chmod 700 "$tmp/docs/locked"
+  [ "$status" -eq 1 ] || fail "中を読めない folder で exit 1 でない（${status}）"
 fi
 
-echo "ok: 字の見張りは、悪い例と、空白を含む path（名指した file・folder・clone した repo の既定の見る所）を当て、当たらない file を通し、無い path と読めない file で落ちる"
+echo "ok: 字の見張りは、悪い例と、空白を含む path（名指した file・folder・clone した repo の既定の見る所）を当て、当たらない file を通し、無い path と読めない file・folder で落ちる"
