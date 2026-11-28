@@ -115,7 +115,7 @@ test('どの画面の頭の帯にも、usagescope と authzdesk を新しい tab
   }
 });
 
-test('狭い画面（375px）でも、頭の帯は折り返して横にはみ出さない', async ({ page }) => {
+test('狭い画面（375px）でも、頭の帯は行ごとに折り返し、横にはみ出さず、語の中で折れない', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto('/');
   await expect(page.locator('header.bar nav.apps a')).toHaveCount(2);
@@ -124,5 +124,10 @@ test('狭い画面（375px）でも、頭の帯は折り返して横にはみ出
   for (const link of await page.locator('header.bar a').all()) {
     const box = (await link.boundingBox())!;
     expect(box.x + box.width, await link.textContent() ?? '').toBeLessThanOrEqual(375);
+    // 語の中で折れず、↗ も名と同じ行（link は 1 行の高さ）。
+    expect(box.height, await link.textContent() ?? '').toBeLessThan(30);
   }
+  // nav の中だけで折ると、今の画面の link が 1 列に積まれて 200px を越えた（review-4）。行ごとに折れば 120px ほど。
+  const height = (await page.locator('header.bar').boundingBox())!.height;
+  expect(height).toBeLessThanOrEqual(160);
 });
