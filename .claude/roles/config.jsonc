@@ -20,6 +20,10 @@
         "run": ["ci/check-wording.sh"],
       },
       {
+        "name": "test-check-wording",
+        "run": ["ci/test-check-wording.sh"],
+      },
+      {
         "name": "check-release-version",
         "run": ["ci/test-check-release-version.sh"],
       },

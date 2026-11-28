@@ -157,7 +157,8 @@ fn post_bytes(path: &str, body: Body) -> Request<Body> {
 #[tokio::test]
 async fn 上限までの本文は読み_超えた本文は_payload_too_large_の形で断る() {
     let app = App::start().await;
-    // callboard に書く道はまだ無いので、上限の内の本文は、道が GET だけだという 405 まで届く。
+    // /healthz は GET だけの道なので、上限の内の本文は、守りを越えて 405 まで届く（file を上げる道の POST は
+    // 上限が 16 MiB で、tests/pages.rs が見る）。
     let body = vec![b' '; callboard::BODY_LIMIT];
     let (status, _, answer) = app.send(post_bytes("/healthz", Body::from(body))).await;
     assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED, "{answer}");
