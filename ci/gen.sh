@@ -54,7 +54,7 @@ tag_for() {
 MIN_AGE_SECONDS=$((2 * 24 * 60 * 60))
 # つなぎの一時の失敗（github.com や Maven Central への時間切れ）は、少し待って送り直す（castlist の AI-36 の台帳 #153 と同じ）。
 # 送り直すのは時間切れ・5xx・つなぐ前の断り。404 などの書き違いは早く落とす（--retry-all-errors は使わない）。
-CURL_RETRY="--retry 5 --retry-connrefused --retry-delay 5 --connect-timeout 20"
+CURL_RETRY=(--retry 5 --retry-connrefused --retry-delay 5 --connect-timeout 20)
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 # 作る crate: 生成器の plugin の名（同じ plugin を 2 度使う物は、smithy-build.json の `<plugin>::<名>` の名）と、置き場。
@@ -82,7 +82,7 @@ if ! $check; then
     f=${rest%%:*}
     want=${rest#*:}
     mkdir -p "$work/$dir"
-    curl -fsSL $CURL_RETRY -o "$work/$dir/$f" "$(raw_for "$dir")/$f"
+    curl -fsSL "${CURL_RETRY[@]}" -o "$work/$dir/$f" "$(raw_for "$dir")/$f"
     got=$(sha256 "$work/$dir/$f")
     [ "$got" = "$want" ] || ng "$dir の $(tag_for "$dir") の $f が、固めた digest と違う（${got}。$want のはず）。model/$dir/ は替えない"
   done
@@ -125,7 +125,7 @@ zip="$cache/cli.zip"
 if [ ! -f "$zip" ] || [ "$(sha256 "$zip")" != "$want" ]; then
   rm -rf "$cache"
   mkdir -p "$cache"
-  curl -fsSL $CURL_RETRY -o "$zip" "https://github.com/smithy-lang/smithy/releases/download/$SMITHY_VERSION/smithy-cli-$platform.zip"
+  curl -fsSL "${CURL_RETRY[@]}" -o "$zip" "https://github.com/smithy-lang/smithy/releases/download/$SMITHY_VERSION/smithy-cli-$platform.zip"
   got=$(sha256 "$zip")
   [ "$got" = "$want" ] || ng "Smithy の CLI の digest が違う（${got}。$want のはず）"
 fi
@@ -150,7 +150,7 @@ for dep in $deps; do
   artifact=${rest%%:*}
   version=${rest#*:}
   pom="https://repo1.maven.org/maven2/$(echo "$group" | tr . /)/$artifact/$version/$artifact-$version.pom"
-  modified=$(curl -fsSI $CURL_RETRY "$pom" | tr -d '\r' | sed -n 's/^[Ll]ast-[Mm]odified: //p')
+  modified=$(curl -fsSI "${CURL_RETRY[@]}" "$pom" | tr -d '\r' | sed -n 's/^[Ll]ast-[Mm]odified: //p')
   [ -n "$modified" ] || ng "$dep の公開の時刻を読めない（${pom}）"
   if date -u -d "$modified" +%s >/dev/null 2>&1; then
     published=$(date -u -d "$modified" +%s)
