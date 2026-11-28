@@ -101,6 +101,68 @@ async fn 入口と頭の_link_は_どの画面も_callboard_の道で指す() {
     }
 }
 
+/// 頭の帯の右の「ほかの画面」（`<nav class="apps">`）の中身。
+fn apps_nav(page: &str) -> &str {
+    let start = page
+        .find("<nav class=\"apps\"")
+        .unwrap_or_else(|| panic!("ほかの画面の帯が無い: {page}"));
+    let rest = &page[start..];
+    &rest[..rest.find("</nav>").expect("帯の終わり")]
+}
+
+#[tokio::test]
+async fn 頭の帯に_usagescope_と_authzdesk_を_新しい_tab_で開く_link_を_どの画面にも出す() {
+    let app = App::start().await;
+    let home = app.html("/").await;
+    let (_, _, missing) = app.send(get("/no/such")).await;
+    for page in [&home, &missing] {
+        // 今の画面の link（初めの nav）の後ろに、別の nav で出す。
+        assert!(
+            page.find("<nav class=\"screens\"").unwrap()
+                < page.find("<nav class=\"apps\"").unwrap(),
+            "{page}"
+        );
+        let apps = apps_nav(page);
+        assert!(
+            apps.contains(r#"aria-label="ほかの画面" data-i18n-attr="aria-label:nav.apps.label""#),
+            "{apps}"
+        );
+        for link in [
+            r#"<a href="http://127.0.0.1:8804/" target="_blank" rel="noopener" aria-label="usagescope（新しいタブで開く）" data-i18n-attr="aria-label:nav.apps.usagescope">usagescope</a>"#,
+            r#"<a href="http://127.0.0.1:8805/" target="_blank" rel="noopener" aria-label="authzdesk（新しいタブで開く）" data-i18n-attr="aria-label:nav.apps.authzdesk">authzdesk</a>"#,
+        ] {
+            assert!(apps.contains(link), "{link}: {apps}");
+        }
+        common::check_i18n("頭の帯", page);
+    }
+}
+
+#[tokio::test]
+async fn 頭の帯の_usagescope_と_authzdesk_の_link_は_設定の頭を指す() {
+    let castlist = common::Fake::start(common::castlist_routes()).await;
+    let pagetray = common::Fake::start(common::pagetray_routes()).await;
+    let settings = callboard::config::Settings {
+        apps: callboard::config::Apps {
+            usagescope: "http://127.0.0.1:18834".to_owned(),
+            authzdesk: "http://localhost:18835".to_owned(),
+        },
+        ..common::settings(&castlist.url(), &pagetray.url())
+    };
+    let router = callboard::app(&settings);
+    let (status, _, body) = common::send(&router, get("/")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let apps = apps_nav(&body);
+    assert!(
+        apps.contains(r#"<a href="http://127.0.0.1:18834/" target="_blank""#),
+        "{apps}"
+    );
+    assert!(
+        apps.contains(r#"<a href="http://localhost:18835/" target="_blank""#),
+        "{apps}"
+    );
+    assert!(!body.contains(":8804") && !body.contains(":8805"), "{body}");
+}
+
 #[tokio::test]
 async fn 呼ぶ先が止まっていても入口は_200_で_届かないことと訳を書く() {
     let down = common::nowhere().await;

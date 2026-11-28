@@ -6,7 +6,12 @@
     "network": "Network",
     "usage": "Usage",
     "pages": "Pages",
-    "messages": "Messages"
+    "messages": "Messages",
+    "apps": {
+      "label": "Other screens",
+      "usagescope": "usagescope (opens in a new tab)",
+      "authzdesk": "authzdesk (opens in a new tab)"
+    }
   },
   "lang": {
     "label": "Language"

@@ -6,7 +6,12 @@
     "network": "相関図",
     "usage": "使用量",
     "pages": "ページ",
-    "messages": "メッセージ"
+    "messages": "メッセージ",
+    "apps": {
+      "label": "ほかの画面",
+      "usagescope": "usagescope（新しいタブで開く）",
+      "authzdesk": "authzdesk（新しいタブで開く）"
+    }
   },
   "lang": {
     "label": "言語"

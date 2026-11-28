@@ -17,13 +17,18 @@
 <body{% block body %}{% endblock %}>
 <header class="bar">
 <a class="home" href="/">callboard</a>
-<nav aria-label="{{ "nav.label"|t }}" data-i18n-attr="aria-label:nav.label">
+<nav class="screens" aria-label="{{ "nav.label"|t }}" data-i18n-attr="aria-label:nav.label">
 <a href="{{ nav.actors }}" data-i18n="nav.actors">{{ "nav.actors"|t }}</a>
 <a href="{{ nav.timeline }}" data-i18n="nav.timeline">{{ "nav.timeline"|t }}</a>
 <a href="{{ nav.network }}" data-i18n="nav.network">{{ "nav.network"|t }}</a>
 <a href="{{ nav.usage }}" data-i18n="nav.usage">{{ "nav.usage"|t }}</a>
 <a href="{{ nav.pages }}" data-i18n="nav.pages">{{ "nav.pages"|t }}</a>
 <a href="{{ nav.messages }}" data-i18n="nav.messages">{{ "nav.messages"|t }}</a>
+</nav>
+{#- callboard の外の画面（t-f97g）。名は画面の名のままで訳さない。新しい tab で開くことは、読み上げの名で言う。 #}
+<nav class="apps" aria-label="{{ "nav.apps.label"|t }}" data-i18n-attr="aria-label:nav.apps.label">
+<a href="{{ nav.usagescope }}" target="_blank" rel="noopener" aria-label="{{ "nav.apps.usagescope"|t }}" data-i18n-attr="aria-label:nav.apps.usagescope">usagescope</a>
+<a href="{{ nav.authzdesk }}" target="_blank" rel="noopener" aria-label="{{ "nav.apps.authzdesk"|t }}" data-i18n-attr="aria-label:nav.apps.authzdesk">authzdesk</a>
 </nav>
 <span class="lang" id="lang-switch" role="group" aria-label="{{ "lang.label"|t }}" data-i18n-attr="aria-label:lang.label" hidden>
 <button type="button" data-lang="ja" lang="ja">日本語</button>

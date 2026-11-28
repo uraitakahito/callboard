@@ -15,7 +15,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get as route;
-use callboard::config::{Base, Settings};
+use callboard::config::{Apps, Base, Settings};
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 
@@ -153,6 +153,7 @@ pub fn settings(castlist: &str, pagetray: &str) -> Settings {
             api: pagetray.to_owned(),
             link: PAGETRAY_LINK.to_owned(),
         },
+        apps: Apps::default(),
         exchanges_since: None,
     }
 }

@@ -77,7 +77,9 @@ h2 { font-size: 1rem; margin: 0 0 8px; }
 
 .bar {
   display: flex;
-  gap: 12px;
+  /* 狭い画面では、callboard・今の画面・ほかの画面・言語を行ごとに折る（nav の中だけで折ると、語の中で折れる。t-f97g）。 */
+  flex-wrap: wrap;
+  gap: 4px 12px;
   align-items: baseline;
   padding: 8px 16px;
   background: var(--card);
@@ -86,6 +88,10 @@ h2 { font-size: 1rem; margin: 0 0 8px; }
 .bar .home { font-weight: 700; color: var(--fg); }
 .bar .sub { color: var(--muted); font-size: 0.85rem; }
 .bar nav { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.9rem; }
+.bar nav a { white-space: nowrap; }
+/* callboard の外の画面（新しい tab で開く）。中の画面と見分けるため、間を空けて線で区切り、↗ を付ける（読み上げの名は aria-label が決めるので、↗ は名に入らない）。 */
+.bar nav.apps { padding-left: 12px; border-left: 1px solid var(--line); }
+.bar nav.apps a::after { content: " ↗"; }
 .bar .lang { margin-left: auto; display: flex; gap: 4px; font-size: 0.8rem; }
 .bar .lang[hidden] { display: none; }
 .bar .lang button {

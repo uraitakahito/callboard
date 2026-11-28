@@ -6,12 +6,17 @@
 //! | `CALLBOARD_CASTLIST_URL` | castlist に聞く先 | 無い（要る） |
 //! | `CALLBOARD_PAGETRAY_URL` | pagetray に聞く先 | 無い（要る） |
 //! | `CALLBOARD_PAGETRAY_LINK_URL` | browser が pagetray を開く URL の頭 | `http://127.0.0.1:8801` |
+//! | `CALLBOARD_USAGESCOPE_LINK_URL` | 頭の帯の link で、browser が usagescope を開く URL の頭 | `http://127.0.0.1:8804` |
+//! | `CALLBOARD_AUTHZDESK_LINK_URL` | 頭の帯の link で、browser が authzdesk を開く URL の頭 | `http://127.0.0.1:8805` |
 //! | `CALLBOARD_EXCHANGES_SINCE` | メッセージを送る側が、返事の先（`replyTo`）を付け始めた時刻（RFC 3339） | 無い |
 //!
 //! 聞く先と link の頭は別に持つ。callboard は container の中から聞き（`http://castlist.box:8080` など）、link は人が host の
 //! browser で開く（`http://127.0.0.1:8801` など）ので、届く所が違う。どれも `http://<host>:<port>` の形だけを受ける。
 //! castlist の link の頭（`CALLBOARD_CASTLIST_LINK_URL`。0.1.0 にあった）は、castlist の画面をみな callboard に移したので無くした
 //! （書いてあっても読まない）。
+//!
+//! usagescope と authzdesk は、callboard が聞かない画面（頭の帯から移るだけ）なので、link の頭だけを持つ。既定があるので、
+//! 書かなくても帯にいつも出る。
 //!
 //! `CALLBOARD_EXCHANGES_SINCE` は、課題の筋（`/messages/tasks/{key}`）が読む。それより前に送った頼みは、返事が無くても待ちにしない
 //! （返事の先を付ける前の記録は、頼みと返事がつながっていない）。無ければ、どの頼みも数える。
@@ -20,6 +25,27 @@
 pub const DEFAULT_LISTEN: &str = "0.0.0.0:8080";
 /// link の頭の既定。pagetray を、host の browser から開く所。
 pub const DEFAULT_PAGETRAY_LINK: &str = "http://127.0.0.1:8801";
+/// link の頭の既定。usagescope を、host の browser から開く所。
+pub const DEFAULT_USAGESCOPE_LINK: &str = "http://127.0.0.1:8804";
+/// link の頭の既定。authzdesk を、host の browser から開く所（authzdesk の `AUTHZDESK_PUBLIC_URL` と同じ字。`localhost` に
+/// すると、サインインの cookie の host が戻り先と食い違う）。
+pub const DEFAULT_AUTHZDESK_LINK: &str = "http://127.0.0.1:8805";
+
+/// 頭の帯から移る、callboard の外の画面の URL の頭（`http://<host>:<port>`。後ろの `/` は無い）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Apps {
+    pub usagescope: String,
+    pub authzdesk: String,
+}
+
+impl Default for Apps {
+    fn default() -> Self {
+        Self {
+            usagescope: DEFAULT_USAGESCOPE_LINK.to_owned(),
+            authzdesk: DEFAULT_AUTHZDESK_LINK.to_owned(),
+        }
+    }
+}
 
 /// 呼ぶ先のうち、まだ画面を持つ物（pagetray）の居場所。どちらも `http://<host>:<port>`（後ろの `/` は無い）。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,6 +63,8 @@ pub struct Settings {
     /// castlist に聞く先（`http://<host>:<port>`）。
     pub castlist: String,
     pub pagetray: Base,
+    /// 頭の帯から移る画面。
+    pub apps: Apps,
     /// 送る側が返事の先を付け始めた時刻（UNIX のミリ秒）。
     pub exchanges_since: Option<i64>,
 }
@@ -57,8 +85,11 @@ impl Settings {
             })?;
             parse_base(&value).map_err(|rule| format!("{name} は {rule}"))
         };
-        let link =
-            get("CALLBOARD_PAGETRAY_LINK_URL").unwrap_or_else(|| DEFAULT_PAGETRAY_LINK.to_owned());
+        let link_or = |name: &str, default: &str| -> Result<String, String> {
+            let name = format!("CALLBOARD_{name}_LINK_URL");
+            let value = get(&name).unwrap_or_else(|| default.to_owned());
+            parse_base(&value).map_err(|rule| format!("{name} は {rule}"))
+        };
         let exchanges_since = get("CALLBOARD_EXCHANGES_SINCE")
             .map(|value| {
                 time::OffsetDateTime::parse(
@@ -79,8 +110,11 @@ impl Settings {
             castlist: api("CASTLIST")?,
             pagetray: Base {
                 api: api("PAGETRAY")?,
-                link: parse_base(&link)
-                    .map_err(|rule| format!("CALLBOARD_PAGETRAY_LINK_URL は {rule}"))?,
+                link: link_or("PAGETRAY", DEFAULT_PAGETRAY_LINK)?,
+            },
+            apps: Apps {
+                usagescope: link_or("USAGESCOPE", DEFAULT_USAGESCOPE_LINK)?,
+                authzdesk: link_or("AUTHZDESK", DEFAULT_AUTHZDESK_LINK)?,
             },
         })
     }
@@ -133,6 +167,9 @@ mod tests {
         // 後ろの / は落とす。
         assert_eq!(settings.pagetray.api, "http://pagetray:8080");
         assert_eq!(settings.pagetray.link, "http://127.0.0.1:8801");
+        assert_eq!(settings.apps.usagescope, "http://127.0.0.1:8804");
+        assert_eq!(settings.apps.authzdesk, "http://127.0.0.1:8805");
+        assert_eq!(settings.apps, Apps::default());
     }
 
     #[test]
@@ -142,9 +179,13 @@ mod tests {
         // 0.1.0 にあった castlist の link の頭は、書いてあっても読まない（形が違っても断らない）。
         pairs.push(("CALLBOARD_CASTLIST_LINK_URL", "なんでも"));
         pairs.push(("CALLBOARD_PAGETRAY_LINK_URL", "http://localhost:18801"));
+        pairs.push(("CALLBOARD_USAGESCOPE_LINK_URL", "http://127.0.0.1:18834/"));
+        pairs.push(("CALLBOARD_AUTHZDESK_LINK_URL", ""));
         let settings = read(&pairs).unwrap();
         assert_eq!(settings.listen, "127.0.0.1:18813");
         assert_eq!(settings.pagetray.link, "http://localhost:18801");
+        assert_eq!(settings.apps.usagescope, "http://127.0.0.1:18834");
+        assert_eq!(settings.apps.authzdesk, "http://127.0.0.1:8805");
     }
 
     #[test]
@@ -171,6 +212,8 @@ mod tests {
             ("CALLBOARD_PAGETRAY_URL", "pagetray:8080"),
             ("CALLBOARD_PAGETRAY_LINK_URL", "http://127.0.0.1:8801/x"),
             ("CALLBOARD_PAGETRAY_LINK_URL", "http://:8801"),
+            ("CALLBOARD_USAGESCOPE_LINK_URL", "https://127.0.0.1:8804"),
+            ("CALLBOARD_AUTHZDESK_LINK_URL", "http://127.0.0.1:8805/area"),
         ] {
             let mut pairs: Vec<_> = BOTH.iter().filter(|(n, _)| *n != name).copied().collect();
             pairs.push((name, value));

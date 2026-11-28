@@ -91,3 +91,43 @@ test('相手の pagetray は画面を持たない（2.0.0 から）。前の画�
     expect((await request.get(`${PAGETRAY}${path}`)).status(), path).toBe(200);
   }
 });
+
+// 頭の帯の右の「ほかの画面」（t-f97g）。callboard の外の usagescope・authzdesk を、新しい tab で開く。
+// e2e は口の設定を書かないので、既定（127.0.0.1:8804・8805）を指す。
+test('どの画面の頭の帯にも、usagescope と authzdesk を新しい tab で開く link があり、英語でも名は替わらない', async ({ browser, baseURL }) => {
+  for (const locale of ['ja-JP', 'en-US']) {
+    const context = await browser.newContext({ locale, baseURL });
+    const page = await context.newPage();
+    for (const path of ['/', '/actors/', '/graph/timeline', '/usage/', '/pages/', '/messages']) {
+      await page.goto(path);
+      const apps = page.locator('header.bar nav.apps a');
+      await expect(apps, `${locale} ${path}`).toHaveText(['usagescope', 'authzdesk']);
+      for (const [name, href] of [['usagescope', 'http://127.0.0.1:8804/'], ['authzdesk', 'http://127.0.0.1:8805/']]) {
+        const link = page.locator('header.bar nav.apps a', { hasText: name });
+        await expect(link).toHaveAttribute('href', href);
+        await expect(link).toHaveAttribute('target', '_blank');
+        await expect(link).toHaveAttribute('rel', 'noopener');
+      }
+    }
+    const label = locale === 'en-US' ? 'usagescope (opens in a new tab)' : 'usagescope（新しいタブで開く）';
+    await expect(page.locator('header.bar nav.apps a').first()).toHaveAttribute('aria-label', label);
+    await context.close();
+  }
+});
+
+test('狭い画面（375px）でも、頭の帯は行ごとに折り返し、横にはみ出さず、語の中で折れない', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto('/');
+  await expect(page.locator('header.bar nav.apps a')).toHaveCount(2);
+  const bar = await page.locator('header.bar').evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+  expect(bar.scroll, JSON.stringify(bar)).toBeLessThanOrEqual(bar.client);
+  for (const link of await page.locator('header.bar a').all()) {
+    const box = (await link.boundingBox())!;
+    expect(box.x + box.width, await link.textContent() ?? '').toBeLessThanOrEqual(375);
+    // 語の中で折れず、↗ も名と同じ行（link は 1 行の高さ）。
+    expect(box.height, await link.textContent() ?? '').toBeLessThan(30);
+  }
+  // nav の中だけで折ると、今の画面の link が 1 列に積まれて 200px を越えた（review-4）。行ごとに折れば 120px ほど。
+  const height = (await page.locator('header.bar').boundingBox())!.height;
+  expect(height).toBeLessThanOrEqual(160);
+});
