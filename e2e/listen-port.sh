@@ -1,10 +1,10 @@
 #!/bin/sh
 # 起こした server が待ち受けた port を、OS（lsof）に聞いて、stdout に 1 行（listen=127.0.0.1:<port>）で出す。
-# 出した版の castlist-server（2.2.0）と pagetray-server（2.1.0）は、port を 0 にして待ち受けさせると、起きた行の listen= に
+# 出した版の pagetray-server（2.1.0）は、port を 0 にして待ち受けさせると、起きた行の listen= に
 # 設定の字（127.0.0.1:0）を出し、取れた port を出さない。その間、この script が、server の代わりに port を知らせる
 # （playwright.config.ts の webServer の wait が、この行から port を読む）。
-# 出した版が、起きた行に取れた port を出すようになったら（pagetray は t-x36a の pagetray#91 の後の版から。castlist はまだ）、
-# その server はこの script を通さずに起こし、相手がみなそうなったら、この script を外す。今の版（castlist 2.2.0・pagetray 2.1.0）は出さない。
+# 出した版の pagetray が、起きた行に取れた port を出すようになったら（t-x36a の pagetray#91 の後の版から）、pagetray も
+# この script を通さずに起こし、この script を外す。castlist は 2.2.1 から出すので、もう通さない（t-q4kd）。
 # 止めるのは、Playwright の既定のとおり、組ごと（process group に SIGKILL）。この script だけに合図が来た時は、server に渡す。
 # 使い方: listen-port.sh <server の binary> [引数…]（環境変数で 127.0.0.1:0 を渡して起こす）
 set -eu
