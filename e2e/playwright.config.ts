@@ -17,8 +17,8 @@ import { join } from 'node:path';
 // その行から port を読み、環境変数（名は wait の組の名を大文字にした物）に置く。後に起こす server と、試験を流す worker は、
 // その環境変数を読む（webServer は並びの順に 1 つずつ起き、worker はみな起きた後に起きる）。
 // 試験の側で空いた port を取って放してから渡すと、渡すまでの間に、ほかの物に同じ port が渡ることがある（t-x36a）。
-// 出した版の castlist・pagetray は、取った port を出さないので、listen-port.sh が OS に聞いて代わりに出す。
-// port の後に、空白か行の終わりが要る（届きかけの行の頭の数字だけを port と読まないため）。:0 の行（出した版の castlist・pagetray が
+// 出した版の pagetray（2.1.0）は、取った port を出さないので、listen-port.sh が OS に聞いて代わりに出す（castlist は 2.2.1 から自分で出す）。
+// port の後に、空白か行の終わりが要る（届きかけの行の頭の数字だけを port と読まないため）。:0 の行（出した版の pagetray が
 // 出す設定の字）には当たらない。
 const listening = (name: string) => ({ stdout: new RegExp(` listen=127\\.0\\.0\\.1:(?<${name}>[1-9][0-9]*)\\s`) });
 // 設定は、試験を流す worker の中でも読み直される。DB は初めの 1 度だけ決め、環境変数で worker に渡す。
@@ -66,7 +66,8 @@ export default defineConfig({
   webServer: [
     {
       // 前の回の DB を消してから起こす（試験は、いつも空の台帳から始まる）。
-      command: `rm -f "${db}" "${db}-wal" "${db}-shm" && exec ./listen-port.sh "${castlist}"`,
+      // castlist-server は、取った port を自分で起きた行に出す（2.2.1 から）。
+      command: `rm -f "${db}" "${db}-wal" "${db}-shm" && exec "${castlist}"`,
       env: { CASTLIST_LISTEN: '127.0.0.1:0', CASTLIST_DB: db },
       wait: listening('callboard_e2e_castlist_port'),
       timeout: 60_000,

@@ -31,6 +31,12 @@ const USAGE: &str = "使い方: callboard-server（環境変数 CALLBOARD_LISTEN
 /// 起きて、止める合図まで受け続ける。
 async fn serve() -> Result<(), Box<dyn std::error::Error>> {
     let settings = Settings::from_env()?;
+    // container の中では PID 1 になる。PID 1 は、受け口を作らないと止める合図を無視する。
+    // 合図が来たら新しい問い合わせを断り、走っている物を終えてから閉じる。
+    // 受け口は、待ち受ける前に作る。起きた行を見てすぐ合図を送る物（試験など）の合図も、受けてから閉じる（受け口の無い
+    // 間に来ると、合図の既定のとおり殺される。pagetray の t-x36a・t-q4kd）。待ち受ける間に来た合図は、待ち受けた後に受けて、すぐ閉じる。
+    let mut term = signal(SignalKind::terminate())?;
+    let mut int = signal(SignalKind::interrupt())?;
     let listener = tokio::net::TcpListener::bind(&settings.listen).await?;
     // 待ち受けた所を出す（port を 0 にして空いた port を取らせた時も、取れた port が読める）。
     tracing::info!(
@@ -40,11 +46,6 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         settings.castlist,
         settings.pagetray.api,
     );
-
-    // container の中では PID 1 になる。PID 1 は、受け口を作らないと止める合図を無視する。
-    // 合図が来たら新しい問い合わせを断り、走っている物を終えてから閉じる。
-    let mut term = signal(SignalKind::terminate())?;
-    let mut int = signal(SignalKind::interrupt())?;
     // 流し続ける答え（新着の知らせの中継）は、合図で閉じる（閉じないと、browser が切るまで終われない）。
     let closing = callboard::Closing::new();
     let config = callboard::Config {
