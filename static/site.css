@@ -569,3 +569,6 @@ body.fill footer { padding: 4px 16px; border-top: 1px solid var(--line); }
 .tasks #waiting.on { background: var(--chip); }
 .tasks .empty, .tasks .more { display: block; margin: 8px 16px; }
 .tasks .rows .project { color: var(--muted); font-size: 0.75rem; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; }
+
+/* 足の右の、取り込んだ script の許しの文への link（t-p9jg）。 */
+footer .licenses { margin-left: 1em; }

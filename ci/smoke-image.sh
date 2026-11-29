@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # image が、空の image の中で起き、/healthz に答え、外の Host と browser からの書き込みを断り、
-# 入口の画面と CSS が CSP の決まりどおりに出て、castlist と pagetray に名で届き、一覧・タイムライン・相関図・プロフィール・使用量が castlist の API を、
+# 入口の画面と CSS が CSP の決まりどおりに出て、取り込んだ script の許しの文が /licenses/ で読めて、castlist と pagetray に名で届き、一覧・タイムライン・相関図・プロフィール・使用量が castlist の API を、
 # メッセージの一覧・新着の知らせの中継・ページの一覧・file を上げる道が pagetray の API を通して動き、止める合図で（流れを開いたままでも）自分から終わり、
 # 起こし直しても答えるかを見る。
 # 呼ぶ先は、出した版の castlist と pagetray の image（ghcr.io の物を digest で取る）を、同じ network に起こす。
@@ -154,6 +154,15 @@ for lang in ja en; do
 done
 curl -fsS -D "$tmp/icon-head.txt" -o /dev/null "$url/static/icon.svg"
 tr -d '\r' <"$tmp/icon-head.txt" | grep -qi '^content-type: image/svg+xml'
+# 画面が browser に配る、取り込んだ script の許しの文（/licenses/<名>）: text で返り、入口の足が指す。決めた名のほかは 404。
+for name in cytoscape-LICENSE i18next-LICENSE; do
+  curl -fsS -D "$tmp/lic-head.txt" -o "$tmp/lic.txt" "$url/licenses/$name"
+  tr -d '\r' <"$tmp/lic-head.txt" | grep -qix 'content-type: text/plain; charset=utf-8'
+  tr -d '\r' <"$tmp/lic-head.txt" | grep -qix 'x-content-type-options: nosniff'
+  grep -q 'Permission is hereby granted' "$tmp/lic.txt"
+  grep -qF "href=\"/licenses/$name\"" "$tmp/index.html"
+done
+test "$(code "$url/licenses/musl-COPYRIGHT")" = 404
 # 中継の道: 本物の castlist の図の API（GetGraph）の答えが、そのまま返る（空の台帳なので、点も線も無い）。
 curl -fsS -D "$tmp/graph-head.txt" -o "$tmp/graph.json" "$url/api/castlist/graph"
 tr -d '\r' <"$tmp/graph-head.txt" | grep -qix 'content-type: application/json'

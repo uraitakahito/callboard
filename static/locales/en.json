@@ -17,6 +17,7 @@
     "label": "Language"
   },
   "common": {
+    "licenses": "Licenses of the bundled scripts:",
     "quick": "Period (keeps the other filters and changes only the period):",
     "skew": {
       "label": "Clock skew",
