@@ -155,12 +155,12 @@ done
 curl -fsS -D "$tmp/icon-head.txt" -o /dev/null "$url/static/icon.svg"
 tr -d '\r' <"$tmp/icon-head.txt" | grep -qi '^content-type: image/svg+xml'
 # 画面が browser に配る、取り込んだ script の許しの文（/licenses/<名>）: text で返り、入口の足が指す。決めた名のほかは 404。
-for name in cytoscape-LICENSE i18next-LICENSE; do
-  curl -fsS -D "$tmp/lic-head.txt" -o "$tmp/lic.txt" "$url/licenses/$name"
+for lic in cytoscape-LICENSE i18next-LICENSE; do
+  curl -fsS -D "$tmp/lic-head.txt" -o "$tmp/lic.txt" "$url/licenses/$lic"
   tr -d '\r' <"$tmp/lic-head.txt" | grep -qix 'content-type: text/plain; charset=utf-8'
   tr -d '\r' <"$tmp/lic-head.txt" | grep -qix 'x-content-type-options: nosniff'
   grep -q 'Permission is hereby granted' "$tmp/lic.txt"
-  grep -qF "href=\"/licenses/$name\"" "$tmp/index.html"
+  grep -qF "href=\"/licenses/$lic\"" "$tmp/index.html"
 done
 test "$(code "$url/licenses/musl-COPYRIGHT")" = 404
 # 中継の道: 本物の castlist の図の API（GetGraph）の答えが、そのまま返る（空の台帳なので、点も線も無い）。
