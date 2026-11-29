@@ -1,1 +1,9 @@
 f ./callboard-server
+d ./licenses
+f ./licenses/callboard-LICENSE
+f ./licenses/callboard-server.third-party.txt
+f ./licenses/cytoscape-LICENSE
+f ./licenses/i18next-LICENSE
+f ./licenses/musl-COPYRIGHT
+f ./licenses/rust-std-COPYRIGHT.html
+f ./licenses/third-party-holders.txt

@@ -2,6 +2,13 @@
 
 版ごとに、画面と、呼ぶ先（castlist・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。
 
+## 1.9.0
+
+image と画面に、配る時に添える許しの文を置く版（t-p9jg）。画面の振る舞い・呼ぶ先（castlist・pagetray）の要る版・設定（環境変数）は 1.8.0 と同じ。
+
+- **image に `/licenses` を足す**: binary に入る第三者の crate の一覧と許しの文（`callboard-server.third-party.txt`。image の build の段で cargo-about が `Cargo.lock` から作る）・Rust の std とその依存（`rust-std-COPYRIGHT.html`）・static に入る musl libc（`musl-COPYRIGHT`）・LICENSE の file も authors も持たない crate の著作権の行（`third-party-holders.txt`）・取り込んだ script の `cytoscape-LICENSE`・`i18next-LICENSE`・callboard 自身の MIT（`callboard-LICENSE`）。前は、crate と取り込んだ script が求める許しの文を、image に添えていなかった。image の layer は 1 枚から 2 枚になる。
+- **新しい道 `GET /licenses/cytoscape-LICENSE`・`GET /licenses/i18next-LICENSE`**（`text/plain`）: browser に配る取り込んだ script の許しの文（i18next の min.js は頭に許しの文を持たず、browser には許しの文の無いまま届いていた）。どの画面の足にも、この 2 つへの link を置いた（字の鍵 `common.licenses`）。
+
 ## 1.8.0
 
 頭の帯から、callboard の外の画面（usagescope・authzdesk）へ移れるようにした版（t-f97g。Product Manager の答え「「案 A: 頭の帯に 2 つの link だけ」で実装計画を立ててください。」「この計画で進めて」）。席の使った額を見る usagescope と、権限の付け外しの authzdesk へは、URL を覚えて打つしかなかった。

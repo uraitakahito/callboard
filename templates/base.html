@@ -38,6 +38,8 @@
 <main>
 {% block main %}{% endblock %}
 </main>
-<footer>{% block foot %}{% endblock %}</footer>
+<footer>{% block foot %}{% endblock %}
+{#- 画面が browser に配る、取り込んだ script の許しの文（t-p9jg）。script の名は訳さない。 #}
+<span class="licenses"><span data-i18n="common.licenses">{{ "common.licenses"|t }}</span> <a href="{{ crate::ui::CYTOSCAPE_LICENSE_PATH }}">cytoscape</a> · <a href="{{ crate::ui::I18NEXT_LICENSE_PATH }}">i18next</a></span></footer>
 </body>
 </html>

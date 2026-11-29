@@ -394,7 +394,7 @@ dependencies = [
 
 [[package]]
 name = "callboard"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "askama",
  "aws-smithy-http-client",

@@ -17,6 +17,7 @@
     "label": "言語"
   },
   "common": {
+    "licenses": "取り込んだ script の許しの文:",
     "quick": "期間（今の条件のまま、期間だけを替えます）:",
     "skew": {
       "label": "時刻ずれ",
