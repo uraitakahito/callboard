@@ -10,7 +10,7 @@ Rust は `rustup` で入れる（Homebrew の `rust` は `rust-toolchain.toml` �
 cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
-cargo test --locked -p castlist_client -p pagetray_client          # 定義の例から作った、生成した crate の中の試験（protocol の試験）
+cargo test --locked --workspace                                    # 定義の例から作った、生成した crate の中の試験（protocol の試験）と、workspace の feature を合わせた組み方での server の試験
 ci/check-wording.sh                                                # 公開する字と画面の字が、決めた字か
 ci/test-check-wording.sh                                           # 上の見張りが、悪い例を当てるか（空白を含む path も）
 ci/test-check-release-version.sh                                   # release の tag と版の突き合わせの試験
@@ -49,7 +49,7 @@ ci/gen.sh --check                                                  # 取った�
 callboard は自分の API の定義を持たない。castlist と pagetray の定義（Smithy）を、それぞれの repo の release の tag から取り、呼ぶ側の crate を作る。
 
 - 取る版は `ci/gen.sh` の頭（`CASTLIST_TAG`・`PAGETRAY_TAG` と、file ごとの digest）に固めてある。`ci/gen.sh` は、取った file の digest が合わなければ何も替えない。
-- 生成した crate は workspace の member だが、既定の命令（`default-members`）の外で clippy は掛けない（server の crate が引くので `cargo clippy` も見るが、`ci/gen.sh` が `lib.rs` の頭に `#![allow(clippy::all)]` を足す）。中の protocol の試験は `cargo test --locked -p castlist_client -p pagetray_client` で流す。fmt は生成器が `rust-toolchain.toml` の rustfmt で整えた物を、`cargo fmt --all --check` が見る。
+- 生成した crate は workspace の member だが、既定の命令（`default-members`）の外で clippy は掛けない（server の crate が引くので `cargo clippy` も見るが、`ci/gen.sh` が `lib.rs` の頭に `#![allow(clippy::all)]` を足す）。中の protocol の試験は `cargo test --locked --workspace` で流す。`--workspace` では client の crate の依存（`aws-smithy-http-client` の `test-util`）が `serde_json` の `preserve_order` を入れ、server の crate にも効く（Cargo は一緒に組む crate の feature を合わせる）ので、server の試験も、本番（`cargo test --locked`・`-p callboard`）と違う組み方でもう 1 度流れる。画面に字で書く JSON（`data-i18n-options` など、試験が字で比べる物）は、`serde_json::Map` の並びに頼らず、`BTreeMap` で並べてから書く（`ui/i18n.rs` の `options_map`・`ui/profile.rs` の `json`）。API の JSON の本文（`errors.rs`）は、読む側も試験も JSON として読むので並べない。fmt は生成器が `rust-toolchain.toml` の rustfmt で整えた物を、`cargo fmt --all --check` が見る。
 - 生成器の版は `model/smithy-build.json`（Maven の物）と `ci/gen.sh`（Smithy の CLI と digest）に書く。CLI と trait の package の版は揃える。`smithy-build.json` に名指した Maven の物は、公開から 2 日たっていなければ `ci/gen.sh` が断る。
 - pagetray の定義は、castlist の定義の共通の形（`ai.common`）を使う。pagetray のその版が固めている castlist の版と、callboard が固めた castlist の版が合わないと、生成が落ちる。その時は、2 つの版を揃えて上げる。
 

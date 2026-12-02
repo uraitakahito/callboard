@@ -163,14 +163,14 @@ fn options(values: &[(&str, Arg)]) -> String {
     options_map(values).to_string()
 }
 
-/// [`options`] の JSON の物。
+/// [`options`] の JSON の物。鍵は名の順に並べる（`serde_json::Map` の並びは、feature の `preserve_order` で替わるので、
+/// 頼らない。`cargo test --workspace` では client の crate の依存が入れる。AI-57）。
 fn options_map(values: &[(&str, Arg)]) -> Value {
-    Value::Object(
-        values
-            .iter()
-            .map(|(name, value)| ((*name).to_owned(), value.json()))
-            .collect(),
-    )
+    let sorted: BTreeMap<String, Value> = values
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), value.json()))
+        .collect();
+    Value::Object(sorted.into_iter().collect())
 }
 
 /// 英語の字の表。字を組むためには使わない（サーバーは日本語だけを組む）。タイムラインの行の種類の字の幅を、英語の時にも
@@ -461,6 +461,23 @@ mod tests {
         assert_eq!(fill("{{who}} の {{n}} 件", &values), "se.1 の 3 件");
         assert_eq!(fill("{{n}} 件", &[("m", Arg::Num(3))]), "{{n}} 件");
         assert_eq!(options(&values), r#"{"n":3,"who":"se.1"}"#);
+    }
+
+    #[test]
+    fn 値の鍵は入れた順でなく名の順に書く() {
+        // serde_json の preserve_order が入っても（`cargo test --workspace` で client の crate の依存が入れる。AI-57）、
+        // 本番（入らない）と同じ字にする。試験と画面の字が、組み方で替わらないように。
+        let values = [("man", "23".to_arg()), ("k", "230".to_arg())];
+        assert_eq!(options(&values), r#"{"k":"230","man":"23"}"#);
+        // 入れ子の字の値も、同じ並びで書く。
+        let inner = Text::new("common.tokens")
+            .with("man", "23")
+            .with("k", "230");
+        let outer = Text::new("common.tokensFrom").with_text("low", &inner);
+        assert_eq!(
+            outer.values().to_string(),
+            r#"{"low":{"$t":"common.tokens","values":{"k":"230","man":"23"}}}"#
+        );
     }
 
     #[test]

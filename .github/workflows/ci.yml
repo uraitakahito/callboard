@@ -24,8 +24,10 @@ jobs:
       # 塞ぐ呼び出し（clippy.toml の disallowed-methods）と、鍵を握ったままの await も、ここで落ちる。
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
-      # 定義の例（@httpRequestTests・@httpResponseTests）から作った、生成した crate の中の試験（protocol の試験）。
-      - run: cargo test --locked -p castlist_client -p pagetray_client
+      # 定義の例（@httpRequestTests・@httpResponseTests）から作った、生成した crate の中の試験（protocol の試験）と、
+      # server の試験を、workspace の feature を合わせた組み方でもう 1 度（client の依存が serde_json の preserve_order を
+      # 入れる。上の `cargo test --locked` は本番と同じ組み方。手元で `--workspace` を付けた時の赤を、ここで見つける。AI-57）。
+      - run: cargo test --locked --workspace
       # 公開する字に、1 台の機械（「この Mac」）やある人の手元を指す言い方が無いか。画面の字が、決めた字か。
       - run: ci/check-wording.sh
       # 見張りが、そういう字を本当に当てるか（悪い例で、当たった file と行と NG の行が出る所まで見る。空白を含む path も）。
