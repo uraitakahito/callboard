@@ -21,8 +21,9 @@ Apple Container（`container` CLI）で、release の image を動かす。host�
 |---|---|---|
 | `CALLBOARD_LISTEN` | 待ち受ける所 | `0.0.0.0:8080`（image の既定のままでよい） |
 | `CALLBOARD_CASTLIST_URL` | castlist に聞く先 | 無い（必ず書く） |
-| `CALLBOARD_PAGETRAY_URL` | pagetray に聞く先 | 無い（必ず書く） |
-| `CALLBOARD_PAGETRAY_LINK_URL` | browser が、pagetray の持つページの本文と file を開く URL の頭（ページの一覧の、本文の枠と file の link。その画面の CSP にも入る） | `http://127.0.0.1:8801` |
+| `CALLBOARD_PAGETRAY_URL` | pagetray に聞く先（メッセージの記録。`CALLBOARD_ARTIFACT_SHELF_URL` を書かなければ、ページと file も） | 無い（必ず書く） |
+| `CALLBOARD_ARTIFACT_SHELF_URL` | artifact-shelf（pagetray から、ページと file を分けた server）に聞く先（1.12.0 から）。ページの一覧・Key の file の枠・file を上げる form と、その新着の知らせを、ここに聞く。書かない・空・`CALLBOARD_PAGETRAY_URL` と同じ値なら、分けずに pagetray に聞く（1.11.0 までと同じ） | 無い（`CALLBOARD_PAGETRAY_URL` に聞く） |
+| `CALLBOARD_PAGETRAY_LINK_URL` | browser が、pagetray の持つページの本文と file を開く URL の頭（ページの一覧の、本文の枠と file の link。その画面の CSP にも入る）。artifact-shelf に分けても、この名と既定のまま（artifact-shelf が同じ port を引き継ぐ） | `http://127.0.0.1:8801` |
 | `CALLBOARD_HEXASCOPE_LINK_URL` | 頭の帯の「ほかの画面」で、browser が hexascope を開く URL の頭（1.8.0 から。1.9.0 までは名が `CALLBOARD_USAGESCOPE_LINK_URL`） | `http://127.0.0.1:8804` |
 | `CALLBOARD_AUTHZDESK_LINK_URL` | 頭の帯の「ほかの画面」で、browser が authzdesk を開く URL の頭（1.8.0 から）。authzdesk の `AUTHZDESK_PUBLIC_URL` と同じ字にする（`localhost` と `127.0.0.1` を取り違えると、サインインの cookie の host が戻り先と食い違い、サインインが通らない） | `http://127.0.0.1:8805` |
 | `CALLBOARD_EXCHANGES_SINCE` | メッセージを送る側（roster）が、返事の先（`replyTo`）を付け始めた時刻（RFC 3339。`2026-11-28T08:00:00Z` の形）。課題の一覧と課題の筋（[画面](ui.md)）が、それより前に送った頼みを、返事が無くても待ちにしない。値は、送る側が、どの返事にも `replyTo` を付けるようになった時刻（roster なら、#295・#297・#298 のうち最後の #298 を、動かしている checkout に入れた時刻。早すぎる時刻にすると、その間の問いが返事待ちに見える） | 無い（どの頼みも数える） |
@@ -31,7 +32,8 @@ Apple Container（`container` CLI）で、release の image を動かす。host�
 - hexascope と authzdesk は、callboard が聞かない（頭の帯から移るだけ）ので、link の頭だけを持つ。既定があるので、書かなくても帯にいつも出る。
 - 0.1.0 にあった `CALLBOARD_CASTLIST_LINK_URL`（castlist の画面を開く URL の頭）は、0.2.0 で無くした（castlist の画面をみな移したので、指す先が無い）。書いてあっても読まない。
 - **聞く先と link の頭は別**。callboard は container の中から聞くので、聞く先は同じ network の container の名で書く（container の中の `127.0.0.1` は container 自身で、host の port には届かない）。link は人が host の browser で開くので、`127.0.0.1` の port で書く。
-- castlist と pagetray へは、つなぐ先に関わらず `Host: 127.0.0.1` で送る（どちらも、`Host` が `127.0.0.1`・`localhost` でない要求を断る）。
+- **artifact-shelf に分けた時**（`CALLBOARD_ARTIFACT_SHELF_URL` を書いた時）: ページと file の問い（ListPages・GetPageFacets・ListReviews・ListFiles・GetFileRules・CreateFile）は artifact-shelf に、メッセージの記録の問い（ListMessages・GetMessageFacets）は pagetray に聞く。新着の知らせの中継（`/api/pagetray/events`）は、両方の `GET /api/events` につなぎ、知らせ 1 つずつ混ぜて流す。どちらかにつなげなければ 503（画面の script は少し待ってつなぎ直す）、どちらかが流れを閉じれば中継も閉じる（browser が両方につなぎ直す）。入口の画面は、artifact-shelf（ページの一覧）と pagetray（メッセージ）を別の節にして、それぞれが生きているかと版を出す。分けなければ、pagetray に 1 度だけつなぐ（同じ知らせを 2 度流さない）。
+- castlist と pagetray（と artifact-shelf）へは、つなぐ先に関わらず `Host: 127.0.0.1` で送る（どちらも、`Host` が `127.0.0.1`・`localhost` でない要求を断る）。
 
 ## 起こす
 
@@ -41,6 +43,7 @@ container run -d --name callboard -p 127.0.0.1:8803:8080 -m 200M -c 1 -e CALLBOA
 ```
 
 - castlist は container の名 `castlist.box` で、pagetray は `pagetray.box` で届く（既定の network では、Apple Container の DNS が domain `box` の名を答える）。
+- ページと file を artifact-shelf に分けた後は、`-e CALLBOARD_ARTIFACT_SHELF_URL=http://artifact-shelf.box:8080` を足す（artifact-shelf の container の名は `artifact-shelf.box`）。
 - pagetray の container の名が、domain の付かない `pagetray`（pagetray 1.1.x までの docs の名）のままだと、**名では届かない**（Apple Container の DNS は、domain（`box`）の付いた名だけを答える。0.1.0 を起こした時に確かめた: `Name does not resolve`）。届かない間、入口の画面は pagetray を「届きません」と出し、メッセージの一覧は 503 の画面になる（callboard は起き、castlist の画面はみな使える）。pagetray の container を `pagetray.box` の名で作り直す（pagetray の docs の「動かす」）。
 - **castlist は 1.1.0 から**（一覧とタイムラインが、1.1.0 で足した欄と操作を使う）。古い castlist に向けると、タイムラインは「castlist に聞けません（404 が返りました）」の画面になり、一覧とプロフィールの「時刻ずれ」の印と、状態の横の出来事の名が出ない。castlist 2.0.0（画面を外した版。API は 1.1.0 と同じ）でも、そのまま動く。**使用量の画面（`/usage/`）だけは、castlist 2.1.0 から**（2.1.0 で足した `ListUsage` を使う）。それより古い castlist に向けると、使用量の画面だけが「castlist に聞けません（404 が返りました）」になる。
 - **pagetray は 1.3.0 から**（0.3.0 のメッセージの一覧は 1.2.0 で、0.4.0 のページの一覧は 1.3.0 で足した操作を使う）。古い pagetray に向けると、その画面は「pagetray に聞けません（404 が返りました）」の画面になる。pagetray 2.0.0（画面を外した版。API は 1.3.0 と同じ）でも、そのまま動く。

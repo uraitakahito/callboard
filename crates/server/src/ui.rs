@@ -38,6 +38,7 @@ use sha2::{Digest, Sha256};
 
 use crate::App;
 use crate::upstream::Health;
+use crate::upstream::pagetray::{ARTIFACT_SHELF, PAGETRAY};
 use i18n::{Text, filters};
 
 pub use pages::csp as pages_csp;
@@ -235,7 +236,7 @@ impl Nav {
 
 /// 入口に出す、呼ぶ先 1 つ。
 struct Service<'a> {
-    /// 呼ぶ先の名（`castlist`・`pagetray`）。
+    /// 呼ぶ先の名（`castlist`・`pagetray`・`artifact-shelf`）。
     id: &'static str,
     title: Text,
     /// つながれば、呼ぶ先の版。
@@ -348,28 +349,34 @@ pub fn routes(app: Arc<App>) -> Router {
         .with_state(app)
 }
 
-/// `GET /`: 入口。castlist と pagetray が生きているか（版）と、それぞれの画面への link。
+/// `GET /`: 入口。castlist と pagetray（と、分けていれば artifact-shelf）が生きているか（版）と、それぞれの画面への link。
 /// 呼ぶ先が答えなくても 200 で返し、届かないことと訳を書く。
 async fn home(State(app): State<Arc<App>>) -> Response {
-    let (castlist, pagetray) = tokio::join!(app.castlist.health(), app.pagetray.health());
     let nav = &app.nav;
-    let page = HomePage {
-        css: &CSS_HREF,
-        nav,
-        services: vec![
+    let (castlist, pagetray, shelf) =
+        tokio::join!(app.castlist.health(), app.pagetray.health(), async {
+            match &app.artifact_shelf {
+                Some(shelf) => Some(shelf.health().await),
+                None => None,
+            }
+        });
+    let castlist = Service::new(
+        "castlist",
+        "nav.actors",
+        castlist,
+        vec![
+            ("home.castlist.actors", &nav.actors),
+            ("nav.timeline", &nav.timeline),
+            ("nav.network", &nav.network),
+            ("nav.usage", &nav.usage),
+        ],
+    );
+    // ページと file を artifact-shelf に分けていれば、pagetray はメッセージの記録だけを持つ（AI-59）。
+    let services = match shelf {
+        None => vec![
+            castlist,
             Service::new(
-                "castlist",
-                "nav.actors",
-                castlist,
-                vec![
-                    ("home.castlist.actors", &nav.actors),
-                    ("nav.timeline", &nav.timeline),
-                    ("nav.network", &nav.network),
-                    ("nav.usage", &nav.usage),
-                ],
-            ),
-            Service::new(
-                "pagetray",
+                PAGETRAY,
                 "nav.pages",
                 pagetray,
                 vec![
@@ -378,6 +385,26 @@ async fn home(State(app): State<Arc<App>>) -> Response {
                 ],
             ),
         ],
+        Some(shelf) => vec![
+            castlist,
+            Service::new(
+                ARTIFACT_SHELF,
+                "nav.pages",
+                shelf,
+                vec![("home.pagetray.pages", &nav.pages)],
+            ),
+            Service::new(
+                PAGETRAY,
+                "nav.messages",
+                pagetray,
+                vec![("nav.messages", &nav.messages)],
+            ),
+        ],
+    };
+    let page = HomePage {
+        css: &CSS_HREF,
+        nav,
+        services,
     };
     render(StatusCode::OK, &page)
 }

@@ -1,10 +1,15 @@
 //! pagetray を呼ぶ所（決まりは [`super`]）。
+//!
+//! artifact-shelf（pagetray から、ページと file を分けた server。AI-59）も、同じ道と JSON なので、この client で呼ぶ
+//! （[`Pagetray::new`] に渡す名だけが違う）。画面は、メッセージの記録を pagetray に、ページと file を artifact-shelf に聞く。
 use std::time::Duration;
 
 use axum::body::Body;
+use axum::body::Bytes;
 use axum::http::{Request, StatusCode, header};
 use axum::response::Response;
 use futures_util::StreamExt;
+use futures_util::stream::{self, BoxStream};
 use pagetray_client::Client;
 use pagetray_client::config::retry::RetryConfig;
 use pagetray_client::config::timeout::TimeoutConfig;
@@ -21,22 +26,25 @@ use super::{
     reason, returned, unreadable, within,
 };
 use crate::Closing;
-use crate::config::Base;
 use crate::errors::{reply, with_code};
 use crate::ui::i18n::Text;
 
-/// 記録に書く、呼ぶ先の名。
-const NAME: &str = "pagetray";
+/// 呼ぶ先の名（記録と、画面の訳に書く）: メッセージの記録を持つ pagetray。
+pub const PAGETRAY: &str = "pagetray";
+/// 呼ぶ先の名: ページと file を持つ artifact-shelf（`CALLBOARD_ARTIFACT_SHELF_URL` を書いた時）。
+pub const ARTIFACT_SHELF: &str = "artifact-shelf";
 
-/// pagetray の居場所と、呼ぶ client。
+/// pagetray（か artifact-shelf）の居場所と、呼ぶ client。
 #[derive(Clone, Debug)]
 pub struct Pagetray {
+    /// 呼ぶ先の名（[`PAGETRAY`] か [`ARTIFACT_SHELF`]）。
+    name: &'static str,
     /// 聞く先（`http://<host>:<port>`）。
     api: String,
     /// browser が pagetray を開く URL の頭（`http://<host>:<port>`）。
     link: String,
     client: Client,
-    /// 新着の知らせを、そのまま browser に流す道（[`Pagetray::events`]）が使う。
+    /// 新着の知らせを、そのまま browser に流す道（[`events`]）が使う。
     raw: Raw,
 }
 
@@ -55,17 +63,19 @@ pub struct MessageSearch {
 }
 
 impl Pagetray {
-    pub fn new(base: &Base) -> Self {
+    /// `name` は呼ぶ先の名、`api` は聞く先、`link` は browser が開く URL の頭（どちらも `http://<host>:<port>`）。
+    pub fn new(name: &'static str, api: &str, link: &str) -> Self {
         let config = Config::builder()
             .behavior_version(BehaviorVersion::latest())
-            .endpoint_url(&base.api)
+            .endpoint_url(api)
             .http_client(http_client())
             .retry_config(RetryConfig::disabled())
             .timeout_config(TimeoutConfig::builder().operation_timeout(TIMEOUT).build())
             .build();
         Self {
-            api: base.api.clone(),
-            link: base.link.clone(),
+            name,
+            api: api.to_owned(),
+            link: link.to_owned(),
             client: Client::from_conf(config),
             raw: raw_client(),
         }
@@ -76,9 +86,14 @@ impl Pagetray {
         &self.link
     }
 
+    /// 呼ぶ先の名（[`PAGETRAY`] か [`ARTIFACT_SHELF`]）。
+    pub fn name(&self) -> &'static str {
+        self.name
+    }
+
     /// 生きているかを聞く（GetHealth）。聞けなければ、その訳。
     pub async fn health(&self) -> Result<Health, Text> {
-        within(NAME, &self.api, async {
+        within(self.name, &self.api, async {
             let output = self
                 .client
                 .get_health()
@@ -86,10 +101,10 @@ impl Pagetray {
                 .mutate_request(ask())
                 .send()
                 .await
-                .map_err(|e| reason(NAME, &self.api, &e))?;
+                .map_err(|e| reason(self.name, &self.api, &e))?;
             // 生成した client は、答えに無い `@required` の欄を既定の値（空の字）で埋める。status が ok でない答えは、読めない物とする。
             if output.status() != "ok" || output.version().is_empty() {
-                return Err(unreadable(NAME, &self.api));
+                return Err(unreadable(self.name, &self.api));
             }
             Ok(Health {
                 version: output.version().to_owned(),
@@ -117,7 +132,7 @@ impl Pagetray {
                 Some(e) if e.is_validation_error() => {
                     Failure::Rejected(e.meta().message().unwrap_or_default().to_owned())
                 }
-                _ => Failure::Unavailable(reason(NAME, &self.api, &e)),
+                _ => Failure::Unavailable(reason(self.name, &self.api, &e)),
             })
     }
 
@@ -142,28 +157,21 @@ impl Pagetray {
                 Some(e) if e.is_validation_error() => {
                     Failure::Rejected(e.meta().message().unwrap_or_default().to_owned())
                 }
-                _ => Failure::Unavailable(reason(NAME, &self.api, &e)),
+                _ => Failure::Unavailable(reason(self.name, &self.api, &e)),
             })
     }
 
-    /// 新着の知らせ（pagetray の `GET /api/events`。SSE）を、そのまま流す（メッセージの一覧の script が browser から聞く）。
-    /// - 渡すのは道だけで、browser の header は渡さない。答えの頭を `wait` まで待ち、来なければ 503 `Unavailable`。
-    ///   知らせの流れでない答え（200 でない・型が `text/event-stream` でない）も 503。
-    /// - 流れには時間切れを付けない（つなぎっぱなし）。pagetray が閉じれば（起こし直しなど）、この流れも終わる
-    ///   （browser の `EventSource` が、つなぎ直す）。browser が切れば、pagetray へのつなぎも切れる。
-    /// - 止める合図（`closing`）を受けたら、流れを閉じる。
-    pub async fn events(&self, wait: Duration, closing: Closing) -> Response {
-        let unavailable = |why: Text| {
-            reply(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "Unavailable",
-                &Text::new("errors.unreachable")
-                    .with("service", NAME)
-                    .with_text("why", &why),
-            )
-        };
+    /// 新着の知らせ（`GET /api/events`。SSE）につなぎ、流れの中身を返す。答えの頭を `wait` まで待ち、来なければ、聞けな
+    /// かった訳。知らせの流れでない答え（200 でない・型が `text/event-stream` でない）も。渡すのは道だけで、browser の header
+    /// は渡さない。
+    async fn subscribe(&self, wait: Duration) -> Result<Events, Text> {
         let warn = |error: &str| {
-            tracing::warn!(upstream = NAME, api = self.api, error, "呼ぶ先に聞けない");
+            tracing::warn!(
+                upstream = self.name,
+                api = self.api,
+                error,
+                "呼ぶ先に聞けない"
+            );
         };
         let request = match Request::get(format!("{}/api/events", self.api))
             .header(header::HOST, "127.0.0.1")
@@ -173,17 +181,17 @@ impl Pagetray {
             Ok(request) => request,
             Err(e) => {
                 warn(&e.to_string());
-                return unavailable(Text::new(UNREACHABLE));
+                return Err(Text::new(UNREACHABLE));
             }
         };
         let (parts, body) = match tokio::time::timeout(wait, self.raw.request(request)).await {
             Err(_) => {
                 warn("timeout");
-                return unavailable(Text::new(SLOW));
+                return Err(Text::new(SLOW));
             }
             Ok(Err(e)) => {
                 warn(&e.to_string());
-                return unavailable(Text::new(UNREACHABLE));
+                return Err(Text::new(UNREACHABLE));
             }
             Ok(Ok(response)) => response.into_parts(),
         };
@@ -194,27 +202,126 @@ impl Pagetray {
             .is_some_and(|v| v.starts_with(EVENT_STREAM));
         if parts.status != StatusCode::OK {
             warn(&format!("status {}", parts.status.as_u16()));
-            return unavailable(returned(parts.status.as_u16()));
+            return Err(returned(parts.status.as_u16()));
         }
         if !stream {
             warn("not an event stream");
-            return unavailable(Text::new(UNREADABLE));
+            return Err(Text::new(UNREADABLE));
         }
-        let body = Body::new(body)
-            .into_data_stream()
-            .take_until(closing.cancelled_owned());
-        let mut response = Response::new(Body::from_stream(body));
-        let headers = response.headers_mut();
-        headers.insert(
-            header::CONTENT_TYPE,
-            header::HeaderValue::from_static(EVENT_STREAM),
-        );
-        headers.insert(
-            header::CACHE_CONTROL,
-            header::HeaderValue::from_static("no-cache"),
-        );
-        response
+        Ok(Body::new(body).into_data_stream().boxed())
     }
+}
+
+/// 呼ぶ先から来る、新着の知らせの流れの中身。
+type Events = BoxStream<'static, Result<Bytes, axum::Error>>;
+
+/// 新着の知らせ（`sources` の `GET /api/events`。SSE）を、1 つの流れにして browser に流す（一覧の script が browser から聞く）。
+/// `sources` は聞く先の違う物だけを渡す（同じ所を 2 度渡すと、同じ知らせが 2 度流れる）。
+/// - 呼ぶ先が 1 つなら、届いた塊をそのまま流す（分ける前と同じ）。
+/// - 2 つ（pagetray と artifact-shelf）なら、どちらにも同時につなぎ、知らせ 1 つ（空の行まで）ずつに切って、届いた順に混ぜる
+///   （塊の途中で、もう一方の知らせが割り込まない）。
+/// - どれか 1 つにつなげなければ、ほかにつながっても 503（その呼ぶ先の訳。browser の script は少し待ってつなぎ直す）。
+///   1 つの呼ぶ先だけの時と同じ扱いにして、止まっていた方の知らせを、つなぎ直すまで取りこぼし続けないようにする。
+/// - 流れには時間切れを付けない（つなぎっぱなし）。どれかの呼ぶ先が閉じれば（起こし直しなど）、この流れも終わる
+///   （browser の `EventSource` が、全部につなぎ直す）。browser が切れば、呼ぶ先へのつなぎも切れる。
+/// - 止める合図（`closing`）を受けたら、流れを閉じる。
+pub async fn events(sources: &[&Pagetray], wait: Duration, closing: Closing) -> Response {
+    let connected = futures_util::future::join_all(sources.iter().map(|s| s.subscribe(wait))).await;
+    let mut streams = Vec::with_capacity(connected.len());
+    for (source, answer) in sources.iter().zip(connected) {
+        match answer {
+            Ok(stream) => streams.push(stream),
+            Err(why) => {
+                return reply(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "Unavailable",
+                    &Text::new("errors.unreachable")
+                        .with("service", source.name)
+                        .with_text("why", &why),
+                );
+            }
+        }
+    }
+    let body: Events = if streams.len() == 1 {
+        streams.pop().expect("1 つ")
+    } else {
+        // どれかが終われば終わる: 終わりの印（None）を後ろに足して混ぜ、初めの印で止める。
+        stream::select_all(
+            streams
+                .into_iter()
+                .map(|s| split(s).map(Some).chain(stream::iter([None]))),
+        )
+        .take_while(|item| std::future::ready(item.is_some()))
+        .filter_map(std::future::ready)
+        .boxed()
+    };
+    let mut response = Response::new(Body::from_stream(
+        body.take_until(closing.cancelled_owned()),
+    ));
+    let headers = response.headers_mut();
+    headers.insert(
+        header::CONTENT_TYPE,
+        header::HeaderValue::from_static(EVENT_STREAM),
+    );
+    headers.insert(
+        header::CACHE_CONTROL,
+        header::HeaderValue::from_static("no-cache"),
+    );
+    response
+}
+
+/// 知らせの流れを、知らせ 1 つ（空の行で終わる所まで。注釈の行も 1 つ）ずつの塊にする。終わりの空の行の無い残りは捨てる
+/// （browser も、流れが終われば、終わっていない知らせを捨てる）。読む誤りは渡して終える。
+fn split(events: Events) -> Events {
+    stream::unfold(
+        (events, Vec::new(), false),
+        |(mut events, mut buf, done)| async move {
+            loop {
+                if let Some(end) = event_end(&buf) {
+                    let rest = buf.split_off(end);
+                    let event = std::mem::replace(&mut buf, rest);
+                    return Some((Ok(Bytes::from(event)), (events, buf, done)));
+                }
+                if done {
+                    return None;
+                }
+                match events.next().await {
+                    Some(Ok(bytes)) => buf.extend_from_slice(&bytes),
+                    Some(Err(e)) => return Some((Err(e), (events, Vec::new(), true))),
+                    None => return None,
+                }
+            }
+        },
+    )
+    .boxed()
+}
+
+/// `buf` の頭の知らせ 1 つの終わり（空の行の後ろ）。行の終わりは `\r\n`・`\n`・`\r`（SSE の決まり）。まだ空の行が来て
+/// いなければ None（末尾の `\r` は、次の塊の `\n` と組むかもしれないので、まだ行の終わりと見ない）。
+fn event_end(buf: &[u8]) -> Option<usize> {
+    let mut empty_line = true;
+    let mut i = 0;
+    while i < buf.len() {
+        let len = match buf[i] {
+            b'\n' => 1,
+            b'\r' => match buf.get(i + 1) {
+                Some(b'\n') => 2,
+                Some(_) => 1,
+                None => return None,
+            },
+            _ => {
+                empty_line = false;
+                i += 1;
+                continue;
+            }
+        };
+        if empty_line {
+            return Some(i + len);
+        }
+        empty_line = true;
+        i += len;
+    }
+    None
 }
 
 /// ページを探す条件（ListPages の引数。画面が、確かめた値だけを入れる）。
@@ -248,7 +355,7 @@ macro_rules! failed {
             Some(e) if e.is_validation_error() => {
                 Failure::Rejected(e.meta().message().unwrap_or_default().to_owned())
             }
-            _ => Failure::Unavailable(reason(NAME, &$self.api, &e)),
+            _ => Failure::Unavailable(reason($self.name, &$self.api, &e)),
         }
     };
 }
@@ -286,7 +393,7 @@ impl Pagetray {
             .mutate_request(ask())
             .send()
             .await
-            .map_err(|e| Failure::Unavailable(reason(NAME, &self.api, &e)))
+            .map_err(|e| Failure::Unavailable(reason(self.name, &self.api, &e)))
     }
 
     /// 名指したページ（path）を見たレビューのページ（ListReviews。pagetray 1.3.0 から）。名指す物が無ければ、聞かずに空。
@@ -328,7 +435,7 @@ impl Pagetray {
             .mutate_request(ask())
             .send()
             .await
-            .map_err(|e| Failure::Unavailable(reason(NAME, &self.api, &e)))
+            .map_err(|e| Failure::Unavailable(reason(self.name, &self.api, &e)))
     }
 
     /// 画面の form が上げた file を、pagetray に置く（CreateFile。`POST /api/projects/{project}/keys/{key}/files`）。
@@ -351,7 +458,7 @@ impl Pagetray {
                 StatusCode::SERVICE_UNAVAILABLE,
                 "Unavailable",
                 &Text::new("errors.unreachable")
-                    .with("service", NAME)
+                    .with("service", self.name)
                     .with_text("why", &why),
             )
         };
@@ -390,7 +497,7 @@ impl Pagetray {
         match answer {
             Err(_) => {
                 tracing::warn!(
-                    upstream = NAME,
+                    upstream = self.name,
                     api = self.api,
                     error = "timeout",
                     "呼ぶ先に聞けない"
@@ -399,7 +506,12 @@ impl Pagetray {
                 unavailable(Text::new("upstream.slowMaybePlaced"))
             }
             Ok(Err(error)) => {
-                tracing::warn!(upstream = NAME, api = self.api, error, "呼ぶ先に聞けない");
+                tracing::warn!(
+                    upstream = self.name,
+                    api = self.api,
+                    error,
+                    "呼ぶ先に聞けない"
+                );
                 unavailable(Text::new(UNREACHABLE))
             }
             Ok(Ok((parts, body))) => {
@@ -447,3 +559,22 @@ fn escape(value: &str) -> String {
 
 /// 新着の知らせの答えの型。
 const EVENT_STREAM: &str = "text/event-stream";
+
+#[cfg(test)]
+mod tests {
+    use super::event_end;
+
+    #[test]
+    fn 知らせの終わりは_空の行の後ろ() {
+        assert_eq!(event_end(b"data: a\n\ndata: b\n\n"), Some(9));
+        assert_eq!(event_end(b"data: a\r\n\r\nx"), Some(11));
+        assert_eq!(event_end(b"data: a\r\rx"), Some(9));
+        assert_eq!(event_end(b": ping\n\n"), Some(8));
+        // 頭の空の行は、それだけで 1 つ（中身の無い知らせ。browser は何もしない）。
+        assert_eq!(event_end(b"\ndata: a\n\n"), Some(1));
+        // まだ終わっていない。末尾の \r は、次の塊の \n と組むかもしれない。
+        assert_eq!(event_end(b"data: a\n"), None);
+        assert_eq!(event_end(b"data: a\r\n\r"), None);
+        assert_eq!(event_end(b""), None);
+    }
+}

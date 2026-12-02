@@ -27,7 +27,7 @@ use crate::upstream::pagetray::{FacetCount, Message, MessageSearch};
 /// 一覧の道。
 pub const PATH: &str = "/messages";
 
-/// script が新着の知らせを聞く道。pagetray の `GET /api/events` を、そのまま流す。
+/// script が新着の知らせを聞く道。pagetray（と artifact-shelf）の `GET /api/events` を流す。ページの一覧の script も聞く。
 pub const EVENTS_PATH: &str = "/api/pagetray/events";
 
 /// 1 度に出す数（pagetray の画面と同じ）。
@@ -229,10 +229,10 @@ pub async fn messages(
     }
 }
 
-/// `GET /api/pagetray/events`: pagetray の新着の知らせを、そのまま流す。
+/// `GET /api/pagetray/events`: pagetray（メッセージの記録）と artifact-shelf（ページと file）の新着の知らせを、1 つの流れで
+/// 流す（分けていなければ、pagetray の流れをそのまま。[`crate::upstream::pagetray::events`]）。
 pub async fn events(State(app): State<Arc<App>>) -> Response {
-    app.pagetray
-        .events(app.events_wait, app.closing.clone())
+    crate::upstream::pagetray::events(&app.event_sources(), app.events_wait, app.closing.clone())
         .await
 }
 

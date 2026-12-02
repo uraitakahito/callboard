@@ -2,6 +2,14 @@
 
 版ごとに、画面と、呼ぶ先（castlist・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## 1.12.0
+
+ページと file を、pagetray から分けた artifact-shelf に聞けるようにする版（AI-59）。設定を書かなければ、画面の振る舞い・呼ぶ先（castlist・pagetray）の要る版・動かし方は 1.11.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v1.12.0` にして起こし直す）。
+
+- **設定を 1 つ足した**: `CALLBOARD_ARTIFACT_SHELF_URL`（artifact-shelf に聞く先。形は `CALLBOARD_PAGETRAY_URL` と同じ `http://<host>:<port>`）。書けば、ページと file の問い（ページの一覧・Key の file の枠・file を上げる form。ListPages・GetPageFacets・ListReviews・ListFiles・GetFileRules・CreateFile）を artifact-shelf に聞き、メッセージの記録（メッセージの一覧・課題の一覧・課題の筋）は pagetray に聞く。**書かない・空・`CALLBOARD_PAGETRAY_URL` と同じ値なら、今までどおりみな pagetray に聞く**（入れ替えで env を足さなくてよい）。本文と file を browser が開く link の頭は、分けても `CALLBOARD_PAGETRAY_LINK_URL`（既定 `http://127.0.0.1:8801`）のまま。
+- **新着の知らせの中継**（`GET /api/pagetray/events`。道は替えない）: 分けた時は、pagetray（`message-record`）と artifact-shelf（ページ・`file`・`reply`・`review`）の両方の `GET /api/events` につなぎ、知らせ 1 つ（空の行まで）ずつに切って、届いた順に混ぜて流す。どちらかにつなげなければ、つなげなかった方の名を書いた 503（1 つの時と同じ扱い。画面の script が少し待ってつなぎ直す）。どちらかが流れを閉じれば、中継も閉じる。分けなければ、pagetray に 1 度だけつなぎ、届いた塊をそのまま流す（1.11.0 と同じ）。
+- **入口の画面**: 分けた時は、artifact-shelf（ページの一覧）と pagetray（メッセージ）を別の節にし、それぞれが生きているかと版を出す。ページの一覧と上げる道が artifact-shelf に聞けない時の誤りは「artifact-shelf に聞けません」と書く。
+
 ## 1.11.0
 
 使用量の画面の「回」を分かりやすくし、1 回あたりの額を足す版（t-jyst。Product Manager の答え: A3 ＋ 1 回あたりのコスト・B2・W3）。呼ぶ先（castlist・pagetray）の要る版と、動かし方は 1.10.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v1.11.0` にして起こし直す）。

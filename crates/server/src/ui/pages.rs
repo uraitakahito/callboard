@@ -1,6 +1,8 @@
 //! ページの一覧（`GET /pages/`）と、file を上げる道（`POST /api/pagetray/projects/{project}/keys/{key}/files`）。
 //! pagetray の画面（pagetray の `/`）から移した物。
 //!
+//! - ページと file は、`CALLBOARD_ARTIFACT_SHELF_URL` を書けば artifact-shelf（pagetray から分けた server。道と JSON は同じ）に
+//!   聞く。書かなければ pagetray に聞く（[`crate::config`]）。下の「pagetray」は、そのどちらか。道の名（`/api/pagetray/…`）は替えない。
 //! - ページは pagetray が持つ。callboard は、pagetray の API（ListPages・GetPageFacets・ListReviews と、Key の画面では
 //!   ListFiles・GetFileRules）で読んで出す。ページの本文と file の中身は、browser が pagetray から直に読む
 //!   （本文の枠の `<iframe>` と図の `src` は、pagetray の link の頭で組む。この画面の CSP だけが、それを許す）。
@@ -426,7 +428,7 @@ pub async fn upload(
     let Some(name) = name.filter(|name| !name.is_empty()) else {
         return invalid("pages.upload.errors.name");
     };
-    app.pagetray
+    app.shelf()
         .upload(
             &project,
             &key,
@@ -435,11 +437,6 @@ pub async fn upload(
             body,
         )
         .await
-}
-
-/// pagetray に聞けなかった訳を、画面の誤りにする。
-fn failed(e: Failure) -> PageError {
-    params::failed("pagetray", e)
 }
 
 /// 条件を読み、pagetray に聞き、画面を組む。
@@ -474,30 +471,27 @@ async fn page(
         }
         _ => None,
     };
+    let shelf = app.shelf();
+    // 聞けなかった訳を、画面の誤りにする（呼ぶ先の名は、artifact-shelf か pagetray）。
+    let failed = |e: Failure| params::failed(shelf.name(), e);
     let key_files = async {
         match &key_of {
             Some((project, key)) => {
-                let (files, rules) = tokio::join!(
-                    app.pagetray.files(project, key, PAGE_SIZE),
-                    app.pagetray.file_rules()
-                );
+                let (files, rules) =
+                    tokio::join!(shelf.files(project, key, PAGE_SIZE), shelf.file_rules());
                 Ok(Some((files?, rules?)))
             }
             None => Ok(None),
         }
     };
-    let (found, facets, key_files) = tokio::join!(
-        app.pagetray.pages(&search),
-        app.pagetray.page_facets(),
-        key_files
-    );
+    let (found, facets, key_files) =
+        tokio::join!(shelf.pages(&search), shelf.page_facets(), key_files);
     let (found, facets, key_files) = (
         found.map_err(failed)?,
         facets.map_err(failed)?,
         key_files.map_err(failed)?,
     );
-    let reviews = app
-        .pagetray
+    let reviews = shelf
         .reviews(found.pages.iter().map(|p| p.path.clone()).collect())
         .await
         .map_err(failed)?;
@@ -614,7 +608,7 @@ async fn page(
         nav: &app.nav,
         script: &PAGES_JS_HREF,
         events: EVENTS_PATH,
-        store: app.pagetray.link(),
+        store: shelf.link(),
         q: view.q.clone().unwrap_or_default(),
         hidden,
         sort_href: view.with(|v| v.sort = (!oldest_first).then(|| "created_at".to_owned())),

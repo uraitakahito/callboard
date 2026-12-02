@@ -1,4 +1,5 @@
-//! callboard の server: castlist（アクターの台帳）と pagetray（ページの置き場）の画面をまとめる。
+//! callboard の server: castlist（アクターの台帳）と pagetray（メッセージの記録）・artifact-shelf（ページの置き場。分けて
+//! いなければ pagetray）の画面をまとめる。
 //!
 //! - castlist と pagetray は API を通して使う（[`upstream`]。Smithy の定義から作った client）。DB は持たない。
 //! - 入口には、castlist・pagetray と同じ守りの層（[`guard`]）を掛ける。
@@ -27,7 +28,7 @@ pub use tokio_util::sync::CancellationToken as Closing;
 
 use crate::config::Settings;
 use crate::upstream::castlist::Castlist;
-use crate::upstream::pagetray::Pagetray;
+use crate::upstream::pagetray::{ARTIFACT_SHELF, PAGETRAY, Pagetray};
 
 /// 画面の応答に付ける Content-Security-Policy。script と style は、callboard 自身が配る file だけを許す。
 /// ページの一覧だけは、これに pagetray の link の頭を足した物を付ける（本文の枠と、file の図。`ui::pages`）。
@@ -67,7 +68,10 @@ impl Default for Config {
 /// どの道も使う物: 呼ぶ先と、画面の間の link。
 struct App {
     castlist: Castlist,
+    /// メッセージの記録を聞く先。
     pagetray: Pagetray,
+    /// ページと file を聞く先（`CALLBOARD_ARTIFACT_SHELF_URL` を書いた時だけ有る。無ければ pagetray に聞く。[`App::shelf`]）。
+    artifact_shelf: Option<Pagetray>,
     nav: ui::Nav,
     /// ページの一覧の答えに付ける Content-Security-Policy（[`CSP`] に、pagetray の link の頭を足した物）。
     pages_csp: axum::http::HeaderValue,
@@ -79,6 +83,20 @@ struct App {
     closing: Closing,
 }
 
+impl App {
+    /// ページと file を聞く先（artifact-shelf。分けていなければ pagetray）。
+    fn shelf(&self) -> &Pagetray {
+        self.artifact_shelf.as_ref().unwrap_or(&self.pagetray)
+    }
+
+    /// 新着の知らせを聞く先（聞く先の違う物だけ。分けていなければ pagetray だけ）。
+    fn event_sources(&self) -> Vec<&Pagetray> {
+        std::iter::once(&self.pagetray)
+            .chain(self.artifact_shelf.as_ref())
+            .collect()
+    }
+}
+
 /// 動かす Router。
 pub fn app(settings: &Settings) -> Router {
     app_with(settings, Config::default())
@@ -87,12 +105,18 @@ pub fn app(settings: &Settings) -> Router {
 /// 動かす Router（守りの層の設定を渡す）。
 pub fn app_with(settings: &Settings, config: Config) -> Router {
     let castlist = Castlist::new(&settings.castlist);
-    let pagetray = Pagetray::new(&settings.pagetray);
+    let link = &settings.pagetray.link;
+    let pagetray = Pagetray::new(PAGETRAY, &settings.pagetray.api, link);
+    let artifact_shelf = settings
+        .artifact_shelf
+        .as_deref()
+        .map(|api| Pagetray::new(ARTIFACT_SHELF, api, link));
     let nav = ui::Nav::new(&settings.apps);
     let pages_csp = ui::pages_csp(pagetray.link());
     let app = Arc::new(App {
         castlist,
         pagetray,
+        artifact_shelf,
         nav,
         pages_csp,
         events_wait: config.events_wait,
