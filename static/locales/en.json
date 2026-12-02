@@ -9,7 +9,7 @@
     "messages": "Messages",
     "apps": {
       "label": "Other screens",
-      "usagescope": "usagescope (opens in a new tab)",
+      "hexascope": "hexascope (opens in a new tab)",
       "authzdesk": "authzdesk (opens in a new tab)"
     }
   },

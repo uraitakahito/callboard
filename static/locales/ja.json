@@ -9,7 +9,7 @@
     "messages": "メッセージ",
     "apps": {
       "label": "ほかの画面",
-      "usagescope": "usagescope（新しいタブで開く）",
+      "hexascope": "hexascope（新しいタブで開く）",
       "authzdesk": "authzdesk（新しいタブで開く）"
     }
   },
