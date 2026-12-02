@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CASTLIST, collectProblems } from './helpers';
 
-/** 表（役割ごと `roles`・課題ごと `subjects`）の、名の行の、数の欄。 */
+/** 表（役割ごと `roles`・役割ごとの文脈の長さ `role-contexts`・課題ごと `subjects`）の、名の行の、数の欄。 */
 const cells = (page: Page, section: string, name: string) =>
   page
     .locator(`#${section} tbody tr`)
@@ -20,16 +20,20 @@ test('使用量は、見本の数の行を、全体・役割ごと・課題ご�
   await expect(page).toHaveURL(/\/usage\/$/);
   await expect(page).toHaveTitle('使用量 ・ callboard');
   await expect(page.locator('#window')).toContainText('期間が無いので、直近 7 日');
-  // 全体: 席・回・額・手伝いの回。
-  await expect(page.locator('#total dd')).toHaveText(['2', '6', '$1.76', '2（額 $0.25。全体の額の 14.2%）']);
-  // 役割ごと: 席・回（本体）・額（本体）・比・中央・上から 1 割・いちばん長い文脈・20 万以上の回・その額・手伝いの額。
-  // 本体の段は 0 に 1 回・1 に 1 回・9 に 2 回（手伝いの段は混ぜない）。2 番目は段 1、4 番目は段 9。
+  // 全体: 席・回・額・1 回あたりの額（$1.76 ÷ 6）・手伝いの回。下に「回」の説明 1 行（t-jyst の B2）。
+  await expect(page.locator('#total dd')).toHaveText(['2', '6', '$1.76', '$0.293', '2（額 $0.25。全体の額の 14.2%）']);
+  await expect(page.locator('#total p.legend')).toContainText('回: AI（model）が返事を 1 つ返した数です。');
+  // 役割ごとは 2 つの表（t-jyst の W3）。上: 席・回（本体）・額（本体）・比・1 回あたり（本体。$1.51 ÷ 4）・手伝いの額。
   await expect(page.locator('#roles tbody tr')).toHaveCount(1);
-  await expect(cells(page, 'roles', '（無し）')).toHaveText(['2', '4', '$1.51', '85.8%', '2.5 万〜', '22.5 万〜', '23 万', '50.0%', '66.2%', '$0.25']);
-  // 課題ごと（額の大きい順）: 席・回（本体と手伝い）・額・いちばん長い文脈。
+  await expect(cells(page, 'roles', '（無し）')).toHaveText(['2', '4', '$1.51', '85.8%', '$0.378', '$0.25']);
+  // 下: 中央・上から 1 割・いちばん長い文脈・20 万以上の回・その割合・20 万以上の回の額・その割合。
+  // 本体の段は 0 に 1 回・1 に 1 回・9 に 2 回（手伝いの段は混ぜない）。2 番目は段 1、4 番目は段 9。20 万以上は段 9 の 2 回・$1.00。
+  await expect(page.locator('#role-contexts tbody tr')).toHaveCount(1);
+  await expect(cells(page, 'role-contexts', '（無し）')).toHaveText(['2.5 万〜', '22.5 万〜', '23 万', '2', '50.0%', '$1.00', '66.2%']);
+  // 課題ごと（額の大きい順）: 席・回（本体と手伝い）・額・1 回あたり・いちばん長い文脈。
   await expect(page.locator('#subjects tbody tr td:first-child')).toHaveText(['t-23zs', 't-99']);
-  await expect(cells(page, 'subjects', 't-23zs')).toHaveText(['1', '5', '$1.75', '23 万']);
-  await expect(cells(page, 'subjects', 't-99')).toHaveText(['1', '1', '$0.01', '1 万']);
+  await expect(cells(page, 'subjects', 't-23zs')).toHaveText(['1', '5', '$1.75', '$0.350', '23 万']);
+  await expect(cells(page, 'subjects', 't-99')).toHaveText(['1', '1', '$0.01', '$0.010', '1 万']);
   await expect(page.locator('main')).toContainText('額は、使った量を API の値段に直した目安で、払う額ではありません。');
   expect(await page.locator('body script').count()).toBe(0);
 
@@ -291,16 +295,16 @@ test('英語の画面では、行列の見出しと行の名と下の行と effo
   await expect(page.locator('#models h2')).toHaveText('By model and role');
   await expect.poll(() => grid(page, 'thead')).toEqual([['Role / helper', 'claude-opus-5-5', 'claude-haiku-5-5', 'Total']]);
   await expect.poll(() => grid(page, 'tbody')).toEqual([
-    ['(none) high (1 seat), low (1 seat)', '$1.50 3 turns', '$0.01 1 turn', '$1.51'],
-    ['Helper: general-purpose', '$0.15 1 turn', '—', '$0.15'],
-    ['Helper: Explore', '$0.10 1 turn', '—', '$0.10'],
+    ['(none) high (1 seat), low (1 seat)', '$1.50 3 responses', '$0.01 1 response', '$1.51'],
+    ['Helper: general-purpose', '$0.15 1 response', '—', '$0.15'],
+    ['Helper: Explore', '$0.10 1 response', '—', '$0.10'],
   ]);
   await expect.poll(() => grid(page, 'tfoot')).toEqual([
     ['Total', '$1.75', '$0.01', '$1.76'],
     ['Share of total cost', '99.4%', '0.6%', '100.0%'],
-    ['Per turn', '$0.350', '$0.010', '$0.293'],
+    ['Per response', '$0.350', '$0.010', '$0.293'],
   ]);
-  await expect(page.locator('#models tbody td.heat-3')).toHaveAttribute('title', '$0.500 per turn');
+  await expect(page.locator('#models tbody td.heat-3')).toHaveAttribute('title', '$0.500 per response');
   await expect(page.locator('#models tbody .helper', { hasText: 'general-purpose' })).toHaveAttribute(
     'title',
     'A catch-all helper the main seat hands research or multi-step work to. The skill that fixes figures (figure-fix) also runs on it. The bigger the task handed over, the bigger the cost.',

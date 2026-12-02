@@ -41,7 +41,7 @@
     "toTimeline": "Timeline",
     "toNetwork": "Network",
     "noRecord": "No record",
-    "turns": "Turns",
+    "turns": "Responses",
     "window": {
       "before": "Collected period: "
     },
@@ -125,7 +125,7 @@
     "costs": {
       "before": "Cost is each seat's cost over the counted window (aligned to the hour, from ",
       "middle": " to ",
-      "after": "): the main session plus helpers (subagents), an estimate of usage at API prices, not an amount paid. The longest context counts the main session's turns only."
+      "after": "): the main session plus helpers (subagents), an estimate of usage at API prices, not an amount paid. The longest context counts the main session's responses only."
     },
     "errors": {
       "brokenAfter": "Cannot read after (pass the previous answer's next as is)",
@@ -396,12 +396,12 @@
       "helperTurns": " (helpers {{n}})",
       "truncated": "There were too many records to read them all. The numbers and chart above cover only what was read.",
       "keys": {
-        "context": "Line: longest context of the main session's turns per hour (broken where there are no records)",
+        "context": "Line: longest context of the main session's responses per hour (broken where there are no records)",
         "compact": "Vertical dotted line: compaction. Hover to see the time and the context length before and after"
       },
       "empty": "No usage records in the last 31 days.",
       "window": {
-        "after": " (aligned to the hour). Cost is an estimate of usage at API prices, not an amount paid. The longest context and the line count the main session's turns only. "
+        "after": " (aligned to the hour). Cost is an estimate of usage at API prices, not an amount paid. The longest context and the line count the main session's responses only. "
       },
       "toUsage": "Usage screen"
     },
@@ -476,7 +476,7 @@
       "after": " (Japan time; the period is aligned to the hour).",
       "afterDefaulted": " (Japan time; the period is aligned to the hour. No period was set, so this shows the last {{days}} days).",
       "afterTenMin": " (Japan time; the width is 10 minutes, so the period is aligned to 10 minutes).",
-      "edge": "Some records cross the edge of this period (records made before rows were cut at 10 minutes). Their estimated cost inside the period, {{cost}}, is in the bars but not in the tables below (total, by context, matrix, roles, issues), because their turns cannot be placed in a 10-minute slot.",
+      "edge": "Some records cross the edge of this period (records made before rows were cut at 10 minutes). Their estimated cost inside the period, {{cost}}, is in the bars but not in the tables below (total, by context, matrix, roles, issues), because their responses cannot be placed in a 10-minute slot.",
       "edgeLink": "Show the period aligned to the hour"
     },
     "tooMany": "There were too many records to read them all (read {{read}} rows). The numbers below cover only what was read. Narrow the period.",
@@ -484,17 +484,19 @@
     "total": {
       "heading": "Overall",
       "seats": "Seats (actors)",
-      "helperTurns": "Helper (subagent) turns",
+      "helperTurns": "Helper (subagent) responses",
       "helperCost": " (cost {{cost}})",
-      "helperCostShare": " (cost {{cost}}; {{share}} of the total cost)"
+      "helperCostShare": " (cost {{cost}}; {{share}} of the total cost)",
+      "perTurn": "Cost per response (main + helpers)",
+      "turnsNote": "Responses: the number of replies the AI model sent back. A seat sends many replies for one instruction, so this is far more than the number of instructions. Replies from helpers (subagents) count too."
     },
     "byContext": {
-      "heading": "Cost by context length band (main session turns)",
-      "legend": "The horizontal axis is context length (bands of {{width}}; ticks mark each band's lower edge), the vertical axis is the cost of turns in that band. The dotted line is 200k. Hover over a bar to see the band, cost and number of turns.",
-      "empty": "No main session turns in this period.",
-      "bar_one": "{{range}}: {{cost}} ({{turns}} turn)",
-      "chartLabel": "Cost per context-length band (main session turns). Horizontal: context length (bands of {{width}}); vertical: cost. Dotted line at 200k. Main session total {{total}}.",
-      "bar_other": "{{range}}: {{cost}} ({{turns}} turns)"
+      "heading": "Cost by context length band (main session responses)",
+      "legend": "The horizontal axis is context length (bands of {{width}}; ticks mark each band's lower edge), the vertical axis is the cost of responses in that band. The dotted line is 200k. Hover over a bar to see the band, cost and number of responses.",
+      "empty": "No main session responses in this period.",
+      "bar_one": "{{range}}: {{cost}} ({{turns}} response)",
+      "chartLabel": "Cost per context-length band (main session responses). Horizontal: context length (bands of {{width}}); vertical: cost. Dotted line at 200k. Main session total {{total}}.",
+      "bar_other": "{{range}}: {{cost}} ({{turns}} responses)"
     },
     "bySlot": {
       "main": "Main",
@@ -507,7 +509,7 @@
       "legend": {
         "hour": "Each row's hour is set by the end time of the record's interval. Unless a width is chosen, periods up to 1 day are shown per hour; longer periods per day (split at midnight Japan time). Click a bar to see that hour per 10 minutes. The rows of the table below the chart narrow the same way (use the table with a keyboard or a screen reader).",
         "day": "Each row's day is set by the end time of the record's interval. Unless a width is chosen, periods up to 1 day are shown per hour; longer periods per day (split at midnight Japan time). Click a bar to see that day per hour. The rows of the table below the chart narrow the same way (use the table with a keyboard or a screen reader).",
-        "tenMin": "Each bar's 10 minutes are set by the record's interval (from its first turn to its last). Records whose interval crosses a 10-minute boundary (made before rows were cut at 10 minutes) are estimates: their cost is spread evenly over time. Click a bar to narrow the period to that 10 minutes. The rows of the table below the chart narrow the same way (use the table with a keyboard or a screen reader)."
+        "tenMin": "Each bar's 10 minutes are set by the record's interval (from its first response to its last). Records whose interval crosses a 10-minute boundary (made before rows were cut at 10 minutes) are estimates: their cost is spread evenly over time. Click a bar to narrow the period to that 10 minutes. The rows of the table below the chart narrow the same way (use the table with a keyboard or a screen reader)."
       },
       "table": {
         "hour": "Show cost per hour as a table",
@@ -542,13 +544,13 @@
       "heading": "By model and role",
       "row": "Role / helper",
       "helper": "Helper: {{name}}",
-      "turns_one": "{{turns}} turn",
-      "turns_other": "{{turns}} turns",
-      "perTurn": "{{cost}} per turn",
-      "perTurnRow": "Per turn",
+      "turns_one": "{{turns}} response",
+      "turns_other": "{{turns}} responses",
+      "perTurn": "{{cost}} per response",
+      "perTurnRow": "Per response",
       "effortSeats_one": "{{effort}} ({{count}} seat)",
       "effortSeats_other": "{{effort}} ({{count}} seats)",
-      "legend": "Cell shading shows the cell's share of the total cost (dark: {{high}}% or more; medium: {{low}}% to under {{high}}%; light: under {{low}}%). Hover over a cell to see the cost per turn. Hover over a role or helper name with a dotted underline to see what it does.",
+      "legend": "Cell shading shows the cell's share of the total cost (dark: {{high}}% or more; medium: {{low}}% to under {{high}}%; light: under {{low}}%). Hover over a cell to see the cost per response. Hover over a role or helper name with a dotted underline to see what it does.",
       "effortUnread": "Could not read effort (the other numbers are shown).",
       "effortPartial": "Effort covers only the {{seats}} most recently entered seats (more seats were active in the period).",
       "key": {
@@ -562,20 +564,26 @@
       "sum": "Total",
       "role": "Role",
       "seats": "Seats",
-      "mainTurns": "Turns (main)",
+      "mainTurns": "Responses (main)",
       "mainCost": "Cost (main)",
       "share": "Share of total cost",
       "median": "Median context",
       "p90": "Top 10%",
-      "overTurns": "Turns ≥ 200k",
-      "overCost": "Cost of turns ≥ 200k",
+      "overTurns": "Responses ≥ 200k",
+      "overCost": "Cost of responses ≥ 200k",
       "helperCost": "Helper cost",
       "subject": "Issue",
-      "allTurns": "Turns (main + helpers)",
-      "allCost": "Cost (main + helpers)"
+      "allTurns": "Responses (main + helpers)",
+      "allCost": "Cost (main + helpers)",
+      "mainPerTurn": "Per response (main)",
+      "allPerTurn": "Per response (main + helpers)",
+      "overShare": "Share"
     },
     "roles": {
       "heading": "By role"
+    },
+    "roleContexts": {
+      "heading": "Context length by role (main session responses)"
     },
     "noName": "(none)",
     "subjects": {
@@ -589,8 +597,8 @@
         "fallback": " (or ",
         "after": " if missing)."
       },
-      "context": "Context lengths (median, top 10%, longest context, turns ≥ 200k) count the main session's turns only (helper (subagent) turns run in their own short contexts, so they are left out).",
-      "bands": "The median and top 10% are approximations from bands of {{width}} (the lower edge of the band the turn falls in; \"225k–\" means at least 225k and under 250k).",
+      "context": "Context lengths (median, top 10%, longest context, responses ≥ 200k) count the main session's responses only (helper (subagent) responses run in their own short contexts, so they are left out).",
+      "bands": "The median and top 10% are approximations from bands of {{width}} (the lower edge of the band the response falls in; \"225k–\" means at least 225k and under 250k).",
       "delay": "Numbers for running seats can lag by up to about an hour.",
       "effort": "Effort is the current (latest) value of the seats in the role's row. Seats that changed effort during the period are counted with their current value. Helper (subagent) effort is not recorded.",
       "helperModel": "A helper's model is set either by the helper type's own setting or inherited from the main session that started it. Filter by role to see which role's seats the helpers belong to."
@@ -598,7 +606,7 @@
     "empty": "No usage records in this period.",
     "foot": "Times are Japan time (UTC+9). Hover over a time to see it in ISO 8601.",
     "line": {
-      "chartLabel": "Step line of context length (longest context of main session turns per hour). Horizontal: time (Japan time); vertical: context length. Dotted line at 200k. Longest context {{max}}.",
+      "chartLabel": "Step line of context length (longest context of main session responses per hour). Horizontal: time (Japan time); vertical: context length. Dotted line at 200k. Longest context {{max}}.",
       "hit": "{{from}}–{{to}}: {{value}}"
     },
     "errors": {
@@ -610,9 +618,9 @@
     "about": {
       "none": "No description yet",
       "role": {
-        "tpm": "Works with the Product Manager: assigns issues to seats and relays their messages. There is only one seat, but it stays up and runs on every message, so it has many turns.",
+        "tpm": "Works with the Product Manager: assigns issues to seats and relays their messages. There is only one seat, but it stays up and runs on every message, so it has many responses.",
         "softwareEngineer": "Owns one issue: investigates, proposes, plans, implements and tests. It has the most seats and runs implementation and tests over long contexts, so its cost tends to be large.",
-        "staffEngineer": "Reviews the plans, proposals and PRs the issue's seat asks for and returns a verdict (does not fix). Its effort is high and it reads diffs deeply, so each turn tends to cost more.",
+        "staffEngineer": "Reviews the plans, proposals and PRs the issue's seat asks for and returns a verdict (does not fix). Its effort is high and it reads diffs deeply, so each response tends to cost more.",
         "techLead": "Coordinates an issue that spans several repositories: writes the plan and the agreements between repositories, starts a seat per repository, and reviews their plans and PRs.",
         "devopsEngineer": "Builds, deploys and maintains the shared environments (containers, the page store, callboard and so on). Runs only when asked.",
         "sustainingEngineer": "Owns one Dependabot PR: checks the time since the release, fixes CI, and asks for the merge.",
@@ -620,7 +628,7 @@
       },
       "helper": {
         "generalPurpose": "A catch-all helper the main seat hands research or multi-step work to. The skill that fixes figures (figure-fix) also runs on it. The bigger the task handed over, the bigger the cost.",
-        "explore": "A read-only helper that searches files and text and returns where things are, with excerpts. It repeats searches many times, so its turns tend to be many.",
+        "explore": "A read-only helper that searches files and text and returns where things are, with excerpts. It repeats searches many times, so its responses tend to be many.",
         "plan": "A read-only helper that drafts implementation plans.",
         "webFetch": "A helper that fetches and reads web pages and returns a summarized answer.",
         "claudeCodeGuide": "A helper that answers questions about using Claude Code and the Claude API by reading the docs.",

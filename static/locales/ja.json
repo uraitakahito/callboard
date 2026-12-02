@@ -485,7 +485,9 @@
       "seats": "席（アクター）",
       "helperTurns": "手伝い（subagent）の回",
       "helperCost": "（額 {{cost}}）",
-      "helperCostShare": "（額 {{cost}}。全体の額の {{share}}）"
+      "helperCostShare": "（額 {{cost}}。全体の額の {{share}}）",
+      "perTurn": "1 回あたりの額（本体と手伝い）",
+      "turnsNote": "回: AI（model）が返事を 1 つ返した数です。指示 1 つに何度も返事をするので、指示の数よりずっと多くなります。手伝い（subagent）の返事も 1 回ずつ数えます。"
     },
     "byContext": {
       "heading": "文脈の長さの段ごとの額（本体の回）",
@@ -568,10 +570,16 @@
       "helperCost": "手伝いの額",
       "subject": "課題",
       "allTurns": "回（本体と手伝い）",
-      "allCost": "額（本体と手伝い）"
+      "allCost": "額（本体と手伝い）",
+      "mainPerTurn": "1 回あたり（本体）",
+      "allPerTurn": "1 回あたり（本体と手伝い）",
+      "overShare": "その割合"
     },
     "roles": {
       "heading": "役割ごと"
+    },
+    "roleContexts": {
+      "heading": "役割ごとの文脈の長さ（本体の回）"
     },
     "noName": "（無し）",
     "subjects": {

@@ -314,7 +314,7 @@ test('入れ子の字・名の並び・万の数は、callboardT が選んだ言
       retry: 'Cannot reach castlist (returned 404). Wait a moment and reload.',
       deep: 'Cannot read cost and longest context (Cannot reach pagetray (cannot connect)). The list is shown as is.',
       join: 'kind must be one of ai, human',
-      range: '0–25k: $0.11 (1 turn)',
+      range: '0–25k: $0.11 (1 response)',
     },
     ja: {
       retry: 'castlist に聞けません（404 が返りました）。少し待ってから開き直してください。',
@@ -346,7 +346,7 @@ test('英語のブラウザーでは、使用量の画面の万の数と入れ�
   await expect(page.locator('#by-context svg text.tick', { hasText: /^200k$/ })).toHaveCount(1);
   const titles = await page.locator('#by-context svg rect.bar title').allTextContents();
   expect(titles.length).toBeGreaterThan(0);
-  for (const title of titles) expect(title).toMatch(/^[\d,.]+k?–([\d,.]+k)?: \$[\d,.]+ \(\d+ turns?\)$/);
+  for (const title of titles) expect(title).toMatch(/^[\d,.]+k?–([\d,.]+k)?: \$[\d,.]+ \(\d+ responses?\)$/);
   await context.close();
 });
 

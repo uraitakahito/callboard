@@ -318,6 +318,8 @@ struct TotalView {
     seats: String,
     turns: String,
     cost: String,
+    /// 1 回あたりの額（本体と手伝いの額 ÷ 回。回が無ければ無い）。
+    per_turn: Option<String>,
     helper_turns: String,
     helper_cost: String,
     /// 手伝いの額の、全体の額に対する比。
@@ -336,11 +338,16 @@ struct RoleView {
     cost: String,
     /// 本体の額の、全体の額に対する比。
     share: Option<String>,
+    /// 1 回あたりの額（本体の額 ÷ 本体の回。本体の回が無ければ無い）。
+    per_turn: Option<String>,
     median: Option<Text>,
     p90: Option<Text>,
     max_context: Option<Text>,
+    /// 20 万以上の段の回の数と額、と、その割合（分母は段を持つ本体の回と額）。段を持つ本体の回が無ければ、みな無い。
     over_turns: Option<String>,
+    over_turns_share: Option<String>,
     over_cost: Option<String>,
+    over_cost_share: Option<String>,
     helper_cost: String,
 }
 
@@ -350,6 +357,8 @@ struct SubjectView {
     seats: String,
     turns: String,
     cost: String,
+    /// 1 回あたりの額（本体と手伝いの額 ÷ 回）。
+    per_turn: Option<String>,
     max_context: Option<Text>,
 }
 
@@ -554,6 +563,7 @@ fn tables(summary: Summary, matrix: MatrixView, charts: Charts) -> Tables {
             seats: seats(summary.total.seats),
             turns: count(summary.total.turns),
             cost: dollars(whole),
+            per_turn: per_turn(whole, summary.total.turns),
             helper_turns: count(summary.total.helper_turns),
             helper_cost: dollars(summary.total.helper_cost),
             helper_share: percent(summary.total.helper_cost, whole),
@@ -567,11 +577,14 @@ fn tables(summary: Summary, matrix: MatrixView, charts: Charts) -> Tables {
                 turns: count(r.turns),
                 cost: dollars(r.cost),
                 share: percent(r.cost, whole),
+                per_turn: per_turn(r.cost, r.turns),
                 median: r.median.map(from_man),
                 p90: r.p90.map(from_man),
                 max_context: longest(r.max_context),
-                over_turns: percent(r.over_turns, r.bucket_turns),
-                over_cost: percent(r.over_cost, r.bucket_cost),
+                over_turns: (r.bucket_turns > 0).then(|| count(r.over_turns)),
+                over_turns_share: percent(r.over_turns, r.bucket_turns),
+                over_cost: (r.bucket_turns > 0).then(|| dollars(r.over_cost)),
+                over_cost_share: percent(r.over_cost, r.bucket_cost),
                 helper_cost: dollars(r.helper_cost),
                 about: r.name.as_deref().map(|name| about(name, false)),
                 described: r.name.as_deref().is_some_and(|name| described(name, false)),
@@ -585,6 +598,7 @@ fn tables(summary: Summary, matrix: MatrixView, charts: Charts) -> Tables {
                 seats: seats(s.seats),
                 turns: count(s.turns),
                 cost: dollars(s.cost),
+                per_turn: per_turn(s.cost, s.turns),
                 max_context: longest(s.max_context),
                 name: s.name,
             })

@@ -240,6 +240,8 @@ async fn 使用量は_全体の数を出し_本体と手伝いを分ける() {
     // 回の数は、同じ時の 2 行（3 回と 2 回）も足す: 3 + 2 + 4 + 5 + 1 + 1。
     assert_eq!(fact(&body, "回"), "16");
     assert_eq!(fact(&body, "額"), "$7.26");
+    // 1 回あたりは、本体と手伝いの額 ÷ 回（$7.26 ÷ 16 = $0.45375）。
+    assert_eq!(fact(&body, "1 回あたりの額（本体と手伝い）"), "$0.454");
     // 手伝いの回は 4 回・$0.25（全体の 3.4%）。
     assert_eq!(
         fact(&body, "手伝い（subagent）の回"),
@@ -249,6 +251,11 @@ async fn 使用量は_全体の数を出し_本体と手伝いを分ける() {
         body.contains("<span data-i18n=\"common.asOf\">表示した時刻:</span> <time datetime=\"2026-11-22T06:00:00.000Z\""),
         "{body}"
     );
+    // 「回」が何の数かの説明 1 行（t-jyst の B2）。
+    assert!(
+        section(&body, "total").contains("<p class=\"legend\" data-i18n=\"usage.total.turnsNote\">回: AI（model）が返事を 1 つ返した数です。"),
+        "{body}"
+    );
 }
 
 #[tokio::test]
@@ -256,66 +263,90 @@ async fn 役割ごとの表は_本体の回の数と額と_段から出した文
     let app = sample().await;
     let body = app.html(WINDOW).await;
     common::check_i18n("usage.rs:223", &body);
+    // 役割は 2 つの表に分ける（t-jyst の W3）: 額と回の表（#roles）と、文脈の長さの表（#role-contexts）。
     let roles = section(&body, "roles");
-    assert_eq!(
-        names(roles),
-        ["software-engineer", "technical-program-manager", "（無し）"]
-    );
-    // 席・回（本体）・額（本体）・全体の額に対する比・中央・上から 1 割・いちばん長い文脈・20 万以上の回・その額・手伝いの額。
-    // se.1 の同じ時の 2 行を足す（回は 3 + 2 + 5 = 10、額は $4.00）。いちばん長い文脈は大きい方（23 万）。
-    // 段: 0 に 1・1 に 1・2 に 2・4 に 4・9 に 2。5 番目は段 4（10 万〜）、9 番目は段 9（22.5 万〜）。手伝いの段は混ぜない。
+    let contexts = section(&body, "role-contexts");
+    for table in [roles, contexts] {
+        assert_eq!(
+            names(table),
+            ["software-engineer", "technical-program-manager", "（無し）"]
+        );
+    }
+    // 上の表: 席・回（本体）・額（本体）・全体の額に対する比・1 回あたり（本体）・手伝いの額。
+    // se.1 の同じ時の 2 行を足す（回は 3 + 2 + 5 = 10、額は $4.00。1 回あたりは $0.400）。
     assert_eq!(
         cells(roles, "software-engineer"),
-        [
-            "2",
-            "10",
-            "$4.00",
-            "55.1%",
-            "10 万〜",
-            "22.5 万〜",
-            "23 万",
-            "20.0%",
-            "12.5%",
-            "$0.25"
-        ]
+        ["2", "10", "$4.00", "55.1%", "$0.400", "$0.25"]
     );
     assert_eq!(
         cells(roles, "technical-program-manager"),
-        [
-            "1",
-            "1",
-            "$3.00",
-            "41.3%",
-            "97.5 万〜",
-            "97.5 万〜",
-            "99 万",
-            "100.0%",
-            "100.0%",
-            "$0.00"
-        ]
+        ["1", "1", "$3.00", "41.3%", "$3.000", "$0.00"]
     );
     assert_eq!(
         cells(roles, "（無し）"),
+        ["1", "1", "$0.01", "0.1%", "$0.010", "$0.00"]
+    );
+    // 下の表: 中央・上から 1 割・いちばん長い文脈・20 万以上の回・その割合・20 万以上の回の額・その割合。
+    // 段: 0 に 1・1 に 1・2 に 2・4 に 4・9 に 2。5 番目は段 4（10 万〜）、9 番目は段 9（22.5 万〜）。手伝いの段は混ぜない。
+    // 20 万以上（段 8 から）は、段 9 の 2 回（10 回の 20.0%）と、その額 $0.50（$4.00 の 12.5%）。
+    assert_eq!(
+        cells(contexts, "software-engineer"),
         [
-            "1", "1", "$0.01", "0.1%", "0 万〜", "0 万〜", "1 万", "0.0%", "0.0%", "$0.00"
+            "10 万〜",
+            "22.5 万〜",
+            "23 万",
+            "2",
+            "20.0%",
+            "$0.50",
+            "12.5%"
         ]
     );
+    assert_eq!(
+        cells(contexts, "technical-program-manager"),
+        [
+            "97.5 万〜",
+            "97.5 万〜",
+            "99 万",
+            "1",
+            "100.0%",
+            "$3.00",
+            "100.0%"
+        ]
+    );
+    assert_eq!(
+        cells(contexts, "（無し）"),
+        ["0 万〜", "0 万〜", "1 万", "0", "0.0%", "$0.00", "0.0%"]
+    );
+    for table in [roles, contexts] {
+        assert!(
+            table.contains(
+                "data-i18n-attr=\"title:usage.about.role.softwareEngineer\">software-engineer</span>"
+            ),
+            "{table}"
+        );
+        assert!(
+            table.contains("<span class=\"none\" data-i18n=\"usage.noName\">（無し）</span>"),
+            "{table}"
+        );
+    }
     assert!(
         roles.contains(
-            "data-i18n-attr=\"title:usage.about.role.softwareEngineer\">software-engineer</span>"
+            "<th class=\"num\" data-i18n=\"usage.col.mainPerTurn\">1 回あたり（本体）</th>"
         ),
         "{roles}"
     );
     assert!(
-        roles.contains("<span class=\"none\" data-i18n=\"usage.noName\">（無し）</span>"),
-        "{roles}"
-    );
-    // 20 万の段（8 段目）から数えるので、見出しは「以上」（review-9 の #4）。
-    assert!(
-        roles.contains(
-            "<th class=\"num\" data-i18n=\"usage.col.overTurns\">20 万以上の回</th><th class=\"num\" data-i18n=\"usage.col.overCost\">20 万以上の回の額</th>"
+        contexts.contains(
+            "<h2 data-i18n=\"usage.roleContexts.heading\">役割ごとの文脈の長さ（本体の回）</h2>"
         ),
-        "{roles}"
+        "{contexts}"
+    );
+    // 20 万の段（8 段目）から数えるので、見出しは「以上」（review-9 の #4）。数と割合を別の列に並べる（t-jyst の A3）。
+    assert!(
+        contexts.contains(
+            "<th class=\"num\" data-i18n=\"usage.col.overTurns\">20 万以上の回</th><th class=\"num\" data-i18n=\"usage.col.overShare\">その割合</th><th class=\"num\" data-i18n=\"usage.col.overCost\">20 万以上の回の額</th><th class=\"num\" data-i18n=\"usage.col.overShare\">その割合</th>"
+        ),
+        "{contexts}"
     );
 }
 
@@ -325,10 +356,20 @@ async fn 課題ごとの表は_tpm_subject_を先に見て_本体と手伝いの
     let body = app.html(WINDOW).await;
     let subjects = section(&body, "subjects");
     assert_eq!(names(subjects), ["（無し）", "t-j4pp", "t-23zs"]);
-    // 席・回（本体と手伝いの計）・額（計）・いちばん長い文脈（本体）。
-    assert_eq!(cells(subjects, "t-j4pp"), ["1", "9", "$2.25", "23 万"]);
-    assert_eq!(cells(subjects, "t-23zs"), ["1", "5", "$2.00", "12 万"]);
-    assert_eq!(cells(subjects, "（無し）"), ["2", "2", "$3.01", "99 万"]);
+    // 席・回（本体と手伝いの計）・額（計）・1 回あたり（計 ÷ 回）・いちばん長い文脈（本体）。
+    assert_eq!(
+        cells(subjects, "t-j4pp"),
+        ["1", "9", "$2.25", "$0.250", "23 万"]
+    );
+    assert_eq!(
+        cells(subjects, "t-23zs"),
+        ["1", "5", "$2.00", "$0.400", "12 万"]
+    );
+    // $3.01 ÷ 2 = $1.505。
+    assert_eq!(
+        cells(subjects, "（無し）"),
+        ["2", "2", "$3.01", "$1.505", "99 万"]
+    );
     // `tpm.subject` が在れば、`tpm.key` は見ない。
     assert!(!body.contains("t-old"), "{body}");
     assert!(
@@ -353,15 +394,19 @@ async fn 手伝いの回だけの役割は_文脈の長さの欄を出さない(
     .await;
     let body = app.html(WINDOW).await;
     let none = "<span class=\"none\">—</span>";
+    // 本体の回が無いので、1 回あたり（本体）も、文脈の長さの表の数も「—」。
     assert_eq!(
         cells(section(&body, "roles"), "software-engineer"),
-        [
-            "1", "0", "$0.00", "0.0%", none, none, none, none, none, "$0.25"
-        ]
+        ["1", "0", "$0.00", "0.0%", none, "$0.25"]
     );
     assert_eq!(
+        cells(section(&body, "role-contexts"), "software-engineer"),
+        [none, none, none, none, none, none, none]
+    );
+    // 課題ごとは手伝いも数えるので、1 回あたりは $0.25 ÷ 4 = $0.0625（四捨五入で $0.063）。
+    assert_eq!(
         cells(section(&body, "subjects"), "t-j4pp"),
-        ["1", "4", "$0.25", none]
+        ["1", "4", "$0.25", "$0.063", none]
     );
 }
 
@@ -488,7 +533,7 @@ async fn 行は_次の頁の印で_みな引き_アクターは頁をまたい�
     );
     assert_eq!(
         cells(section(&body, "subjects"), "t-j4pp"),
-        ["1", "9", "$2.25", "23 万"]
+        ["1", "9", "$2.25", "$0.250", "23 万"]
     );
     assert!(!body.contains("多すぎて"), "{body}");
 }
