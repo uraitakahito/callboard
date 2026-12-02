@@ -2,8 +2,12 @@
 
 版ごとに、画面と、呼ぶ先（castlist・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
-## Unreleased
+## 1.10.0
 
+頭の帯の「ほかの画面」の link の名を、usagescope から hexascope に替える版（t-m4pw。usagescope が名を hexascope に替えたため）。呼ぶ先（castlist・pagetray）の要る版は 1.9.0 と同じ。
+
+- **link の名**: 頭の帯の `usagescope ↗` を `hexascope ↗` にした（読み上げの名は「hexascope（新しいタブで開く）」・英語は「hexascope (opens in a new tab)」）。link の先（既定 `http://127.0.0.1:8804/`）は替わらない。
+- **設定の名を替えた**: `CALLBOARD_USAGESCOPE_LINK_URL` → `CALLBOARD_HEXASCOPE_LINK_URL`（既定は同じ `http://127.0.0.1:8804`）。前の名は読まない。既定のままなら、動かし方は変わらない（image を `ghcr.io/uraitakahito/callboard:v1.10.0` にして起こし直す）。
 - 試験と CI だけの直し（画面・呼ぶ先の要る版・動かし方は変わらない）: CI の相手を pagetray 2.1.1 にし、pagetray 2.1.0 のための e2e の回避策 `e2e/listen-port.sh` を外した（pagetray は 2.1.1 から、取った port を起きた行に出す。t-thc6）。
 
 ## 1.9.0

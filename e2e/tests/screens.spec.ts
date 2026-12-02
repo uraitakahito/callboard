@@ -92,24 +92,24 @@ test('相手の pagetray は画面を持たない（2.0.0 から）。前の画�
   }
 });
 
-// 頭の帯の右の「ほかの画面」（t-f97g）。callboard の外の usagescope・authzdesk を、新しい tab で開く。
+// 頭の帯の右の「ほかの画面」（t-f97g）。callboard の外の hexascope・authzdesk を、新しい tab で開く。
 // e2e は口の設定を書かないので、既定（127.0.0.1:8804・8805）を指す。
-test('どの画面の頭の帯にも、usagescope と authzdesk を新しい tab で開く link があり、英語でも名は替わらない', async ({ browser, baseURL }) => {
+test('どの画面の頭の帯にも、hexascope と authzdesk を新しい tab で開く link があり、英語でも名は替わらない', async ({ browser, baseURL }) => {
   for (const locale of ['ja-JP', 'en-US']) {
     const context = await browser.newContext({ locale, baseURL });
     const page = await context.newPage();
     for (const path of ['/', '/actors/', '/graph/timeline', '/usage/', '/pages/', '/messages']) {
       await page.goto(path);
       const apps = page.locator('header.bar nav.apps a');
-      await expect(apps, `${locale} ${path}`).toHaveText(['usagescope', 'authzdesk']);
-      for (const [name, href] of [['usagescope', 'http://127.0.0.1:8804/'], ['authzdesk', 'http://127.0.0.1:8805/']]) {
+      await expect(apps, `${locale} ${path}`).toHaveText(['hexascope', 'authzdesk']);
+      for (const [name, href] of [['hexascope', 'http://127.0.0.1:8804/'], ['authzdesk', 'http://127.0.0.1:8805/']]) {
         const link = page.locator('header.bar nav.apps a', { hasText: name });
         await expect(link).toHaveAttribute('href', href);
         await expect(link).toHaveAttribute('target', '_blank');
         await expect(link).toHaveAttribute('rel', 'noopener');
       }
     }
-    const label = locale === 'en-US' ? 'usagescope (opens in a new tab)' : 'usagescope（新しいタブで開く）';
+    const label = locale === 'en-US' ? 'hexascope (opens in a new tab)' : 'hexascope（新しいタブで開く）';
     await expect(page.locator('header.bar nav.apps a').first()).toHaveAttribute('aria-label', label);
     await context.close();
   }

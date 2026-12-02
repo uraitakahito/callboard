@@ -111,7 +111,7 @@ fn apps_nav(page: &str) -> &str {
 }
 
 #[tokio::test]
-async fn 頭の帯に_usagescope_と_authzdesk_を_新しい_tab_で開く_link_を_どの画面にも出す() {
+async fn 頭の帯に_hexascope_と_authzdesk_を_新しい_tab_で開く_link_を_どの画面にも出す() {
     let app = App::start().await;
     let home = app.html("/").await;
     let (_, _, missing) = app.send(get("/no/such")).await;
@@ -128,7 +128,7 @@ async fn 頭の帯に_usagescope_と_authzdesk_を_新しい_tab_で開く_link_
             "{apps}"
         );
         for link in [
-            r#"<a href="http://127.0.0.1:8804/" target="_blank" rel="noopener" aria-label="usagescope（新しいタブで開く）" data-i18n-attr="aria-label:nav.apps.usagescope">usagescope</a>"#,
+            r#"<a href="http://127.0.0.1:8804/" target="_blank" rel="noopener" aria-label="hexascope（新しいタブで開く）" data-i18n-attr="aria-label:nav.apps.hexascope">hexascope</a>"#,
             r#"<a href="http://127.0.0.1:8805/" target="_blank" rel="noopener" aria-label="authzdesk（新しいタブで開く）" data-i18n-attr="aria-label:nav.apps.authzdesk">authzdesk</a>"#,
         ] {
             assert!(apps.contains(link), "{link}: {apps}");
@@ -138,12 +138,12 @@ async fn 頭の帯に_usagescope_と_authzdesk_を_新しい_tab_で開く_link_
 }
 
 #[tokio::test]
-async fn 頭の帯の_usagescope_と_authzdesk_の_link_は_設定の頭を指す() {
+async fn 頭の帯の_hexascope_と_authzdesk_の_link_は_設定の頭を指す() {
     let castlist = common::Fake::start(common::castlist_routes()).await;
     let pagetray = common::Fake::start(common::pagetray_routes()).await;
     let settings = callboard::config::Settings {
         apps: callboard::config::Apps {
-            usagescope: "http://127.0.0.1:18834".to_owned(),
+            hexascope: "http://127.0.0.1:18834".to_owned(),
             authzdesk: "http://localhost:18835".to_owned(),
         },
         ..common::settings(&castlist.url(), &pagetray.url())
