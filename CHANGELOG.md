@@ -2,7 +2,9 @@
 
 版ごとに、画面と、呼ぶ先（castlist・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
-## Unreleased
+## 1.11.0
+
+使用量の画面の「回」を分かりやすくし、1 回あたりの額を足す版（t-jyst。Product Manager の答え: A3 ＋ 1 回あたりのコスト・B2・W3）。呼ぶ先（castlist・pagetray）の要る版と、動かし方は 1.10.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v1.11.0` にして起こし直す）。
 
 - **使用量の画面の「回」と 1 回あたりの額**（t-jyst。Product Manager の答え: A3 ＋ 1 回あたりのコスト・B2・W3）:
   - 「全体」に「1 回あたりの額（本体と手伝い）」の行と、「回」が何の数か（AI（model）が返事を 1 つ返した数）の説明 1 行を足した。
