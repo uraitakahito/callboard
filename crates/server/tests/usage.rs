@@ -344,7 +344,7 @@ async fn 役割ごとの表は_本体の回の数と額と_段から出した文
     // 20 万の段（8 段目）から数えるので、見出しは「以上」（review-9 の #4）。数と割合を別の列に並べる（t-jyst の A3）。
     assert!(
         contexts.contains(
-            "<th class=\"num\" data-i18n=\"usage.col.overTurns\">20 万以上の回</th><th class=\"num\" data-i18n=\"usage.col.overShare\">その割合</th><th class=\"num\" data-i18n=\"usage.col.overCost\">20 万以上の回の額</th><th class=\"num\" data-i18n=\"usage.col.overShare\">その割合</th>"
+            "<th class=\"num\" data-i18n=\"usage.col.overTurns\">20 万以上の回</th><th class=\"num\" aria-label=\"20 万以上の回の割合\" data-i18n-attr=\"aria-label:usage.col.overTurnsShareLabel\" data-i18n=\"usage.col.overShare\">その割合</th><th class=\"num\" data-i18n=\"usage.col.overCost\">20 万以上の回の額</th><th class=\"num\" aria-label=\"20 万以上の回の額の割合\" data-i18n-attr=\"aria-label:usage.col.overCostShareLabel\" data-i18n=\"usage.col.overShare\">その割合</th>"
         ),
         "{contexts}"
     );
@@ -1194,7 +1194,7 @@ async fn 十分に絞った期間の端をまたぐ記録は_棒に見立てで�
     assert_eq!(fact(&body, "額"), "$5.26");
     let edge = note(&body, "edge-note").expect("端をまたぐ記録の注");
     assert!(
-        edge.contains("期間の内に当たる見立ての額 $0.50 は、棒には入れ、下の表（全体・段ごと・行列・役割・課題）には入れていません"),
+        edge.contains("期間の内に当たる見立ての額 $0.50 は、棒には入れ、下の表（全体・段ごと・行列・役割の 2 つ・課題）には入れていません"),
         "{edge}"
     );
     assert!(
