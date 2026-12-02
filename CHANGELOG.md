@@ -2,6 +2,10 @@
 
 版ごとに、画面と、呼ぶ先（castlist・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+- 試験と CI だけの直し（画面・呼ぶ先の要る版・動かし方は変わらない）: 画面の字の値（`data-i18n-options`）の JSON の鍵を、`serde_json` の feature に依らず名の順に並べる。手元で `cargo test --locked --workspace` を流すと、client の crate の依存が入れる `preserve_order` で鍵の並びが替わり、試験が 10 本落ちていた（本番の image は `-p callboard` で組むので、出す字は前から名の順で替わらない）。CI の生成した crate の試験は `--workspace` で流し、feature を合わせた組み方でも server の試験を流す（AI-57）。
+
 ## 1.10.0
 
 頭の帯の「ほかの画面」の link の名を、usagescope から hexascope に替える版（t-m4pw。usagescope が名を hexascope に替えたため）。呼ぶ先（castlist・pagetray）の要る版は 1.9.0 と同じ。
