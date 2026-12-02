@@ -32,7 +32,7 @@ sha_for() {
 # 下の castlist の版の common.smithy が合わない時は、smithy build が落ちる（その時は、castlist と pagetray の版を揃えて上げる）。
 # 並びは「置く folder:file:digest」。
 CASTLIST_TAG=v2.2.1
-PAGETRAY_TAG=v2.1.0
+PAGETRAY_TAG=v2.1.1
 PINS="castlist:common.smithy:6425614b79d58d7149f17396cebc3eb30e0e6c511516957d82004eb329fb66d0
 castlist:castlist.smithy:f54ca9bec27404382b3f696d08cd5fecac5fff09056bd9824dd2ec2250c20539
 pagetray:pagetray.smithy:f9e4d1db81d35847f73ff3e95a91b55a9899ff9f74d85cd8d5ca93f592faa1ec"

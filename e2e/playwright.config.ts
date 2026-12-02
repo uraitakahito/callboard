@@ -17,9 +17,9 @@ import { join } from 'node:path';
 // その行から port を読み、環境変数（名は wait の組の名を大文字にした物）に置く。後に起こす server と、試験を流す worker は、
 // その環境変数を読む（webServer は並びの順に 1 つずつ起き、worker はみな起きた後に起きる）。
 // 試験の側で空いた port を取って放してから渡すと、渡すまでの間に、ほかの物に同じ port が渡ることがある（t-x36a）。
-// 出した版の pagetray（2.1.0）は、取った port を出さないので、listen-port.sh が OS に聞いて代わりに出す（castlist は 2.2.1 から自分で出す）。
-// port の後に、空白か行の終わりが要る（届きかけの行の頭の数字だけを port と読まないため）。:0 の行（出した版の pagetray が
-// 出す設定の字）には当たらない。
+// castlist は 2.2.1 から、pagetray は 2.1.1 から、取った port を自分で起きた行に出す。
+// port の後に、空白か行の終わりが要る（届きかけの行の頭の数字だけを port と読まないため）。:0 の行（取った port でなく
+// 設定の字を出す古い版の行）には当たらない。
 const listening = (name: string) => ({ stdout: new RegExp(` listen=127\\.0\\.0\\.1:(?<${name}>[1-9][0-9]*)\\s`) });
 // 設定は、試験を流す worker の中でも読み直される。DB は初めの 1 度だけ決め、環境変数で worker に渡す。
 process.env.CALLBOARD_E2E_DB ??= join(mkdtempSync(join(tmpdir(), 'callboard-e2e-')), 'castlist.db');
@@ -75,7 +75,8 @@ export default defineConfig({
     },
     {
       // 前の回の DB を消してから起こす（試験は、いつも空の置き場から始まる）。
-      command: `rm -f "${pagetrayDb}" "${pagetrayDb}-wal" "${pagetrayDb}-shm" && exec ./listen-port.sh "${pagetray}"`,
+      // pagetray-server は、取った port を自分で起きた行に出す（2.1.1 から）。
+      command: `rm -f "${pagetrayDb}" "${pagetrayDb}-wal" "${pagetrayDb}-shm" && exec "${pagetray}"`,
       env: { PAGETRAY_LISTEN: '127.0.0.1:0', PAGETRAY_DB: pagetrayDb },
       wait: listening('callboard_e2e_pagetray_port'),
       timeout: 60_000,

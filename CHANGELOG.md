@@ -2,6 +2,10 @@
 
 版ごとに、画面と、呼ぶ先（castlist・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。
 
+## Unreleased
+
+- 試験と CI だけの直し（画面と動かし方は変わらない）: CI の相手を pagetray 2.1.1 にし、pagetray 2.1.0 のための e2e の回避策 `e2e/listen-port.sh` を外した（pagetray は 2.1.1 から、取った port を起きた行に出す。t-thc6）。
+
 ## 1.9.0
 
 image と画面に、配る時に添える許しの文を置く版（t-p9jg）。画面の振る舞い・呼ぶ先（castlist・pagetray）の要る版・設定（環境変数）は 1.8.0 と同じ。
