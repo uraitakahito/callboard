@@ -469,6 +469,15 @@ mod tests {
         // 本番（入らない）と同じ字にする。試験と画面の字が、組み方で替わらないように。
         let values = [("man", "23".to_arg()), ("k", "230".to_arg())];
         assert_eq!(options(&values), r#"{"k":"230","man":"23"}"#);
+        // 入れ子の字の値も、同じ並びで書く。
+        let inner = Text::new("common.tokens")
+            .with("man", "23")
+            .with("k", "230");
+        let outer = Text::new("common.tokensFrom").with_text("low", &inner);
+        assert_eq!(
+            outer.values().to_string(),
+            r#"{"low":{"$t":"common.tokens","values":{"k":"230","man":"23"}}}"#
+        );
     }
 
     #[test]
