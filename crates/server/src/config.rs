@@ -4,7 +4,8 @@
 //! |---|---|---|
 //! | `CALLBOARD_LISTEN` | 待ち受ける所 | `0.0.0.0:8080` |
 //! | `CALLBOARD_CASTLIST_URL` | castlist に聞く先 | 無い（要る） |
-//! | `CALLBOARD_PAGETRAY_URL` | pagetray に聞く先 | 無い（要る） |
+//! | `CALLBOARD_PAGETRAY_URL` | pagetray に聞く先（メッセージの記録） | 無い（要る） |
+//! | `CALLBOARD_ARTIFACT_SHELF_URL` | artifact-shelf に聞く先（ページと file） | `CALLBOARD_PAGETRAY_URL` と同じ |
 //! | `CALLBOARD_PAGETRAY_LINK_URL` | browser が pagetray を開く URL の頭 | `http://127.0.0.1:8801` |
 //! | `CALLBOARD_HEXASCOPE_LINK_URL` | 頭の帯の link で、browser が hexascope を開く URL の頭 | `http://127.0.0.1:8804` |
 //! | `CALLBOARD_AUTHZDESK_LINK_URL` | 頭の帯の link で、browser が authzdesk を開く URL の頭 | `http://127.0.0.1:8805` |
@@ -17,6 +18,11 @@
 //!
 //! hexascope と authzdesk は、callboard が聞かない画面（頭の帯から移るだけ）なので、link の頭だけを持つ。既定があるので、
 //! 書かなくても帯にいつも出る。
+//!
+//! ページと file（ページの一覧・file の枠・上げる form・その新着の知らせ）は、pagetray から分けた artifact-shelf に聞く
+//! （AI-59。API の道と JSON は pagetray と同じ）。`CALLBOARD_ARTIFACT_SHELF_URL` が無ければ（空でも）、pagetray に聞く
+//! （分ける前と同じ動き）。pagetray と同じ値を書いたのも、無いのと同じ。本文と file を browser が開く link の頭は、
+//! 分けた後も `CALLBOARD_PAGETRAY_LINK_URL`（artifact-shelf が同じ口 8801 を引き継ぐ）。
 //!
 //! `CALLBOARD_EXCHANGES_SINCE` は、課題の筋（`/messages/tasks/{key}`）が読む。それより前に送った頼みは、返事が無くても待ちにしない
 //! （返事の先を付ける前の記録は、頼みと返事がつながっていない）。無ければ、どの頼みも数える。
@@ -63,6 +69,9 @@ pub struct Settings {
     /// castlist に聞く先（`http://<host>:<port>`）。
     pub castlist: String,
     pub pagetray: Base,
+    /// artifact-shelf に聞く先（`http://<host>:<port>`）。pagetray と別の所を書いた時だけ有る（無ければ、ページと file も
+    /// pagetray に聞く）。
+    pub artifact_shelf: Option<String>,
     /// 頭の帯から移る画面。
     pub apps: Apps,
     /// 送る側が返事の先を付け始めた時刻（UNIX のミリ秒）。
@@ -104,14 +113,20 @@ impl Settings {
                 })
             })
             .transpose()?;
+        let pagetray = Base {
+            api: api("PAGETRAY")?,
+            link: link_or("PAGETRAY", DEFAULT_PAGETRAY_LINK)?,
+        };
+        let artifact_shelf = match get("CALLBOARD_ARTIFACT_SHELF_URL") {
+            Some(_) => Some(api("ARTIFACT_SHELF")?).filter(|shelf| *shelf != pagetray.api),
+            None => None,
+        };
         Ok(Self {
             exchanges_since,
             listen: get("CALLBOARD_LISTEN").unwrap_or_else(|| DEFAULT_LISTEN.to_owned()),
             castlist: api("CASTLIST")?,
-            pagetray: Base {
-                api: api("PAGETRAY")?,
-                link: link_or("PAGETRAY", DEFAULT_PAGETRAY_LINK)?,
-            },
+            pagetray,
+            artifact_shelf,
             apps: Apps {
                 hexascope: link_or("HEXASCOPE", DEFAULT_HEXASCOPE_LINK)?,
                 authzdesk: link_or("AUTHZDESK", DEFAULT_AUTHZDESK_LINK)?,
@@ -167,6 +182,8 @@ mod tests {
         // 後ろの / は落とす。
         assert_eq!(settings.pagetray.api, "http://pagetray:8080");
         assert_eq!(settings.pagetray.link, "http://127.0.0.1:8801");
+        // artifact-shelf を書かなければ、ページと file も pagetray に聞く。
+        assert_eq!(settings.artifact_shelf, None);
         assert_eq!(settings.apps.hexascope, "http://127.0.0.1:8804");
         assert_eq!(settings.apps.authzdesk, "http://127.0.0.1:8805");
         assert_eq!(settings.apps, Apps::default());
@@ -186,6 +203,29 @@ mod tests {
         assert_eq!(settings.pagetray.link, "http://localhost:18801");
         assert_eq!(settings.apps.hexascope, "http://127.0.0.1:18834");
         assert_eq!(settings.apps.authzdesk, "http://127.0.0.1:8805");
+    }
+
+    #[test]
+    fn artifact_shelf_は_pagetray_と別の所を書いた時だけ分ける() {
+        let with = |value: &'static str| {
+            let mut pairs = BOTH.to_vec();
+            pairs.push(("CALLBOARD_ARTIFACT_SHELF_URL", value));
+            read(&pairs)
+        };
+        assert_eq!(
+            with("http://artifact-shelf.box:8080/")
+                .unwrap()
+                .artifact_shelf
+                .as_deref(),
+            Some("http://artifact-shelf.box:8080")
+        );
+        // 空と、pagetray と同じ所（後ろの / の有る無しは問わない）は、無いのと同じ。
+        assert_eq!(with("").unwrap().artifact_shelf, None);
+        assert_eq!(with("http://pagetray:8080").unwrap().artifact_shelf, None);
+        // pagetray の居場所は、どちらでも替わらない。
+        let split = with("http://artifact-shelf.box:8080").unwrap();
+        assert_eq!(split.pagetray.api, "http://pagetray:8080");
+        assert_eq!(split.pagetray.link, "http://127.0.0.1:8801");
     }
 
     #[test]
@@ -210,6 +250,11 @@ mod tests {
             ("CALLBOARD_CASTLIST_URL", "http://user@castlist.box:8080"),
             ("CALLBOARD_PAGETRAY_URL", "http://pagetray:0"),
             ("CALLBOARD_PAGETRAY_URL", "pagetray:8080"),
+            (
+                "CALLBOARD_ARTIFACT_SHELF_URL",
+                "https://artifact-shelf.box:8080",
+            ),
+            ("CALLBOARD_ARTIFACT_SHELF_URL", "artifact-shelf.box:8080"),
             ("CALLBOARD_PAGETRAY_LINK_URL", "http://127.0.0.1:8801/x"),
             ("CALLBOARD_PAGETRAY_LINK_URL", "http://:8801"),
             ("CALLBOARD_HEXASCOPE_LINK_URL", "https://127.0.0.1:8804"),
