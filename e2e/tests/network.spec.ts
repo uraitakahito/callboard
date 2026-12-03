@@ -180,6 +180,34 @@ test('席を押すと、そのアクターのプロフィールへ行く', async
   await expect(page.locator('h1')).toContainText('se.2');
 });
 
+test('釦「動いている課題へ」は、筋の上の動いている席だけへ寄り、それらを画面に入れる', async ({ page }) => {
+  await open(page);
+  await page.locator('#network-views button[data-view="live"]').click();
+  // 見る先（カメラの向く点）が、筋の上の動いている席（見本では se.2 だけ）の真ん中になる。軸の TPM 担当（tpm.1）は入れない。
+  const where = () =>
+    page.evaluate(() => {
+      const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+      const on = net.actors.filter((a: any) => a.live && a.lane);
+      const t = net.graph.controls().target;
+      const m = on.reduce((s: any, a: any) => ({ x: s.x + a.fx / on.length, y: s.y + a.fy / on.length, z: s.z + a.fz / on.length }), { x: 0, y: 0, z: 0 });
+      return { names: on.map((a: any) => a.name), gap: Math.hypot(t.x - m.x, t.y - m.y, t.z - m.z) };
+    });
+  await expect.poll(async () => (await where()).gap).toBeLessThan(1);
+  expect((await where()).names).toEqual(['se.2']);
+  // その席は、画面（絵の容れ物）の中に映る。
+  const inside = await page.evaluate(() => {
+    const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+    const box = document.getElementById('network')!.getBoundingClientRect();
+    return net.actors
+      .filter((a: any) => a.live && a.lane)
+      .every((a: any) => {
+        const p = net.screen(a.id);
+        return p.x > 0 && p.y > 0 && p.x < box.width && p.y < box.height;
+      });
+  });
+  expect(inside).toBe(true);
+});
+
 test('課題の名を押すと、その課題の筋の画面へ行く', async ({ page }) => {
   await open(page);
   await press(page, 'lane:t-99');

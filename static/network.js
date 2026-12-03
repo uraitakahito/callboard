@@ -243,11 +243,18 @@
     const cameras = {
       side: () => [{ x: RING * 3.5, y: RING * 0.9, z: -DEPTH * 0.45 }, { x: 0, y: 0, z: -DEPTH * 0.5 }],
       front: () => [{ x: 0, y: 0, z: RING * 2 }, { x: 0, y: 0, z: -DEPTH * 0.2 }],
+      // 動いている課題へ: 寄る先は、筋の上の動いている席だけ（軸の席は真ん中に在り、入れると寄る先が真ん中へ引かれ、
+      // 筋が画面の外に出る）。筋の上に動いている席が無ければ、軸の動いている席へ。どれも無ければ横から。
       live: () => {
-        const on = actors.filter((a) => a.live && !hidden.has(a.id));
+        const shown = actors.filter((a) => a.live && !hidden.has(a.id));
+        const on = shown.some((a) => a.lane) ? shown.filter((a) => a.lane) : shown;
         if (on.length === 0) return cameras.side();
         const m = on.reduce((s, a) => ({ x: s.x + a.fx / on.length, y: s.y + a.fy / on.length, z: s.z + a.fz / on.length }), { x: 0, y: 0, z: 0 });
-        return [{ x: m.x * 1.6 + 120, y: m.y * 1.6 + 70, z: m.z + 260 }, m];
+        // 寄る遠さは、席の散らばりに合わせる（みなが画面に入るように）。外から（筋の外側から）、手前から見る。
+        const spread = Math.max(...on.map((a) => Math.hypot(a.fx - m.x, a.fy - m.y, a.fz - m.z)), 0);
+        const far = Math.max(260, spread * 1.5);
+        const out = Math.hypot(m.x, m.y) > 1 ? { x: m.x / Math.hypot(m.x, m.y), y: m.y / Math.hypot(m.x, m.y) } : { x: 0, y: 0 };
+        return [{ x: m.x + out.x * far * 0.6, y: m.y + out.y * far * 0.6, z: m.z + far }, m];
       },
     };
     const look = (name, ms) => {
