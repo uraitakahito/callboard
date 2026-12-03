@@ -467,16 +467,16 @@ mod tests {
     fn 値の鍵は入れた順でなく名の順に書く() {
         // serde_json の preserve_order が入っても（`cargo test --workspace` で client の crate の依存が入れる。AI-57）、
         // 本番（入らない）と同じ字にする。試験と画面の字が、組み方で替わらないように。
-        let values = [("man", "23".to_arg()), ("k", "230".to_arg())];
-        assert_eq!(options(&values), r#"{"k":"230","man":"23"}"#);
+        let values = [("name", "se".to_arg()), ("at", "12:00".to_arg())];
+        assert_eq!(options(&values), r#"{"at":"12:00","name":"se"}"#);
         // 入れ子の字の値も、同じ並びで書く。
-        let inner = Text::new("common.tokens")
-            .with("man", "23")
-            .with("k", "230");
+        let inner = Text::new("common.eventAt")
+            .with("name", "se")
+            .with("at", "12:00");
         let outer = Text::new("common.tokensFrom").with_text("low", &inner);
         assert_eq!(
             outer.values().to_string(),
-            r#"{"low":{"$t":"common.tokens","values":{"k":"230","man":"23"}}}"#
+            r#"{"low":{"$t":"common.eventAt","values":{"at":"12:00","name":"se"}}}"#
         );
     }
 
@@ -558,8 +558,8 @@ mod tests {
         // 鍵の無い字は、字のまま入れる。
         let plain = Text::new("common.eventAt")
             .with_text("name", &Text::plain("0"))
-            .with_text("at", &Text::new("common.tokens").with("man", "2.5"));
-        assert_eq!(plain.to_string(), "0 · 2.5 万");
+            .with_text("at", &Text::new("common.tokens").with("k", "25"));
+        assert_eq!(plain.to_string(), "0 · 25k");
         assert_eq!(plain.values()["name"], "0");
     }
 

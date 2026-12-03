@@ -8,7 +8,9 @@
 # （CHANGELOG.md の前の節と、替えたことを書く節）に残るので CHANGELOG.md では見ない。
 # 前の画面の字と「費え」は、画面の字を持つ code（Rust の crates/server/src と、callboard が配る script の static/*.js）でも見る
 # （誤りの文に前の字「居た間」が残っていた。t-5dhg）。取り込んだ物（static/vendor）は見ない。
-# 見る形: 語の Mac（macOS は当てない）・/Users/<名>・札・上の前の字・費え
+# 画面の日本語の字（static/locales/ja.json）では、トークンの数を「万」で書かない（「20 万」でなく「200k」。英語の画面と同じ形。
+# Product Manager の言葉。t-rhtq）。数の形は訳の file が持つので、ja.json だけを見る（docs の「100 万分の 1 ドル」などは当てない）。
+# 見る形: 語の Mac（macOS は当てない）・/Users/<名>・札・上の前の字・費え・ja.json の「<数> 万」
 # 1 つでも当たれば、file と行を出して exit 1。見る path が無い時と、見る file や folder を読めない時も exit 1（黙って通さない）。
 # 使い方: ci/check-wording.sh [path…]（既定は README.md・CHANGELOG.md・docs/src・templates・画面の日本語の字 static/locales/ja.json。前の画面の字と「費え」は crates/server/src と static/*.js も）
 # file の名は配列で持ち、1 つずつ渡す（空白を含む path に clone しても当たる。字の列で持つと空白で割れ、割れた名を grep が
@@ -73,4 +75,14 @@ if [ "${#rest[@]}" -gt 0 ]; then
   hit "公開する字か画面の字に、前の画面の名「費え」がある（上の行）。画面の名は「使用量」、データの名は「トークンの使用量」、図の縦の軸は「額」と書く" \
     -n '費え' "${rest[@]}"
 fi
-echo "ok: 公開する字に、1 台の機械やある人の手元を指す言い方と「札」と、前の画面の字（「費え」も）は無い"
+locales=()
+for f in "${files[@]}"; do
+  case "$f" in
+    ja.json | */ja.json) locales+=("$f") ;;
+  esac
+done
+if [ "${#locales[@]}" -gt 0 ]; then
+  hit "公開する字（画面の日本語の字）に、数を「万」で書いた所がある（上の行）。日本語の画面でも、トークンの数は英語の画面と同じ「200k」「121k」の形で書く" \
+    -nE '[0-9] ?万' "${locales[@]}"
+fi
+echo "ok: 公開する字に、1 台の機械やある人の手元を指す言い方と「札」と、前の画面の字（「費え」も）と、画面の日本語の字の「万」は無い"

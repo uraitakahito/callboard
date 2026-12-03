@@ -1,5 +1,5 @@
 //! 使用量（`GET /usage/`）。castlist の API（ListUsage。偽の castlist）の行を、全体・役割ごと・課題ごとにまとめて出す所を見る。
-//! まとめる計算の細かい決まり（中央・上から 1 割・20 万以上の回）は、単体の試験（`src/ui/usage_summary.rs`）が見る。
+//! まとめる計算の細かい決まり（中央・上から 1 割・200k 以上の回）は、単体の試験（`src/ui/usage_summary.rs`）が見る。
 //! ここは、引数を API にどう渡すか（時の境に揃えた期間・頁をまたいで引くこと）・答えをどう出すか・誤りの画面を見る。
 mod common;
 
@@ -39,9 +39,9 @@ fn counts(turns: i64, cost: i64, max_context: i64, buckets: &[(i32, i64, i64)]) 
 }
 
 /// 見本の行。額の計は $7.26。
-/// - se.1 の本体: 同じ時・同じ種類の行が 2 つ（足す。いちばん長い文脈は大きい方の 23 万）。
+/// - se.1 の本体: 同じ時・同じ種類の行が 2 つ（足す。いちばん長い文脈は大きい方の 230k）。
 /// - se.1 の手伝い（Explore）: 4 回・$0.25。
-/// - se.2 の本体・tpm.1 の本体（97.5 万〜の段に 1 回）・pm.1 の本体。
+/// - se.2 の本体・tpm.1 の本体（975k〜の段に 1 回）・pm.1 の本体。
 fn rows() -> Vec<Value> {
     let hour = "2026-11-22T01:40:00Z";
     vec![
@@ -286,36 +286,20 @@ async fn 役割ごとの表は_本体の回の数と額と_段から出した文
         cells(roles, "（無し）"),
         ["1", "1", "$0.01", "0.1%", "$0.010", "$0.00"]
     );
-    // 下の表: 中央・上から 1 割・いちばん長い文脈・20 万以上の回・その割合・20 万以上の回の額・その割合。
-    // 段: 0 に 1・1 に 1・2 に 2・4 に 4・9 に 2。5 番目は段 4（10 万〜）、9 番目は段 9（22.5 万〜）。手伝いの段は混ぜない。
-    // 20 万以上（段 8 から）は、段 9 の 2 回（10 回の 20.0%）と、その額 $0.50（$4.00 の 12.5%）。
+    // 下の表: 中央・上から 1 割・いちばん長い文脈・200k 以上の回・その割合・200k 以上の回の額・その割合。
+    // 段: 0 に 1・1 に 1・2 に 2・4 に 4・9 に 2。5 番目は段 4（100k〜）、9 番目は段 9（225k〜）。手伝いの段は混ぜない。
+    // 200k 以上（段 8 から）は、段 9 の 2 回（10 回の 20.0%）と、その額 $0.50（$4.00 の 12.5%）。
     assert_eq!(
         cells(contexts, "software-engineer"),
-        [
-            "10 万〜",
-            "22.5 万〜",
-            "23 万",
-            "2",
-            "20.0%",
-            "$0.50",
-            "12.5%"
-        ]
+        ["100k〜", "225k〜", "230k", "2", "20.0%", "$0.50", "12.5%"]
     );
     assert_eq!(
         cells(contexts, "technical-program-manager"),
-        [
-            "97.5 万〜",
-            "97.5 万〜",
-            "99 万",
-            "1",
-            "100.0%",
-            "$3.00",
-            "100.0%"
-        ]
+        ["975k〜", "975k〜", "990k", "1", "100.0%", "$3.00", "100.0%"]
     );
     assert_eq!(
         cells(contexts, "（無し）"),
-        ["0 万〜", "0 万〜", "1 万", "0", "0.0%", "$0.00", "0.0%"]
+        ["0k〜", "0k〜", "10k", "0", "0.0%", "$0.00", "0.0%"]
     );
     for table in [roles, contexts] {
         assert!(
@@ -341,10 +325,10 @@ async fn 役割ごとの表は_本体の回の数と額と_段から出した文
         ),
         "{contexts}"
     );
-    // 20 万の段（8 段目）から数えるので、見出しは「以上」（review-9 の #4）。数と割合を別の列に並べる（t-jyst の A3）。
+    // 200k の段（8 段目）から数えるので、見出しは「以上」（review-9 の #4）。数と割合を別の列に並べる（t-jyst の A3）。
     assert!(
         contexts.contains(
-            "<th class=\"num\" data-i18n=\"usage.col.overTurns\">20 万以上の回</th><th class=\"num\" aria-label=\"20 万以上の回の割合\" data-i18n-attr=\"aria-label:usage.col.overTurnsShareLabel\" data-i18n=\"usage.col.overShare\">その割合</th><th class=\"num\" data-i18n=\"usage.col.overCost\">20 万以上の回の額</th><th class=\"num\" aria-label=\"20 万以上の回の額の割合\" data-i18n-attr=\"aria-label:usage.col.overCostShareLabel\" data-i18n=\"usage.col.overShare\">その割合</th>"
+            "<th class=\"num\" data-i18n=\"usage.col.overTurns\">200k 以上の回</th><th class=\"num\" aria-label=\"200k 以上の回の割合\" data-i18n-attr=\"aria-label:usage.col.overTurnsShareLabel\" data-i18n=\"usage.col.overShare\">その割合</th><th class=\"num\" data-i18n=\"usage.col.overCost\">200k 以上の回の額</th><th class=\"num\" aria-label=\"200k 以上の回の額の割合\" data-i18n-attr=\"aria-label:usage.col.overCostShareLabel\" data-i18n=\"usage.col.overShare\">その割合</th>"
         ),
         "{contexts}"
     );
@@ -359,16 +343,16 @@ async fn 課題ごとの表は_tpm_subject_を先に見て_本体と手伝いの
     // 席・回（本体と手伝いの計）・額（計）・1 回あたり（計 ÷ 回）・いちばん長い文脈（本体）。
     assert_eq!(
         cells(subjects, "t-j4pp"),
-        ["1", "9", "$2.25", "$0.250", "23 万"]
+        ["1", "9", "$2.25", "$0.250", "230k"]
     );
     assert_eq!(
         cells(subjects, "t-23zs"),
-        ["1", "5", "$2.00", "$0.400", "12 万"]
+        ["1", "5", "$2.00", "$0.400", "120k"]
     );
     // $3.01 ÷ 2 = $1.505。
     assert_eq!(
         cells(subjects, "（無し）"),
-        ["2", "2", "$3.01", "$1.505", "99 万"]
+        ["2", "2", "$3.01", "$1.505", "990k"]
     );
     // `tpm.subject` が在れば、`tpm.key` は見ない。
     assert!(!body.contains("t-old"), "{body}");
@@ -533,7 +517,7 @@ async fn 行は_次の頁の印で_みな引き_アクターは頁をまたい�
     );
     assert_eq!(
         cells(section(&body, "subjects"), "t-j4pp"),
-        ["1", "9", "$2.25", "$0.250", "23 万"]
+        ["1", "9", "$2.25", "$0.250", "230k"]
     );
     assert!(!body.contains("多すぎて"), "{body}");
 }
@@ -589,7 +573,7 @@ async fn 表の下に_額と_近い値と_遅れの注を書く() {
     let body = app.html(WINDOW).await;
     for note in [
         "額は、使った量を API の値段に直した目安で、払う額ではありません。",
-        "中央と上から 1 割は、2.5 万刻みの段から出した近い値です",
+        "中央と上から 1 割は、25k 刻みの段から出した近い値です",
         "稼働中の席の数は、長くて 1 時間ほど遅れて出ます。",
     ] {
         assert!(body.contains(note), "{note}: {body}");

@@ -397,7 +397,7 @@ fn ja_value(value: &serde_json::Value) -> String {
         .map_or_else(|| value.to_string(), str::to_owned)
 }
 
-/// 鍵を付けた `<span data-i18n="…" …>字</span>` だけの字なら、中の字を返す（ほかは、そのまま）。数の字（`23 万` など）の
+/// 鍵を付けた `<span data-i18n="…" …>字</span>` だけの字なら、中の字を返す（ほかは、そのまま）。数の字（`230k` など）の
 /// 鍵と値は、[`tokens`] の試験が見る。
 pub fn unwrap_text(cell: &str) -> &str {
     match cell.strip_prefix("<span data-i18n=\"") {
@@ -409,10 +409,10 @@ pub fn unwrap_text(cell: &str) -> &str {
     }
 }
 
-/// トークンの数の字（`common.tokens`）の要素。日本語は `{man} 万`。値は数の部分だけ（`k` は千の数）。
-pub fn tokens(man: &str, k: &str) -> String {
+/// トークンの数の字（`common.tokens`）の要素。`{k}k`（日本語も英語も同じ形）。値は数の部分だけ（`k` は千の数）。
+pub fn tokens(k: &str) -> String {
     format!(
-        "<span data-i18n=\"common.tokens\" data-i18n-options=\"{{&#34;k&#34;:&#34;{k}&#34;,&#34;man&#34;:&#34;{man}&#34;}}\">{man} 万</span>"
+        "<span data-i18n=\"common.tokens\" data-i18n-options=\"{{&#34;k&#34;:&#34;{k}&#34;}}\">{k}k</span>"
     )
 }
 

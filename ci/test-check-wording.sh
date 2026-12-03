@@ -75,6 +75,13 @@ expect_hit "$repo/crates/server/src/main.rs" 2 "$repo/ci/check-wording.sh"
 fresh_repo "$repo"
 printf 'const a = "費え";\n' >"$repo/static/app.js"
 expect_hit "$repo/static/app.js" 1 "$repo/ci/check-wording.sh"
+fresh_repo "$repo"
+printf '{"limit": "20 万"}\n' >"$repo/static/locales/ja.json"
+expect_hit "$repo/static/locales/ja.json" 1 "$repo/ci/check-wording.sh"
+# 名指した ja.json も見る（万の字の無い数は通す）。
+mkdir -p "$tmp/locales"
+printf '{"limit": "200k",\n "tokens": "{{k}}k",\n "x": "2.5万"}\n' >"$tmp/locales/ja.json"
+expect_hit "$tmp/locales/ja.json" 3
 
 # 当たらない file は exit 0。
 printf '# 見張りの試し\n\nmacOS でも動く。ラベルで絞り込む。\n' >"$tmp/good.md"
