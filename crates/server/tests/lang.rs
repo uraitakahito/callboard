@@ -92,18 +92,19 @@ async fn 呼ぶ先には_ja_か_en_だけを渡し_browser_の字はそのまま
 }
 
 #[tokio::test]
-async fn 相関図の中継も_言語を伝える() {
+async fn 相関図の材料の道も_言語を伝える() {
     let app = App::start().await;
     app.send(with(
-        get("/api/castlist/graph?label=a"),
+        get("/api/network/lanes?label=a:b"),
         header::COOKIE,
         "callboard-lang=en",
     ))
     .await;
-    assert_eq!(asked(&app.castlist, "/api/graph"), en());
-    app.send(get("/api/castlist/graph?label=a")).await;
+    // 初めに席（ListActors）を聞く（偽の castlist は席の道を持たないので、そこで止まり、線は聞かない）。
+    assert_eq!(asked(&app.castlist, "/api/actors"), en());
+    app.send(get("/api/network/lanes?label=a:b")).await;
     assert_eq!(
-        asked(&app.castlist, "/api/graph"),
+        asked(&app.castlist, "/api/actors"),
         [en(), ja()].concat(),
         "言語は要求ごとに決める"
     );

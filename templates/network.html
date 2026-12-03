@@ -2,21 +2,25 @@
 {% import "macros.html" as m %}
 {% block title_attrs %} data-i18n="network.title"{% endblock %}
 {% block title %}{{ "network.title"|t }}{% endblock %}
+{%- block head %}
+<link rel="stylesheet" href="{{ network3d_css }}">
+{%- endblock %}
 {% block main %}
 <h1><span data-i18n="network.heading">{{ "network.heading"|t }}</span> <span class="kind"><a href="{{ nav.actors }}" data-i18n="common.toActors">{{ "common.toActors"|t }}</a> ・ <a href="{{ nav.timeline }}" data-i18n="common.toTimeline">{{ "common.toTimeline"|t }}</a></span></h1>
 <form class="filters" method="get" action="/graph/network">
 <fieldset>
 <legend data-i18n="filters.legend">{{ "filters.legend"|t }}</legend>
 <div class="fields">
-<label><span data-i18n="filters.label">{{ "filters.label"|t }}</span> <input name="label" value="{{ form.label }}" placeholder="tpm.key:t-23zs"></label>
-<label><span data-i18n="filters.registeredFrom">{{ "filters.registeredFrom"|t }}</span> <input type="datetime-local" step="any" name="from" value="{{ form.from }}"></label>
-<label><span data-i18n="filters.to">{{ "filters.to"|t }}</span> <input type="datetime-local" step="any" name="to" value="{{ form.to }}"></label>
+<label><span data-i18n="filters.label">{{ "filters.label"|t }}</span> <input name="label" value="{{ form.label }}" placeholder="tpm.key:AI-47"></label>
+<label><span data-i18n="network.filters.activeFrom">{{ "network.filters.activeFrom"|t }}</span> <input type="datetime-local" step="any" name="from" value="{{ form.from }}"></label>
+<label><span data-i18n="network.filters.activeTo">{{ "network.filters.activeTo"|t }}</span> <input type="datetime-local" step="any" name="to" value="{{ form.to }}"></label>
 </div>
 {% call m::quick(quick) %}{% endcall %}
 <div class="actions"><button type="submit" data-i18n="filters.submit">{{ "filters.submit"|t }}</button> <a href="/graph/network" data-i18n="filters.clear">{{ "filters.clear"|t }}</a></div>
 </fieldset>
 </form>
 <noscript><p class="noscript note"><span data-i18n="network.noscript.before">{{ "network.noscript.before"|t }}</span><a href="{{ timeline }}" data-i18n="network.noscript.link">{{ "network.noscript.link"|t }}</a><span data-i18n="network.noscript.after">{{ "network.noscript.after"|t }}</span></p></noscript>
+<p id="network-nowebgl" class="note" hidden><span data-i18n="network.nowebgl.before">{{ "network.nowebgl.before"|t }}</span><a href="{{ timeline }}" data-i18n="network.noscript.link">{{ "network.noscript.link"|t }}</a><span data-i18n="network.nowebgl.after">{{ "network.nowebgl.after"|t }}</span></p>
 <div id="network-controls" class="filters" hidden>
 <fieldset>
 <legend data-i18n="network.controls.legend">{{ "network.controls.legend"|t }}</legend>
@@ -26,7 +30,7 @@
 </div>
 </fieldset>
 </div>
-<section id="legend" class="legend">
+<section id="legend" class="legend network-legend">
 <p data-i18n="network.legend">{{ "network.legend"|t }}</p>
 <ul class="keys">
 <li><span class="node-key m-opus"></span>opus</li>
@@ -35,13 +39,22 @@
 <li><span class="node-key m-other"></span><span data-i18n="network.keys.otherModel">{{ "network.keys.otherModel"|t }}</span></li>
 <li><span class="node-key m-none"></span><span data-i18n="common.noRecord">{{ "common.noRecord"|t }}</span></li>
 <li><span class="node-key human"></span><span data-i18n="network.keys.human">{{ "network.keys.human"|t }}</span></li>
+<li><span class="node-key live"></span><span data-i18n="network.keys.live">{{ "network.keys.live"|t }}</span></li>
 <li><span class="key launched"></span><span data-i18n="network.keys.launched">{{ "network.keys.launched"|t }}</span></li>
 <li><span class="key continued"></span><span data-i18n="network.keys.continued">{{ "network.keys.continued"|t }}</span></li>
 </ul>
 </section>
+<div id="network-views" class="network-views" hidden>
+<button type="button" data-view="side" data-i18n="network.views.side">{{ "network.views.side"|t }}</button>
+<button type="button" data-view="front" data-i18n="network.views.front">{{ "network.views.front"|t }}</button>
+<button type="button" data-view="live" data-i18n="network.views.live">{{ "network.views.live"|t }}</button>
+</div>
+<div class="network-wrap">
 <div id="network" class="network" data-src="{{ data_src }}" role="img" aria-label="{{ "network.heading"|t }}" data-i18n-attr="aria-label:network.heading"></div>
+<div id="network-tip" class="network-tip" hidden></div>
+</div>
 <p id="network-status" class="legend" aria-live="polite"></p>
-<script src="{{ cytoscape }}"></script>
+<script src="{{ network3d_js }}"></script>
 <script src="{{ script }}"></script>
 {% endblock %}
 {% block foot %}{% call m::foot() %}{% endcall %}{% endblock %}

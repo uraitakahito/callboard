@@ -131,17 +131,18 @@ tr -d '\r' <"$tmp/css-head.txt" | grep -qix 'x-content-type-options: nosniff'
 test -s "$tmp/site.css"
 test "$(code "$url/no/such")" = 404
 # 相関図: 同じ CSP が付き、inline の style が無く、script は callboard が配る物を src で読むだけ（どの画面も読む字の差し替えの 4 つ
-# （i18next・訳 2 つ・i18n.js。AI-50）と、cytoscape と network.js）。
+# （i18next・訳 2 つ・i18n.js。AI-50）と、束ねた 3D の library と network.js。AI-47）。束ねた library の CSS も callboard の file で読む。
 curl -fsS -D "$tmp/network-head.txt" -o "$tmp/network.html" "$url/graph/network"
 tr -d '\r' <"$tmp/network-head.txt" | grep -qixF "content-security-policy: $csp"
 if grep -qiE '<style|style=' "$tmp/network.html"; then
   echo "NG: 相関図に inline の style がある" >&2
   exit 1
 fi
-scripts_are "$tmp/network.html" 相関図 '<script src="/static/vendor/cytoscape-3.35.0.min.js">' '<script src="/static/network.js">'
-grep -qF 'data-src="/api/castlist/graph"' "$tmp/network.html"
-# 相関図の script・字の差し替えの script と、取り込んだ cytoscape・i18next: JavaScript の型で、static/ の物と同じ字。
-for path in static/network.js static/i18n.js static/vendor/cytoscape-3.35.0.min.js static/vendor/i18next-27.2.9.min.js; do
+scripts_are "$tmp/network.html" 相関図 '<script src="/static/vendor/network3d.min.js">' '<script src="/static/network.js">'
+grep -qE '<link rel="stylesheet" href="/static/vendor/network3d\.css\?v=[0-9a-f]+">' "$tmp/network.html"
+grep -qF 'data-src="/api/network/lanes"' "$tmp/network.html"
+# 相関図の script・字の差し替えの script と、取り込んだ i18next: JavaScript の型で、static/ の物と同じ字。
+for path in static/network.js static/i18n.js static/vendor/i18next-27.2.9.min.js; do
   curl -fsS -D "$tmp/js-head.txt" -o "$tmp/got.js" "$url/$path"
   tr -d '\r' <"$tmp/js-head.txt" | grep -qi '^content-type: application/javascript'
   tr -d '\r' <"$tmp/js-head.txt" | grep -qix 'x-content-type-options: nosniff'
@@ -174,7 +175,7 @@ for path in static/vendor/network3d.min.js static/vendor/network3d.css; do
   }
 done
 # 画面が browser に配る、取り込んだ script の許しの文（/licenses/<名>）: text で返り、入口の足が指す。決めた名のほかは 404。
-for lic in cytoscape-LICENSE i18next-LICENSE network3d-LICENSES.txt; do
+for lic in i18next-LICENSE network3d-LICENSES.txt; do
   curl -fsS -D "$tmp/lic-head.txt" -o "$tmp/lic.txt" "$url/licenses/$lic"
   tr -d '\r' <"$tmp/lic-head.txt" | grep -qix 'content-type: text/plain; charset=utf-8'
   tr -d '\r' <"$tmp/lic-head.txt" | grep -qix 'x-content-type-options: nosniff'
@@ -182,14 +183,15 @@ for lic in cytoscape-LICENSE i18next-LICENSE network3d-LICENSES.txt; do
   grep -qF "href=\"/licenses/$lic\"" "$tmp/index.html"
 done
 test "$(code "$url/licenses/musl-COPYRIGHT")" = 404
-# 中継の道: 本物の castlist の図の API（GetGraph）の答えが、そのまま返る（空の台帳なので、点も線も無い）。
-curl -fsS -D "$tmp/graph-head.txt" -o "$tmp/graph.json" "$url/api/castlist/graph"
-tr -d '\r' <"$tmp/graph-head.txt" | grep -qix 'content-type: application/json'
-jq -e '.nodes == [] and .edges == [] and (.asOf | length > 0)' "$tmp/graph.json" >/dev/null
-# castlist が断る引数は、castlist の誤りの形のまま返る。
-test "$(curl -s -D "$tmp/graph-head.txt" -o "$tmp/graph.json" -w '%{http_code}' "$url/api/castlist/graph?label=x")" = 400
-tr -d '\r' <"$tmp/graph-head.txt" | grep -qi '^x-amzn-errortype: '
-jq -e '.message | length > 0' "$tmp/graph.json" >/dev/null
+# 相関図の材料の道: 本物の castlist の ListActors と GetGraph に聞いて組んだ答え（空の台帳なので、筋も席も線も無い）。
+curl -fsS -D "$tmp/lanes-head.txt" -o "$tmp/lanes.json" "$url/api/network/lanes"
+tr -d '\r' <"$tmp/lanes-head.txt" | grep -qix 'content-type: application/json'
+jq -e '.lanes == [] and .actors == [] and .edges == [] and (.window.to - .window.from == 86400000) and (.ticks | length > 0)' "$tmp/lanes.json" >/dev/null
+# 誤った引数は、誤りの JSON（型の名と訳の鍵）で断る。中継の道（/api/castlist/graph）はもう無い。
+test "$(curl -s -D "$tmp/lanes-head.txt" -o "$tmp/lanes.json" -w '%{http_code}' "$url/api/network/lanes?label=x")" = 400
+tr -d '\r' <"$tmp/lanes-head.txt" | grep -qix 'x-amzn-errortype: ValidationException'
+jq -e '.code == "params.pair"' "$tmp/lanes.json" >/dev/null
+test "$(code "$url/api/castlist/graph")" = 404
 # 一覧とタイムライン: 同じ CSP が付き、inline の script と style が無く、本物の castlist（空の台帳）に聞いた答えを出す。
 for path in actors/ graph/timeline; do
   curl -fsS -D "$tmp/page-head.txt" -o "$tmp/page.html" "$url/$path"

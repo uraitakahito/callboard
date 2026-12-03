@@ -234,27 +234,46 @@
   "network": {
     "title": "Network · callboard",
     "heading": "Network",
+    "filters": {
+      "activeFrom": "Active period (from)",
+      "activeTo": "Active period (to)"
+    },
+    "quickRange": {
+      "day": "Last 24 hours"
+    },
     "noscript": {
-      "before": "This screen is drawn with JavaScript. With JavaScript turned off, use the ",
+      "before": "This screen is drawn in 3D with JavaScript and WebGL. With JavaScript turned off, use the ",
       "link": "timeline",
-      "after": " with the same filters (it does not use JavaScript)."
+      "after": " filtered by the same period of registration (it does not use JavaScript)."
+    },
+    "nowebgl": {
+      "before": "This browser cannot draw the 3D view (WebGL is not available). Use the ",
+      "after": " filtered by the same period of registration."
     },
     "controls": {
       "legend": "Choose nodes to show"
     },
-    "legend": "Each node is an actor, with its name below. Color is the latest model; shape is the kind. Faded nodes are stopped actors. Click a node to open its profile; hover over a name to see model · effort and state. You can drag nodes (reload the page to restore the layout).",
+    "legend": "Depth is time: the near end is the end of the period (now), and the farther back, the older. Each tube around the edge is an issue lane: it runs from the first time a seat of that issue entered to the last time one stopped, with the issue name at its near end. The center axis holds humans and the seats that span issues (TPM, Auditor, DevOps Engineer). Each node is an actor, colored by its latest model. Click a node to open its profile, click an issue name to open its thread, and hover over a node to see model · effort and state. Drag to rotate; scroll to zoom.",
     "keys": {
       "otherModel": "Other model",
-      "human": "Angular shape: human",
-      "launched": "Solid arrow: launched",
-      "continued": "Dotted arrow: continued (/clear handoff or fork)"
+      "human": "Octahedron: human",
+      "live": "Green ring and glow: running actor or issue",
+      "launched": "Green line with particles: launched (to a running actor)",
+      "continued": "Purple line: continued (/clear handoff or fork)"
+    },
+    "views": {
+      "side": "Side",
+      "front": "Front",
+      "live": "Go to running issues"
     },
     "js": {
       "human": " (human)",
       "noModel": "no model record",
-      "total": "Actors: {{actors}}, edges: {{edges}} (as of {{at}})",
-      "shown": "{{total}}. Showing actors: {{actors}}, edges: {{edges}}",
-      "empty": "No actors match the filters. Remove some filters or clear them.",
+      "total": "Issues: {{lanes}}, actors: {{actors}}, edges: {{edges}} (as of {{at}})",
+      "shown": "{{total}}. Showing issues: {{lanes}}, actors: {{actors}}, edges: {{edges}}",
+      "unplaced": ". {{count}} actors are not on any issue (not drawn)",
+      "truncated": ". There are many actors; only the first 10000 are drawn",
+      "empty": "No actors were active in this period. Widen the period or clear the filters.",
       "failed": "Cannot show the network: {{why}}"
     },
     "errors": {

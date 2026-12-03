@@ -1,6 +1,6 @@
 //! 画面: 入口（`/`）・アクターの一覧（`/actors/`）・プロフィール（`/actors/{id}`）・タイムライン（`/graph/timeline`）・
 //! 相関図（`/graph/network`）・使用量（`/usage/`）・メッセージの一覧（`/messages`）・課題の一覧（`/messages/tasks`）・課題の筋（`/messages/tasks/{key}`）・
-//! ページの一覧（`/pages/`）と、それが読む CSS（`/static/site.css`）と script（`/static/network.js` と取り込んだ cytoscape・束ねた network3d、
+//! ページの一覧（`/pages/`）と、それが読む CSS（`/static/site.css`）と script（`/static/network.js` と束ねた network3d、
 //! `/static/messages.js`、`/static/tasks.js`、`/static/pages.js`、取り込んだ i18next）。
 //!
 //! - サーバーが HTML を組んで返す（askama。`templates/`）。字はみな HTML として逃がす。
@@ -60,23 +60,12 @@ pub(crate) fn versioned(path: &str, body: &str) -> String {
 /// browser の tab に出す印（掲示の板）。画面が名指すので、browser は `/favicon.ico` を取りに来ない。
 const ICON_SVG: &str = include_str!("../../../static/icon.svg");
 
-/// 相関図（`/graph/network`）が使う cytoscape（npm の物をそのまま取り込んだ。static/vendor/SOURCES.md）。
-const CYTOSCAPE_JS: &str = include_str!("../../../static/vendor/cytoscape-3.35.0.min.js");
-
-/// cytoscape の path。版が名に入るので、中身が替われば path も替わる。
-const CYTOSCAPE_PATH: &str = "/static/vendor/cytoscape-3.35.0.min.js";
-
-/// 画面が browser に配る、取り込んだ script（cytoscape・i18next・束ねた network3d）の許しの文（static/vendor の LICENSE。
+/// 画面が browser に配る、取り込んだ script（i18next・束ねた network3d）の許しの文（static/vendor の LICENSE。
 /// i18next の min.js は頭に許しの文を持たないので、ここで別に読めるようにする）。image の /licenses にも同じ file を置く。
 /// 道と中身。画面の足（templates/base.html）が名指す。
-pub(crate) const CYTOSCAPE_LICENSE_PATH: &str = "/licenses/cytoscape-LICENSE";
 pub(crate) const I18NEXT_LICENSE_PATH: &str = "/licenses/i18next-LICENSE";
 pub(crate) const NETWORK3D_LICENSE_PATH: &str = "/licenses/network3d-LICENSES.txt";
-const LICENSES: [(&str, &str); 3] = [
-    (
-        CYTOSCAPE_LICENSE_PATH,
-        include_str!("../../../static/vendor/cytoscape-LICENSE"),
-    ),
+const LICENSES: [(&str, &str); 2] = [
     (
         I18NEXT_LICENSE_PATH,
         include_str!("../../../static/vendor/i18next-LICENSE"),
@@ -94,6 +83,10 @@ const NETWORK3D_JS_PATH: &str = "/static/vendor/network3d.min.js";
 /// 束ねた library が `<style>` で差し込む決まりを抜き出した CSS（CSP の `style-src 'self'` が差し込みを断るので、file で配る）。
 const NETWORK3D_CSS: &str = include_str!("../../../static/vendor/network3d.css");
 const NETWORK3D_CSS_PATH: &str = "/static/vendor/network3d.css";
+static NETWORK3D_JS_HREF: LazyLock<String> =
+    LazyLock::new(|| versioned(NETWORK3D_JS_PATH, NETWORK3D_JS));
+static NETWORK3D_CSS_HREF: LazyLock<String> =
+    LazyLock::new(|| versioned(NETWORK3D_CSS_PATH, NETWORK3D_CSS));
 
 /// 相関図を描く、callboard の script。
 const NETWORK_JS: &str = include_str!("../../../static/network.js");
@@ -154,11 +147,6 @@ fn license(body: &'static str) -> Response {
         body,
     )
         .into_response()
-}
-
-/// `GET /static/vendor/cytoscape-3.35.0.min.js`: 相関図が使う cytoscape。
-async fn cytoscape_js() -> Response {
-    asset("application/javascript; charset=utf-8", CYTOSCAPE_JS)
 }
 
 /// `GET /static/vendor/network3d.min.js`: 相関図の 3D の library（束ねた物）。
@@ -348,7 +336,6 @@ pub fn routes(app: Arc<App>) -> Router {
         .route("/actors/{id}", get(profile::profile))
         .route("/graph/timeline", get(timeline::timeline))
         .route("/graph/network", get(network::network))
-        .route(network::DATA_PATH, get(network::graph))
         .route(network::LANES_PATH, get(network::lanes))
         .route(usage::PATH, get(usage::usage))
         .route(messages::PATH, get(messages::messages))
@@ -364,7 +351,6 @@ pub fn routes(app: Arc<App>) -> Router {
         .route("/static/messages.js", get(messages_js))
         .route("/static/pages.js", get(pages_js))
         .route("/static/tasks.js", get(tasks_js))
-        .route(CYTOSCAPE_PATH, get(cytoscape_js))
         .route(NETWORK3D_JS_PATH, get(network3d_js))
         .route(NETWORK3D_CSS_PATH, get(network3d_css))
         .route(i18n::I18NEXT_PATH, get(i18next_js))
@@ -373,7 +359,6 @@ pub fn routes(app: Arc<App>) -> Router {
         .route("/static/locales/en.js", get(locales_en_js))
         .route(LICENSES[0].0, get(|| async { license(LICENSES[0].1) }))
         .route(LICENSES[1].0, get(|| async { license(LICENSES[1].1) }))
-        .route(LICENSES[2].0, get(|| async { license(LICENSES[2].1) }))
         .fallback(not_found)
         .with_state(app)
 }

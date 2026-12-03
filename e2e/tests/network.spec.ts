@@ -1,34 +1,43 @@
-// 相関図（/graph/network）を、本物の browser で見る（castlist の e2e/tests/network.spec.ts を移した物）。
-// 見本の記録は seed.setup.ts が castlist に置く。点と線は、callboard が castlist の図の API を中継する道から引く。
+// 相関図（/graph/network）を、本物の browser で見る（castlist の e2e/tests/network.spec.ts を移し、AI-47 で「期間の筋」の時のトンネルにした物）。
+// 見本の記録は seed.setup.ts が castlist に置く。材料は、callboard が castlist から組む道（/api/network/lanes）から引く。
+// 3D は WebGL で描く（Chromium は playwright.config.ts の旗で、WebGL をソフトで描く）。
 // どの試験も、console の誤り・page の誤り・CSP の違反が 1 つも無いことを、終わりに見る。
+//
+// 見本（直近 24 時間に、みな稼働した）: 課題の筋は 2 本（t-23zs: se.1・se.2、t-99: other.1）、真ん中の軸は 2 つ（人の pm.1、
+// TPM 担当の tpm.1。名の決まりで役割 tpm）。線は 4 本（起動した 3・引き継いだ 1）。
 import { expect, test, type Page } from '@playwright/test';
-import { CASTLIST } from './helpers';
 
-type Node = { id: string; name: string; kind: string };
-type Edge = { id: string; type: string; from: string; to: string };
-type Graph = { nodes: Node[]; edges: Edge[] };
+type Actor = { id: string; name: string; kind: string; lane: string | null; axis: boolean; present: boolean };
+type Lanes = {
+  lanes: { key: string; live: boolean; actors: string[] }[];
+  actors: Actor[];
+  edges: { id: string; type: string; from: string; to: string }[];
+  unplaced: number;
+};
 
-/** 図の API の答え（browser の外から、castlist に直に聞く）。 */
-async function graph(page: Page, query = ''): Promise<Graph> {
-  const response = await page.request.get(`${CASTLIST}/api/graph${query}`);
-  expect(response.ok()).toBeTruthy();
+/** 材料の道の答え（callboard に聞く。browser の外から）。 */
+async function lanes(page: Page, query = ''): Promise<Lanes> {
+  const response = await page.request.get(`/api/network/lanes${query}`);
+  expect(response.ok(), await response.text()).toBeTruthy();
   return response.json();
 }
 
-function byName(g: Graph, name: string): Node {
-  const node = g.nodes.find((n) => n.name === name);
-  expect(node, `${name} が無い`).toBeTruthy();
-  return node!;
+function byName(answer: Lanes, name: string): Actor {
+  const actor = answer.actors.find((a) => a.name === name);
+  expect(actor, `${name} が無い`).toBeTruthy();
+  return actor!;
 }
 
 /**
  * 見張りを付ける。page を開く前に呼ぶ。返す関数は、それまでに出た誤りと CSP の違反を返す。
  * CSP の違反は、page の中の `securitypolicyviolation` を拾う（Playwright が CSP の外から差し込む script で聞く）。
+ * three の「Multiple instances」の警告（three が 2 つ入った印）も、誤りに数える。
  */
 async function watch(page: Page): Promise<() => Promise<string[]>> {
   const problems: string[] = [];
   page.on('console', (m) => {
     if (m.type() === 'error') problems.push(`console: ${m.text()}`);
+    if (m.text().includes('Multiple instances of Three.js')) problems.push(`console: ${m.text()}`);
   });
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   await page.addInitScript(() => {
@@ -45,24 +54,26 @@ async function watch(page: Page): Promise<() => Promise<string[]>> {
 }
 
 /** 相関図を開き、描き終わるまで待つ。 */
-async function open(page: Page, path = '/graph/network'): Promise<void> {
+async function open(page: Page, path = '/graph/network', state = 'ready'): Promise<void> {
   await page.goto(path);
-  await expect(page.locator('#network')).toHaveAttribute('data-state', 'ready');
+  await expect(page.locator('#network')).toHaveAttribute('data-state', state);
 }
 
-type Counts = { nodes: number; edges: number; visibleNodes: number; visibleEdges: number };
+type Counts = { lanes: number; actors: number; edges: number; visibleActors: number; visibleEdges: number };
 
-/** 描いた点と線の数（cytoscape の中の物。network.js が window.callboardNetwork に置く）。 */
+/** 描いた筋・席・線の数（network.js が window.callboardNetwork に置く）。 */
 function counts(page: Page): Promise<Counts> {
-  return page.evaluate(() => {
-    const cy = (window as unknown as { callboardNetwork: any }).callboardNetwork;
-    return {
-      nodes: cy.nodes().length,
-      edges: cy.edges().length,
-      visibleNodes: cy.nodes(':visible').length,
-      visibleEdges: cy.edges(':visible').length,
-    };
-  });
+  return page.evaluate(() => (window as unknown as { callboardNetwork: { counts: () => Counts } }).callboardNetwork.counts());
+}
+
+/** 点（席の id か `lane:<Key>`）の、page の中の位置。 */
+async function point(page: Page, id: string): Promise<{ x: number; y: number }> {
+  return page.evaluate((nodeId) => {
+    const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+    const p = net.screen(nodeId);
+    const box = document.getElementById('network')!.getBoundingClientRect();
+    return { x: box.left + p.x, y: box.top + p.y };
+  }, id);
 }
 
 let check: () => Promise<string[]>;
@@ -75,63 +86,68 @@ test.afterEach(async () => {
   expect(await check()).toEqual([]);
 });
 
-test('点はアクターの数、線は線の数だけ描き、継いだ線は点線', async ({ page }) => {
-  const g = await graph(page);
+test('筋は課題の数、席はアクターの数、線は線の数だけ描き、人と TPM 担当は真ん中の軸', async ({ page }) => {
+  const answer = await lanes(page);
+  expect(answer.lanes.map((l) => l.key).sort()).toEqual(['t-23zs', 't-99']);
+  expect(answer.actors.filter((a) => a.axis).map((a) => a.name).sort()).toEqual(['pm.1', 'tpm.1']);
+  expect(answer.actors).toHaveLength(5);
+  expect(answer.edges.map((e) => e.type).sort()).toEqual(['continued', 'launched', 'launched', 'launched']);
   await open(page);
-  expect(await counts(page)).toEqual({
-    nodes: g.nodes.length,
-    edges: g.edges.length,
-    visibleNodes: g.nodes.length,
-    visibleEdges: g.edges.length,
+  expect(await counts(page)).toEqual({ lanes: 2, actors: 5, edges: 4, visibleActors: 5, visibleEdges: 4 });
+  // 軸の席は真ん中（x = 0）、筋の席は筋の上（真ん中から離れた所）。奥行きは時刻で、期間の中（手前が 0、奥が負）。
+  const placed = await page.evaluate(() => {
+    const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+    return net.actors.map((a: any) => ({ name: a.name, r: Math.hypot(a.fx, a.fy), z: a.fz }));
   });
-  expect(g.nodes).toHaveLength(5);
-  expect(g.edges).toHaveLength(4);
-  const drawn = await page.evaluate(() => {
-    const cy = (window as unknown as { callboardNetwork: any }).callboardNetwork;
-    return {
-      ids: cy.nodes().map((n: any) => n.id()).sort(),
-      labels: cy.nodes().map((n: any) => n.style('label')).sort(),
-      lines: cy.edges().map((e: any) => `${e.data('type')}:${e.style('line-style')}:${e.style('target-arrow-shape')}`).sort(),
-      human: cy.nodes('[kind = "human"]').map((n: any) => n.style('shape')),
-      ai: [...new Set(cy.nodes('[kind = "ai"]').map((n: any) => n.style('shape')))],
-    };
-  });
-  expect(drawn.ids).toEqual(g.nodes.map((n) => n.id).sort());
-  expect(drawn.labels).toEqual(g.nodes.map((n) => n.name).sort());
-  expect(drawn.lines).toEqual([
-    'continued:dashed:triangle',
-    'launched:solid:triangle',
-    'launched:solid:triangle',
-    'launched:solid:triangle',
-  ]);
-  // 人は形を替える。
-  expect(drawn.human).toHaveLength(1);
-  expect(drawn.ai).toHaveLength(1);
-  expect(drawn.human[0]).not.toEqual(drawn.ai[0]);
-  await expect(page.locator('#network-status')).toContainText('5 のアクター');
+  for (const p of placed) {
+    // 軸の席は真ん中の近く（人は少し上）。
+    if (['pm.1', 'tpm.1'].includes(p.name)) expect(p.r).toBeLessThan(40);
+    else expect(p.r).toBeGreaterThan(300);
+    expect(p.z).toBeLessThanOrEqual(0);
+    expect(p.z).toBeGreaterThanOrEqual(-1400);
+  }
+  await expect(page.locator('#network-status')).toContainText('2 の課題・5 のアクター・4 の線');
+  // カメラの釦が出る。
+  await expect(page.locator('#network-views button')).toHaveText(['横から', '正面から', '動いている課題へ']);
 });
 
-test('点の色は model の系統で決まり、明るい色と暗い色で site.css の色に替わる', async ({ page }) => {
-  const g = await graph(page);
-  const ids = { opus: byName(g, 'tpm.1').id, sonnet: byName(g, 'se.1').id, haiku: byName(g, 'other.1').id };
+test('絵は空でない（WebGL で描けている）。横から・24 時間の写しを報告に付ける', async ({ page }, info) => {
+  await open(page);
+  // 描いた直後の画素を読む（preserveDrawingBuffer が無いので、同じ回の中で描き直してから写す）。地と違う色の画素を数える。
+  const lit = await page.evaluate(() => {
+    const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+    net.graph.postProcessingComposer().render();
+    const source = net.graph.renderer().domElement as HTMLCanvasElement;
+    const copy = document.createElement('canvas');
+    copy.width = source.width;
+    copy.height = source.height;
+    const ctx = copy.getContext('2d')!;
+    ctx.drawImage(source, 0, 0);
+    const data = ctx.getImageData(0, 0, copy.width, copy.height).data;
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] > 120) n += 1;
+    return n;
+  });
+  expect(lit).toBeGreaterThan(500);
+  await info.attach('相関図（横から・直近 24 時間）', { body: await page.locator('#network').screenshot(), contentType: 'image/png' });
+});
+
+test('席の色は model の系統で決まり、明るい色と暗い色で site.css の色に替わる', async ({ page }) => {
+  const tpm = byName(await lanes(page), 'tpm.1');
+  // 稼働中の席（暗くしない）の球の色と、site.css の色（CSSOM で rgb の字に直す。inline の style の属性は使わない）。
   const colours = () =>
-    page.evaluate((ids) => {
-      const cy = (window as unknown as { callboardNetwork: any }).callboardNetwork;
-      // site.css の色を、CSSOM で rgb の字に直す（inline の style の属性は使わない）。
-      const css = (name: string) => {
-        const probe = document.createElement('span');
-        probe.style.color = `var(${name})`;
-        document.body.append(probe);
-        const rgb = getComputedStyle(probe).color;
-        probe.remove();
-        return rgb.replace(/\s/g, '');
-      };
-      const node = (id: string) => cy.getElementById(id).style('background-color').replace(/\s/g, '');
-      return {
-        got: [node(ids.opus), node(ids.sonnet), node(ids.haiku)],
-        want: [css('--m-opus'), css('--m-sonnet'), css('--m-haiku')],
-      };
-    }, ids);
+    page.evaluate((id) => {
+      const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+      const node = net.graph.graphData().nodes.find((n: any) => n.id === id);
+      // three の色は linear の値で持つので、sRGB の字（getStyle）にしてから比べる。
+      const got = node.__threeObj.children[0].material.color.getStyle().replace(/\s/g, '');
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--m-opus)';
+      document.body.append(probe);
+      const want = getComputedStyle(probe).color.replace(/\s/g, '');
+      probe.remove();
+      return { got, want };
+    }, tpm.id);
   await page.emulateMedia({ colorScheme: 'light' });
   await open(page);
   const light = await colours();
@@ -142,102 +158,112 @@ test('点の色は model の系統で決まり、明るい色と暗い色で sit
   expect(dark.got).toEqual(dark.want);
 });
 
-test('点を押すと、そのアクターのプロフィールへ行く', async ({ page }) => {
-  const se2 = byName(await graph(page), 'se.2');
+test('席を押すと、そのアクターのプロフィールへ行く', async ({ page }) => {
+  const tpm = byName(await lanes(page), 'tpm.1');
   await open(page);
   await page.locator('#network').scrollIntoViewIfNeeded();
-  const point = await page.evaluate((id) => {
-    const cy = (window as unknown as { callboardNetwork: any }).callboardNetwork;
-    const p = cy.getElementById(id).renderedPosition();
-    const box = cy.container().getBoundingClientRect();
-    return { x: box.left + p.x, y: box.top + p.y };
-  }, se2.id);
-  await page.mouse.click(point.x, point.y);
-  await expect(page).toHaveURL(`/actors/${se2.id}`);
-  await expect(page.locator('h1')).toContainText('se.2');
+  const at = await point(page, tpm.id);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.click(at.x, at.y);
+  await expect(page).toHaveURL(`/actors/${tpm.id}`);
+  await expect(page.locator('h1')).toContainText('tpm.1');
 });
 
-test('点に重ねた時の説明は、人にだけ種類（人）を付け、AI とは書かない', async ({ page }) => {
-  const g = await graph(page);
-  const se1 = byName(g, 'se.1');
-  const pm1 = byName(g, 'pm.1');
+test('課題の名を押すと、その課題の筋の画面へ行く', async ({ page }) => {
   await open(page);
-  const title = (id: string) =>
+  await page.locator('#network').scrollIntoViewIfNeeded();
+  const at = await point(page, 'lane:t-99');
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.click(at.x, at.y);
+  await expect(page).toHaveURL('/messages/tasks/t-99');
+  // 見本は t-99 のメッセージを置かないので、課題の筋の画面は 404（画面は出る）。その読み込みの誤りは、この試験の物なので数えない。
+  const prior = check;
+  check = async () => (await prior()).filter((p) => !p.includes('status of 404'));
+});
+
+test('席に重ねた時の説明は、人にだけ種類（人）を付け、状態は稼働中・停止・停止（推し）と書く', async ({ page }) => {
+  const answer = await lanes(page);
+  await open(page);
+  // library の重ねた時の知らせ（onNodeHover）を、描いた点で呼ぶ。説明の字を、行ごとに返す。
+  const tip = (id: string) =>
     page.evaluate((nodeId) => {
-      const cy = (window as unknown as { callboardNetwork: any }).callboardNetwork;
-      cy.getElementById(nodeId).emit('mouseover');
-      return cy.container().title as string;
+      const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+      const node = net.graph.graphData().nodes.find((n: any) => n.id === nodeId);
+      net.graph.onNodeHover()(node);
+      const el = document.getElementById('network-tip')!;
+      return { hidden: el.hidden, lines: [...el.children].map((c) => c.textContent) };
     }, id);
-  const ai = await title(se1.id);
-  expect(ai.split('\n')[0]).toBe('se.1');
-  expect(ai).not.toContain('AI');
-  expect((await title(pm1.id)).split('\n')[0]).toBe('pm.1（人）');
+  const se1 = await tip(byName(answer, 'se.1').id);
+  expect(se1.hidden).toBe(false);
+  expect(se1.lines[0]).toBe('se.1');
+  expect(se1.lines.join('\n')).not.toContain('AI');
+  expect(se1.lines.at(-1)).toBe('停止');
+  expect((await tip(byName(answer, 'pm.1').id)).lines[0]).toBe('pm.1（人）');
+  expect((await tip(byName(answer, 'tpm.1').id)).lines.at(-1)).toBe('稼働中');
+  expect((await tip(byName(answer, 'other.1').id)).lines.at(-1)).toBe('停止（推し）');
 });
 
-test('点に重ねた時の状態は、稼働中・停止と、推しの幕引きで終わった者に停止（推し）と書く', async ({ page }) => {
-  const g = await graph(page);
+test('説明の字は字のまま置き、HTML として読まない', async ({ page }) => {
   await open(page);
-  const state = (name: string) =>
-    page.evaluate((nodeId) => {
-      const cy = (window as unknown as { callboardNetwork: any }).callboardNetwork;
-      cy.getElementById(nodeId).emit('mouseover');
-      return (cy.container().title as string).split('\n').at(-1);
-    }, byName(g, name).id);
-  expect(await state('tpm.1')).toBe('稼働中');
-  expect(await state('se.1')).toBe('停止');
-  expect(await state('other.1')).toBe('停止（推し）');
+  const got = await page.evaluate(() => {
+    const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+    net.graph.onNodeHover()({ kind_: 'actor', id: 'x', name: '<b>x</b><img src=x>', kind: 'ai', model: null, present: false, inferred: false });
+    const el = document.getElementById('network-tip')!;
+    return { text: el.children[0].textContent, tags: el.querySelectorAll('b, img').length };
+  });
+  expect(got).toEqual({ text: '<b>x</b><img src=x>', tags: 0 });
 });
 
-test('model と effort の絞りは、合わない点とその線を隠し、外すと戻す', async ({ page }) => {
+test('model と effort の絞りは、合わない席とその線を隠し、外すと戻す', async ({ page }) => {
   await open(page);
   // 出てくる model（短い名）と effort が選べる。
   await expect(page.locator('#f-model option')).toHaveText(['すべて', 'haiku-5', 'opus-5-5', 'sonnet-5', '記録なし']);
   await expect(page.locator('#f-effort option')).toHaveText(['すべて', 'high', 'low', '記録なし']);
 
   await page.selectOption('#f-model', 'haiku-5');
-  expect(await counts(page)).toMatchObject({ nodes: 5, edges: 4, visibleNodes: 1, visibleEdges: 0 });
-  await expect(page.locator('#network-status')).toContainText('見えているのは 1');
+  expect(await counts(page)).toMatchObject({ actors: 5, edges: 4, visibleActors: 1, visibleEdges: 0 });
+  await expect(page.locator('#network-status')).toContainText('見えているのは 1 の課題・1 のアクター');
 
   await page.selectOption('#f-model', '');
   await page.selectOption('#f-effort', 'high');
   // tpm.1・se.1・se.2 と、その間の線（tpm.1 → se.1・se.1 → se.2）。
-  expect(await counts(page)).toMatchObject({ visibleNodes: 3, visibleEdges: 2 });
+  expect(await counts(page)).toMatchObject({ visibleActors: 3, visibleEdges: 2 });
 
   await page.selectOption('#f-model', 'opus-5-5');
-  expect(await counts(page)).toMatchObject({ visibleNodes: 2, visibleEdges: 0 });
+  expect(await counts(page)).toMatchObject({ visibleActors: 2, visibleEdges: 0 });
 
   await page.selectOption('#f-model', '-');
   await page.selectOption('#f-effort', '-');
   // 記録なし: 人の pm.1 だけ。
-  expect(await counts(page)).toMatchObject({ visibleNodes: 1, visibleEdges: 0 });
+  expect(await counts(page)).toMatchObject({ visibleActors: 1, visibleEdges: 0 });
 
   await page.selectOption('#f-model', '');
   await page.selectOption('#f-effort', '');
-  expect(await counts(page)).toMatchObject({ visibleNodes: 5, visibleEdges: 4 });
+  expect(await counts(page)).toMatchObject({ visibleActors: 5, visibleEdges: 4 });
 });
 
-test('ラベルと窓の絞りは、図の API に渡し、その答えだけを描く', async ({ page }) => {
-  const g = await graph(page, '?label=tpm.key:t-99');
-  // other.1 と、線の向こうの端の tpm.1（一歩だけ）。
-  expect(g.nodes.map((n) => n.name).sort()).toEqual(['other.1', 'tpm.1']);
+test('ラベルの絞りは材料の道に渡し、その答えだけを描く', async ({ page }) => {
+  const answer = await lanes(page, '?label=tpm.key:t-99');
+  // other.1 だけ（ListActors のラベルの絞り。起こした tpm.1 は別の Key なので入らず、線も無い）。
+  expect(answer.actors.map((a) => a.name)).toEqual(['other.1']);
   await open(page, '/graph/network?label=tpm.key:t-99&from=&to=');
-  expect(await counts(page)).toEqual({ nodes: 2, edges: 1, visibleNodes: 2, visibleEdges: 1 });
+  expect(await counts(page)).toEqual({ lanes: 1, actors: 1, edges: 0, visibleActors: 1, visibleEdges: 0 });
   await expect(page.locator('input[name="label"]')).toHaveValue('tpm.key:t-99');
 });
 
-test('条件に合うアクターがいなければ、そう書く', async ({ page }) => {
-  await open(page, '/graph/network?from=9000-01-01T00:00:00Z');
-  expect(await counts(page)).toMatchObject({ nodes: 0, edges: 0 });
-  await expect(page.locator('#network-status')).toContainText('条件に合うアクターはいません');
+test('期間に稼働したアクターがいなければ、そう書く', async ({ page }) => {
+  await open(page, '/graph/network?from=9000-01-01T00:00:00Z', 'empty');
+  await expect(page.locator('#network-status')).toContainText('この期間に稼働したアクターはいません');
+  await expect(page.locator('#network-views')).toBeHidden();
 });
 
-test('点と線は callboard の中継の道から引き、browser は castlist に直には聞かない', async ({ page }) => {
+test('材料は callboard の道から引き、browser は castlist に直には聞かない', async ({ page }) => {
   const asked: string[] = [];
   page.on('request', (r) => asked.push(r.url()));
   await open(page, '/graph/network?label=tpm.key:t-99');
   const origin = new URL(page.url()).origin;
   expect(asked.filter((u) => !u.startsWith(origin))).toEqual([]);
-  expect(asked.filter((u) => u.includes('/api/'))).toEqual([`${origin}/api/castlist/graph?label=tpm.key:t-99`]);
+  expect(asked.filter((u) => u.includes('/api/'))).toEqual([`${origin}/api/network/lanes?label=tpm.key:t-99`]);
 });
 
 test('相関図から、頭の link と一覧へ・タイムラインへの link で行き来できる', async ({ page }) => {
@@ -276,12 +302,34 @@ test('見張りは、CSP の違反を本当に当てる', async ({ page }) => {
 test.describe('JavaScript を切った browser', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('タイムラインを使うよう書き、絞りの欄は出さない', async ({ page }) => {
-    await page.goto('/graph/network?label=tpm.key:t-23zs');
+  test('同じ期間を登録した期間で絞ったタイムラインを使うよう書き、絞りの欄は出さない', async ({ page }) => {
+    await page.goto('/graph/network?label=tpm.key:t-23zs&from=2026-11-22T13:00&to=2026-11-22T15:00');
     const note = page.locator('.noscript');
     await expect(note).toBeVisible();
-    await expect(note).toContainText('JavaScript');
-    await expect(note.locator('a[href="/graph/timeline?label=tpm.key:t-23zs"]')).toBeVisible();
+    await expect(note).toContainText('JavaScript と WebGL');
+    await expect(
+      note.locator('a[href="/graph/timeline?label=tpm.key:t-23zs&from=2026-11-22T13:00:00%2B09:00&to=2026-11-22T15:00:00%2B09:00"]'),
+    ).toBeVisible();
+    await expect(page.locator('#network-controls')).toBeHidden();
+    await expect(page.locator('#network-views')).toBeHidden();
+  });
+});
+
+test.describe('WebGL の無い browser', () => {
+  test('3D を描かず、WebGL が使えないことと、タイムラインへの link を書く', async ({ page }) => {
+    // WebGL の無い browser に見せる（canvas が WebGL の文脈を返さない。launch の旗は describe の中で替えられないので、page の前に替える）。
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        return /^(webgl|webgl2|experimental-webgl)$/.test(type) ? null : (original as any).call(this, type, ...rest);
+      } as typeof original;
+    });
+    await open(page, '/graph/network?label=tpm.key:t-23zs', 'nowebgl');
+    const note = page.locator('#network-nowebgl');
+    await expect(note).toBeVisible();
+    await expect(note).toContainText('WebGL が使えません');
+    await expect(note.locator('a[href^="/graph/timeline?label=tpm.key:t-23zs&from="]')).toBeVisible();
+    await expect(page.locator('#network')).toBeHidden();
     await expect(page.locator('#network-controls')).toBeHidden();
   });
 });

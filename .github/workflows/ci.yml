@@ -40,7 +40,7 @@ jobs:
       # 途中の行の `! cmd` は、落ちても step を落とさない（set -e は ! の付いた行を見ない）ので、if と grep で書く。
       - name: 見張りが、書き替えた写しを当てるか
         run: |
-          for package in cytoscape i18next; do
+          for package in i18next; do
             # 取り込んだ file の名は、SOURCES.md のその節の file から取る（名の似た package と当たり違えない）。
             file=$(awk -v p="$package" '/^## /{name=substr($0, 4)} name==p && /^\| file \|/{gsub(/`/, "", $4); print $4}' static/vendor/SOURCES.md)
             test -f "$file"
@@ -52,10 +52,13 @@ jobs:
             fi
             grep -E "^NG: $package: .*bad-$package\.js の sha256 が" "$RUNNER_TEMP/err-$package.txt"
           done
+      # 節は今 1 つ（i18next）。足した節を節ごとに読めているかは、i18next の節を写して 2 つ目の節にし（同じ package の
+      # 節が 2 つ、でも落ちる）、2 つ目の節だけを壊して、その訳の行まで見る。
       - name: 見張りが、2 つ目の節の壊れた記録を当てるか（節ごとに読めているか）
         run: |
-          awk '/^## /{n++} n==2 && /^\| sha256 \|/{$0="| sha256 | `0000` |"} {print}' static/vendor/SOURCES.md >"$RUNNER_TEMP/bad-sources.md"
-          if cmp -s static/vendor/SOURCES.md "$RUNNER_TEMP/bad-sources.md"; then
+          { cat static/vendor/SOURCES.md; echo; awk '/^## i18next$/{on=1} on' static/vendor/SOURCES.md; } \
+            | awk '/^## /{n++} n==2 && /^\| sha256 \|/{$0="| sha256 | `0000` |"} {print}' >"$RUNNER_TEMP/bad-sources.md"
+          if ! grep -qF '| sha256 | `0000` |' "$RUNNER_TEMP/bad-sources.md"; then
             echo "NG: 記録を壊せなかった（2 つ目の節に sha256 の行が無い）" >&2
             exit 1
           fi
