@@ -256,6 +256,9 @@
       "shown": "{{total}}. Showing actors: {{actors}}, edges: {{edges}}",
       "empty": "No actors match the filters. Remove some filters or clear them.",
       "failed": "Cannot show the network: {{why}}"
+    },
+    "errors": {
+      "notAfter": "Make \"Period (to)\" later than \"Period (from)\"."
     }
   },
   "timeline": {

@@ -225,6 +225,19 @@ castlist の `GetGraph`（`GET /api/graph`）の答えの、状態・型・本�
 - castlist に聞けない時（つながらない・答えを読み終えるまで 4 秒）は、503 `Unavailable`（`{"message":"castlist に聞けません（…）","code":"errors.unreachable","values":{…}}`。下の「画面の字の言語」）。castlist が断った答えには、`code`（型の名の鍵）と `values`（`detail` に castlist の訳）を足す。
 - 読むだけ（`GET`・`HEAD`）。castlist のほかの道は中継しない。
 
+### `GET /api/network/lanes` 期間の筋の材料
+
+相関図を「期間の筋」（3D の時のトンネル。AI-47）にするための材料を、callboard が castlist から組んで返す道（JSON）。並べ方の計算は純な関数（`crates/server/src/ui/network_lanes.rs`）で、描くのは script。
+
+- 引数: `label`（`鍵:値`）・`from`・`to`（稼働した期間の窓。RFC 3339 か、画面の日時の欄の形）。期間を書かなければ直近 24 時間、片方だけなら、もう片方を 24 時間の幅で決める。`from` が `to` より後なら 400（`network.errors.notAfter`）。
+- 席: castlist の `ListActors` を `activeFrom`・`activeTo`（最初の登場から最後の退場まで、退場が無ければ今まで、が窓に掛かる席）で、1000 ずつ頁をみな引く（10 頁まで。越えたら `truncated` が真）。登場の記録の無い席（人など）は入らない。
+- 置き場: 人と、課題をまたぐ席（ラベル `tpm.role` が `tpm`・`auditor`・`devops-engineer`）は真ん中の軸（`axis`）。ほかの席は、課題の Key（ラベル `tpm.subject`、無ければ `tpm.key`）の筋（`lane`）。Staff Engineer 担当の席は `tpm.subject`（親の課題）を持つので、担当と同じ筋に入る。ラベルの無い席だけ、名の決まり `<Key>-<役>.<番号>` を控えに使う。Key も役割も取れない席は、数（`unplaced`）だけを返す。
+- 筋: 期間に稼働した席を 1 人でも持つ課題。始めと終わりは、その課題の席の最初の登場と最後の退場（稼働中の席があれば今で、`live` が真）。間の停止と再入は描かない。筋は始めの順（同じなら Key の字の順）。
+- 線: castlist の `GetGraph` を、期間の始めの 7 日前から期間の終わりまで（登録の窓）引き、両端が答えの席に在る線だけを、種類（`launched` 起こした・`continued` 後を継いだ）ごと返す。
+- 目盛り（`ticks`。日本時間の切りのよい時刻）の間（`step`）は、期間の長さで替える: 2 時間まで 15 分・2 日まで 3 時間・14 日まで 1 日・それより長ければ 7 日。
+- 時刻はみな UNIX の時からのミリ秒。答えの形: `{"asOf","now","window":{"from","to"},"step","ticks":[…],"lanes":[{"key","start","end","live","actors":[id…]}],"actors":[{"id","name","kind","role","lane","axis","model","effort","present","inferred","start","end"}],"edges":[{"id","type","from","to"}],"unplaced","truncated"}`。
+- 引数の誤りは 400 `ValidationException`、castlist に聞けなければ 503 `Unavailable`（どちらも `code`・`values` の付いた誤りの JSON）。
+
 CSP を緩めずに cytoscape を使うための、2 つの決まり（`static/network.js`）:
 
 - cytoscape は、初めに `<style>` を head に差し込もうとする（CSP の `style-src 'self'` が断り、違反になる）。同じ id（`__________cytoscape_stylesheet`）の印を先に置くと差し込まないので、そうする。差し込むはずだった決まり（容れ物を `position: relative` に）は `site.css` に書く。

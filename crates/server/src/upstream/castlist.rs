@@ -9,6 +9,7 @@ use castlist_client::config::retry::RetryConfig;
 use castlist_client::config::timeout::TimeoutConfig;
 use castlist_client::config::{BehaviorVersion, Config};
 use castlist_client::operation::get_actor::GetActorOutput;
+use castlist_client::operation::get_graph::GetGraphOutput;
 use castlist_client::operation::get_lineage::GetLineageOutput;
 use castlist_client::operation::get_timeline::GetTimelineOutput;
 use castlist_client::operation::list_actors::ListActorsOutput;
@@ -322,6 +323,31 @@ impl Castlist {
                     Failure::Rejected(e.meta().message().unwrap_or_default().to_owned())
                 }
                 // ListUsage を持たない古い castlist の 404 も、ここ（「404 が返りました」）。
+                _ => Failure::Unavailable(reason(NAME, &self.api, &e)),
+            })
+    }
+
+    /// 図の点と線（GetGraph）を読む（相関図の期間の筋が、線を引くのに使う）。`label` は `鍵:値`（画面が確かめた物）、
+    /// `from`・`to` は登録を受けた時刻の窓。castlist が引数を断れば [`Failure::Rejected`]。
+    pub async fn graph_of(
+        &self,
+        label: Option<&str>,
+        from: aws_smithy_types::DateTime,
+        to: aws_smithy_types::DateTime,
+    ) -> Result<GetGraphOutput, Failure> {
+        self.client
+            .get_graph()
+            .set_label(label.map(str::to_owned))
+            .from(from)
+            .to(to)
+            .customize()
+            .mutate_request(ask())
+            .send()
+            .await
+            .map_err(|e| match e.as_service_error() {
+                Some(e) if e.is_validation_error() => {
+                    Failure::Rejected(e.meta().message().unwrap_or_default().to_owned())
+                }
                 _ => Failure::Unavailable(reason(NAME, &self.api, &e)),
             })
     }
