@@ -98,11 +98,9 @@ const LANES_PARAMS: &[&str] = &["label", "from", "to"];
 const LANES_PAGE_SIZE: i32 = 1000;
 const LANES_MAX_PAGES: usize = 10;
 
-/// 線を引く窓を、期間の始めより前に延ばす長さ（GetGraph は登録の時刻で絞るので、期間の前に登録された席の線も拾う）。
-const LINES_LOOKBACK: time::Duration = time::Duration::days(7);
-
 /// `GET /api/network/lanes?label=…&from=…&to=…`: 期間に稼働した席を、課題ごとの筋と真ん中の軸に分けた物（JSON。
-/// 形は [`network_lanes::build`]）。期間を書かなければ直近 24 時間、片方だけなら、もう片方を 24 時間の幅で決める。
+/// 形は [`network_lanes::build`]）。期間を書かなければ直近 24 時間。`from` だけなら今まで（24 時間に満たなければ `from` から
+/// 24 時間）、`to` だけなら `to` の 24 時間前から。
 /// 引数の誤りは 400、castlist に聞けなければ 503（どちらも `reply` の形。browser が `code` で字を組む）。
 pub async fn lanes(
     State(app): State<Arc<App>>,
@@ -133,11 +131,13 @@ fn lanes_window(
     now: OffsetDateTime,
 ) -> Result<(OffsetDateTime, OffsetDateTime), PageError> {
     let span = time::Duration::milliseconds(network_lanes::DEFAULT_SPAN_MS);
+    // 足し引きは範囲を確かめる（time は 9999 年を越えると panic し、release は panic = "abort" で process ごと止まる）。
+    let range = || bad_request(Text::new("network.errors.range"));
     let (from, to) = match (from, to) {
         (Some(from), Some(to)) => (from, to),
-        (Some(from), None) => (from, now.max(from + span)),
-        (None, Some(to)) => (to - span, to),
-        (None, None) => (now - span, now),
+        (Some(from), None) => (from, now.max(from.checked_add(span).ok_or_else(range)?)),
+        (None, Some(to)) => (to.checked_sub(span).ok_or_else(range)?, to),
+        (None, None) => (now.checked_sub(span).ok_or_else(range)?, now),
     };
     if from >= to {
         return Err(bad_request(Text::new("network.errors.notAfter")));
@@ -200,14 +200,9 @@ async fn lanes_answer(
         }
         Ok((rows, as_of, true))
     };
-    let lines = app
-        .castlist
-        .graph_of(label.as_deref(), smithy(from - LINES_LOOKBACK), smithy(to));
-    let (seats, lines) = tokio::join!(seats, lines);
-    let (rows, as_of, truncated) = seats.map_err(|e| params::failed("castlist", e))?;
-    let lines = lines.map_err(|e| params::failed("castlist", e))?;
+    let (rows, as_of, truncated) = seats.await.map_err(|e| params::failed("castlist", e))?;
 
-    let seats: Vec<Seat> = rows
+    let mut seats: Vec<Seat> = rows
         .into_iter()
         .map(|row| Seat {
             id: row.id,
@@ -223,6 +218,41 @@ async fn lanes_answer(
             exited: row.last_exited_at.as_ref().map(smithy_millis),
         })
         .collect();
+    // 線は GetGraph の「登録の窓」で引く。窓の始めは、筋に置く席の最も古い登録（期間より前に登録され、期間の中も動いた席の線も拾う）。
+    // 軸の席（長く動く TPM 担当など）と人は数えない（窓が延びすぎないように。軸の席と筋の席の線は、筋の席が窓に入るので拾える）。
+    let lines_from = seats
+        .iter()
+        .filter(|s| matches!(network_lanes::place(s), network_lanes::Place::Lane(_)))
+        .map(|s| s.received)
+        .min()
+        .map_or(from, |ms| {
+            OffsetDateTime::from_unix_timestamp_nanos(i128::from(ms) * 1_000_000)
+                .map_or(from, |t| t.min(from))
+        });
+    let lines = app
+        .castlist
+        .graph_of(label.as_deref(), smithy(lines_from), smithy(to))
+        .await
+        .map_err(|e| params::failed("castlist", e))?;
+    // 人の席は、登場の出来事を持たないと稼働の窓に入らない（castlist の決まり）。線の端として GetGraph が返す点から足す。
+    let known: std::collections::HashSet<String> = seats.iter().map(|s| s.id.clone()).collect();
+    for node in &lines.nodes {
+        if node.kind == "human" && !known.contains(&node.id) {
+            seats.push(Seat {
+                id: node.id.clone(),
+                name: node.name.clone(),
+                kind: node.kind.clone(),
+                labels: std::collections::HashMap::new(),
+                model: node.current_settings.as_ref().map(|s| s.model.clone()),
+                effort: node.current_settings.as_ref().map(|s| s.effort.clone()),
+                present: node.state.present,
+                inferred: node.state.inferred,
+                received: smithy_millis(&node.received_at),
+                entered: node.state.entered_at.as_ref().map(smithy_millis),
+                exited: node.state.exited_at.as_ref().map(smithy_millis),
+            });
+        }
+    }
     let lines: Vec<Line> = lines
         .edges
         .into_iter()

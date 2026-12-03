@@ -11,7 +11,7 @@
   - 呼ぶ先（castlist・artifact-shelf・pagetray）の要る版は変わらない。
 
 - **相関図の 3D の library を取り込んだ**（AI-47 の PR 1。画面はまだ替えない）: three.js 0.187.0・3d-force-graph 1.80.3・three-spritetext 1.10.0 と three の UnrealBloomPass を、`vendor/network3d/` で esbuild を使って 1 つの file に束ね、`/static/vendor/network3d.min.js` と、library が差し込む `<style>` を抜き出した `/static/vendor/network3d.css` で配る。束ねに入った 36 の package の許しの文を `/licenses/network3d-LICENSES.txt` で返し（どの画面の足にも link）、image の `/licenses` にも置く（file が 8 つになる）。CI の job `test` が、lock から束ね直した物と commit した物が同じかを `ci/check-bundle.sh` で見る。
-- **相関図の「期間の筋」の材料の道 `GET /api/network/lanes` を足した**（AI-47 の PR 2。画面はまだ替えない）: 期間（既定は直近 24 時間）に稼働した席を castlist の `ListActors` から引き、ラベル（`tpm.subject`・`tpm.key`・`tpm.role`）で課題ごとの筋と真ん中の軸（人・TPM 担当・Auditor・DevOps Engineer 担当）に分け、`GetGraph` の線（期間の 7 日前から）と目盛りを付けて JSON で返す。呼ぶ先の要る版は替わらない。
+- **相関図の「期間の筋」の材料の道 `GET /api/network/lanes` を足した**（AI-47 の PR 2。画面はまだ替えない）: 期間（既定は直近 24 時間）に稼働した席を castlist の `ListActors` から引き、ラベル（`tpm.subject`・`tpm.key`・`tpm.role`）で課題ごとの筋と真ん中の軸（人・TPM 担当・Auditor・DevOps Engineer 担当）に分け、`GetGraph` の線（筋の席の最も古い登録から）と目盛りを付けて JSON で返す（人の席は、稼働の窓に入らないことがあるので、GetGraph が線の端として返す点から足す）。呼ぶ先の要る版は替わらない。
 
 ## 2.1.0
 

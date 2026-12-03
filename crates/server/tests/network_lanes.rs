@@ -1,5 +1,5 @@
 //! 相関図の「期間の筋」の材料を引く道（`GET /api/network/lanes`。AI-47）。
-//! - castlist の `ListActors` を稼働した期間の窓で頁をみな引き、`GetGraph` を期間の 7 日前から引く。
+//! - castlist の `ListActors` を稼働した期間の窓で頁をみな引き、`GetGraph` を筋の席の最も古い登録から引く。人の席は、GetGraph が線の端として返す点から足す。
 //! - 答えは、課題ごとの筋・真ん中の軸の席・目盛り・線（並べ方の細かい決まりは、src/ui/network_lanes.rs の単体の試験）。
 //! - 期間を書かなければ直近 24 時間。誤った引数は 400、castlist に聞けなければ 503（`reply` の形）。
 mod common;
@@ -24,7 +24,8 @@ fn row(id: &str, name: &str, labels: Value, present: bool) -> Value {
     })
 }
 
-/// 偽の castlist: 席は 2 頁（`nextToken` で続く）、線は 3 本（1 本は片方の端が席に無い）。
+/// 偽の castlist: 席は 2 頁（`nextToken` で続く）。GetGraph は、線の端の人の席（h1）を点に持ち、線は 4 本（1 本は片方の端が席に無い）。
+/// SWE の席（w1）は、期間より前（11-30）に登録された。
 fn castlist() -> Router {
     common::castlist_routes()
         .route(
@@ -40,11 +41,13 @@ fn castlist() -> Router {
                         ],
                     })
                 } else {
+                    let mut w1 = row("w1", "ai-47-swe.1", json!({"tpm.key": "AI-47", "tpm.role": "software-engineer"}), false);
+                    w1["receivedAt"] = json!("2026-11-30T00:00:00Z");
                     json!({
                         "asOf": "2026-12-03T12:00:00Z",
                         "actors": [
                             row("t1", "ai-tpm.13", json!({"tpm.role": "tpm"}), true),
-                            row("w1", "ai-47-swe.1", json!({"tpm.key": "AI-47", "tpm.role": "software-engineer"}), false),
+                            w1,
                         ],
                         "nextToken": "p2",
                     })
@@ -61,11 +64,16 @@ fn castlist() -> Router {
                 };
                 let body = json!({
                     "asOf": "2026-12-03T12:00:00Z",
-                    "nodes": [],
+                    "nodes": [{
+                        "id": "h1", "name": "product-manager.1", "kind": "human", "issuer": "tpm",
+                        "sentAt": "2026-11-20T00:00:00Z", "receivedAt": "2026-11-20T00:00:00Z", "clockSkew": false,
+                        "state": {"present": false, "inferred": false},
+                    }],
                     "edges": [
                         edge("l1", "launched", "t1", "w1"),
                         edge("l2", "launched", "w1", "s1"),
                         edge("l3", "launched", "t1", "gone"),
+                        edge("l4", "launched", "h1", "t1"),
                     ],
                 });
                 common::json(StatusCode::OK, &body.to_string())
@@ -106,7 +114,7 @@ async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は
     assert_eq!(answer["asOf"], 1_796_299_200_000_i64);
     assert_eq!(answer["truncated"], false);
 
-    // 筋は課題 AI-47 の 1 本（SWE と、親の課題を subject に持つ Staff）。TPM は軸。se.1 は筋に乗らない。
+    // 筋は課題 AI-47 の 1 本（SWE と、親の課題を subject に持つ Staff）。TPM と人は軸。se.1 は筋に乗らない。
     assert_eq!(answer["lanes"].as_array().unwrap().len(), 1, "{answer}");
     assert_eq!(answer["lanes"][0]["key"], "AI-47");
     assert_eq!(answer["lanes"][0]["live"], true);
@@ -118,16 +126,20 @@ async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は
         .iter()
         .map(|a| (a["id"].as_str().unwrap(), a["axis"].as_bool().unwrap()))
         .collect();
-    assert_eq!(ids, [("t1", true), ("w1", false), ("s1", false)]);
+    assert_eq!(
+        ids,
+        [("t1", true), ("w1", false), ("s1", false), ("h1", true)]
+    );
     assert_eq!(
         answer["edges"],
         json!([
             {"id": "l1", "type": "launched", "from": "t1", "to": "w1"},
-            {"id": "l2", "type": "launched", "from": "w1", "to": "s1"}
+            {"id": "l2", "type": "launched", "from": "w1", "to": "s1"},
+            {"id": "l4", "type": "launched", "from": "h1", "to": "t1"}
         ])
     );
 
-    // castlist に聞いた引数: 席は稼働の窓・1000 ずつ・登場の順・ラベル。2 頁目は nextToken。線は 7 日前から。
+    // castlist に聞いた引数: 席は稼働の窓・1000 ずつ・登場の順・ラベル。2 頁目は nextToken。
     let seen = app.castlist.seen();
     let actors: Vec<_> = seen
         .iter()
@@ -145,6 +157,7 @@ async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は
         assert!(actors[0].uri.contains(want), "{want}: {}", actors[0].uri);
     }
     assert!(actors[1].uri.contains("nextToken=p2"), "{}", actors[1].uri);
+    // 線は、筋の席の最も古い登録（w1 の 11-30）から期間の終わりまで。
     let graph: Vec<_> = seen
         .iter()
         .filter(|s| s.uri.starts_with("/api/graph"))
@@ -152,7 +165,7 @@ async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は
     assert_eq!(graph.len(), 1, "{seen:?}");
     for want in [
         "label=tpm.project%3Aai",
-        "from=2026-11-26T00%3A00%3A00Z",
+        "from=2026-11-30T00%3A00%3A00Z",
         "to=2026-12-04T00%3A00%3A00Z",
     ] {
         assert!(graph[0].uri.contains(want), "{want}: {}", graph[0].uri);
@@ -169,12 +182,27 @@ async fn 期間を書かなければ直近_24_時間() {
     let to = answer["window"]["to"].as_i64().unwrap();
     assert_eq!(to - from, 24 * 3_600_000);
     assert_eq!(answer["now"].as_i64().unwrap(), to);
-    // 片方だけなら、もう片方を 24 時間の幅で決める。
+    // to だけなら、to の 24 時間前から。
     let (_, _, body) = app
         .send(get("/api/network/lanes?to=2026-12-04T00:00:00Z"))
         .await;
     let answer: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(answer["window"]["from"], 1_796_256_000_000_i64);
+    // from だけなら今まで（24 時間に満たなければ from から 24 時間）。
+    let (_, _, body) = app
+        .send(get("/api/network/lanes?from=2026-11-01T00:00:00Z"))
+        .await;
+    let answer: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(answer["window"]["from"], 1_793_491_200_000_i64);
+    assert_eq!(answer["window"]["to"], answer["now"]);
+    let (_, _, body) = app
+        .send(get("/api/network/lanes?from=2999-01-01T00:00:00Z"))
+        .await;
+    let answer: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(
+        answer["window"]["to"].as_i64().unwrap() - answer["window"]["from"].as_i64().unwrap(),
+        24 * 3_600_000
+    );
 }
 
 #[tokio::test]
@@ -188,6 +216,11 @@ async fn 誤った引数は_400_の形で_訳の鍵を付けて返す() {
         ("/api/network/lanes?from=x", "params.period"),
         ("/api/network/lanes?label=nocolon", "params.pair"),
         ("/api/network/lanes?step=1", "params.unknown"),
+        // 24 時間を足すと扱える時刻（9999 年まで）を越える（足し引きで panic させない）。
+        (
+            "/api/network/lanes?from=9999-12-31T12:00:00Z",
+            "network.errors.range",
+        ),
         (
             "/api/network/lanes?to=2026-12-04T00:00:00Z&to=2026-12-05T00:00:00Z",
             "params.once",

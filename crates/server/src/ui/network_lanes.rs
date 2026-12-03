@@ -2,13 +2,17 @@
 //! 置く席・目盛りを出す。描くのは browser の script（`static/network.js`）で、ここは置き場を決める材料だけを作る。
 //!
 //! - 時刻は UNIX の時からのミリ秒（castlist が受けた時刻）。
-//! - 席は、castlist の `ListActors` を稼働した期間の窓で引いた物（最初の登場から最後の退場まで、退場が無ければ今まで、が窓に掛かる席）。
+//! - 席は、castlist の `ListActors` を稼働した期間の窓で引いた物（最初の登場から最後の退場まで、退場が無ければ今まで、が窓に掛かる席）と、
+//!   人の席（登場の出来事を持たないことがあり、稼働の窓に入らないので、窓なしで別に引く）。
 //! - 置き場（[`Place`]）: 人と、課題をまたぐ席（役割が `tpm`・`auditor`・`devops-engineer`）は真ん中の軸。ほかの席は、課題の Key
 //!   （ラベル `tpm.subject`、無ければ `tpm.key`）の筋。役割はラベル `tpm.role`。ラベルの無い席（前の版の roster が起こした席など）
 //!   だけ、名の決まり `<Key>-<役>.<番号>` を控えに使う。Key も役割も取れない席は、筋に乗せず数だけを返す。
-//! - 筋の始めと終わりは、その課題の席の最初の登場と最後の退場（稼働中の席があれば今）。間の停止と再入は描かない（一続き）。
+//! - 筋は Key の大小をそろえて 1 つにまとめる（`AI-47` と、名の決まりから取った `ai-47`）。見せる字は、ラベルから取った物を先に使う。
+//!   `tpm.subject` の無い前の版の席の `tpm.key`（`t-m4pw.staff` のような名簿の Key）は、`.` の前（親の課題）を取る。
+//! - 筋の始めと終わりは、その課題の席の最初の登場と最後の退場（稼働中の席があれば今）。終わりは窓の終わりで切る。間の停止と再入は描かない（一続き）。
+//! - 「動いている」（`live`）は、窓が今まで届いていて（窓の終わりが今かそれより後）、席が今稼働中の時だけ。過去の窓では光らない。
 //! - 線は、両端が席に在る物だけ（種類 `launched`・`continued` を残す）。
-//! - 同じ入力からは、いつも同じ答え（筋は始めの順、同じなら Key の字の順。席は受けた順）。
+//! - 同じ入力からは、いつも同じ答え（筋は始めの順、同じなら Key の字の順。席は、与えた順（castlist の最初の登場の順））。
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde_json::{Value, json};
@@ -108,6 +112,31 @@ pub fn role_of(seat: &Seat) -> Option<String> {
         .or_else(|| from_name(&seat.name).1.map(str::to_owned))
 }
 
+/// 筋の Key と、ラベルから取ったか（見せる字は、ラベルから取った物を先に使う）。
+/// `tpm.key` から取る時、名簿の Key の印（`t-m4pw.staff` の `.staff`）は落とす（`tpm.subject` の無い前の版の席）。
+pub fn lane_key(seat: &Seat) -> Option<(String, bool)> {
+    let label = |k: &str| seat.labels.get(k).filter(|v| !v.is_empty()).cloned();
+    if let Some(subject) = label(SUBJECT) {
+        return Some((subject, true));
+    }
+    if let Some(key) = label(KEY) {
+        let base = match key.rsplit_once('.') {
+            Some((base, mark))
+                if !base.is_empty()
+                    && !mark.is_empty()
+                    && mark
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') =>
+            {
+                base.to_owned()
+            }
+            _ => key,
+        };
+        return Some((base, true));
+    }
+    from_name(&seat.name).0.map(|k| (k, false))
+}
+
 /// 席の置き場。
 pub fn place(seat: &Seat) -> Place {
     if seat.kind == "human" {
@@ -116,12 +145,8 @@ pub fn place(seat: &Seat) -> Place {
     if role_of(seat).is_some_and(|r| AXIS_ROLES.contains(&r.as_str())) {
         return Place::Axis;
     }
-    let label = |k: &str| seat.labels.get(k).filter(|v| !v.is_empty()).cloned();
-    match label(SUBJECT)
-        .or_else(|| label(KEY))
-        .or_else(|| from_name(&seat.name).0)
-    {
-        Some(key) => Place::Lane(key),
+    match lane_key(seat) {
+        Some((key, _)) => Place::Lane(key),
         None => Place::Unplaced,
     }
 }
@@ -150,15 +175,15 @@ pub fn ticks(from: i64, to: i64) -> Vec<i64> {
     out
 }
 
-/// 席の稼働した間（最初の登場、無ければ登録。最後の退場、稼働中なら今、退場も無ければ登場）。
-fn span(seat: &Seat, now: i64) -> (i64, i64) {
+/// 席の稼働した間（最初の登場、無ければ登録。最後の退場、稼働中なら今、退場も無ければ登場）。終わりは窓の終わり（`to`）で切る。
+fn span(seat: &Seat, now: i64, to: i64) -> (i64, i64) {
     let start = seat.entered.unwrap_or(seat.received);
     let end = if seat.present {
         now
     } else {
         seat.exited.unwrap_or(start).max(start)
     };
-    (start, end)
+    (start, end.min(to).max(start.min(to)))
 }
 
 /// 期間の筋の答え（`GET /api/network/lanes` の本文）。`from`・`to` は窓、`now` は今、`as_of` は castlist が読み始めた時刻。
@@ -171,7 +196,19 @@ pub fn build(
     as_of: i64,
     truncated: bool,
 ) -> Value {
-    let mut lanes: BTreeMap<String, (i64, i64, bool, Vec<&str>)> = BTreeMap::new();
+    // 窓が今まで届いているか（届いていなければ、どの席も筋も光らせない）。
+    let reaches_now = to >= now;
+    // 筋は Key の小文字でまとめる。値は（見せる Key・ラベルから取ったか・始め・終わり・動いているか・席）。
+    struct Lane<'a> {
+        key: String,
+        labelled: bool,
+        start: i64,
+        end: i64,
+        live: bool,
+        ids: Vec<&'a str>,
+    }
+    let mut lanes: BTreeMap<String, Lane> = BTreeMap::new();
+    let mut lane_of: Vec<Option<String>> = Vec::new();
     let mut actors = Vec::new();
     let mut placed: HashSet<&str> = HashSet::new();
     let mut unplaced = 0;
@@ -181,43 +218,61 @@ pub fn build(
             unplaced += 1;
             continue;
         }
-        let (start, end) = span(seat, now);
+        let (start, end) = span(seat, now, to);
+        let live = reaches_now && seat.present;
         let lane = match &where_ {
-            Place::Lane(key) => {
-                let entry = lanes
-                    .entry(key.clone())
-                    .or_insert((start, end, false, Vec::new()));
-                entry.0 = entry.0.min(start);
-                entry.1 = entry.1.max(end);
-                entry.2 |= seat.present;
-                entry.3.push(&seat.id);
-                Value::String(key.clone())
+            Place::Lane(_) => {
+                let (key, labelled) = lane_key(seat).unwrap_or_default();
+                let fold = key.to_lowercase();
+                let entry = lanes.entry(fold.clone()).or_insert(Lane {
+                    key: key.clone(),
+                    labelled,
+                    start,
+                    end,
+                    live: false,
+                    ids: Vec::new(),
+                });
+                if labelled && !entry.labelled {
+                    entry.key = key;
+                    entry.labelled = true;
+                }
+                entry.start = entry.start.min(start);
+                entry.end = entry.end.max(end);
+                entry.live |= live;
+                entry.ids.push(&seat.id);
+                Some(fold)
             }
-            _ => Value::Null,
+            _ => None,
         };
+        lane_of.push(lane);
         placed.insert(&seat.id);
         actors.push(json!({
             "id": seat.id,
             "name": seat.name,
             "kind": seat.kind,
             "role": role_of(seat),
-            "lane": lane,
+            "lane": Value::Null,
             "axis": where_ == Place::Axis,
             "model": seat.model,
             "effort": seat.effort,
             "present": seat.present,
+            "live": live,
             "inferred": seat.inferred,
             "start": start,
             "end": end,
         }));
     }
-    let mut lanes: Vec<_> = lanes.into_iter().collect();
-    lanes.sort_by(|(ka, a), (kb, b)| a.0.cmp(&b.0).then_with(|| ka.cmp(kb)));
+    // 席の筋の字を、まとめた筋の見せる Key にする。
+    for (actor, fold) in actors.iter_mut().zip(&lane_of) {
+        if let Some(fold) = fold {
+            actor["lane"] = Value::String(lanes[fold].key.clone());
+        }
+    }
+    let mut lanes: Vec<Lane> = lanes.into_values().collect();
+    lanes.sort_by(|a, b| a.start.cmp(&b.start).then_with(|| a.key.cmp(&b.key)));
     let lanes: Vec<Value> = lanes
         .into_iter()
-        .map(|(key, (start, end, live, ids))| {
-            json!({"key": key, "start": start, "end": end, "live": live, "actors": ids})
-        })
+        .map(|l| json!({"key": l.key, "start": l.start, "end": l.end, "live": l.live, "actors": l.ids}))
         .collect();
     let edges: Vec<Value> = lines
         .iter()
@@ -504,5 +559,51 @@ mod tests {
         assert_eq!(got.len(), 7);
         assert_eq!((got[0] + JST).rem_euclid(DAY), 0);
         assert_eq!(got[0], T0 + 15 * HOUR);
+    }
+    #[test]
+    fn 筋は_key_の大小をそろえてまとめ_見せる字はラベルの物() {
+        // 名の決まりから取った ai-47 と、ラベルの AI-47 は同じ筋。先に来た席が名の決まりでも、見せる字はラベルの物。
+        let old = seat("o", "ai-47-swe.1", &[]);
+        let new = seat("n", "ai-47-swe.2", &[(KEY, "AI-47")]);
+        let answer = build(&[old, new], &[], (T0, T0 + DAY), T0 + DAY, T0 + DAY, false);
+        assert_eq!(answer["lanes"].as_array().unwrap().len(), 1, "{answer}");
+        assert_eq!(answer["lanes"][0]["key"], "AI-47");
+        assert_eq!(answer["lanes"][0]["actors"], json!(["o", "n"]));
+        assert_eq!(answer["actors"][0]["lane"], "AI-47");
+        assert_eq!(answer["actors"][1]["lane"], "AI-47");
+    }
+
+    #[test]
+    fn subject_の無い前の版の_staff_の席は_名簿の_key_の印を落として親の課題の筋() {
+        let staff = seat(
+            "s",
+            "t-m4pw-staff.1",
+            &[(KEY, "t-m4pw.staff"), (ROLE, "staff-engineer")],
+        );
+        assert_eq!(place(&staff), Place::Lane("t-m4pw".to_owned()));
+        assert_eq!(lane_key(&staff), Some(("t-m4pw".to_owned(), true)));
+        // 印でない `.`（大文字を含む）は落とさない。
+        let odd = seat("x", "x.1", &[(KEY, "A.B")]);
+        assert_eq!(lane_key(&odd), Some(("A.B".to_owned(), true)));
+    }
+
+    #[test]
+    fn 過去の窓では今稼働中の席も筋も光らず_終わりは窓の終わりで切る() {
+        let now = T0 + 30 * DAY;
+        let mut swe = seat("a", "ai-47-swe.1", &[(KEY, "AI-47")]);
+        swe.present = true;
+        swe.exited = None;
+        // 窓は T0 から 1 日（今より 29 日前に終わる）。
+        let answer = build(&[swe.clone()], &[], (T0, T0 + DAY), now, now, false);
+        assert_eq!(answer["lanes"][0]["live"], false);
+        assert_eq!(answer["lanes"][0]["end"], T0 + DAY);
+        assert_eq!(answer["actors"][0]["live"], false);
+        assert_eq!(answer["actors"][0]["present"], true);
+        assert_eq!(answer["actors"][0]["end"], T0 + DAY);
+        // 今まで届く窓では光る。
+        let answer = build(&[swe], &[], (now - DAY, now), now, now, false);
+        assert_eq!(answer["lanes"][0]["live"], true);
+        assert_eq!(answer["actors"][0]["live"], true);
+        assert_eq!(answer["actors"][0]["end"], now);
     }
 }

@@ -258,7 +258,8 @@
       "failed": "Cannot show the network: {{why}}"
     },
     "errors": {
-      "notAfter": "Make \"Period (to)\" later than \"Period (from)\"."
+      "notAfter": "Make \"Period (to)\" later than \"Period (from)\".",
+      "range": "The period is outside the supported range (up to the year 9999). Change the period."
     }
   },
   "timeline": {
