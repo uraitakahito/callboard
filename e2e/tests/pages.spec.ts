@@ -34,7 +34,7 @@ test('行を押すと本文の枠に 1 枚だけ出る。絞り込み・検索�
   await expect(row.locator('.who')).toHaveText('software-engineer ・ workspace:1');
   await expect(viewer(page)).toContainText('ページを選ぶと、ここに 1 枚だけ出る');
 
-  // 行を押すと、本文の枠に pagetray のページが出る（URL に open が付く。枠の中身は pagetray から直に読む）。
+  // 行を押すと、本文の枠に artifact-shelf のページが出る（URL に open が付く。枠の中身は artifact-shelf から直に読む）。
   await row.locator(':scope > a').click();
   await expect(page).toHaveURL(/open=%2Fpg-rows%2FA-1%2Fplan-1\.html/);
   await expect(viewer(page).locator('iframe')).toHaveAttribute('src', `${SHELF}${plan}`);
@@ -144,7 +144,7 @@ test('Key の画面: file の枠に file が出て、form から上げると、�
   await expect(fileRows(page)).toHaveCount(1);
   await expect(fileRows(page).first().locator('.name')).toHaveText('before-1.png');
   await expect(fileRows(page).first().locator('.ref')).toHaveText('files/before-1.png');
-  // file の link と図の URL は、pagetray の link の頭で組む。
+  // file の link と図の URL は、artifact-shelf の link の頭で組む。
   const shot = `${SHELF}/pg-files/K-1/files/before-1.png`;
   await expect(fileRows(page).first().locator('a.thumb')).toHaveAttribute('href', shot);
   await expect(fileRows(page).first().locator('a.name')).toHaveAttribute('href', shot);
