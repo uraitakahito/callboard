@@ -7,7 +7,7 @@ callboard が HTML を組んで返す画面（askama。`templates/`）。callboa
 - どの画面にも Content-Security-Policy を付ける: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`。browser は、castlist と pagetray の API に直には聞かない（`connect-src 'self'`）。ページの一覧だけは、pagetray が持つページの本文と file を browser が直に読むので、`img-src` と `frame-src` に pagetray の link の頭を足した物を付ける（下の「ページの一覧」）。
 - 時刻は、日本時間（UTC+9）で表示する（castlist の画面は castlist が受け取った時刻、メッセージの一覧は送り手が書いた時刻、ページの一覧は pagetray が受け取った時刻）。ISO 8601 の字（UTC・ミリ秒まで）は `<time datetime>` と `title` に置く（時刻にマウスを重ねると表示される）。
 - 明るい色と暗い色の両方を持つ（`prefers-color-scheme`）。
-- どの画面の頭にも、画面の間の link（アクター・タイムライン・相関図・使用量・ページ・メッセージ）を出す。
+- どの画面の頭にも、画面の間の link（アクター・タイムライン・相関図・使用量・Four Keys・ページ・メッセージ）を出す。
 - その右に、区切りの線を置いて、callboard の外の画面への link（「ほかの画面」。hexascope・authzdesk）を出す（1.8.0 から）。名は画面の名のままで訳さず、↗ を付け、新しい tab で開く（`target="_blank" rel="noopener"`。読み上げの名は「hexascope（新しいタブで開く）」の形）。どちらも入口（`<頭>/`）を指し、URL の頭は設定の `CALLBOARD_HEXASCOPE_LINK_URL`・`CALLBOARD_AUTHZDESK_LINK_URL`（[動かす](run.md)）。callboard は 2 つの画面に聞かないので、止まっていても印は付けない（押すと browser の「つながらない」）。authzdesk の入口でサインインしていなければ、入口でサインインして入口に戻る。
 
 ## 移した画面と、まだ移していない画面
@@ -22,6 +22,7 @@ castlist と pagetray の画面を、1 つずつ callboard に移した。castli
 | タイムライン | callboard（0.2.0 から） | `/graph/timeline` | castlist の `/graph/timeline` |
 | 相関図 | callboard（0.1.0 から） | `/graph/network` | castlist の `/graph/network` |
 | 使用量 | callboard（0.5.0 から。移した物でなく、callboard で初めて作った画面） | `/usage/` | —（castlist は、2.1.0 で読む API だけを足した） |
+| Four Keys | callboard（3.2.0 から。callboard で初めて作った画面。t-9gxu） | `/four-keys/` | —（four-keys は画面を持たない） |
 | ページの一覧 | callboard（0.4.0 から） | `/pages/` | pagetray の `/`・`/<project>/`・`/<project>/<key>/` |
 | メッセージ | callboard（0.3.0 から） | `/messages` | pagetray の `/messages` |
 
@@ -31,7 +32,7 @@ castlist にあった画面との違い（画面の中身。頭の帯の下）�
 
 castlist・artifact-shelf・pagetray が生きているか（「つながっています」と版。聞けなければ「届きません」と訳）と、それぞれの画面への link（ページの一覧は artifact-shelf の節、メッセージは pagetray の節）。呼ぶ先が答えなくても 200 で返す。生きているかは、開くたびに聞く（1 秒まで待つ）。
 
-3.2.0 から、four-keys（開発の 4 つの数）の節も出す（t-9gxu）。聞く先（`CALLBOARD_FOUR_KEYS_URL`）は任意なので、書いていなければ、生きているかを聞かずに「設定がありません」（灰）と出す。「届きません」とは分けて書く（設定していない所で、止まっているように見せない）。
+3.2.0 から、four-keys（開発の 4 つの数）の節も出す（t-9gxu）。聞く先（`CALLBOARD_FOUR_KEYS_URL`）は任意なので、書いていなければ、生きているかを聞かずに「設定がありません」（灰）と出す。「届きません」とは分けて書く（設定していない所で、止まっているように見せない）。節には、設定の有無に依らず Four Keys の頁（`/four-keys/`）への link を置く。
 
 ## 期間の欄
 
@@ -196,6 +197,29 @@ castlist の `ListUsage` を、アクターの 2 つの問いと一緒に、3 �
 
 まとめる計算（`crates/server/src/ui/usage_summary.rs`）は、外に触らない純な計算で、単体の試験を持つ。まとめる計算と HTML を組むのは、タイムラインと同じく `tokio::task::spawn_blocking` の糸で行う。
 
+## `GET /four-keys/` Four Keys
+
+開発の 4 つの数（デプロイの頻度・変更のリードタイム・変更障害率・復元時間）を、週ごとの棒と表・repo ごとの表・今の状態で出す（3.2.0 から。t-9gxu）。数は four-keys の API を、週の額は castlist の使用量（`ListUsage`）を、開くたびに読む（callboard は覚えない）。script は使わない。
+
+- **読む物**（みな並べて読む。どれも 1 度に 4 秒（`upstream::TIMEOUT`）まで。`Host: 127.0.0.1` で聞く）: four-keys の `GetMetrics`（既定）・`GetMetrics`（`recordedOnly=true`）・`ListChanges`・`ListIncidents`（`open=true`）・`ListGaps`・`ListRepos` と repo ごとの `GetSyncState`（`ListRepos` の後に並べて読む。2 つを合わせて 4 秒まで）と、castlist の `ListUsage`（使用量の画面と同じ読み方。1,000 行ずつ 50 頁まで、全部の頁で 4 秒まで）。
+- **窓**: 開いた時刻から 1 度だけ決める。今の週（ISO の週・UTC。月曜 0 時から）を含む直近 4 週で、`from` は 3 週前の月曜 0 時、`to` は次の月曜 0 時（28 日）。`GetMetrics` の 2 度・`ListChanges`・`ListUsage` に同じ `from`・`to` を渡す（2 度の読みの間に月曜 0 時をまたいでも、窓がずれない）。画面には日本時間で書く。今の週は「途中」と書く。
+- **週ごと**（repo の和）: デプロイ・障害・推し量りの障害は足す。変更障害率は、足した障害 ÷ 足したデプロイで出し直す（デプロイが無ければ「-」）。リードタイムは repo をまたいで中央を足せないので、その週にデプロイした変更（`ListChanges` の `deployedAt` がその週。bot の変更とデプロイ前の変更は除く）の `leadTimeHours` の中央を取る。`ListChanges` の窓は merge の時なので、窓より前に merge して窓の内にデプロイした変更は入らない。復元時間は週の数に出さない（repo ごとの表だけ）。額は、castlist の使用量の行の `costMicroUsd` を、行の `toAt` の ISO の週（UTC）に足す（すべての行。使用量の画面と同じ）。
+- **図**: 週のデプロイの棒を、サーバーが組む固定の大きさ（720×230）の SVG で描く（座標は `src/ui/four_keys.rs`。数は `src/ui/four_keys_summary.rs`）。記したデプロイ（`--accent`）の上に、推し量りのデプロイ（`--inferred`。黄）を積む。棒の上に「147（推 13）」の形で数を書く（色だけにしない）。下に週の表（デプロイ・変更障害率・リードタイム（中央）・額）。
+- **推し量り**: four-keys は、記録を始める前の release を「その時に起こした」と推し量ったデプロイと、記し始める前の直しの版の障害を、既定で数に入れる。答えは推し量りの障害の数（`inferredFailedDeployments`）しか持たないので、推し量りのデプロイは、既定の答えと `recordedOnly=true` の答えの差を取る（repo ごと・週ごと。差が負なら 0 にして記録に 1 行残す）。数の後に「（推し量り n）」（狭い所は「（推 n）」。英語は「(inferred n)」）と書き、推し量りを含む数の地を黄（`--inferred-bg`）にする。推し量りの色は `--warn`（返事待ち・PM の印）と分けた変数で、明るい画面と暗い画面の両方に持つ。
+- **記した物だけ**: 頁の link `?recorded=true` で、`recordedOnly=true` の答えで同じ物を描く（推し量りの印を出さない）。値は `true` だけを受け、ほかの値と知らない引数は 400 の画面（上流には聞かない）。
+- **repo ごと**（窓の全体。デプロイの多い順、同じなら名の順）: デプロイ（推し量り）・リードタイム（`GetMetrics` の全体の中央）・変更障害率（障害 ÷ デプロイ。推し量りの障害の数を添える）・復元（中央。閉じた障害が無ければ「-」）。どの数の下にも、窓の全体の段（DORA 2023。エリート・高・中・低）を書く。
+- **今の状態**: 開いた障害の数（あれば repo と題と始まり）・記し忘れの候補（`ListGaps`）の数と中身（repo・種類・版・時刻）・取り込み（repo ごとの、種類 `changes` の最後の取り込みの終わり（`finishedAt`）のうち、いちばん古い物と、その repo。`changes` の記録の無い repo は名を挙げる）。
+- 頁の下に、hexascope への link（「hexascope で課題ごとに調べる」。`CALLBOARD_HEXASCOPE_LINK_URL` の入口。新しい tab）。
+- **誤り**: 頁はいつも 200 で返し、聞けなかった上流の所にだけ訳を書く（`four-keys に聞けません（つながりません）` など。訳は入口と同じ `upstream.*`）。`GetMetrics`（出す方）が駄目なら週ごとと repo ごとの所、記した物だけの答え（差を取る方）が駄目なら「推し量りの分を出せません」、`ListChanges` が駄目なら週のリードタイム、castlist が駄目なら週の額、`ListIncidents`・`ListGaps`・取り込みが駄目なら今の状態のその行。four-keys が引数を断った 400（`ValidationException`。four-keys の client の誤りの型には無いので、誤りの code で見る）は、`four-keys が引数を断りました: <four-keys の訳>`。castlist の使用量が途中で切れた時（行が多すぎる・時間内に読み切れない）は、読んだ行の額を出して、そう書く。
+- **設定が無い時**: `CALLBOARD_FOUR_KEYS_URL` を書いていなければ、どこにも聞かずに「設定がありません」と設定の名を書く（404 にしない。頭の帯の link はいつも出す）。
+
+| 節 | 中身 |
+|---|---|
+| 週ごと（`#weeks`） | 棒の図（4 週。記したデプロイと推し量りのデプロイを積む）・凡例・週の表（週・デプロイ・変更障害率・リードタイム（中央）・額）・注 |
+| repo ごと（`#repos`） | repo・デプロイ・リードタイム（中央）・変更障害率・復元（中央）と、それぞれの段 |
+| 今の状態（`#now`） | 開いた障害・記し忘れの候補・取り込み |
+| 設定が無い時（`#unset`） | 「設定がありません」と設定の名 `CALLBOARD_FOUR_KEYS_URL` |
+
 ## `GET /graph/network` 相関図
 
 担当たちの起動の関わりを、「期間の筋」の時のトンネル（3D）で表示する（AI-47。3.1.0 から。前は cytoscape の 2D の点と線）。奥行きが時刻で、手前が期間の終わり（今）、奥ほど古い。script と WebGL が無いと読めない、ただ 1 つの画面（メッセージの一覧・課題の一覧と課題の筋・ページの一覧も script を使うが、切っても読める。頭の「画面」の節）。
@@ -217,7 +241,7 @@ castlist の `ListUsage` を、アクターの 2 つの問いと一緒に、3 �
 | 紫の線 | 引き継いだ（`continued`。/clear の交代・fork の分身） |
 
 - 地はいつも暗い（光が映えるように。明るい画面でも）。
-- カメラは、既定は横から。釦「横から」「正面から」「動いている課題へ」で動く。ドラッグで回し、ホイールで寄れる。席は動かせない（並べは callboard が決める）。
+- カメラは、既定は横から。釦「横から」「正面から」「動いている課題へ」で動く。「動いている課題へ」は、筋の上の動いている席（軸の席は入れない）の真ん中へ、筋の外側の手前から寄り、どの席も縦と横の視野に収まる遠さまで引く（筋の上に動いている席が無ければ、軸の動いている席へ）。ドラッグで回し、ホイールで寄れる。席は動かせない（並べは callboard が決める）。
 - 席を押すと、そのアクターのプロフィールを表示する。席にマウスを重ねると、名前・種類・model · effort・状態を表示する。
 - 「表示する点を選ぶ」の model（短い名）と effort は、ページの中だけで、合わない席と、その席に付く線を隠す（聞き直さない）。
 - 絵の下に、課題とアクターと線の数と、castlist が答えた時刻（日本時間）を書く。筋に乗らない席があれば、その数を足す。期間に稼働したアクターがいなければ、そう書く。材料を引けなければ「相関図を表示できません: 503 castlist に聞けません（…）」と書く。

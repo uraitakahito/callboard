@@ -5,6 +5,7 @@
     "timeline": "タイムライン",
     "network": "相関図",
     "usage": "使用量",
+    "fourKeys": "Four Keys",
     "pages": "ページ",
     "messages": "メッセージ",
     "apps": {
@@ -609,6 +610,87 @@
         "figureFixer": "文書の図を書き手の下書きから描き、Archify の visual-check の写しを見て位置だけを直す手伝い（figure-fix の skill。Haiku）。"
       }
     }
+  },
+  "fourKeys": {
+    "title": "Four Keys ・ callboard",
+    "heading": "Four Keys",
+    "subheading": "開発の 4 つの数（four-keys）",
+    "window": {
+      "after": " まで（日本時間。UTC の月曜 0 時から 4 週。今の週は途中）。"
+    },
+    "mode": {
+      "all": "推し量りも含めて出しています。",
+      "toRecorded": "記した物だけを出す",
+      "recorded": "記した物だけを出しています。",
+      "toAll": "推し量りも含めて出す"
+    },
+    "weeks": {
+      "heading": "週ごと（すべての repo の合計）"
+    },
+    "repos": {
+      "heading": "repo ごと"
+    },
+    "chart": {
+      "label": "週ごとのデプロイの数の棒",
+      "title": "{{week}}: デプロイ {{deployments}}"
+    },
+    "inferred": "{{count}}（推し量り {{inferred}}）",
+    "inferredShort": "{{count}}（推 {{inferred}}）",
+    "week": {
+      "done": "{{week}}",
+      "current": "{{week}} 途中"
+    },
+    "hours": "{{hours}} 時間",
+    "level": {
+      "elite": "エリート",
+      "high": "高",
+      "medium": "中",
+      "low": "低"
+    },
+    "key": {
+      "recorded": "記したデプロイ",
+      "inferred": "推し量りのデプロイ"
+    },
+    "col": {
+      "week": "週",
+      "repo": "repo",
+      "deployments": "デプロイ",
+      "failureRate": "変更障害率",
+      "leadTimeWeek": "リードタイム（中央）",
+      "leadTime": "リードタイム（中央）",
+      "recovery": "復元（中央）",
+      "cost": "額"
+    },
+    "now": {
+      "heading": "今の状態",
+      "incidents": "開いた障害",
+      "gaps": "記し忘れの候補",
+      "synced": "取り込み",
+      "never": "取り込みの記録の無い repo:"
+    },
+    "gap": {
+      "fixWithoutIncident": "直しの版のデプロイで、障害の記録が無い",
+      "openTooLong": "7 日を過ぎても閉じていない障害",
+      "unknownVersion": "版の読めないデプロイ"
+    },
+    "notes": {
+      "sum": "週の数は repo の和です。変更障害率は、足した障害を足したデプロイで割り直した値です。復元時間は中央を足せないので、repo ごとの表だけに出します。",
+      "leadTime": "週のリードタイムは、その週にデプロイした変更（bot を除く。窓の内に merge した物）のリードタイムの中央です。",
+      "cost": "額は、castlist の使用量の行の額（使用量の画面と同じく、使った量を API の値段に直した目安）を、行の終わりの時刻の週（UTC）に足した物です。",
+      "inferred": "推し量り: 起こし直しの記録が無い release のデプロイと、記し始める前の直しの版の障害です。推し量りのデプロイは、既定の数と記した物だけの数の差です。",
+      "levels": "数の下は、窓の全体の段（DORA 2023）です。復元は、閉じた障害が無ければ「-」です。",
+      "synced": "取り込みは、repo ごとの変更の取り込みの終わりの時刻のうち、いちばん古い物です（数は、この時刻までの物です）。",
+      "inferredUnread": "推し量りの分を出せません: {{why}}",
+      "leadTimeUnread": "週のリードタイムを出せません: {{why}}",
+      "costUnread": "週の額を出せません: {{why}}",
+      "costTooMany": "使用量の行が多すぎて、全部を読めませんでした（読んだ {{read}} 行の額です）",
+      "costTooSlow": "時間内に、使用量の行を全部読めませんでした（読んだ {{read}} 行の額です）"
+    },
+    "unset": {
+      "before": "four-keys に聞く先（",
+      "after": "）を書くと、ここに 4 つの数を出します。"
+    },
+    "toHexascope": "hexascope で課題ごとに調べる"
   },
   "upstream": {
     "slow": "時間内に答えがありません",

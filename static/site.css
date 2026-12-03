@@ -29,6 +29,9 @@
   --heat-1: #fdeceb;
   --heat-2: #f8d3cf;
   --heat-3: #f3b9b2;
+  /* Four Keys の推し量り（four-keys が推し量った数。黄）。棒の色と、推し量りを含む数の地の色。--warn（返事待ち・PM の印）とは分ける。 */
+  --inferred: #e6b400;
+  --inferred-bg: #fff8d6;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -57,6 +60,8 @@
     --heat-1: #33242a;
     --heat-2: #4a2a2b;
     --heat-3: #66302d;
+    --inferred: #d8b23a;
+    --inferred-bg: #332b0f;
   }
 }
 
@@ -281,6 +286,15 @@ svg.chart { display: block; max-width: none; font-family: system-ui, "Hiragino S
 .chart .hit { fill: transparent; }
 .chart .hit:hover { fill: var(--row-alt); fill-opacity: 0.6; }
 .chart .compact { stroke: var(--fg); stroke-width: 2; stroke-dasharray: 2 2; }
+/* Four Keys の週の棒（サーバーが座標を出した SVG）。記したデプロイは --accent、推し量りは --inferred（字でも「（推 n）」と書く）。 */
+.chart .deploy { fill: var(--accent); }
+.chart .inferred { fill: var(--inferred); }
+.chart .value { font-size: 12px; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.legend .swatch.deploy { border-color: var(--accent); background: var(--accent); }
+.legend .swatch.inferred { border-color: var(--inferred); background: var(--inferred); }
+td span.inferred { padding: 0 4px; border-radius: 3px; background: var(--inferred-bg); }
+.four-keys-repos .level { font-size: 0.8rem; color: var(--muted); }
+ul.plain { margin: 2px 0 0; padding-left: 1.2em; }
 .legend.keys { margin: 4px 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .legend.keys li { display: flex; align-items: center; gap: 4px; }
 /* 段々の線の凡例は、図の線と同じ色。 */
