@@ -154,9 +154,15 @@ test('新着の知らせ: 下へ送って見ている時は、頭に入った数
     await expect(messageRows(page)).toHaveCount(32);
     // 見ていた行は、同じ所にある。
     expect(Math.abs((await seen.boundingBox())!.y - before)).toBeLessThanOrEqual(2);
+    // 下へ送ったままで、印は見えている（狭い幅でも、操作の帯は画面の頭に留まる。AI-67）。印を見るために上へ送ると、
+    // 一覧の頭が見えて印が消えるので、見えていなければ押せない。
+    await expect(fresh(page)).toBeInViewport();
     await fresh(page).click();
     await expect(fresh(page)).toBeHidden();
     await expect(messageRow(page, project, 'new-2')).toBeInViewport();
+    // 頭へ戻した一覧の頭の行は、操作の帯の下に出る（帯に隠れない）。
+    const band = (await page.locator('#toolbar').boundingBox())!;
+    expect((await messageRow(page, project, 'new-2').boundingBox())!.y).toBeGreaterThanOrEqual(band.y + band.height - 1);
     await expect(page).toHaveURL(new RegExp(`project=${project}$`));
   }
 });
