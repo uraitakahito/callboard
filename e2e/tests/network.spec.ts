@@ -114,7 +114,7 @@ test('筋は課題の数、席はアクターの数、線は線の数だけ描�
   });
   for (const p of placed) {
     // 軸の席は真ん中の近く（人は少し上）。
-    if (['pm.1', 'tpm.1'].includes(p.name)) expect(p.r).toBeLessThan(40);
+    if (['pm.1', 'tpm.1'].includes(p.name)) expect(p.r).toBeLessThan(70);
     else expect(p.r).toBeGreaterThan(300);
     expect(p.z).toBeLessThanOrEqual(0);
     expect(p.z).toBeGreaterThanOrEqual(-1400);
@@ -172,11 +172,12 @@ test('席の色は model の系統で決まり、明るい色と暗い色で sit
 });
 
 test('席を押すと、そのアクターのプロフィールへ行く', async ({ page }) => {
-  const tpm = byName(await lanes(page), 'tpm.1');
+  // 筋の上の稼働中の席（軸の席と重ならない所）。
+  const se2 = byName(await lanes(page), 'se.2');
   await open(page);
-  await press(page, tpm.id);
-  await expect(page).toHaveURL(`/actors/${tpm.id}`);
-  await expect(page.locator('h1')).toContainText('tpm.1');
+  await press(page, se2.id);
+  await expect(page).toHaveURL(`/actors/${se2.id}`);
+  await expect(page.locator('h1')).toContainText('se.2');
 });
 
 test('課題の名を押すと、その課題の筋の画面へ行く', async ({ page }) => {

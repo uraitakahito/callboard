@@ -125,7 +125,7 @@
     const shift = (role) => (role === 'staff-engineer' ? 14 : role === 'software-engineer' || role === null ? 0 : -14);
     // 軸の席は、役割で真ん中から少しずらす（TPM 担当は真ん中、人は少し上、DevOps Engineer 担当は下、Auditor は上）。
     const axisY = (actor) =>
-      actor.kind === 'human' ? 30 : actor.role === 'devops-engineer' ? -60 : actor.role === 'auditor' ? 60 : 0;
+      actor.kind === 'human' ? 60 : actor.role === 'devops-engineer' ? -60 : actor.role === 'auditor' ? 120 : 0;
     const nodes = answer.actors.map((a) => {
       const actor = { ...a, kind_: 'actor', model: a.model ? shortModel(a.model) : null, modelKey: a.model ? shortModel(a.model) : NONE, effortKey: a.effort ?? NONE };
       const lane = a.lane ? byKey.get(a.lane) : null;
