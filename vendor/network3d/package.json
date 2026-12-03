@@ -1,0 +1,21 @@
+{
+  "name": "callboard-network3d",
+  "private": true,
+  "description": "相関図（/graph/network）が使う 3D の library を、esbuild で 1 つの file に束ねる。束ねた物は static/vendor/ に commit する（ci/check-bundle.sh が束ね直して同じかを見る）。image には入らない。",
+  "type": "module",
+  "packageManager": "pnpm@11.26.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "3d-force-graph": "1.80.3",
+    "three": "0.187.0",
+    "three-spritetext": "1.10.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

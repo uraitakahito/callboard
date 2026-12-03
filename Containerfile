@@ -23,7 +23,7 @@ COPY . .
 RUN cargo build --release --locked -p callboard
 # 許しの文: 第三者の crate の一覧（cargo-about。about.toml・about.hbs）・Rust の std とその依存（toolchain が持つ
 # COPYRIGHT-library.html）・static に入る musl libc（licenses/musl-COPYRIGHT）・LICENSE も authors も持たない
-# crate の著作権の行（licenses/third-party-holders.txt）・画面が browser に配る取り込んだ script（cytoscape・i18next）の
+# crate の著作権の行（licenses/third-party-holders.txt）・画面が browser に配る取り込んだ script（cytoscape・i18next・束ねた network3d）の
 # LICENSE（static/vendor。server も /licenses/ の道で返す）・callboard 自身の LICENSE。
 # --frozen（offline）にするため、先に cargo fetch で全ての target の crate を取る。
 RUN cargo fetch --locked && mkdir /licenses \
@@ -31,7 +31,7 @@ RUN cargo fetch --locked && mkdir /licenses \
       -o /licenses/callboard-server.third-party.txt about.hbs \
  && cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" /licenses/rust-std-COPYRIGHT.html \
  && cp licenses/musl-COPYRIGHT licenses/third-party-holders.txt /licenses/ \
- && cp static/vendor/cytoscape-LICENSE static/vendor/i18next-LICENSE /licenses/ \
+ && cp static/vendor/cytoscape-LICENSE static/vendor/i18next-LICENSE static/vendor/network3d-LICENSES.txt /licenses/ \
  && cp LICENSE /licenses/callboard-LICENSE
 
 FROM scratch

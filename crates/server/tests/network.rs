@@ -316,6 +316,41 @@ async fn 相関図の_script_と_cytoscape_は_callboard_が_application_javascr
     assert!(!script.contains(".innerHTML"));
 }
 
+#[tokio::test]
+async fn 束ねた_3d_の_library_と_その_css_を_callboard_が配る() {
+    let app = start().await;
+    for (path, content_type, vendored) in [
+        (
+            "/static/vendor/network3d.min.js",
+            "application/javascript; charset=utf-8",
+            include_str!("../../../static/vendor/network3d.min.js"),
+        ),
+        (
+            "/static/vendor/network3d.css",
+            "text/css; charset=utf-8",
+            include_str!("../../../static/vendor/network3d.css"),
+        ),
+    ] {
+        let (status, headers, body) = app.send(get(path)).await;
+        assert_eq!(status, StatusCode::OK, "{path}");
+        assert_eq!(headers.get(header::CONTENT_TYPE).unwrap(), content_type);
+        assert_eq!(
+            headers.get(header::X_CONTENT_TYPE_OPTIONS).unwrap(),
+            "nosniff"
+        );
+        assert_eq!(
+            headers.get(header::CACHE_CONTROL).unwrap(),
+            "public, max-age=31536000, immutable"
+        );
+        // repo に commit した file と同じ字（lock から束ね直した物と同じかは ci/check-bundle.sh が見る）。
+        assert!(body == vendored, "{path}");
+    }
+    // 束ねた script は、相関図の script が読む 1 つの名を置き、<style> を差し込まない（CSP が断るので、CSS は file で配る）。
+    let script = include_str!("../../../static/vendor/network3d.min.js");
+    assert!(script.contains("CallboardNetwork3D"));
+    assert!(!script.contains("createElement(\"style\")"));
+}
+
 // --- 中継の道 ---
 
 #[tokio::test]

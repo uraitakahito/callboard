@@ -236,6 +236,10 @@ CSP を緩めずに cytoscape を使うための、2 つの決まり（`static/n
 - [i18next](https://www.i18next.com/) 27.2.9（MIT）。画面の字を言語ごとに差し替える（AI-50）。npm の tarball の `package/dist/umd/i18next.min.js` を、そのまま `static/vendor/i18next-27.2.9.min.js` に置く。license の写しは `static/vendor/i18next-LICENSE`。
 - どちらも callboard が binary に埋め込んで配る（CDN からは読まない）。license の写しも埋め込み、`/licenses/cytoscape-LICENSE`・`/licenses/i18next-LICENSE` で返す（i18next の min.js は頭に許しの文を持たないため。どの画面の足にも、この 2 つへの link がある。image の `/licenses` にも同じ file を置く）。出どころの記録は `static/vendor/SOURCES.md`（package ごとに 1 節）。`ci/check-vendor.sh`（CI の job `test`）が、節ごとに、npm の registry の物と、commit した file とを突き合わせる（package ごとに書き替えた写しを当てること・2 つ目の節の壊れた記録を当てること・表を書き損じた節を当てることも、落ちた訳まで CI で見る）。表を書き損じた節・同じ package の節が 2 つ・どの節にも名指されない `static/vendor/` の file も落とす。
 
+- **束ねた network3d**（AI-47）。相関図の 3D の図に使う library（[3d-force-graph](https://github.com/vasturiano/3d-force-graph) 1.80.3・[three.js](https://threejs.org/) 0.187.0・three-spritetext 1.10.0 と、three の UnrealBloomPass）を、`vendor/network3d/` で esbuild を使って 1 つの file に束ね、`static/vendor/network3d.min.js` に置く（引く package も入れて 36。MIT・ISC・BSD-3-Clause と、dompurify の「MPL-2.0 OR Apache-2.0」の Apache-2.0）。許しの文はみな `static/vendor/network3d-LICENSES.txt` に並べ、`/licenses/network3d-LICENSES.txt` で返す（足にも link。image の `/licenses` にも置く）。
+  - library が読んだ時に `<style>` を差し込む所（3d-force-graph・three-render-objects・float-tooltip）は、CSP（`style-src 'self'`）が断るので、束ねる時に差し込みを消し、その決まりを `static/vendor/network3d.css` に抜き出して callboard が配る。
+  - npm の 1 file をそのまま取り込んだ物でないので、`SOURCES.md` に節を置かない。`ci/check-bundle.sh`（CI の job `test`）が、`vendor/network3d/` の lock から一時の folder に入れ直して束ね直し、commit した 3 つ（`vendor/network3d/OUTPUTS`）と byte で同じかを見る（1 字書き替えた写しを当てること・lock の integrity を壊した記録を当てることも、落ちた訳まで CI で見る）。名は版で替えず、画面は `?v=<中身の写しの頭>` を付けて読む。版の上げ方は [`vendor/network3d/README.md`](https://github.com/uraitakahito/callboard/blob/main/vendor/network3d/README.md)。
+
 版の上げ方（`<名>` は cytoscape か i18next）:
 
 1. 新しい版が npm の `latest` で、公開から 2 日たっていることを見る（`curl -s https://registry.npmjs.org/<名> | jq '."dist-tags", .time["<版>"]'`）。
@@ -320,7 +324,8 @@ id は英語のまま（castlist の API）。名は画面だけで、字は訳�
 | `GET /static/locales/ja.js`・`GET /static/locales/en.js` | 日本語と英語の字（`static/locales/{ja,en}.json` を script に包んだ物。`application/javascript`） |
 | `GET /static/i18n.js` | 画面の字を差し替える script |
 | `GET /static/icon.svg` | browser の tab に出す印（`image/svg+xml`） |
-| `GET /licenses/cytoscape-LICENSE`・`GET /licenses/i18next-LICENSE` | 取り込んだ script の許しの文（`static/vendor/` の写し。`text/plain`） |
+| `GET /static/vendor/network3d.min.js`・`GET /static/vendor/network3d.css` | 束ねた 3D の library と、その CSS（相関図。`vendor/network3d/`） |
+| `GET /licenses/cytoscape-LICENSE`・`GET /licenses/i18next-LICENSE`・`GET /licenses/network3d-LICENSES.txt` | 取り込んだ script の許しの文（`static/vendor/` の写し。`text/plain`） |
 
 どれも binary に埋め込む。画面は CSS と script を `?v=<中身の写しの頭>` を付けて読み、取り込んだ物（cytoscape・i18next）は版が path に入るので、中身が替われば browser は読み直す。長く持たせてよい（`Cache-Control: public, max-age=31536000, immutable`）。印と許しの文は 1 日。
 

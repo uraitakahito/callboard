@@ -1,6 +1,6 @@
 //! 画面: 入口（`/`）・アクターの一覧（`/actors/`）・プロフィール（`/actors/{id}`）・タイムライン（`/graph/timeline`）・
 //! 相関図（`/graph/network`）・使用量（`/usage/`）・メッセージの一覧（`/messages`）・課題の一覧（`/messages/tasks`）・課題の筋（`/messages/tasks/{key}`）・
-//! ページの一覧（`/pages/`）と、それが読む CSS（`/static/site.css`）と script（`/static/network.js` と取り込んだ cytoscape、
+//! ページの一覧（`/pages/`）と、それが読む CSS（`/static/site.css`）と script（`/static/network.js` と取り込んだ cytoscape・束ねた network3d、
 //! `/static/messages.js`、`/static/tasks.js`、`/static/pages.js`、取り込んだ i18next）。
 //!
 //! - サーバーが HTML を組んで返す（askama。`templates/`）。字はみな HTML として逃がす。
@@ -65,12 +65,13 @@ const CYTOSCAPE_JS: &str = include_str!("../../../static/vendor/cytoscape-3.35.0
 /// cytoscape の path。版が名に入るので、中身が替われば path も替わる。
 const CYTOSCAPE_PATH: &str = "/static/vendor/cytoscape-3.35.0.min.js";
 
-/// 画面が browser に配る、取り込んだ script（cytoscape・i18next）の許しの文（static/vendor の LICENSE。
+/// 画面が browser に配る、取り込んだ script（cytoscape・i18next・束ねた network3d）の許しの文（static/vendor の LICENSE。
 /// i18next の min.js は頭に許しの文を持たないので、ここで別に読めるようにする）。image の /licenses にも同じ file を置く。
 /// 道と中身。画面の足（templates/base.html）が名指す。
 pub(crate) const CYTOSCAPE_LICENSE_PATH: &str = "/licenses/cytoscape-LICENSE";
 pub(crate) const I18NEXT_LICENSE_PATH: &str = "/licenses/i18next-LICENSE";
-const LICENSES: [(&str, &str); 2] = [
+pub(crate) const NETWORK3D_LICENSE_PATH: &str = "/licenses/network3d-LICENSES.txt";
+const LICENSES: [(&str, &str); 3] = [
     (
         CYTOSCAPE_LICENSE_PATH,
         include_str!("../../../static/vendor/cytoscape-LICENSE"),
@@ -79,7 +80,19 @@ const LICENSES: [(&str, &str); 2] = [
         I18NEXT_LICENSE_PATH,
         include_str!("../../../static/vendor/i18next-LICENSE"),
     ),
+    (
+        NETWORK3D_LICENSE_PATH,
+        include_str!("../../../static/vendor/network3d-LICENSES.txt"),
+    ),
 ];
+
+/// 相関図の 3D の library（three・3d-force-graph・three-spritetext・UnrealBloomPass を esbuild で束ねた物。vendor/network3d/）。
+/// 名は版で替えないので、画面は中身の写しを付けた href（`?v=`）で読む。
+const NETWORK3D_JS: &str = include_str!("../../../static/vendor/network3d.min.js");
+const NETWORK3D_JS_PATH: &str = "/static/vendor/network3d.min.js";
+/// 束ねた library が `<style>` で差し込む決まりを抜き出した CSS（CSP の `style-src 'self'` が差し込みを断るので、file で配る）。
+const NETWORK3D_CSS: &str = include_str!("../../../static/vendor/network3d.css");
+const NETWORK3D_CSS_PATH: &str = "/static/vendor/network3d.css";
 
 /// 相関図を描く、callboard の script。
 const NETWORK_JS: &str = include_str!("../../../static/network.js");
@@ -145,6 +158,16 @@ fn license(body: &'static str) -> Response {
 /// `GET /static/vendor/cytoscape-3.35.0.min.js`: 相関図が使う cytoscape。
 async fn cytoscape_js() -> Response {
     asset("application/javascript; charset=utf-8", CYTOSCAPE_JS)
+}
+
+/// `GET /static/vendor/network3d.min.js`: 相関図の 3D の library（束ねた物）。
+async fn network3d_js() -> Response {
+    asset("application/javascript; charset=utf-8", NETWORK3D_JS)
+}
+
+/// `GET /static/vendor/network3d.css`: 束ねた library の CSS。
+async fn network3d_css() -> Response {
+    asset("text/css; charset=utf-8", NETWORK3D_CSS)
 }
 
 /// `GET /static/vendor/i18next-27.2.9.min.js`: 画面の字を差し替える i18next。
@@ -340,12 +363,15 @@ pub fn routes(app: Arc<App>) -> Router {
         .route("/static/pages.js", get(pages_js))
         .route("/static/tasks.js", get(tasks_js))
         .route(CYTOSCAPE_PATH, get(cytoscape_js))
+        .route(NETWORK3D_JS_PATH, get(network3d_js))
+        .route(NETWORK3D_CSS_PATH, get(network3d_css))
         .route(i18n::I18NEXT_PATH, get(i18next_js))
         .route("/static/i18n.js", get(i18n_js))
         .route("/static/locales/ja.js", get(locales_ja_js))
         .route("/static/locales/en.js", get(locales_en_js))
         .route(LICENSES[0].0, get(|| async { license(LICENSES[0].1) }))
         .route(LICENSES[1].0, get(|| async { license(LICENSES[1].1) }))
+        .route(LICENSES[2].0, get(|| async { license(LICENSES[2].1) }))
         .fallback(not_found)
         .with_state(app)
 }

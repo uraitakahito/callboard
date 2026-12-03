@@ -160,8 +160,21 @@ for lang in ja en; do
 done
 curl -fsS -D "$tmp/icon-head.txt" -o /dev/null "$url/static/icon.svg"
 tr -d '\r' <"$tmp/icon-head.txt" | grep -qi '^content-type: image/svg+xml'
+# 束ねた 3D の library（相関図が読む。vendor/network3d/）と、その CSS: 型どおりで、static/vendor/ の物と同じ字。
+for path in static/vendor/network3d.min.js static/vendor/network3d.css; do
+  curl -fsS -D "$tmp/asset-head.txt" -o "$tmp/got.asset" "$url/$path"
+  case $path in
+    *.js) tr -d '\r' <"$tmp/asset-head.txt" | grep -qi '^content-type: application/javascript' ;;
+    *.css) tr -d '\r' <"$tmp/asset-head.txt" | grep -qi '^content-type: text/css' ;;
+  esac
+  tr -d '\r' <"$tmp/asset-head.txt" | grep -qix 'x-content-type-options: nosniff'
+  cmp -s "$tmp/got.asset" "$here/../$path" || {
+    echo "NG: 配る $path が repo の物と違う" >&2
+    exit 1
+  }
+done
 # 画面が browser に配る、取り込んだ script の許しの文（/licenses/<名>）: text で返り、入口の足が指す。決めた名のほかは 404。
-for lic in cytoscape-LICENSE i18next-LICENSE; do
+for lic in cytoscape-LICENSE i18next-LICENSE network3d-LICENSES.txt; do
   curl -fsS -D "$tmp/lic-head.txt" -o "$tmp/lic.txt" "$url/licenses/$lic"
   tr -d '\r' <"$tmp/lic-head.txt" | grep -qix 'content-type: text/plain; charset=utf-8'
   tr -d '\r' <"$tmp/lic-head.txt" | grep -qix 'x-content-type-options: nosniff'

@@ -5,5 +5,6 @@ f ./licenses/callboard-server.third-party.txt
 f ./licenses/cytoscape-LICENSE
 f ./licenses/i18next-LICENSE
 f ./licenses/musl-COPYRIGHT
+f ./licenses/network3d-LICENSES.txt
 f ./licenses/rust-std-COPYRIGHT.html
 f ./licenses/third-party-holders.txt
