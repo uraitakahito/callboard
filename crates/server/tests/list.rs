@@ -512,7 +512,7 @@ async fn castlist_に聞けなければ_503_の画面で_訳を書き_聞く先�
 
 use common::castlist::{SE2, usage_actor, usage_buckets, usage_page, usage_row, with_usage};
 
-/// se.1 の数の行: 本体が同じ時に 2 行（$1.00 と $0.50。文脈は 6.1 万と 23 万）と、手伝い（$0.25。文脈 90 万は数えない）。
+/// se.1 の数の行: 本体が同じ時に 2 行（$1.00 と $0.50。文脈は 61k と 230k）と、手伝い（$0.25。文脈 900k は数えない）。
 /// 一覧に居ない se.2 の行も在る（一覧には出ない）。pm.1 には行が無い。
 fn usage() -> Value {
     let counts = |turns: i64, cost: i64, max_context: i64| json!({"turns": turns, "costMicroUsd": cost, "maxContext": max_context, "buckets": usage_buckets(&[(0, turns, cost)])});
@@ -586,12 +586,9 @@ async fn 一覧の行に_一覧の期間の_席の額と_いちばん長い文�
         body.contains("<th class=\"num\" data-i18n=\"list.col.cost\">額</th><th class=\"num\" data-i18n=\"list.col.context\">いちばん長い文脈</th>"),
         "{body}"
     );
-    // se.1: 額は本体と手伝いの計（$1.75）、いちばん長い文脈は本体の回の大きい方（23 万。手伝いの 90 万は数えない）。
-    assert_eq!(nums(tr(&body, SE1)), ["$1.75", "23 万"]);
-    assert!(
-        tr(&body, SE1).contains(&common::tokens("23", "230")),
-        "{body}"
-    );
+    // se.1: 額は本体と手伝いの計（$1.75）、いちばん長い文脈は本体の回の大きい方（230k。手伝いの 900k は数えない）。
+    assert_eq!(nums(tr(&body, SE1)), ["$1.75", "230k"]);
+    assert!(tr(&body, SE1).contains(&common::tokens("230")), "{body}");
     // 数の無い席は「—」。
     assert_eq!(nums(tr(&body, PM)), [NONE, NONE]);
     // 一覧に居ない se.2 の行は出さない。
@@ -614,7 +611,7 @@ async fn 一覧に期間が無ければ_数は直近_7_日を時の境に揃え�
     let app = start_with_usage(rows(), usage()).await;
     let body = app.html("/actors/").await;
     common::check_i18n("list.rs:608", &body);
-    assert_eq!(nums(tr(&body, SE1)), ["$1.75", "23 万"]);
+    assert_eq!(nums(tr(&body, SE1)), ["$1.75", "230k"]);
     let usage = usage_asked(&app).expect("数を聞いていない");
     let at = |name: &str| {
         time::OffsetDateTime::parse(

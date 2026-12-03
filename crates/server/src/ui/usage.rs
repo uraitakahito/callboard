@@ -216,28 +216,21 @@ fn percent(part: i64, whole: i64) -> Option<String> {
     Some(format!("{}.{}%", tenths / 10, tenths % 10))
 }
 
-/// トークンの数を「万」の単位にする（`22.5 万`・`97 万`。小数 1 桁に四捨五入し、`.0` は書かない）。値は言語で替わらない数の
-/// 部分だけ（`man` は万の数、`k` は千の数。同じ桁まで）で、形（日本語「{{man}} 万」・英語「{{k}}k」）は訳の file の `common.tokens`。
-pub(super) fn man(tokens: i64) -> Text {
-    let tenths = tokens.max(0).saturating_add(500) / 1_000;
-    let man = if tenths % 10 == 0 {
-        format!("{}", tenths / 10)
-    } else {
-        format!("{}.{}", tenths / 10, tenths % 10)
-    };
-    Text::new("common.tokens")
-        .with("man", man)
-        .with("k", count(tenths))
+/// トークンの数を千（k）の単位にする（`225k`・`1,000k`。千に四捨五入し、3 桁ごとに `,`）。どの言語でも同じ形（日本語の画面でも
+/// 「万」を使わない。Product Manager の言葉。t-rhtq）。値は数の部分だけ（`k`）で、形（「{{k}}k」）は訳の file の `common.tokens`。
+pub(super) fn kilo(tokens: i64) -> Text {
+    let k = tokens.max(0).saturating_add(500) / 1_000;
+    Text::new("common.tokens").with("k", count(k))
 }
 
-/// 段の下の端を、「22.5 万〜」の形にする。
-fn from_man(tokens: i64) -> Text {
-    Text::new("common.tokensFrom").with_text("low", &man(tokens))
+/// 段の下の端を、「225k〜」の形にする。
+fn from_kilo(tokens: i64) -> Text {
+    Text::new("common.tokensFrom").with_text("low", &kilo(tokens))
 }
 
 /// いちばん長い文脈。本体の回が無ければ（0 なら）無い。
 pub(super) fn longest(tokens: i64) -> Option<Text> {
-    (tokens > 0).then(|| man(tokens))
+    (tokens > 0).then(|| kilo(tokens))
 }
 
 // --- 画面に出す形 ---
@@ -272,7 +265,7 @@ struct RoleView {
     median: Option<Text>,
     p90: Option<Text>,
     max_context: Option<Text>,
-    /// 20 万以上の段の回の数と額、と、その割合（分母は段を持つ本体の回と額）。段を持つ本体の回が無ければ、みな無い。
+    /// 200k 以上の段の回の数と額、と、その割合（分母は段を持つ本体の回と額）。段を持つ本体の回が無ければ、みな無い。
     over_turns: Option<String>,
     over_turns_share: Option<String>,
     over_cost: Option<String>,
@@ -507,8 +500,8 @@ fn tables(summary: Summary, matrix: MatrixView) -> Tables {
                 cost: dollars(r.cost),
                 share: percent(r.cost, whole),
                 per_turn: per_turn(r.cost, r.turns),
-                median: r.median.map(from_man),
-                p90: r.p90.map(from_man),
+                median: r.median.map(from_kilo),
+                p90: r.p90.map(from_kilo),
                 max_context: longest(r.max_context),
                 over_turns: (r.bucket_turns > 0).then(|| count(r.over_turns)),
                 over_turns_share: percent(r.over_turns, r.bucket_turns),
@@ -590,7 +583,7 @@ pub(super) struct BarView {
     pub title: Text,
 }
 
-/// 20 万の点線と、その字の置き場。
+/// 200k の点線と、その字の置き場。
 pub(super) struct LimitView {
     pub x1: u32,
     pub y1: u32,
@@ -629,7 +622,7 @@ pub(super) struct ChartView {
     pub marks: Vec<MarkView>,
 }
 
-/// 20 万（段 8 の下の端）。
+/// 200k（段 8 の下の端）。
 const LIMIT: i64 = OVER_BUCKET as i64 * BUCKET_WIDTH;
 
 /// 目盛りと縁だけの図。
@@ -665,7 +658,7 @@ fn token_tick(value: i64) -> Text {
     if value == 0 {
         Text::plain("0")
     } else {
-        man(value)
+        kilo(value)
     }
 }
 
@@ -679,7 +672,7 @@ pub(super) fn line_chart(rows: &[summary::Row], marks: &[(i64, Text)]) -> Option
     let max = points.iter().map(|p| p.1).max().unwrap_or(0);
     let axis = chart::axis(max.max(LIMIT), 10_000);
     let mut view = frame(
-        Text::new("usage.line.chartLabel").with_text("max", &man(max)),
+        Text::new("usage.line.chartLabel").with_text("max", &kilo(max)),
         axis,
         token_tick,
     );
@@ -716,7 +709,7 @@ pub(super) fn line_chart(rows: &[summary::Row], marks: &[(i64, Text)]) -> Option
             title: Text::new("usage.line.hit")
                 .with("from", from.get(..16).unwrap_or(&from))
                 .with("to", to.get(11..16).unwrap_or(&to))
-                .with_text("value", &man(value)),
+                .with_text("value", &kilo(value)),
         });
     }
     view.line = Some(chart::steps(&points, start, end, axis));
@@ -839,7 +832,7 @@ struct UsagePage<'a> {
     read: String,
     /// 行が 1 つも無ければ無い。
     tables: Option<Tables>,
-    /// 段の幅（「2.5 万」）を入れた、表の注。
+    /// 段の幅（「25k」）を入れた、表の注。
     bands: Text,
     as_of: Time,
 }
@@ -962,7 +955,7 @@ async fn usage_page(
             too_slow,
             read,
             tables,
-            bands: Text::new("usage.notes.bands").with_text("width", &man(BUCKET_WIDTH)),
+            bands: Text::new("usage.notes.bands").with_text("width", &kilo(BUCKET_WIDTH)),
             as_of,
         };
         render(StatusCode::OK, &page)
@@ -1098,7 +1091,7 @@ mod tests {
     }
 
     #[test]
-    fn 額はドルの小数_2_桁_比は小数_1_桁_トークンは万の単位() {
+    fn 額はドルの小数_2_桁_比は小数_1_桁_トークンは千の単位() {
         assert_eq!(dollars(0), "$0.00");
         assert_eq!(dollars(4_999), "$0.00");
         assert_eq!(dollars(5_000), "$0.01");
@@ -1114,26 +1107,24 @@ mod tests {
         assert_eq!(percent(0, 5).as_deref(), Some("0.0%"));
         assert_eq!(percent(5, 5).as_deref(), Some("100.0%"));
         assert_eq!(percent(0, 0), None);
-        assert_eq!(man(225_000), "22.5 万");
-        assert_eq!(man(970_000), "97 万");
-        assert_eq!(man(1_000_000), "100 万");
-        assert_eq!(man(61_000), "6.1 万");
-        assert_eq!(man(0), "0 万");
-        assert_eq!(from_man(975_000), "97.5 万〜");
+        assert_eq!(kilo(225_000), "225k");
+        assert_eq!(kilo(970_000), "970k");
+        assert_eq!(kilo(1_000_000), "1,000k");
+        assert_eq!(kilo(121_499), "121k");
+        assert_eq!(kilo(121_500), "122k");
+        assert_eq!(kilo(0), "0k");
+        assert_eq!(from_kilo(975_000), "975k〜");
         assert_eq!(longest(0), None);
         assert_eq!(
             longest(230_000).map(|t| t.to_string()).as_deref(),
-            Some("23 万")
+            Some("230k")
         );
-        // 値は数の部分だけ（英語の形は訳の file）。千の数は同じ桁まで。
+        // 値は数の部分だけ（形は訳の file）。
+        assert_eq!(kilo(225_000).values(), serde_json::json!({"k": "225"}));
+        assert_eq!(kilo(1_000_000).values()["k"], "1,000");
         assert_eq!(
-            man(225_000).values(),
-            serde_json::json!({"man": "22.5", "k": "225"})
-        );
-        assert_eq!(man(1_000_000).values()["k"], "1,000");
-        assert_eq!(
-            from_man(975_000).values()["low"],
-            serde_json::json!({"$t": "common.tokens", "values": {"man": "97.5", "k": "975"}})
+            from_kilo(975_000).values()["low"],
+            serde_json::json!({"$t": "common.tokens", "values": {"k": "975"}})
         );
     }
 }

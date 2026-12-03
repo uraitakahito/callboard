@@ -516,8 +516,8 @@ async fn castlist_に聞けなければ_503_の画面で_訳を書き_聞く先�
 
 use common::castlist::{usage_actor, usage_buckets, usage_page, usage_row, with_usage};
 
-/// se.1 の数の行: 01 時（UTC）に本体が 2 行（$1.50 と $0.50。文脈は 6.1 万と 23 万）と手伝い（$0.25。文脈 90 万は数えない）、
-/// 02 時は無し、03 時に本体（$1.00。文脈 12 万）。
+/// se.1 の数の行: 01 時（UTC）に本体が 2 行（$1.50 と $0.50。文脈は 61k と 230k）と手伝い（$0.25。文脈 900k は数えない）、
+/// 02 時は無し、03 時に本体（$1.00。文脈 120k）。
 fn usage() -> serde_json::Value {
     let counts = |turns: i64, cost: i64, max_context: i64| json!({"turns": turns, "costMicroUsd": cost, "maxContext": max_context, "buckets": usage_buckets(&[(0, turns, cost)])});
     usage_page(
@@ -601,7 +601,7 @@ async fn 使用量の節は_直近_31_日の_そのアクターの額と回と_�
         fact(usage, "回"),
         r#"10<span data-i18n="profile.usage.helperTurns" data-i18n-options="{&#34;n&#34;:&#34;4&#34;}">（手伝い 4）</span>"#
     );
-    assert_eq!(fact(usage, "いちばん長い文脈"), common::tokens("23", "230"));
+    assert_eq!(fact(usage, "いちばん長い文脈"), common::tokens("230"));
     // castlist には、そのアクターの行を、今を時の境に切り上げた時刻までの 31 日で聞く。
     let seen = app.castlist.seen();
     let usage_uri = seen
@@ -667,25 +667,25 @@ async fn 使用量の節の線は_時ごとの本体のいちばん長い文脈�
         ),
         "{svg}"
     );
-    // 01 時（23 万）と 03 時（12 万）。02 時は記録が無いので、線を切る（M が 2 つ）。
+    // 01 時（230k）と 03 時（120k）。02 時は記録が無いので、線を切る（M が 2 つ）。
     let at = svg.find("<path class=\"context\" d=\"").expect("線が無い") + 25;
     let d = &svg[at..at + svg[at..].find('"').unwrap()];
     assert_eq!(d.matches('M').count(), 2, "{d}");
     // 時にマウスを重ねると、時と値。
     assert!(
-        svg.contains(r#"<title data-i18n="usage.line.hit" data-i18n-options="{&#34;from&#34;:&#34;2026-11-22 10:00&#34;,&#34;to&#34;:&#34;11:00&#34;,&#34;value&#34;:{&#34;$t&#34;:&#34;common.tokens&#34;,&#34;values&#34;:{&#34;k&#34;:&#34;230&#34;,&#34;man&#34;:&#34;23&#34;}}}">2026-11-22 10:00〜11:00: 23 万</title>"#),
+        svg.contains(r#"<title data-i18n="usage.line.hit" data-i18n-options="{&#34;from&#34;:&#34;2026-11-22 10:00&#34;,&#34;to&#34;:&#34;11:00&#34;,&#34;value&#34;:{&#34;$t&#34;:&#34;common.tokens&#34;,&#34;values&#34;:{&#34;k&#34;:&#34;230&#34;}}}">2026-11-22 10:00〜11:00: 230k</title>"#),
         "{svg}"
     );
     assert!(
-        svg.contains(">2026-11-22 12:00〜13:00: 12 万</title>"),
+        svg.contains(">2026-11-22 12:00〜13:00: 120k</title>"),
         "{svg}"
     );
-    // 20 万の点線（横）。
+    // 200k の点線（横）。
     assert_eq!(svg.matches("<line class=\"limit\"").count(), 1, "{svg}");
     // 圧縮（要約）の印は 1 つ。detail の前と後の文脈の長さを出す。
     assert_eq!(svg.matches("<line class=\"compact\"").count(), 1, "{svg}");
     assert!(
-        svg.contains(r#"<title data-i18n="profile.compaction.tokens" data-i18n-options="{&#34;at&#34;:&#34;2026-11-22 12:00:00&#34;,&#34;name&#34;:{&#34;$t&#34;:&#34;events.compacted&#34;},&#34;post&#34;:{&#34;$t&#34;:&#34;common.tokens&#34;,&#34;values&#34;:{&#34;k&#34;:&#34;30&#34;,&#34;man&#34;:&#34;3&#34;}},&#34;pre&#34;:{&#34;$t&#34;:&#34;common.tokens&#34;,&#34;values&#34;:{&#34;k&#34;:&#34;180&#34;,&#34;man&#34;:&#34;18&#34;}}}">要約 · 2026-11-22 12:00:00（18 万 → 3 万）</title>"#),
+        svg.contains(r#"<title data-i18n="profile.compaction.tokens" data-i18n-options="{&#34;at&#34;:&#34;2026-11-22 12:00:00&#34;,&#34;name&#34;:{&#34;$t&#34;:&#34;events.compacted&#34;},&#34;post&#34;:{&#34;$t&#34;:&#34;common.tokens&#34;,&#34;values&#34;:{&#34;k&#34;:&#34;30&#34;}},&#34;pre&#34;:{&#34;$t&#34;:&#34;common.tokens&#34;,&#34;values&#34;:{&#34;k&#34;:&#34;180&#34;}}}">要約 · 2026-11-22 12:00:00（180k → 30k）</title>"#),
         "{svg}"
     );
     assert!(

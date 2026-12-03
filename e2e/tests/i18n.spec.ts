@@ -300,15 +300,15 @@ test('英語のブラウザーでは、上げる道が 503 の時も、code の�
 const t = (page: Page, key: string, values?: unknown) =>
   page.evaluate(([k, v]) => (window as unknown as { callboardT: (k: string, o?: unknown) => string }).callboardT(k as string, v), [key, values] as const);
 
-/** サーバーが配る形の値: 入れ子の字（$t）・入れ子の中の入れ子・名の並び（$join）・万の数・数で言い分ける字。 */
+/** サーバーが配る形の値: 入れ子の字（$t）・入れ子の中の入れ子・名の並び（$join）・トークンの数・数で言い分ける字。 */
 const NESTED = {
   retry: ['errors.unreachableRetry', { service: 'castlist', why: { $t: 'upstream.returned', values: { status: 404 } } }],
   deep: ['list.costNote.unreadable', { why: { $t: 'errors.unreachable', values: { service: 'pagetray', why: { $t: 'upstream.unreachable' } } } }],
   join: ['params.choice', { name: 'kind', choices: { $join: ['ai', 'human'], sep: 'common.listSep' } }],
-  range: ['usage.filters.choice', { name: { $t: 'common.tokens', values: { man: '2.5', k: '25' } }, count: 1 }],
+  range: ['usage.filters.choice', { name: { $t: 'common.tokens', values: { k: '25' } }, count: 1 }],
 } as const;
 
-test('入れ子の字・名の並び・万の数は、callboardT が選んだ言語で先に組む（i18next が無い時の仮の物も）', async ({ browser }) => {
+test('入れ子の字・名の並び・トークンの数は、callboardT が選んだ言語で先に組む（i18next が無い時の仮の物も）', async ({ browser }) => {
   const want = {
     en: {
       retry: 'Cannot reach castlist (returned 404). Wait a moment and reload.',
@@ -320,7 +320,7 @@ test('入れ子の字・名の並び・万の数は、callboardT が選んだ言
       retry: 'castlist に聞けません（404 が返りました）。少し待ってから開き直してください。',
       deep: '額といちばん長い文脈を読めません（pagetray に聞けません（つながりません））。一覧は、そのまま出しています。',
       join: 'kind は ai・human のどれか',
-      range: '2.5 万（1 席）',
+      range: '25k（1 席）',
     },
   };
   for (const [locale, lang, blockI18next] of [['en-US', 'en', false], ['ja-JP', 'ja', false], ['en-US', 'ja', true]] as const) {
@@ -335,13 +335,13 @@ test('入れ子の字・名の並び・万の数は、callboardT が選んだ言
   }
 });
 
-test('英語のブラウザーでは、使用量の画面の万の数と入れ子の字を英語で組む', async ({ browser }) => {
+test('英語のブラウザーでは、使用量の画面のトークンの数と入れ子の字を英語で組む', async ({ browser }) => {
   const { context, page } = await open(browser, 'en-US');
   await page.goto('/usage/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  // 段の幅（入れ子の万の数）。図は外した（t-kd82）ので、表の下の注で見る。
+  // 段の幅（入れ子のトークンの数）。図は外した（t-kd82）ので、表の下の注で見る。
   await expect(page.locator('main')).toContainText('approximations from bands of 25k');
-  // 役割ごとの文脈の長さの表の、段の下の端（入れ子の万の数。「25k–」の形）。
+  // 役割ごとの文脈の長さの表の、段の下の端（入れ子のトークンの数。「25k–」の形）。
   const contexts = page.locator('#role-contexts tbody tr').first().locator('td.num');
   await expect(contexts.nth(0)).toHaveText('25k–');
   await expect(contexts.nth(1)).toHaveText('225k–');

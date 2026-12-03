@@ -26,14 +26,14 @@ test('使用量は、見本の数の行を、全体・役割ごと・課題ご�
   // 役割ごとは 2 つの表（t-jyst の W3）。上: 席・回（本体）・額（本体）・比・1 回あたり（本体。$1.51 ÷ 4）・手伝いの額。
   await expect(page.locator('#roles tbody tr')).toHaveCount(1);
   await expect(cells(page, 'roles', '（無し）')).toHaveText(['2', '4', '$1.51', '85.8%', '$0.378', '$0.25']);
-  // 下: 中央・上から 1 割・いちばん長い文脈・20 万以上の回・その割合・20 万以上の回の額・その割合。
-  // 本体の段は 0 に 1 回・1 に 1 回・9 に 2 回（手伝いの段は混ぜない）。2 番目は段 1、4 番目は段 9。20 万以上は段 9 の 2 回・$1.00。
+  // 下: 中央・上から 1 割・いちばん長い文脈・200k 以上の回・その割合・200k 以上の回の額・その割合。
+  // 本体の段は 0 に 1 回・1 に 1 回・9 に 2 回（手伝いの段は混ぜない）。2 番目は段 1、4 番目は段 9。200k 以上は段 9 の 2 回・$1.00。
   await expect(page.locator('#role-contexts tbody tr')).toHaveCount(1);
-  await expect(cells(page, 'role-contexts', '（無し）')).toHaveText(['2.5 万〜', '22.5 万〜', '23 万', '2', '50.0%', '$1.00', '66.2%']);
+  await expect(cells(page, 'role-contexts', '（無し）')).toHaveText(['25k〜', '225k〜', '230k', '2', '50.0%', '$1.00', '66.2%']);
   // 課題ごと（額の大きい順）: 席・回（本体と手伝い）・額・1 回あたり・いちばん長い文脈。
   await expect(page.locator('#subjects tbody tr td:first-child')).toHaveText(['t-23zs', 't-99']);
-  await expect(cells(page, 'subjects', 't-23zs')).toHaveText(['1', '5', '$1.75', '$0.350', '23 万']);
-  await expect(cells(page, 'subjects', 't-99')).toHaveText(['1', '1', '$0.01', '$0.010', '1 万']);
+  await expect(cells(page, 'subjects', 't-23zs')).toHaveText(['1', '5', '$1.75', '$0.350', '230k']);
+  await expect(cells(page, 'subjects', 't-99')).toHaveText(['1', '1', '$0.01', '$0.010', '10k']);
   await expect(page.locator('main')).toContainText('額は、使った量を API の値段に直した目安で、払う額ではありません。');
   expect(await page.locator('body script').count()).toBe(0);
 
@@ -67,7 +67,7 @@ test('使用量の画面に図と幅の欄は無く、一覧の額の列と、�
   // 一覧の行の、額といちばん長い文脈。数の無い席は「—」。
   await page.goto('/actors/?label=tpm.key:t-23zs');
   const row = (name: string) => page.locator('table.actors tbody tr').filter({ has: page.locator('a.name', { hasText: new RegExp(`^${name.replace('.', '\\.')}$`) }) });
-  await expect(row('se.1').locator('td.num')).toHaveText(['$1.75', '23 万']);
+  await expect(row('se.1').locator('td.num')).toHaveText(['$1.75', '230k']);
   await expect(row('se.2').locator('td.num')).toHaveText(['—', '—']);
 
   // プロフィールの使用量の節。要約の出来事（前と後の文脈の長さ付き）を、castlist の API で置いてから開く。
@@ -84,7 +84,7 @@ test('使用量の画面に図と幅の欄は無く、一覧の額の列と、�
   await expect(line).toHaveAttribute('aria-label', /^文脈の長さの段々の線/);
   await expect(line.locator('path.context')).toHaveCount(1);
   await expect(line.locator('line.compact')).toHaveCount(1);
-  await expect(line.locator('line.compact title')).toContainText('（18 万 → 3 万）');
+  await expect(line.locator('line.compact title')).toContainText('（180k → 30k）');
   expect(await page.locator('body script').count()).toBe(0);
   expect(problems).toEqual([]);
 });

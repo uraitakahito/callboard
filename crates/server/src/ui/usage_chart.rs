@@ -143,7 +143,7 @@ mod tests {
         // 5 の刻み。
         assert_eq!(axis(45, 1), Axis { step: 20, top: 60 });
         assert_eq!(axis(18, 1), Axis { step: 5, top: 20 });
-        // 文脈の長さ（23 万）: 刻み 10 万・上は 30 万。
+        // 文脈の長さ（230k）: 刻み 100k・上は 300k。
         assert_eq!(
             axis(230_000, 10_000),
             Axis {
@@ -210,7 +210,7 @@ mod tests {
         // 外は端に寄せる。
         assert_eq!(x_at(0, 4 * HOUR, -HOUR), LEFT);
         assert_eq!(x_at(0, 4 * HOUR, 9 * HOUR), LEFT + PLOT_W);
-        // 0 時と 1 時は続き、2 時は記録が無く、3 時から。y は 10 万が 134・20 万が 75・5 万が 163。
+        // 0 時と 1 時は続き、2 時は記録が無く、3 時から。y は 100k が 134・200k が 75・50k が 163。
         let points = [(0, 100_000), (HOUR, 200_000), (3 * HOUR, 50_000)];
         assert_eq!(
             steps(&points, 0, 4 * HOUR, a),

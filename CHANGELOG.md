@@ -2,6 +2,10 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+- **トークンの数を、日本語の画面でも「k」の形で出す**（t-rhtq。Product Manager の言葉: 「万」は要らない。121k の形でよい）: アクターの一覧の「いちばん長い文脈」・プロフィールの使用量（いちばん長い文脈・圧縮の印の前と後の文脈の長さ・線の図の縦の目盛りとマウスを重ねた時の字）・使用量の画面（いちばん長い文脈・中央と上から 1 割の段の下の端・段の幅の注）の数を、「12.1 万」「22.5 万〜」から「121k」「225k〜」にした（英語の画面と同じ形。千に四捨五入し、3 桁ごとに `,`）。決まった字の「20 万」（図の点線の字・「20 万以上の回」の列と注）も「200k」にした。訳の値 `common.tokens` の `man`（万の数）を外し、`k` だけにした。呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方は変わらない。
+
 ## 3.0.0
 
 画面と設定で、ページの置き場を artifact-shelf の名で呼ぶ版（AI-63）。設定の名と道を替えたので、版の頭を上げる。呼ぶ先（castlist・artifact-shelf・pagetray）の要る版は 2.1.0 と同じ。動かし方は、`CALLBOARD_PAGETRAY_LINK_URL` を書いていなければ同じ（image を `ghcr.io/uraitakahito/callboard:v3.0.0` にして起こし直す。書いていれば `CALLBOARD_ARTIFACT_SHELF_LINK_URL` に書き替える）。開いている画面は、起こし直した後に読み直す（新着の知らせの道が替わった）。AI-47 の相関図の 3D の library の取り込み（画面はまだ替えない）も、この版に載る。

@@ -201,8 +201,8 @@ fn compaction_title(event: &castlist_client::types::Event) -> Text {
         (Some(pre), Some(post)) => Text::new("profile.compaction.tokens")
             .with_text("name", &name)
             .with("at", at)
-            .with_text("pre", &usage::man(pre))
-            .with_text("post", &usage::man(post)),
+            .with_text("pre", &usage::kilo(pre))
+            .with_text("post", &usage::kilo(post)),
         _ => Text::new("common.eventAt")
             .with_text("name", &name)
             .with("at", at),
