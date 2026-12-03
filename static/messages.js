@@ -21,9 +21,11 @@
   let above = 0;
   let pulling = false;
   let again = false;
-  // 一覧の列を送る物: 幅が広い時は一覧の列の枠、狭い時は画面全体。
+  // 一覧の列を送る物: 幅が広い時は一覧の列の枠、狭い時は画面全体。見えている所の頭は、枠の頭か、画面の頭に留まる
+  // 操作の帯の下の端（その下に隠れた行は、見えていない）。
+  const toolbar = document.getElementById('toolbar');
   const scroller = () => (box.scrollHeight > box.clientHeight ? box : document.scrollingElement);
-  const viewTop = (el) => (el === box ? box.getBoundingClientRect().top : 0);
+  const viewTop = (el) => (el === box ? box.getBoundingClientRect().top : toolbar.getBoundingClientRect().bottom);
   const atTop = () => list.getBoundingClientRect().top >= viewTop(scroller()) - 1;
   const rowsOf = (node) => [...node.querySelectorAll('li[data-id]')];
   // 行の並びと、行ごとの最後に書き足された時刻。どれかが変われば、一覧の列を差し替える。

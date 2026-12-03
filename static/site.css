@@ -328,7 +328,8 @@ svg.chart { display: block; max-width: none; font-family: system-ui, "Hiragino S
 
 /* pagetray から移した 2 つの画面（メッセージの一覧 /messages・ページの一覧 /pages/）の、共通の作り（.tray）:
    操作の帯の下に、絞り込みの列と一覧の列（ページの一覧は、本文の枠も）を横に並べ、それぞれを自分の枠の中で送る
-   （幅が狭い時は縦に並べ、画面全体を送る）。新着の差し替えは static/messages.js と static/pages.js。 */
+   （幅が狭い時は縦に並べ、画面全体を送る。操作の帯は画面の頭に留め、下へ送っている間も新着の印を見せる。AI-67）。
+   新着の差し替えは static/messages.js と static/pages.js。 */
 [hidden] { display: none !important; }
 body.fill { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow-anchor: none; }
 body.fill main { padding: 0; max-width: none; min-height: 0; }
@@ -391,6 +392,7 @@ body.fill footer { padding: 4px 16px; border-top: 1px solid var(--line); }
 @media (max-width: 900px) {
   body.fill { height: auto; display: block; }
   .tray { display: block; height: auto; }
+  .tray .toolbar { position: sticky; top: 0; z-index: 1; }
   .tray .columns { display: block; }
   .tray .columns > * { border-right: 0; border-bottom: 1px solid var(--line); }
   .tray nav { max-height: 14rem; }
