@@ -9,6 +9,9 @@
 //! - ページの本文と file の中身は pagetray が持つ。ページの一覧の、本文の枠と file の link は、pagetray の link の頭
 //!   （[`crate::config`]）で組む（[`pages`]）。
 mod exchanges;
+// 段 C2 の頁（ui::four_keys）が使うまで、形だけを置く。
+#[allow(dead_code)]
+mod four_keys_summary;
 pub(crate) mod i18n;
 mod list;
 mod messages;
