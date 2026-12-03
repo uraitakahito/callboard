@@ -353,3 +353,52 @@ async fn 無い道は_404_の画面で_入口への_link_を出す() {
     // 無い道では、呼ぶ先に聞かない。
     assert!(app.castlist.seen().is_empty());
 }
+
+#[tokio::test]
+async fn four_keys_の聞く先が無ければ_入口の_four_keys_の節に設定が無いと書き_届かないとは書かない()
+{
+    let app = App::start().await;
+    let body = app.html("/").await;
+    let four_keys = section(&body, "four-keys");
+    assert!(four_keys.contains("設定がありません"), "{four_keys}");
+    assert!(!four_keys.contains("届きません"), "{four_keys}");
+    assert!(!four_keys.contains("つながっています"), "{four_keys}");
+    // 入口の「つながっています」は、castlist・artifact-shelf・pagetray の 3 つのまま（smoke の数え）。
+    assert_eq!(body.matches("つながっています").count(), 3, "{body}");
+    assert!(!body.contains("届きません"), "{body}");
+    common::check_i18n("入口 four-keys 無し", &body);
+}
+
+#[tokio::test]
+async fn four_keys_が生きていれば_入口に版を出し_host_127_0_0_1_で_healthz_を聞く() {
+    let (app, four_keys) = App::start_four_keys(common::four_keys_routes()).await;
+    let body = app.html("/").await;
+    let section = section(&body, "four-keys");
+    assert!(section.contains("つながっています"), "{section}");
+    assert!(section.contains("<code>0.1.1</code>"), "{section}");
+    assert!(!section.contains("設定がありません"), "{section}");
+    let seen = four_keys.seen();
+    assert_eq!(seen.len(), 1, "{seen:?}");
+    assert_eq!(seen[0].uri, "/healthz");
+    assert_eq!(seen[0].header("host"), Some("127.0.0.1"));
+    assert_eq!(seen[0].header("origin"), None);
+    common::check_i18n("入口 four-keys", &body);
+}
+
+#[tokio::test]
+async fn four_keys_が答えなければ_入口は_200_で_four_keys_の節に届かないことと訳を書く() {
+    let castlist = common::Fake::start(common::castlist_routes()).await;
+    let pagetray = common::Fake::start(common::pagetray_routes()).await;
+    let settings = callboard::config::Settings {
+        four_keys: Some(common::nowhere().await),
+        ..common::settings(&castlist.url(), &pagetray.url())
+    };
+    let router = callboard::app(&settings);
+    let (status, _, body) = common::send(&router, get("/")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let four_keys = section(&body, "four-keys");
+    assert!(four_keys.contains("届きません"), "{four_keys}");
+    assert!(four_keys.contains("つながりません"), "{four_keys}");
+    // ほかの呼ぶ先は、そのまま。
+    assert!(section(&body, "castlist").contains("つながっています"));
+}

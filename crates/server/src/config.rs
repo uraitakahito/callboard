@@ -6,6 +6,7 @@
 //! | `CALLBOARD_CASTLIST_URL` | castlist に聞く先 | 無い（要る） |
 //! | `CALLBOARD_PAGETRAY_URL` | pagetray に聞く先（メッセージの記録） | 無い（要る） |
 //! | `CALLBOARD_ARTIFACT_SHELF_URL` | artifact-shelf に聞く先（ページと file） | 無い（要る） |
+//! | `CALLBOARD_FOUR_KEYS_URL` | four-keys に聞く先（4 つの数） | 無い（任意。無ければ、four-keys の物を出さない） |
 //! | `CALLBOARD_ARTIFACT_SHELF_LINK_URL` | browser がページの本文と file を開く URL の頭（artifact-shelf の口） | `http://127.0.0.1:8801` |
 //! | `CALLBOARD_HEXASCOPE_LINK_URL` | 頭の帯の link で、browser が hexascope を開く URL の頭 | `http://127.0.0.1:8804` |
 //! | `CALLBOARD_AUTHZDESK_LINK_URL` | 頭の帯の link で、browser が authzdesk を開く URL の頭 | `http://127.0.0.1:8805` |
@@ -25,6 +26,9 @@
 //! browser が開く link の頭は `CALLBOARD_ARTIFACT_SHELF_LINK_URL`（3.0.0 で `CALLBOARD_PAGETRAY_LINK_URL` から名を替えた。AI-63）。
 //! 前の名が書いてあれば、起きない。前の改名（castlist の link の頭・`CALLBOARD_USAGESCOPE_LINK_URL`）は前の名を黙って読まなかったが、
 //! この名は既定と違う値を書いた時だけ要る物なので、黙って既定に戻ると、書いた値が効いていないことに気づけないため。
+//!
+//! four-keys は、ほかの聞く先と違って任意（t-9gxu）。`roster setup` は four-keys を起こさないので、書かなくても起きる。
+//! 書かなければ、入口の four-keys の節に「設定がありません」と出す。
 //!
 //! `CALLBOARD_EXCHANGES_SINCE` は、課題の筋（`/messages/tasks/{key}`）が読む。それより前に送った頼みは、返事が無くても待ちにしない
 //! （返事の先を付ける前の記録は、頼みと返事がつながっていない）。無ければ、どの頼みも数える。
@@ -76,6 +80,8 @@ pub struct Settings {
     pub pagetray: String,
     /// artifact-shelf（ページと file）の居場所（聞く先は pagetray と別の所）。
     pub artifact_shelf: Base,
+    /// four-keys（4 つの数）に聞く先（`http://<host>:<port>`）。任意。
+    pub four_keys: Option<String>,
     /// 頭の帯から移る画面。
     pub apps: Apps,
     /// 送る側が返事の先を付け始めた時刻（UNIX のミリ秒）。
@@ -139,6 +145,7 @@ impl Settings {
             castlist: api("CASTLIST")?,
             pagetray,
             artifact_shelf,
+            four_keys: None,
             apps: Apps {
                 hexascope: link_or("HEXASCOPE", DEFAULT_HEXASCOPE_LINK)?,
                 authzdesk: link_or("AUTHZDESK", DEFAULT_AUTHZDESK_LINK)?,
@@ -323,6 +330,38 @@ mod tests {
             pairs.push((name, value));
             let error = read(&pairs).unwrap_err();
             assert!(error.contains(name) && error.contains(value), "{error}");
+        }
+    }
+
+    #[test]
+    fn four_keys_の聞く先は任意で_書けば形を見て読む() {
+        // 書かなければ無い（起きる）。空も、無いのと同じ。
+        assert_eq!(read(&BOTH).unwrap().four_keys, None);
+        let with = |value: &'static str| {
+            let mut pairs = BOTH.to_vec();
+            pairs.push(("CALLBOARD_FOUR_KEYS_URL", value));
+            read(&pairs)
+        };
+        assert_eq!(with("").unwrap().four_keys, None);
+        // 後ろの / は落とす。
+        assert_eq!(
+            with("http://four-keys.box:8080/")
+                .unwrap()
+                .four_keys
+                .as_deref(),
+            Some("http://four-keys.box:8080")
+        );
+        // 形が違えば、名と値を書いて起きない。
+        for value in [
+            "https://four-keys.box:8080",
+            "four-keys.box:8080",
+            "http://four-keys.box:8080/api",
+        ] {
+            let error = with(value).unwrap_err();
+            assert!(
+                error.contains("CALLBOARD_FOUR_KEYS_URL") && error.contains(value),
+                "{error}"
+            );
         }
     }
 
