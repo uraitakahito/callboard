@@ -5,9 +5,9 @@
 # 生成した物は repo に入れ、手で直さない。
 #   ci/gen.sh           定義（model/castlist/・model/artifact-shelf/・model/pagetray/・model/four-keys/）を下の tag から取り直し、4 つの crate を作り直して置き換える
 #   ci/gen.sh --check   取った定義が下の digest と合うか、作り直した物と入れてある物が同じかを見る（CI が流す）。違えば exit 1。
+#                       castlist・artifact-shelf・pagetray には取りに行かない（入れてある物を digest で見る）
 #   ci/gen.sh --lock    生成器とその依存の jar の一覧（model/smithy-lock.json。smithy lock が書く）を作り直す。
 #                       model/smithy-build.json の Maven の依存を変えたら流し、一緒に commit する（Maven Central に聞く）
-#                       castlist・artifact-shelf・pagetray には取りに行かない（入れてある物を digest で見る）
 # 要る物: curl・unzip・jq・shasum か（sha256sum と sha1sum）・rustfmt（rustup。rust-toolchain.toml の版）。Smithy の CLI は JRE を同梱しているので、Java は要らない。
 # 生成器の版は model/smithy-build.json に書く。そこに名指した Maven の物は、公開から 2 日たっていなければ使わない
 # （crate と pnpm の待ちに合わせた物。名指した物だけを見て、それが引く物は見ない）。
@@ -97,7 +97,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 # 1. 取った定義（model/castlist/・model/artifact-shelf/・model/pagetray/・model/four-keys/）。--check は入れてある物を digest で見るだけ。ほかは tag から取り直してから見る。
-if ! $check; then
+if ! $check && ! $lock_mode; then
   for pin in $PINS; do
     dir=${pin%%:*}
     rest=${pin#*:}

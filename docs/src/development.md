@@ -21,6 +21,7 @@ CALLBOARD_LISTEN=127.0.0.1:18813 CALLBOARD_CASTLIST_URL=http://127.0.0.1:8802 CA
 mdbook build docs                                                  # この本を作る
 ci/gen.sh                                                          # castlist・artifact-shelf・pagetray の定義を tag から取り直し、呼ぶ側の crate を作り直す
 ci/gen.sh --check                                                  # 取った定義と、作り直した物が、入れてある物と同じか（CI の job model）
+ci/gen.sh --lock                                                   # 生成器とその依存の jar の一覧（model/smithy-lock.json）を作り直す（model/smithy-build.json の Maven の物を替えた時。gen.sh はこの一覧の jar を取って sha1 を見、Smithy の CLI に Maven で依存を解かせない）
 ```
 
 手元で起こすのは、試しの callboard だけにする。動いている callboard の container を起こす・止めるのは、DevOps Engineer 担当だけ（[動かす](run.md)）。
