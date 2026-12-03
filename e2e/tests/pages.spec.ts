@@ -12,7 +12,7 @@ test('頭の帯の「ページ」は callboard の一覧を開き、メッセー
   await page.goto('/');
   await page.locator('header.bar').getByRole('link', { name: 'ページ', exact: true }).click();
   await expect(page).toHaveURL(/\/pages\/$/);
-  await expect(page).toHaveTitle(/ページの置き場 ・ callboard$/);
+  await expect(page).toHaveTitle(/ページの置き場（artifact-shelf） ・ callboard$/);
   await expect(pageRow(page, '/pg-link/K-1/plan-1.html')).toBeVisible();
   await page.locator('#toolbar').getByRole('link', { name: 'メッセージ', exact: true }).click();
   await expect(page).toHaveURL(/\/messages$/);
@@ -78,7 +78,7 @@ test('新着の知らせ: 置かれると押さずに頭に入り、tab の題�
   const second = await placePage(request, 'pg-live', 'K-1', 'plan', html('二枚目'));
   await expect(pageRows(page)).toHaveCount(2);
   await expect(pageRows(page).first().locator('.title')).toHaveText('二枚目');
-  await expect(page).toHaveTitle('(1) ページの置き場 ・ callboard');
+  await expect(page).toHaveTitle('(1) ページの置き場（artifact-shelf） ・ callboard');
   await expect(pageRow(page, second)).toHaveClass(/unread/);
   // 絞り込みの列の数も新しくなる。
   await expect(choice(page, 'project', 'pg-live').locator('.n')).toHaveText('2');
@@ -102,7 +102,7 @@ test('返事の状態とレビューの印: 書かれると、押さずに行の
   await reply(request, confirm, 'waiting');
   await expect(pageRow(page, confirm).locator('.reply')).toHaveText('返事待ち');
   await expect(waitingCount(page)).toHaveText('返事待ち 1 件');
-  await expect(page).toHaveTitle('返事待ち 1 件 ・ ページの置き場 ・ callboard');
+  await expect(page).toHaveTitle('返事待ち 1 件 ・ ページの置き場（artifact-shelf） ・ callboard');
   await expect(choice(page, '返事', '返事待ち').locator('.n')).toHaveText('1');
 
   // 待ちの数の釦を押すと、返事待ちだけに絞る。
@@ -119,7 +119,7 @@ test('返事の状態とレビューの印: 書かれると、押さずに行の
   await reply(request, confirm, 'answered');
   await expect(pageRow(page, confirm).locator('.reply')).toHaveText('答えた');
   await expect(waitingCount(page)).toBeHidden();
-  await expect(page).toHaveTitle('ページの置き場 ・ callboard');
+  await expect(page).toHaveTitle('ページの置き場（artifact-shelf） ・ callboard');
 
   // レビューの印: 判定と見た物。見られたページの行に、レビューの link と判定が出る。
   await reviewMarks(request, review, { verdict: 'concerns', targets: [plan, 'https://github.com/o/r/pull/7'] });
@@ -243,7 +243,7 @@ test('同じ名の引数を 2 度書いた物と、値の形が違う引数は�
 
 test('上げる道は、ほかの site と、本文の枠の中のページからは使えない', async ({ request }) => {
   await placePage(request, 'pg-guard', 'K-1', 'plan', html('計画'));
-  const path = '/api/pagetray/projects/pg-guard/keys/K-1/files?name=a.png';
+  const path = '/api/artifact-shelf/projects/pg-guard/keys/K-1/files?name=a.png';
   for (const headers of [
     { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' },
     { origin: SHELF, 'sec-fetch-site': 'same-site' },

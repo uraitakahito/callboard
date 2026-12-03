@@ -1,4 +1,4 @@
-//! メッセージの一覧（`GET /messages`）と、新着の知らせの中継（`GET /api/pagetray/events`）。pagetray の画面の試験
+//! メッセージの一覧（`GET /messages`）と、新着の知らせの中継（`GET /api/events`）。pagetray の画面の試験
 //! （pagetray の tests/messages.rs の「メッセージの一覧の画面」）を、pagetray の API（ListMessages・GetMessageFacets。
 //! 偽の pagetray）に聞く形に移した物。絞りの中身（どの記録が当たるか・候補の数え方）は pagetray の試験が見る。
 //! ここは、引数を API にどう渡すか・答えをどう出すか・誤りの画面・知らせをそのまま流すことを見る。
@@ -356,7 +356,7 @@ async fn 絞り込みの列と_まだ届いていない数を出す() {
     let page = app.html("/messages").await;
     common::check_i18n("messages.rs:353", &page);
     assert!(
-        page.contains("<title data-i18n=\"messages.titleWaiting\" data-i18n-options=\"{&#34;n&#34;:2}\">まだ届いていない 2 件 ・ メッセージの記録 ・ callboard</title>"),
+        page.contains("<title data-i18n=\"messages.titleWaiting\" data-i18n-options=\"{&#34;n&#34;:2}\">まだ届いていない 2 件 ・ メッセージの記録（pagetray） ・ callboard</title>"),
         "{page}"
     );
     assert!(
@@ -421,7 +421,9 @@ async fn 絞り込みの列と_まだ届いていない数を出す() {
     let app = start(json!({ "messages": [] }), quiet).await;
     let page = app.html("/messages").await;
     assert!(
-        page.contains("<title data-i18n=\"messages.title\">メッセージの記録 ・ callboard</title>"),
+        page.contains(
+            "<title data-i18n=\"messages.title\">メッセージの記録（pagetray） ・ callboard</title>"
+        ),
         "{page}"
     );
     assert!(
@@ -461,7 +463,7 @@ async fn 画面の間の_link_と_script() {
     );
     assert!(
         page.contains(
-            r#"<h1><a href="/messages" data-i18n="messages.heading">メッセージの記録</a></h1>"#
+            r#"<h1><a href="/messages" data-i18n="messages.heading">メッセージの記録（pagetray）</a></h1>"#
         ),
         "{page}"
     );
@@ -480,10 +482,7 @@ async fn 画面の間の_link_と_script() {
         "{page}"
     );
     assert!(!page.contains("<style"), "{page}");
-    assert!(
-        page.contains(r#"data-events="/api/pagetray/events""#),
-        "{page}"
-    );
+    assert!(page.contains(r#"data-events="/api/events""#), "{page}");
     let (status, headers, body) = app.send(get(src)).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
@@ -609,7 +608,7 @@ async fn chunk(body: &mut Body) -> Option<String> {
 
 /// 中継の道を開く（答えの頭と、流れ）。
 async fn listen(app: &App) -> (StatusCode, axum::http::HeaderMap, Body) {
-    let mut request = get("/api/pagetray/events");
+    let mut request = get("/api/events");
     // browser が付ける header は、pagetray に渡さない。
     request
         .headers_mut()
@@ -708,7 +707,7 @@ async fn 知らせにつなげなければ_503() {
     let nowhere = common::nowhere().await;
     let castlist = common::Fake::start(common::castlist_routes()).await;
     let router = callboard::app(&common::settings(&castlist.url(), &nowhere));
-    let (status, headers, body) = common::send(&router, get("/api/pagetray/events")).await;
+    let (status, headers, body) = common::send(&router, get("/api/events")).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(error_type(&headers), "Unavailable");
     assert!(
@@ -736,7 +735,7 @@ async fn 知らせにつなげなければ_503() {
             callboard::Config::default(),
         )
         .await;
-        let (status, headers, body) = app.send(get("/api/pagetray/events")).await;
+        let (status, headers, body) = app.send(get("/api/events")).await;
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
         assert_eq!(error_type(&headers), "Unavailable");
         assert!(body.contains("pagetray に聞けません"), "{body}");
@@ -763,7 +762,7 @@ async fn 知らせの頭が来なければ_503() {
     )
     .await;
     let started = std::time::Instant::now();
-    let (status, headers, body) = app.send(get("/api/pagetray/events")).await;
+    let (status, headers, body) = app.send(get("/api/events")).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     assert_eq!(error_type(&headers), "Unavailable");
     assert!(body.contains("時間内に答えがありません"), "{body}");

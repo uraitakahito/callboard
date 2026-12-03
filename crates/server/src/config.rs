@@ -6,7 +6,7 @@
 //! | `CALLBOARD_CASTLIST_URL` | castlist に聞く先 | 無い（要る） |
 //! | `CALLBOARD_PAGETRAY_URL` | pagetray に聞く先（メッセージの記録） | 無い（要る） |
 //! | `CALLBOARD_ARTIFACT_SHELF_URL` | artifact-shelf に聞く先（ページと file） | 無い（要る） |
-//! | `CALLBOARD_PAGETRAY_LINK_URL` | browser がページの本文と file を開く URL の頭（artifact-shelf の口） | `http://127.0.0.1:8801` |
+//! | `CALLBOARD_ARTIFACT_SHELF_LINK_URL` | browser がページの本文と file を開く URL の頭（artifact-shelf の口） | `http://127.0.0.1:8801` |
 //! | `CALLBOARD_HEXASCOPE_LINK_URL` | 頭の帯の link で、browser が hexascope を開く URL の頭 | `http://127.0.0.1:8804` |
 //! | `CALLBOARD_AUTHZDESK_LINK_URL` | 頭の帯の link で、browser が authzdesk を開く URL の頭 | `http://127.0.0.1:8805` |
 //! | `CALLBOARD_EXCHANGES_SINCE` | メッセージを送る側が、返事の先（`replyTo`）を付け始めた時刻（RFC 3339） | 無い |
@@ -22,15 +22,19 @@
 //! ページと file（ページの一覧・file の枠・上げる form・その新着の知らせ）は artifact-shelf に、メッセージの記録は
 //! pagetray（3.0.0 から、メッセージの記録だけを持つ）に聞く（AI-59）。どちらも要る（2.0.0 から。1.12.0 までの「無ければ
 //! pagetray に聞く」は外した）。2 つは別の server なので、同じ値（字の大小だけが違う物も）を書けば起きない。本文と file を
-//! browser が開く link の頭は、名を替えずに `CALLBOARD_PAGETRAY_LINK_URL`（artifact-shelf が同じ口 8801 を引き継いだ）。
+//! browser が開く link の頭は `CALLBOARD_ARTIFACT_SHELF_LINK_URL`（3.0.0 で `CALLBOARD_PAGETRAY_LINK_URL` から名を替えた。AI-63）。
+//! 前の名が書いてあれば、起きない。前の改名（castlist の link の頭・`CALLBOARD_USAGESCOPE_LINK_URL`）は前の名を黙って読まなかったが、
+//! この名は既定と違う値を書いた時だけ要る物なので、黙って既定に戻ると、書いた値が効いていないことに気づけないため。
 //!
 //! `CALLBOARD_EXCHANGES_SINCE` は、課題の筋（`/messages/tasks/{key}`）が読む。それより前に送った頼みは、返事が無くても待ちにしない
 //! （返事の先を付ける前の記録は、頼みと返事がつながっていない）。無ければ、どの頼みも数える。
 
 /// 待ち受ける所の既定（container の中）。
 pub const DEFAULT_LISTEN: &str = "0.0.0.0:8080";
-/// link の頭の既定。pagetray を、host の browser から開く所。
-pub const DEFAULT_PAGETRAY_LINK: &str = "http://127.0.0.1:8801";
+/// link の頭の既定。artifact-shelf（ページの本文と file）を、host の browser から開く所。
+pub const DEFAULT_ARTIFACT_SHELF_LINK: &str = "http://127.0.0.1:8801";
+/// 3.0.0 で名を替えた、前の link の頭の名（書いてあれば起きない）。
+pub const OLD_ARTIFACT_SHELF_LINK: &str = "CALLBOARD_PAGETRAY_LINK_URL";
 /// link の頭の既定。hexascope を、host の browser から開く所。
 pub const DEFAULT_HEXASCOPE_LINK: &str = "http://127.0.0.1:8804";
 /// link の頭の既定。authzdesk を、host の browser から開く所（authzdesk の `AUTHZDESK_PUBLIC_URL` と同じ字。`localhost` に
@@ -53,7 +57,7 @@ impl Default for Apps {
     }
 }
 
-/// 呼ぶ先のうち、まだ画面を持つ物（pagetray）の居場所。どちらも `http://<host>:<port>`（後ろの `/` は無い）。
+/// 呼ぶ先のうち、browser も直に開く物（artifact-shelf。ページの本文と file）の居場所。どちらも `http://<host>:<port>`（後ろの `/` は無い）。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Base {
     /// 聞く先。
@@ -68,9 +72,10 @@ pub struct Settings {
     pub listen: String,
     /// castlist に聞く先（`http://<host>:<port>`）。
     pub castlist: String,
-    pub pagetray: Base,
-    /// artifact-shelf に聞く先（`http://<host>:<port>`。pagetray と別の所）。
-    pub artifact_shelf: String,
+    /// pagetray（メッセージの記録）に聞く先（`http://<host>:<port>`）。
+    pub pagetray: String,
+    /// artifact-shelf（ページと file）の居場所（聞く先は pagetray と別の所）。
+    pub artifact_shelf: Base,
     /// 頭の帯から移る画面。
     pub apps: Apps,
     /// 送る側が返事の先を付け始めた時刻（UNIX のミリ秒）。
@@ -86,6 +91,11 @@ impl Settings {
     /// 名から値を引く関数で読む（試験は環境変数を使わずに呼ぶ）。空の値は、無いのと同じ。
     pub fn read(get: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let get = |name: &str| get(name).filter(|v| !v.is_empty());
+        if get(OLD_ARTIFACT_SHELF_LINK).is_some() {
+            return Err(format!(
+                "{OLD_ARTIFACT_SHELF_LINK} は 3.0.0 で CALLBOARD_ARTIFACT_SHELF_LINK_URL に名を替えた（前の名は読まない。新しい名で書く）"
+            ));
+        }
         let api = |name: &str| -> Result<String, String> {
             let name = format!("CALLBOARD_{name}_URL");
             let value = get(&name).ok_or_else(|| {
@@ -112,16 +122,15 @@ impl Settings {
                 })
             })
             .transpose()?;
-        let pagetray = Base {
-            api: api("PAGETRAY")?,
-            link: link_or("PAGETRAY", DEFAULT_PAGETRAY_LINK)?,
+        let pagetray = api("PAGETRAY")?;
+        let artifact_shelf = Base {
+            api: api("ARTIFACT_SHELF")?,
+            link: link_or("ARTIFACT_SHELF", DEFAULT_ARTIFACT_SHELF_LINK)?,
         };
-        let artifact_shelf = api("ARTIFACT_SHELF")?;
         // scheme と host は字の大小を見ない（port は数）。localhost と 127.0.0.1 のような別の字の同じ所は見分けない。
-        if artifact_shelf.eq_ignore_ascii_case(&pagetray.api) {
+        if artifact_shelf.api.eq_ignore_ascii_case(&pagetray) {
             return Err(format!(
-                "CALLBOARD_ARTIFACT_SHELF_URL は CALLBOARD_PAGETRAY_URL と別の server を書く（どちらも {}。ページと file は artifact-shelf、メッセージの記録は pagetray）",
-                pagetray.api
+                "CALLBOARD_ARTIFACT_SHELF_URL は CALLBOARD_PAGETRAY_URL と別の server を書く（どちらも {pagetray}。ページと file は artifact-shelf、メッセージの記録は pagetray）"
             ));
         }
         Ok(Self {
@@ -187,9 +196,12 @@ mod tests {
         assert_eq!(settings.listen, "0.0.0.0:8080");
         assert_eq!(settings.castlist, "http://castlist.box:8080");
         // 後ろの / は落とす。
-        assert_eq!(settings.pagetray.api, "http://pagetray:8080");
-        assert_eq!(settings.pagetray.link, "http://127.0.0.1:8801");
-        assert_eq!(settings.artifact_shelf, "http://artifact-shelf.box:8080");
+        assert_eq!(settings.pagetray, "http://pagetray:8080");
+        assert_eq!(settings.artifact_shelf.link, "http://127.0.0.1:8801");
+        assert_eq!(
+            settings.artifact_shelf.api,
+            "http://artifact-shelf.box:8080"
+        );
         assert_eq!(settings.apps.hexascope, "http://127.0.0.1:8804");
         assert_eq!(settings.apps.authzdesk, "http://127.0.0.1:8805");
         assert_eq!(settings.apps, Apps::default());
@@ -201,12 +213,15 @@ mod tests {
         pairs.push(("CALLBOARD_LISTEN", "127.0.0.1:18813"));
         // 0.1.0 にあった castlist の link の頭は、書いてあっても読まない（形が違っても断らない）。
         pairs.push(("CALLBOARD_CASTLIST_LINK_URL", "なんでも"));
-        pairs.push(("CALLBOARD_PAGETRAY_LINK_URL", "http://localhost:18801"));
+        pairs.push((
+            "CALLBOARD_ARTIFACT_SHELF_LINK_URL",
+            "http://localhost:18801",
+        ));
         pairs.push(("CALLBOARD_HEXASCOPE_LINK_URL", "http://127.0.0.1:18834/"));
         pairs.push(("CALLBOARD_AUTHZDESK_LINK_URL", ""));
         let settings = read(&pairs).unwrap();
         assert_eq!(settings.listen, "127.0.0.1:18813");
-        assert_eq!(settings.pagetray.link, "http://localhost:18801");
+        assert_eq!(settings.artifact_shelf.link, "http://localhost:18801");
         assert_eq!(settings.apps.hexascope, "http://127.0.0.1:18834");
         assert_eq!(settings.apps.authzdesk, "http://127.0.0.1:8805");
     }
@@ -237,9 +252,27 @@ mod tests {
         }
         // 別の所なら、そのまま。
         assert_eq!(
-            with("http://pagetray:8081").unwrap().artifact_shelf,
+            with("http://pagetray:8081").unwrap().artifact_shelf.api,
             "http://pagetray:8081"
         );
+    }
+
+    #[test]
+    fn 前の_link_の頭の名が書いてあれば起きない() {
+        // 3.0.0 で名を替えた。既定と同じ値でも断る（書いた人に、名が替わったことを知らせる）。空は、無いのと同じ。
+        for value in ["http://127.0.0.1:8801", "http://localhost:18801"] {
+            let mut pairs = BOTH.to_vec();
+            pairs.push(("CALLBOARD_PAGETRAY_LINK_URL", value));
+            let error = read(&pairs).unwrap_err();
+            assert!(
+                error.contains("CALLBOARD_PAGETRAY_LINK_URL")
+                    && error.contains("CALLBOARD_ARTIFACT_SHELF_LINK_URL"),
+                "{error}"
+            );
+        }
+        let mut empty = BOTH.to_vec();
+        empty.push(("CALLBOARD_PAGETRAY_LINK_URL", ""));
+        assert!(read(&empty).is_ok());
     }
 
     #[test]
@@ -278,8 +311,11 @@ mod tests {
                 "https://artifact-shelf.box:8080",
             ),
             ("CALLBOARD_ARTIFACT_SHELF_URL", "artifact-shelf.box:8080"),
-            ("CALLBOARD_PAGETRAY_LINK_URL", "http://127.0.0.1:8801/x"),
-            ("CALLBOARD_PAGETRAY_LINK_URL", "http://:8801"),
+            (
+                "CALLBOARD_ARTIFACT_SHELF_LINK_URL",
+                "http://127.0.0.1:8801/x",
+            ),
+            ("CALLBOARD_ARTIFACT_SHELF_LINK_URL", "http://:8801"),
             ("CALLBOARD_HEXASCOPE_LINK_URL", "https://127.0.0.1:8804"),
             ("CALLBOARD_AUTHZDESK_LINK_URL", "http://127.0.0.1:8805/area"),
         ] {

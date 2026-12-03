@@ -6,7 +6,7 @@ use std::time::Duration;
 use axum::Router;
 use axum::http::{Request, StatusCode, header};
 use axum::routing::get as route_get;
-use common::{App, PAGETRAY_LINK, get};
+use common::{ARTIFACT_SHELF_LINK, App, get};
 
 /// `id` の `<section>` の中身。
 fn section<'a>(body: &'a str, id: &str) -> &'a str {
@@ -78,12 +78,12 @@ async fn 入口と頭の_link_は_どの画面も_callboard_の道で指す() {
     assert!(!body.contains(":8802"), "{body}");
     // ページの一覧は artifact-shelf の節、メッセージは pagetray の節（どちらの画面も callboard にある）。
     let shelf = section(&body, "artifact-shelf");
-    let link = "<a href=\"/pages/\" data-i18n=\"home.pagetray.pages\">ページの一覧</a>";
+    let link = "<a href=\"/pages/\" data-i18n=\"home.artifactShelf.pages\">ページの一覧</a>";
     assert!(shelf.contains(link), "{link}: {shelf}");
     let pagetray = section(&body, "pagetray");
     let link = "<a href=\"/messages\" data-i18n=\"nav.messages\">メッセージ</a>";
     assert!(pagetray.contains(link), "{link}: {pagetray}");
-    assert!(!body.contains(PAGETRAY_LINK), "{body}");
+    assert!(!body.contains(ARTIFACT_SHELF_LINK), "{body}");
     // 頭の link（どの画面にも出す）。無い道の画面にも出る。
     let (_, _, missing) = app.send(get("/no/such")).await;
     for page in [&body, &missing] {

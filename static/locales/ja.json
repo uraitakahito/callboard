@@ -67,14 +67,14 @@
   },
   "home": {
     "title": "入口 ・ callboard",
-    "legend": "アクターの台帳（castlist）と、ページの置き場（pagetray）の画面の入口です。",
+    "legend": "アクターの台帳（castlist）、ページの置き場（artifact-shelf）、メッセージの記録（pagetray）の画面の入口です。",
     "connected": "つながっています",
     "version": "版",
     "unreachable": "届きません",
     "castlist": {
       "actors": "アクターの一覧"
     },
-    "pagetray": {
+    "artifactShelf": {
       "pages": "ページの一覧"
     }
   },
@@ -141,9 +141,9 @@
     }
   },
   "messages": {
-    "title": "メッセージの記録 ・ callboard",
-    "titleWaiting": "まだ届いていない {{n}} 件 ・ メッセージの記録 ・ callboard",
-    "heading": "メッセージの記録",
+    "title": "メッセージの記録（pagetray） ・ callboard",
+    "titleWaiting": "まだ届いていない {{n}} 件 ・ メッセージの記録（pagetray） ・ callboard",
+    "heading": "メッセージの記録（pagetray）",
     "undelivered": "まだ届いていない {{n}} 件",
     "undeliveredTitle": "まだ届いていないメッセージだけに絞る",
     "delivered": "届いた",
@@ -296,9 +296,9 @@
     }
   },
   "pages": {
-    "title": "ページの置き場 ・ callboard",
-    "titleWaiting": "返事待ち {{n}} 件 ・ ページの置き場 ・ callboard",
-    "heading": "ページの置き場",
+    "title": "ページの置き場（artifact-shelf） ・ callboard",
+    "titleWaiting": "返事待ち {{n}} 件 ・ ページの置き場（artifact-shelf） ・ callboard",
+    "heading": "ページの置き場（artifact-shelf）",
     "search": {
       "placeholder": "題と本文を探す",
       "submit": "探す"
@@ -349,7 +349,7 @@
       "frame": "選んだページ",
       "empty": "ページを選ぶと、ここに 1 枚だけ出る"
     },
-    "foot": "時刻は日本時間（UTC+9）で、pagetray が受け取った時刻です。時刻にマウスを重ねると ISO 8601 の形で表示します。",
+    "foot": "時刻は日本時間（UTC+9）で、artifact-shelf が受け取った時刻です。時刻にマウスを重ねると ISO 8601 の形で表示します。",
     "verdict": {
       "approve": "よい",
       "concerns": "気になる所あり",

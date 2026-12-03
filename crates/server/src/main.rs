@@ -26,7 +26,7 @@ async fn main() -> ExitCode {
     }
 }
 
-const USAGE: &str = "使い方: callboard-server（環境変数 CALLBOARD_LISTEN・CALLBOARD_CASTLIST_URL・CALLBOARD_ARTIFACT_SHELF_URL・CALLBOARD_PAGETRAY_URL・CALLBOARD_PAGETRAY_LINK_URL・CALLBOARD_HEXASCOPE_LINK_URL・CALLBOARD_AUTHZDESK_LINK_URL で起きる）";
+const USAGE: &str = "使い方: callboard-server（環境変数 CALLBOARD_LISTEN・CALLBOARD_CASTLIST_URL・CALLBOARD_ARTIFACT_SHELF_URL・CALLBOARD_PAGETRAY_URL・CALLBOARD_ARTIFACT_SHELF_LINK_URL・CALLBOARD_HEXASCOPE_LINK_URL・CALLBOARD_AUTHZDESK_LINK_URL で起きる）";
 
 /// 起きて、止める合図まで受け続ける。
 async fn serve() -> Result<(), Box<dyn std::error::Error>> {
@@ -44,8 +44,8 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         env!("CARGO_PKG_VERSION"),
         listener.local_addr()?,
         settings.castlist,
-        settings.pagetray.api,
-        settings.artifact_shelf,
+        settings.pagetray,
+        settings.artifact_shelf.api,
     );
     // 流し続ける答え（新着の知らせの中継）は、合図で閉じる（閉じないと、browser が切るまで終われない）。
     let closing = callboard::Closing::new();

@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+- **画面と設定で、ページの置き場を artifact-shelf の名で呼ぶ**（AI-63。設定の名と道が替わるので、次の版は頭を上げる）:
+  - 画面: ページの画面の題を「ページの置き場（artifact-shelf）」／ "Page store (artifact-shelf)"、メッセージの画面の題を「メッセージの記録（pagetray）」／ "Message log (pagetray)" にした（tab の題も）。入口の説明を「アクターの台帳（castlist）、ページの置き場（artifact-shelf）、メッセージの記録（pagetray）の画面の入口です。」に、ページの画面の下の注を「artifact-shelf が受け取った時刻」にした。
+  - **設定の名を替えた**: `CALLBOARD_PAGETRAY_LINK_URL` → `CALLBOARD_ARTIFACT_SHELF_LINK_URL`（browser がページの本文と file を開く URL の頭。既定は同じ `http://127.0.0.1:8801`）。**前の名が書いてあれば起きない**（前の改名（0.2.0 の `CALLBOARD_CASTLIST_LINK_URL`・1.10.0 の `CALLBOARD_USAGESCOPE_LINK_URL`）と違い、黙って読まずにはおかない。この名は既定と違う値を書いた時だけ要るので、黙って既定に戻ると、書いた値が効いていないことに気づけないため）。roster の setup はこの名を渡していないので、動かし方は変わらない。
+  - **道を替えた**: file を上げる道 `POST /api/pagetray/projects/{project}/keys/{key}/files` → `POST /api/artifact-shelf/projects/{project}/keys/{key}/files`。新着の知らせの道 `GET /api/pagetray/events` → `GET /api/events`（pagetray と artifact-shelf の両方の知らせを流し、ページの画面も聞くので、持ち主を言わない名にした）。前の道は 404。開いている画面は、起こし直した後に読み直すまで新着が来ない。
+  - 呼ぶ先（castlist・artifact-shelf・pagetray）の要る版は変わらない。
+
 - **相関図の 3D の library を取り込んだ**（AI-47 の PR 1。画面はまだ替えない）: three.js 0.187.0・3d-force-graph 1.80.3・three-spritetext 1.10.0 と three の UnrealBloomPass を、`vendor/network3d/` で esbuild を使って 1 つの file に束ね、`/static/vendor/network3d.min.js` と、library が差し込む `<style>` を抜き出した `/static/vendor/network3d.css` で配る。束ねに入った 36 の package の許しの文を `/licenses/network3d-LICENSES.txt` で返し（どの画面の足にも link）、image の `/licenses` にも置く（file が 8 つになる）。CI の job `test` が、lock から束ね直した物と commit した物が同じかを `ci/check-bundle.sh` で見る。
 
 ## 2.1.0

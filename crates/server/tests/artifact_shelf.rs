@@ -1,7 +1,7 @@
 //! ページと file は artifact-shelf に、メッセージの記録は pagetray に聞く呼び分け（AI-59。設定 `CALLBOARD_ARTIFACT_SHELF_URL`。
 //! 2.0.0 から要る）。
 //! - ページと file（一覧・候補・レビュー・file の枠・上げる道）は artifact-shelf に、メッセージの記録は pagetray に聞く。
-//! - 新着の知らせの中継（`GET /api/pagetray/events`）は、2 つの流れを知らせ 1 つずつ混ぜる。
+//! - 新着の知らせの中継（`GET /api/events`）は、2 つの流れを知らせ 1 つずつ混ぜる。
 //! - 2 つに同じ所を書けば、起きない（1.12.0 までの「分けない」の形は無くした）。
 //!
 //! 画面の中身と、1 つの呼ぶ先の時の誤りの扱いは、pages.rs・messages.rs・home.rs が見る。
@@ -149,7 +149,7 @@ fn paths(fake: &Fake) -> Vec<String> {
 fn upload() -> Request<Body> {
     Request::builder()
         .method("POST")
-        .uri("/api/pagetray/projects/p/keys/A-1/files?name=a.png")
+        .uri("/api/artifact-shelf/projects/p/keys/A-1/files?name=a.png")
         .header(header::HOST, "127.0.0.1:8803")
         .header(header::ORIGIN, "http://127.0.0.1:8803")
         .header("sec-fetch-site", "same-origin")
@@ -203,7 +203,7 @@ fn 無いか_空か_pagetray_と同じ所なら_起きない() {
 }
 
 /// ページと file（上げる道も）は artifact-shelf に、メッセージの記録は pagetray に聞く。入口は 2 つの節に分け、
-/// それぞれの版を出す。本文の link の頭は `CALLBOARD_PAGETRAY_LINK_URL`（artifact-shelf の口）。
+/// それぞれの版を出す。本文の link の頭は `CALLBOARD_ARTIFACT_SHELF_LINK_URL`（artifact-shelf の口）。
 #[tokio::test]
 async fn ページと_file_は_artifact_shelf_に_メッセージは_pagetray_に聞く() {
     let app = Split::start(pagetray_upstream("3.0.0"), shelf_upstream("1.0.0")).await;
@@ -217,7 +217,7 @@ async fn ページと_file_は_artifact_shelf_に_メッセージは_pagetray_�
     let (_, headers, _) = common::send(&app.router, get("/pages/")).await;
     let csp = headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
     assert!(
-        csp.contains(&format!("frame-src {}", common::PAGETRAY_LINK)),
+        csp.contains(&format!("frame-src {}", common::ARTIFACT_SHELF_LINK)),
         "{csp}"
     );
 
@@ -297,11 +297,7 @@ async fn quiet(body: &mut Body) {
 }
 
 async fn listen(router: &Router) -> (StatusCode, Body) {
-    let response = router
-        .clone()
-        .oneshot(get("/api/pagetray/events"))
-        .await
-        .unwrap();
+    let response = router.clone().oneshot(get("/api/events")).await.unwrap();
     let (parts, body) = response.into_parts();
     (parts.status, body)
 }
@@ -371,7 +367,7 @@ async fn どちらかにつなげなければ_503() {
     let settings =
         common::settings_split(&castlist.url(), &pagetray.url(), &common::nowhere().await);
     let (status, headers, body) =
-        common::send(&callboard::app(&settings), get("/api/pagetray/events")).await;
+        common::send(&callboard::app(&settings), get("/api/events")).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(common::error_type(&headers), "Unavailable");
     assert!(
@@ -382,7 +378,7 @@ async fn どちらかにつなげなければ_503() {
     // pagetray に知らせの道が無い（404）。
     let (shelf, _to_shelf) = with_events(shelf_upstream("1.0.0"));
     let app = Split::start(pagetray_upstream("3.0.0"), shelf).await;
-    let (status, headers, body) = common::send(&app.router, get("/api/pagetray/events")).await;
+    let (status, headers, body) = common::send(&app.router, get("/api/events")).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(common::error_type(&headers), "Unavailable");
     assert!(body.contains("pagetray に聞けません"), "{body}");

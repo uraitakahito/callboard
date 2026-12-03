@@ -258,7 +258,7 @@ test('英語のブラウザーでは、file を上げられなかった訳も、
   // 中身が拡張子と合わない file は、artifact-shelf が 415（UnsupportedMediaType）で断る。callboard は型の名の鍵を足して返す。
   await box.locator('input[type=file]').setInputFiles({ name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('not a png') });
   await box.getByRole('checkbox').check();
-  const answer = page.waitForResponse((r) => r.url().includes('/api/pagetray/projects/i18n-up/keys/U-1/files'));
+  const answer = page.waitForResponse((r) => r.url().includes('/api/artifact-shelf/projects/i18n-up/keys/U-1/files'));
   await box.locator('button[type=submit]').click();
   const json = await (await answer).json();
   expect(json.code).toBe('errors.kind.unsupportedMediaType');

@@ -20,7 +20,7 @@ test('頭の帯の「メッセージ」は callboard の一覧を開き、操作
   await page.goto('/');
   await page.locator('header.bar').getByRole('link', { name: 'メッセージ', exact: true }).click();
   await expect(page).toHaveURL(/\/messages$/);
-  await expect(page).toHaveTitle('メッセージの記録 ・ callboard');
+  await expect(page).toHaveTitle('メッセージの記録（pagetray） ・ callboard');
   await expect(messageRow(page, 'msg-link', 'm-1')).toBeVisible();
   await expect(page.locator('#toolbar').getByRole('link', { name: 'ページ', exact: true })).toHaveAttribute('href', '/pages/');
 });
@@ -109,7 +109,7 @@ test('新着の知らせ: 置かれると押さずに頭に入り、書き足さ
   await expect(messageRows(page).first().locator('pre')).toHaveText('新しく置いた');
   await expect(messageRows(page).first().locator('.state')).toHaveText('まだ届いていない');
   await expect(undelivered(page)).toHaveText('まだ届いていない 2 件');
-  await expect(page).toHaveTitle('まだ届いていない 2 件 ・ メッセージの記録 ・ callboard');
+  await expect(page).toHaveTitle('まだ届いていない 2 件 ・ メッセージの記録（pagetray） ・ callboard');
   // 絞り込みの列も新しくなる。
   await expect(choice(page, '状態', 'まだ届いていない').locator('.n')).toHaveText('2');
   // 開いていた本文は、差し替えても開いたまま。
@@ -122,7 +122,7 @@ test('新着の知らせ: 置かれると押さずに頭に入り、書き足さ
   await expect(undelivered(page)).toHaveText('まだ届いていない 1 件');
   await putMessage(request, 'msg-live-other', 'm-1', message({ sentAt: '2026-11-02T00:00:00Z', state: 'delivered' }));
   await expect(undelivered(page)).toBeHidden();
-  await expect(page).toHaveTitle('メッセージの記録 ・ callboard');
+  await expect(page).toHaveTitle('メッセージの記録（pagetray） ・ callboard');
   await expect(fresh(page)).toBeHidden();
   expect(await page.evaluate(() => (window as any).__kept)).toBe(true);
   expect(problems).toEqual([]);
@@ -180,7 +180,7 @@ test('知らせにつなげなかった時（pagetray が止まっている間�
   await putMessage(request, 'msg-retry', 'm-1', message());
   // 初めの 1 度だけ、callboard が「pagetray に聞けません」と答えた事にする。
   let asked = 0;
-  await page.route('**/api/pagetray/events', async (route) => {
+  await page.route('**/api/events', async (route) => {
     asked += 1;
     if (asked === 1) {
       await route.fulfill({ status: 503, contentType: 'application/json', headers: { 'x-amzn-errortype': 'Unavailable' }, body: '{"message":"pagetray に聞けません（つながりません）"}' });

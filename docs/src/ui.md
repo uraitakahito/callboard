@@ -343,7 +343,7 @@ AI の担当どうしのメッセージ（roster が配る）の記録を、送�
 
 ### 新着の知らせ
 
-script（`/static/messages.js`）が、`GET /api/pagetray/events` を `EventSource` で聞く。この道は、pagetray の新着の知らせ（`GET /api/events`。SSE）を、名も中身もそのまま流す（browser は pagetray に直には聞かない）。
+script（`/static/messages.js`）が、`GET /api/events` を `EventSource` で聞く。この道は、pagetray（メッセージの記録）と artifact-shelf（ページと file）の新着の知らせ（どちらも `GET /api/events`。SSE）を、名も中身もそのまま 1 本に混ぜて流す（browser は 2 つに直には聞かない）。3.0.0 で `/api/pagetray/events` から、持ち主を言わない名に替えた（2 つの知らせを流し、ページの画面も聞くため。AI-63）。
 
 - メッセージの記録が置かれる・書き足されるたびに（`event: message-record`）、script が今の URL を callboard から読み直し、一覧の列と絞り込みの列・まだ届いていない数・tab の題を、押さずに差し替える。開いていた本文は開いたまま。下へ送って見ている時は、見ている行を同じ所に置き、頭に入った数を新着の印（「● 新着 n 件（上へ）」）に出す。続き（`at` のある URL）を見ている時は、行は替えず、「● 新しい記録（読み直す）」を出す。ほかの知らせ（ページを置いた知らせなど）では読み直さない。
 - 流れには時間切れを付けない（つなぎっぱなし。pagetray が 15 秒ごとに送る注釈の行も、そのまま流す）。browser 1 つにつき、pagetray へのつなぎが 1 本。browser が閉じれば、pagetray へのつなぎも切れる。
@@ -381,26 +381,26 @@ pagetray の画面との違いは 3 つ: 時刻を callboard が日本時間で�
 - **待ち**: 返事の無い頼みは、破線の薄い棒が今まで伸び、行に「まだ（返事待ち）」。
 - 棒は、行ごとの SVG に属性（`x`・`width`）で描き、色は CSS で付ける（inline の style は無い）。本文は HTML として出さない。本文の中の URL は、`http://`・`https://` で始まり、上の 2 つの形の物だけを link にする。
 - **引数**: `project`（その project の記録だけ。書かずに開いて、いくつもの project の記録が当たった時は、project を選ぶ link を注に出す）・`at`。知らない引数と、当たる往復の無い `at` は、書かないのと同じ。
-- **新着**: script（`/static/tasks.js`）が、メッセージの一覧と同じ道（`GET /api/pagetray/events`）を聞き、この課題の記録（Key の点の前の字が同じ）が置かれる・書き足されると「● 新しい記録（読み直す）」を出す（ほかの課題の記録では出さない。棒や行は差し替えない。読んでいる途中で、時間の軸が動かないように）。
+- **新着**: script（`/static/tasks.js`）が、メッセージの一覧と同じ道（`GET /api/events`）を聞き、この課題の記録（Key の点の前の字が同じ）が置かれる・書き足されると「● 新しい記録（読み直す）」を出す（ほかの課題の記録では出さない。棒や行は差し替えない。読んでいる途中で、時間の軸が動かないように）。
 - pagetray に聞けない時は 503 の画面で、訳を書く。
 
 ## `GET /pages/` ページの一覧
 
-担当が置いたページ（依頼書・提案・計画・成果・確認・レビュー）を、置いた時刻の新しい順に表示する。pagetray の `/` を移した物で、記録は pagetray の API（`ListPages`・`GetPageFacets`・`ListReviews`。Key の画面では `ListFiles`・`GetFileRules` も。`GetPageFacets`・`ListReviews`・`GetFileRules` は pagetray 1.3.0 から）で読む。`/pages`（後ろに `/` の無い道）は、`/pages/` へ送る。
+担当が置いたページ（依頼書・提案・計画・成果・確認・レビュー）を、置いた時刻の新しい順に表示する。pagetray 2.x の `/` を移した物で、記録は artifact-shelf の API（`ListPages`・`GetPageFacets`・`ListReviews`。Key の画面では `ListFiles`・`GetFileRules` も。`GetPageFacets`・`ListReviews`・`GetFileRules` は pagetray 1.3.0 から。AI-59 で artifact-shelf に移った）で読む。`/pages`（後ろに `/` の無い道）は、`/pages/` へ送る。
 
 - **3 つの列**: 絞り込みの列・一覧の列・本文の枠。幅が狭い時（900px 以下）は、縦に並ぶ。
 - **操作の帯**: 「ページの置き場」（条件の無い一覧へ）・「メッセージ」（メッセージの一覧へ）・探す form（題と本文。今の絞り込みを保つ）・並び（新しい順・古い順）・待ちの数の釦（返事待ち・レビュー待ち・上げた。押すと、その待ちだけに絞る。0 件なら出さない。返事待ちの数は tab の題にも出す）・「絞り込みを外す」・新着の印。
 - **絞り込みの列**: 返事（返事待ち・答えた・レビュー待ち・上げた）・判定・送り手・担当者（役割）・workspace（その ID で置かれた Key を添える）・種類・Key・project の候補と件数。件数は、絞りに関わらず置き場の全部。条件は URL に出る（`project`・`key`・`kind`・`role`・`workspace`・`q`・`reply`・`on`・`verdict`・`actor`・`sort=created_at`）。
 - **行**: 置いた時刻・Key・種類と番号・レビューの判定・返事の印（返事待ち・答えた・レビュー待ち・レビュー済み・上げた・決まった）・題・役割と workspace。行の下に、見た物（レビューのページ）・見る物（ほかのページ）の link、このページを見たレビューの link と判定、送り手（castlist の名。押すと callboard のプロフィール。castlist の答えの無い送り手は「未確認」）と付随する id。
-- **本文の枠**: 行を押すと、そのページが本文の枠（`<iframe sandbox="allow-scripts">`）に 1 枚だけ出る（URL に `open=<ページの path>`）。枠の中身は、browser が pagetray から直に読む（`<pagetray の link の頭>/<project>/<key>/<kind>-<n>.html`）。ページの path の形でない `open` は、書かないのと同じ。
-- **続き**: 1 度に 200 枚。続きがあれば「続きを出す」の link（`at` に、pagetray の続きの印を付ける）。
-- **引数**: 空の値（workspace だけは、空も条件）・知らない返事の状態と判定と並び・知らない引数は、書かないのと同じ。同じ名を 2 度書いた物は 400 の画面。値の形が違う物（project・Key・種類の形・アクターの id・読めない続きの印）は、pagetray が断り、その訳を書いた 400 の画面。
-- pagetray に聞けない時は 503 の画面で、訳を書く。pagetray が 1.3.0 より古いと、「pagetray に聞けません（404 が返りました）」になる。
-- **この画面の CSP**: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: <pagetray の link の頭>; connect-src 'self'; frame-src <pagetray の link の頭>; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`。足したのは、本文の枠（`frame-src`）・file の枠の図（`img-src`）・上げる前の図の見本（`blob:`）だけ。
+- **本文の枠**: 行を押すと、そのページが本文の枠（`<iframe sandbox="allow-scripts">`）に 1 枚だけ出る（URL に `open=<ページの path>`）。枠の中身は、browser が artifact-shelf から直に読む（`<artifact-shelf の link の頭>/<project>/<key>/<kind>-<n>.html`）。ページの path の形でない `open` は、書かないのと同じ。
+- **続き**: 1 度に 200 枚。続きがあれば「続きを出す」の link（`at` に、artifact-shelf の続きの印を付ける）。
+- **引数**: 空の値（workspace だけは、空も条件）・知らない返事の状態と判定と並び・知らない引数は、書かないのと同じ。同じ名を 2 度書いた物は 400 の画面。値の形が違う物（project・Key・種類の形・アクターの id・読めない続きの印）は、artifact-shelf が断り、その訳を書いた 400 の画面。
+- artifact-shelf に聞けない時は 503 の画面で、訳を書く。
+- **この画面の CSP**: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: <artifact-shelf の link の頭>; connect-src 'self'; frame-src <artifact-shelf の link の頭>; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`。足したのは、本文の枠（`frame-src`）・file の枠の図（`img-src`）・上げる前の図の見本（`blob:`）だけ。
 
 ### 新着・返事の状態・未読
 
-script（`/static/pages.js`）が、メッセージの一覧と同じ道（`GET /api/pagetray/events`）を聞く。
+script（`/static/pages.js`）が、メッセージの一覧と同じ道（`GET /api/events`）を聞く。
 
 - ページが置かれると（名の無い知らせ）、一覧の列と絞り込みの列を押さずに差し替える（本文の枠は読み込み直さない）。今の絞り込みで一覧に入ったページの数を、tab の題の頭（`(n)`）に出す。下へ送って見ている時は、見ている行を同じ所に置き、新着の印（「● 新着 n 件（上へ）」）を出す。
 - 返事の状態・レビューの印が書かれると（`reply`・`review`）、行の印と待ちの数を新しくする（新着には数えない）。
@@ -411,9 +411,9 @@ script（`/static/pages.js`）が、メッセージの一覧と同じ道（`GET 
 
 project と Key を 1 つずつ選んだ時（`?project=…&key=…`）だけ、一覧の列の下に 2 つの枠を出す（project が `api` の時と、形の違う名には出さない）。
 
-- **file の枠**: その Key の file（新しい順に 200 まで）。名（押すと、pagetray の file を別の tab で開く）・図なら小さな見本・大きさ・役割・置いた時刻・ページから参照する時の相対の path（`files/<語>-<番号>.<拡張子>`）・送り手。
-- **上げる枠**: file を選ぶ（か、落とす）と、拡張子と大きさを見て（受ける種類と上限は、pagetray の `GetFileRules` の答え）、見本を出す。「秘密が写っていないか見た」に印を付けると、送れる。script が要る。
-- 送る先は、callboard の `POST /api/pagetray/projects/{project}/keys/{key}/files?name=<語>.<拡張子>`（本文は file の中身。`Content-Type` は、その拡張子の種類）。callboard が、pagetray の `CreateFile` に、**役割 `product-manager`** で渡す。browser からは、名・中身の種類・中身だけを受ける（役割・workspace・番号・時刻・付随する id を書いても、渡さない）。答えは、pagetray の答え（置いた記録の 201 か、断った訳。種類が合わなければ 415）の状態・型・本文を返す（断った答えの本文には `code`・`values` を足す）。pagetray に聞けなければ 503（pagetray の答えを 4 秒まで待つ。時間切れの時は、置かれたかもしれないので、画面は file の枠を読み直し、確かめてから送り直すように書く）。
+- **file の枠**: その Key の file（新しい順に 200 まで）。名（押すと、artifact-shelf の file を別の tab で開く）・図なら小さな見本・大きさ・役割・置いた時刻・ページから参照する時の相対の path（`files/<語>-<番号>.<拡張子>`）・送り手。
+- **上げる枠**: file を選ぶ（か、落とす）と、拡張子と大きさを見て（受ける種類と上限は、artifact-shelf の `GetFileRules` の答え）、見本を出す。「秘密が写っていないか見た」に印を付けると、送れる。script が要る。
+- 送る先は、callboard の `POST /api/artifact-shelf/projects/{project}/keys/{key}/files?name=<語>.<拡張子>`（本文は file の中身。`Content-Type` は、その拡張子の種類）。callboard が、artifact-shelf の `CreateFile` に、**役割 `product-manager`** で渡す。browser からは、名・中身の種類・中身だけを受ける（役割・workspace・番号・時刻・付随する id を書いても、渡さない）。答えは、artifact-shelf の答え（置いた記録の 201 か、断った訳。種類が合わなければ 415）の状態・型・本文を返す（断った答えの本文には `code`・`values` を足す）。artifact-shelf に聞けなければ 503（artifact-shelf の答えを 4 秒まで待つ。時間切れの時は、置かれたかもしれないので、画面は file の枠を読み直し、確かめてから送り直すように書く）。
 - **この道の守り**: callboard の、ただ 1 つの書く道。この callboard の画面の form からの要求（`Origin` が `http://<Host>` とそのまま同じで、`Sec-Fetch-Site` が無いか `same-origin`）だけを通す。ほかの site・本文の枠の中のページ（pagetray の origin か、sandbox の `null`）・`Origin` の無い要求は 403。本文は 16 MiB まで（pagetray が file 1 つに受ける大きさ。ほかの道は 2 MiB）。project と Key の形が違う・名が無い要求は 400。
 - ほかの所（`roster file put` など）から、この Key に file が置かれると（`file` の知らせ）、file の枠を押さずに読み直す。
 

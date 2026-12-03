@@ -115,7 +115,7 @@ async fn file_を上げる中継も_言語を伝える() {
     let upload = |cookie: &'static str| {
         Request::builder()
             .method("POST")
-            .uri("/api/pagetray/projects/p/keys/A-1/files?name=a.png")
+            .uri("/api/artifact-shelf/projects/p/keys/A-1/files?name=a.png")
             .header(header::HOST, "127.0.0.1:8803")
             .header(header::ORIGIN, "http://127.0.0.1:8803")
             .header("sec-fetch-site", "same-origin")

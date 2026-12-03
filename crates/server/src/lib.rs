@@ -100,8 +100,8 @@ pub fn app(settings: &Settings) -> Router {
 /// 動かす Router（守りの層の設定を渡す）。
 pub fn app_with(settings: &Settings, config: Config) -> Router {
     let castlist = Castlist::new(&settings.castlist);
-    let pagetray = Pagetray::new(&settings.pagetray.api);
-    let shelf = ArtifactShelf::new(&settings.artifact_shelf, &settings.pagetray.link);
+    let pagetray = Pagetray::new(&settings.pagetray);
+    let shelf = ArtifactShelf::new(&settings.artifact_shelf.api, &settings.artifact_shelf.link);
     let nav = ui::Nav::new(&settings.apps);
     let pages_csp = ui::pages_csp(shelf.link());
     let app = Arc::new(App {

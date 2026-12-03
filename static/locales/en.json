@@ -67,14 +67,14 @@
   },
   "home": {
     "title": "Home · callboard",
-    "legend": "The entry to the screens of the actor ledger (castlist) and the page store (pagetray).",
+    "legend": "The entry to the screens of the actor ledger (castlist), the page store (artifact-shelf) and the message log (pagetray).",
     "connected": "Connected",
     "version": "Version",
     "unreachable": "Unreachable",
     "castlist": {
       "actors": "Actor list"
     },
-    "pagetray": {
+    "artifactShelf": {
       "pages": "Page list"
     }
   },
@@ -141,9 +141,9 @@
     }
   },
   "messages": {
-    "title": "Message log · callboard",
-    "titleWaiting": "Undelivered: {{n}} · Message log · callboard",
-    "heading": "Message log",
+    "title": "Message log (pagetray) · callboard",
+    "titleWaiting": "Undelivered: {{n}} · Message log (pagetray) · callboard",
+    "heading": "Message log (pagetray)",
     "undelivered": "Undelivered: {{n}}",
     "undeliveredTitle": "Show only undelivered messages",
     "delivered": "Delivered",
@@ -296,9 +296,9 @@
     }
   },
   "pages": {
-    "title": "Page store · callboard",
-    "titleWaiting": "Awaiting reply: {{n}} · Page store · callboard",
-    "heading": "Page store",
+    "title": "Page store (artifact-shelf) · callboard",
+    "titleWaiting": "Awaiting reply: {{n}} · Page store (artifact-shelf) · callboard",
+    "heading": "Page store (artifact-shelf)",
     "search": {
       "placeholder": "Search titles and text",
       "submit": "Search"
@@ -349,7 +349,7 @@
       "frame": "Selected page",
       "empty": "Select a page to show it here"
     },
-    "foot": "Times are Japan time (UTC+9), as received by pagetray. Hover over a time to see it in ISO 8601.",
+    "foot": "Times are Japan time (UTC+9), as received by artifact-shelf. Hover over a time to see it in ISO 8601.",
     "verdict": {
       "approve": "Approve",
       "concerns": "Concerns",

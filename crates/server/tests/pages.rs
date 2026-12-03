@@ -1,4 +1,4 @@
-//! ページの一覧（`GET /pages/`）と、file を上げる中継（`POST /api/pagetray/projects/{project}/keys/{key}/files`）。
+//! ページの一覧（`GET /pages/`）と、file を上げる中継（`POST /api/artifact-shelf/projects/{project}/keys/{key}/files`）。
 //! pagetray の画面の試験（pagetray の tests/ui.rs）を、pagetray の API（ListPages・GetPageFacets・ListReviews・ListFiles・
 //! GetFileRules。偽の pagetray）に聞く形に移した物。絞りの中身と数え方は pagetray の試験が見る。
 //! ここは、引数を API にどう渡すか・答えをどう出すか・誤りの画面・上げる道の守りを見る。
@@ -11,7 +11,7 @@ use axum::body::{Body, Bytes};
 use axum::extract::Request;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::routing::{get as route_get, post as route_post};
-use common::{App, PAGETRAY_LINK, error_type, get};
+use common::{ARTIFACT_SHELF_LINK, App, error_type, get};
 use serde_json::{Value, json};
 
 const ACTOR: &str = "019a0000-0000-7000-8000-00000000000a";
@@ -315,8 +315,8 @@ async fn 操作の帯と_絞り込みの列を出す() {
     let html = app.html("/pages/").await;
     common::check_i18n("pages.rs:312", &html);
     for part in [
-        "<title data-i18n=\"pages.titleWaiting\" data-i18n-options=\"{&#34;n&#34;:2}\">返事待ち 2 件 ・ ページの置き場 ・ callboard</title>",
-        r#"<h1><a href="/pages/" data-i18n="pages.heading">ページの置き場</a></h1>"#,
+        "<title data-i18n=\"pages.titleWaiting\" data-i18n-options=\"{&#34;n&#34;:2}\">返事待ち 2 件 ・ ページの置き場（artifact-shelf） ・ callboard</title>",
+        r#"<h1><a href="/pages/" data-i18n="pages.heading">ページの置き場（artifact-shelf）</a></h1>"#,
         r#"<a class="btn" href="/messages" data-i18n="nav.messages">メッセージ</a>"#,
         r#"<form action="/pages/" method="get">"#,
         r#"<input type="search" name="q" value="" placeholder="題と本文を探す" aria-label="題と本文を探す" data-i18n-attr="placeholder:pages.search.placeholder;aria-label:pages.search.placeholder">"#,
@@ -410,10 +410,10 @@ async fn 選んだページを_本文の枠に出す() {
     for part in [
         r#" data-viewer="/p/A-1/plan-1.html""#.to_owned(),
         format!(
-            r#"<p><span>/p/A-1/plan-1.html</span><a href="{PAGETRAY_LINK}/p/A-1/plan-1.html" target="_blank" rel="noopener" data-i18n="pages.viewer.open">別の tab で開く</a></p>"#
+            r#"<p><span>/p/A-1/plan-1.html</span><a href="{ARTIFACT_SHELF_LINK}/p/A-1/plan-1.html" target="_blank" rel="noopener" data-i18n="pages.viewer.open">別の tab で開く</a></p>"#
         ),
         format!(
-            r#"<iframe src="{PAGETRAY_LINK}/p/A-1/plan-1.html" sandbox="allow-scripts" title="選んだページ" data-i18n-attr="title:pages.viewer.frame"></iframe>"#
+            r#"<iframe src="{ARTIFACT_SHELF_LINK}/p/A-1/plan-1.html" sandbox="allow-scripts" title="選んだページ" data-i18n-attr="title:pages.viewer.frame"></iframe>"#
         ),
         r#"<a href="/pages/?open=%2Fp%2FA-1%2Fplan-1.html" class="on" aria-current="true">"#
             .to_owned(),
@@ -423,7 +423,7 @@ async fn 選んだページを_本文の枠に出す() {
     assert_eq!(
         headers[header::CONTENT_SECURITY_POLICY],
         format!(
-            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: {PAGETRAY_LINK}; connect-src 'self'; frame-src {PAGETRAY_LINK}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: {ARTIFACT_SHELF_LINK}; connect-src 'self'; frame-src {ARTIFACT_SHELF_LINK}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         )
     );
     // script は callboard が配る 1 つ。inline の script と style は無い。
@@ -439,10 +439,7 @@ async fn 選んだページを_本文の枠に出す() {
         "{html}"
     );
     assert!(!html.contains("<style"), "{html}");
-    assert!(
-        html.contains(r#"data-events="/api/pagetray/events""#),
-        "{html}"
-    );
+    assert!(html.contains(r#"data-events="/api/events""#), "{html}");
 
     for open in [
         "https%3A%2F%2Fevil.example%2Fx.html",
@@ -494,15 +491,15 @@ async fn key_の画面は_file_の枠と上げる枠を出す() {
         r#"<div id="files" class="box" role="region" aria-label="file の枠" data-i18n-attr="aria-label:pages.files.label">"#.to_owned(),
         // 図は、pagetray の URL で小さく出す。ほかは拡張子の字。
         format!(
-            r#"<li data-file="/p/A-1/files/shot-2.png"><a class="thumb" href="{PAGETRAY_LINK}/p/A-1/files/shot-2.png" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="{PAGETRAY_LINK}/p/A-1/files/shot-2.png" loading="lazy" alt=""></a>"#
+            r#"<li data-file="/p/A-1/files/shot-2.png"><a class="thumb" href="{ARTIFACT_SHELF_LINK}/p/A-1/files/shot-2.png" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="{ARTIFACT_SHELF_LINK}/p/A-1/files/shot-2.png" loading="lazy" alt=""></a>"#
         ),
-        format!(r#"<a class="name" href="{PAGETRAY_LINK}/p/A-1/files/shot-2.png" target="_blank" rel="noopener">shot-2.png</a>"#),
+        format!(r#"<a class="name" href="{ARTIFACT_SHELF_LINK}/p/A-1/files/shot-2.png" target="_blank" rel="noopener">shot-2.png</a>"#),
         r#"<span class="who">47.1 KiB ・ product-manager ・ <time datetime="2026-11-24T00:00:00.000Z" title="2026-11-24T00:00:00.000Z">11-24 09:00</time></span><code class="ref">files/shot-2.png</code>"#.to_owned(),
-        format!(r#"aria-hidden="true">txt</a><span class="meta"><a class="name" href="{PAGETRAY_LINK}/p/A-1/files/notes-1.txt""#),
+        format!(r#"aria-hidden="true">txt</a><span class="meta"><a class="name" href="{ARTIFACT_SHELF_LINK}/p/A-1/files/notes-1.txt""#),
         r#"<span class="who">512 B ・ tpm ・ <time datetime="2026-11-23T15:00:00.000Z" title="2026-11-23T15:00:00.000Z">11-24 00:00</time></span>"#.to_owned(),
         r#"<span class="sender"><a class="actor" href="/actors/019a0000-0000-7000-8000-00000000000a" target="_blank" rel="noopener">t-1.swe.1</a><small>claude.session:a</small></span>"#.to_owned(),
         // 上げる枠: 送る先は callboard の中継の道。受ける種類と上限は、pagetray の答え。
-        r#"<div id="upload" class="box" role="region" aria-label="上げる枠" data-i18n-attr="aria-label:pages.upload.label" data-project="p" data-key="A-1" data-types="[[&#34;png&#34;,&#34;image/png&#34;],[&#34;txt&#34;,&#34;text/plain; charset=utf-8&#34;]]" data-max="16777216" data-upload="/api/pagetray/projects/p/keys/A-1/files">"#.to_owned(),
+        r#"<div id="upload" class="box" role="region" aria-label="上げる枠" data-i18n-attr="aria-label:pages.upload.label" data-project="p" data-key="A-1" data-types="[[&#34;png&#34;,&#34;image/png&#34;],[&#34;txt&#34;,&#34;text/plain; charset=utf-8&#34;]]" data-max="16777216" data-upload="/api/artifact-shelf/projects/p/keys/A-1/files">"#.to_owned(),
         r#"<input type="file" accept=".png,.txt">"#.to_owned(),
     ] {
         assert!(html.contains(&part), "{part}: {html}");
@@ -545,7 +542,7 @@ async fn 画面の間の_link() {
     );
     let home = app.html("/").await;
     assert!(
-        home.contains(r#"<a href="/pages/" data-i18n="home.pagetray.pages">ページの一覧</a>"#),
+        home.contains(r#"<a href="/pages/" data-i18n="home.artifactShelf.pages">ページの一覧</a>"#),
         "{home}"
     );
     let (status, headers, body) = app.send(get("/static/pages.js")).await;
@@ -677,7 +674,7 @@ fn upload(path: &str, content_type: &str, body: impl Into<Body>) -> Request {
         .unwrap()
 }
 
-const UPLOAD: &str = "/api/pagetray/projects/p/keys/A-1/files";
+const UPLOAD: &str = "/api/artifact-shelf/projects/p/keys/A-1/files";
 
 /// 上げた file は、pagetray の CreateFile に、役割 product-manager で渡す。browser からは名だけを受け、役割・workspace・番号・
 /// 時刻・付随する id は渡さない。pagetray の答え（状態・誤りの型の名・本文）を、そのまま返す。
@@ -869,10 +866,10 @@ async fn 上げられるのは_この画面の_form_からだけ() {
     }
     // 上げる道でない道は、同じ origin からでも書かせない。
     for other in [
-        "/api/pagetray/projects/p/keys/A-1/files/x",
-        "/api/pagetray/events",
+        "/api/artifact-shelf/projects/p/keys/A-1/files/x",
+        "/api/events",
         "/pages/",
-        "/api/pagetray/projects/p/keys/A-1/pages",
+        "/api/artifact-shelf/projects/p/keys/A-1/pages",
     ] {
         let (status, _, _) = app
             .send(request(
@@ -889,9 +886,9 @@ async fn 上げられるのは_この画面の_form_からだけ() {
     for bad in [
         UPLOAD.to_owned(),
         format!("{UPLOAD}?name="),
-        "/api/pagetray/projects/api/keys/A-1/files?name=a.png".to_owned(),
-        "/api/pagetray/projects/p/keys/a%20b/files?name=a.png".to_owned(),
-        "/api/pagetray/projects/../keys/A-1/files?name=a.png".to_owned(),
+        "/api/artifact-shelf/projects/api/keys/A-1/files?name=a.png".to_owned(),
+        "/api/artifact-shelf/projects/p/keys/a%20b/files?name=a.png".to_owned(),
+        "/api/artifact-shelf/projects/../keys/A-1/files?name=a.png".to_owned(),
     ] {
         let (status, headers, body) = app.send(upload(&bad, "image/png", "x")).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{bad}: {body}");

@@ -1,11 +1,10 @@
-//! ページの一覧（`GET /pages/`）と、file を上げる道（`POST /api/pagetray/projects/{project}/keys/{key}/files`）。
+//! ページの一覧（`GET /pages/`）と、file を上げる道（`POST /api/artifact-shelf/projects/{project}/keys/{key}/files`）。
 //! pagetray の画面（pagetray の `/`）から移した物。
 //!
-//! - ページと file は artifact-shelf（pagetray から分けた server。AI-59。[`crate::upstream::artifact_shelf`]）に聞く。下の
-//!   「pagetray」は、分ける前に持っていた物の名で、今は artifact-shelf のこと。道の名（`/api/pagetray/…`）は替えない。
-//! - ページは pagetray が持つ。callboard は、pagetray の API（ListPages・GetPageFacets・ListReviews と、Key の画面では
-//!   ListFiles・GetFileRules）で読んで出す。ページの本文と file の中身は、browser が pagetray から直に読む
-//!   （本文の枠の `<iframe>` と図の `src` は、pagetray の link の頭で組む。この画面の CSP だけが、それを許す）。
+//! - ページと file は artifact-shelf（pagetray から分けた server。AI-59。[`crate::upstream::artifact_shelf`]）が持つ。
+//!   callboard は、artifact-shelf の API（ListPages・GetPageFacets・ListReviews と、Key の画面では ListFiles・GetFileRules）で
+//!   読んで出す。ページの本文と file の中身は、browser が artifact-shelf から直に読む
+//!   （本文の枠の `<iframe>` と図の `src` は、artifact-shelf の link の頭で組む。この画面の CSP だけが、それを許す）。
 //! - 絞り込み・並べ替え・検索は link と form で動き、条件は URL に出る。引数の名と値は pagetray の画面と同じ
 //!   （`project`・`key`・`kind`・`role`・`workspace`・`q`・`reply`・`on`・`verdict`・`actor`・`sort=created_at`・`at`（続きの印。
 //!   ListPages の `nextToken`）・`open`（本文の枠に出すページの path））。空の値・知らない値は、書かないのと同じ
@@ -36,7 +35,7 @@ use crate::upstream::artifact_shelf::{FacetCount, File, Page, PageSearch, Review
 pub const PATH: &str = "/pages/";
 
 /// 画面の form が file を上げる道（`{project}`・`{key}` は、Key の画面の project と Key）。
-pub const UPLOAD_ROUTE: &str = "/api/pagetray/projects/{project}/keys/{key}/files";
+pub const UPLOAD_ROUTE: &str = "/api/artifact-shelf/projects/{project}/keys/{key}/files";
 
 /// 1 度に出す数（pagetray の画面と同じ）。
 const PAGE_SIZE: i32 = 200;
@@ -399,7 +398,7 @@ pub async fn redirect(axum::extract::RawQuery(query): axum::extract::RawQuery) -
     axum::response::Redirect::permanent(&to).into_response()
 }
 
-/// `POST /api/pagetray/projects/{project}/keys/{key}/files?name=…`: 画面の form が上げた file を、artifact-shelf に置く（道の名の pagetray は前のまま）。
+/// `POST /api/artifact-shelf/projects/{project}/keys/{key}/files?name=…`: 画面の form が上げた file を、artifact-shelf に置く。
 /// この道に来るのは、この callboard の画面の form からの要求だけ（守りの層 [`crate::guard`] が見る）。
 pub async fn upload(
     State(app): State<Arc<App>>,
@@ -576,7 +575,10 @@ async fn page(
     let key_view = key_of
         .zip(key_files)
         .map(|((project, key), (files, rules))| KeyView {
-            upload: format!("/api/pagetray/projects/{project}/keys/{key}/files"),
+            // 道は上の UPLOAD_ROUTE から組む（名を替えた時に、2 か所がずれないように）。
+            upload: UPLOAD_ROUTE
+                .replace("{project}", &project)
+                .replace("{key}", &key),
             files: files.into_iter().map(file_item).collect(),
             types: serde_json::to_string(
                 &rules

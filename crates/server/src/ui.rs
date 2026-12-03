@@ -402,7 +402,7 @@ async fn home(State(app): State<Arc<App>>) -> Response {
             ARTIFACT_SHELF,
             "nav.pages",
             shelf,
-            vec![("home.pagetray.pages", &nav.pages)],
+            vec![("home.artifactShelf.pages", &nav.pages)],
         ),
         Service::new(
             PAGETRAY,
