@@ -2,12 +2,17 @@
 
 image は public で、だれでも取って中を見られる。**出すのは release の workflow（`.github/workflows/release.yml`）だけ**で、手元から `push` しない（手元の build には、commit していない file と、自分の home の path が入りうる）。callboard に CLI は無いので、release に付ける file も無い。
 
-1. `Cargo.toml` の `[workspace.package]` の `version` を上げ（`Cargo.lock` の `callboard` の版も替わる）、`CHANGELOG.md` に `## <version>` の節を足し、`README.md` と `docs/src/index.md` の「v<版> を出した」の字を替える PR を merge する（本は tag の push で出て、tag は打ち直さないので、tag の前に替える）。節には、呼ぶ先（castlist・pagetray）の要る版を書く。
+1. `Cargo.toml` の `[workspace.package]` の `version` を上げ（`Cargo.lock` の `callboard` の版も替わる）、`CHANGELOG.md` に `## <version>` の節を足し、`README.md` と `docs/src/index.md` の「v<版> を出した」の字を替える PR を merge する（本は release の workflow が image を置けた時に tag の commit から出て、tag は打ち直さないので、tag の前に替える）。節には、呼ぶ先（castlist・pagetray）の要る版を書く。
 2. main のその commit に tag を打って push する: `git tag v<version>` を打ち、別の回に `roster push --tag v<version>` で push する（roster の担当は素の `git push` を打たない。`roster push --tag` は tag の commit が origin の main に在る時だけ push する）。Product Manager が自分の terminal で打つ時は `git push origin v<version>`。
 3. workflow の `check`（書き込みの権限が無い）が、tag が `Cargo.toml` の初めの `version = "…"` と合い CHANGELOG.md にその節があるか（`ci/check-release-version.sh`）・tag が main の上にあるか・image の中身の一覧・設定・秘密の走査（下の「image に入る物」）・動くか（`ci/smoke-image.sh`）を見る。**1 つでも落ちれば、`push` は動かず、image は出ない。**
 4. `push`（`packages: write` と、release を書くための `contents: write`）が、確かめたその image（作り直さない）を `ghcr.io/uraitakahito/callboard:v<version>` に置き、release に digest と中身の一覧を書く。同じ tag がもう ghcr.io にあれば置かない。
 5. release の中身の一覧が「`callboard-server` と `licenses`（file 7 つ。下の「image に入る物」）だけ」であることを見る（この時、image はもう public。違っていたら、すぐ下の「機微な物が出てしまった時」をする）。
-6. 同じ tag の push で、docs の workflow（`.github/workflows/docs.yml`）が本を GitHub Pages（https://uraitakahito.github.io/callboard/）に出す。出たのを見る。
+6. `push` が通ると、release の workflow の job `docs` が docs の workflow（`.github/workflows/docs.yml`）を呼び、tag の commit の本を GitHub Pages（https://uraitakahito.github.io/callboard/）に出す。出たのを見る: release の run で job `docs / deploy` が skipped でなく通ったこと（結びが誤って deploy の if が偽になると、job は skipped で run は緑になる）と、[動かす](run.md) が新しい版を指すこと。`check` か `push` が落ちれば `docs` は動かず、公開した本は前の版を指したまま（出ていない image を指す [動かす](run.md) を出さない）。tag の push だけでは、docs の workflow は本を出さない。
+   - image を ghcr.io に置けたのに本が出なかった時（`docs` だけが落ちた・`push` が image を置いた後の段（digest で取り直す・release を書く）で落ちた）は、本を出し直す:
+     - 落ちたのが `docs` だけなら、`gh run rerun <release の run の id> --failed` で落ちた job だけを流し直す（通った `push` は流し直されず、どの run で本を出したかが run に残る）。
+     - `push` が落ちた時は、run を流し直さない（`push` は「同じ tag がもうある」で必ず落ちる）。本は `gh workflow run docs.yml --ref v<version>` で tag の本を出す（日が経って run を流し直せない時も、これ）。release を書けていなければ、書くのは別の手（Product Manager に知らせる）。
+     - GitHub Pages の環境は、`main` と tag `v*` からの公開を許している。`--ref main` で出すと、tag の後に main へ入った文も出る。
+   - tag を続けて打つ時は、前の release の run が終わってから打つ（本は release の run の終わりに出るので、先に打った版の run が後で終わると、古い版の本が残る）。
 7. roster で、`.callboard-version` を新しい版にする PR を出す（DevOps Engineer 担当が、この版で起こす。roster の docs の「開発」）。
 8. DevOps Engineer 担当に、[動かす](run.md) の「止める・起こし直す・版を上げる」を頼む（roster では `roster ask devops`）。castlist・pagetray の版も上げる release なら、先に castlist・pagetray を上げてから callboard を上げる（新しい操作を呼ぶ callboard を、古い castlist・pagetray に向けると、その画面が 503 になる）。
 
