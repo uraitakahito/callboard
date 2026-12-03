@@ -37,7 +37,7 @@
   }
   markUnread(document);
 
-  // 新着: 置かれるたびに pagetray が知らせる。一覧の列と絞り込みの列だけを、サーバーが組んだ HTML に差し替える
+  // 新着: 置かれるたびに artifact-shelf が知らせる。一覧の列と絞り込みの列だけを、サーバーが組んだ HTML に差し替える
   // （本文の枠は読み込み直さない。読んでいる所を動かさない）。数えるのは、今の絞り込みで一覧に入ったページだけ。
   // 古い方の続き（URL に at がある）を見ている時は差し替えず、押すと読み直す印を出す。
   const box = list.parentElement;
@@ -163,8 +163,8 @@
     if (next && shelf) shelf.replaceChildren(...next.childNodes);
   };
 
-  // 知らせにつなぐ。pagetray か callboard を起こし直すと、つなぎ直す。つながるたびに読み直す（切れていた間に置かれた物も
-  // 入れる。数には入らず、未読の印で見える）。つなぎ直した先が流れでない答え（pagetray が止まっている間の 503）だと、
+  // 知らせにつなぐ。artifact-shelf・pagetray か callboard を起こし直すと、つなぎ直す。つながるたびに読み直す（切れていた間に置かれた物も
+  // 入れる。数には入らず、未読の印で見える）。つなぎ直した先が流れでない答え（artifact-shelf か pagetray が止まっている間の 503）だと、
   // EventSource はそこでやめる（readyState が CLOSED）ので、少し待って、新しくつなぐ。
   const RETRY_MS = 3000;
   const connect = () => {
@@ -201,7 +201,7 @@
 
   // 上げる枠。送る前に、拡張子・大きさを見て、見本を出し、秘密が写っていないか見た印を求める。
   if (!upload || !shelf) return;
-  // 送る先の道は、callboard が data-upload で渡す（callboard が受けて、pagetray に置く）。名は name の引数で足す。
+  // 送る先の道は、callboard が data-upload で渡す（callboard が受けて、artifact-shelf に置く）。名は name の引数で足す。
   const target = new URL(upload.dataset.upload, location.href);
   const types = new Map(JSON.parse(upload.dataset.types));
   const max = Number(upload.dataset.max);

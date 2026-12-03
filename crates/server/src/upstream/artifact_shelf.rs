@@ -199,13 +199,13 @@ impl ArtifactShelf {
             .map_err(|e| Failure::Unavailable(reason(self.feed.name, &self.feed.api, &e)))
     }
 
-    /// 画面の form が上げた file を、pagetray に置く（CreateFile。`POST /api/projects/{project}/keys/{key}/files`）。
+    /// 画面の form が上げた file を、artifact-shelf に置く（CreateFile。`POST /api/projects/{project}/keys/{key}/files`）。
     /// - 役割は [`UPLOAD_ROLE`] に決める。browser からは名（`name`）・中身の種類・中身だけを渡し、workspace・番号・時刻・
-    ///   付随する id は渡さない（browser から担当を名乗らせない・取り込ませない。pagetray の画面の form と同じ決まり）。
+    ///   付随する id は渡さない（browser から担当を名乗らせない・取り込ませない。分ける前の pagetray の画面の form と同じ決まり）。
     /// - `project`・`key` は、呼ぶ側が形（URL の 1 段になる字）を見てある。
-    /// - 返すのは、pagetray の答えの状態・本文の型・誤りの型の名・本文（置いた記録か、断った訳）。pagetray が要求の `Host` から
+    /// - 返すのは、artifact-shelf の答えの状態・本文の型・誤りの型の名・本文（置いた記録か、断った訳）。artifact-shelf が要求の `Host` から
     ///   組んだ URL の header（`Location`）は返さない。聞けなければ（つながらない・答えを読み終えるまで [`TIMEOUT`]）503。
-    ///   時間切れの時は、pagetray が置き終えているかもしれないので、訳にそう書く（画面は、file の枠を読み直す）。
+    ///   時間切れの時は、artifact-shelf が置き終えているかもしれないので、訳にそう書く（画面は、file の枠を読み直す）。
     pub async fn upload(
         &self,
         project: &str,
@@ -230,7 +230,7 @@ impl ArtifactShelf {
         );
         let mut request = Request::post(&uri)
             .header(header::HOST, "127.0.0.1")
-            // pagetray が断った訳の字の言語（[`crate::lang`]）。
+            // artifact-shelf が断った訳の字の言語（[`crate::lang`]）。
             .header(header::ACCEPT_LANGUAGE, crate::lang::asked().code());
         if let Some(content_type) = content_type {
             request = request.header(header::CONTENT_TYPE, content_type);
@@ -264,7 +264,7 @@ impl ArtifactShelf {
                     error = "timeout",
                     "呼ぶ先に聞けない"
                 );
-                // 本文は渡し終えているかもしれない（pagetray が置き終えた後に、答えだけが間に合わなかった時）。
+                // 本文は渡し終えているかもしれない（artifact-shelf が置き終えた後に、答えだけが間に合わなかった時）。
                 unavailable(Text::new("upstream.slowMaybePlaced"))
             }
             Ok(Err(error)) => {

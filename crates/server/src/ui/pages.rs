@@ -399,7 +399,7 @@ pub async fn redirect(axum::extract::RawQuery(query): axum::extract::RawQuery) -
     axum::response::Redirect::permanent(&to).into_response()
 }
 
-/// `POST /api/pagetray/projects/{project}/keys/{key}/files?name=…`: 画面の form が上げた file を、pagetray に置く。
+/// `POST /api/pagetray/projects/{project}/keys/{key}/files?name=…`: 画面の form が上げた file を、artifact-shelf に置く（道の名の pagetray は前のまま）。
 /// この道に来るのは、この callboard の画面の form からの要求だけ（守りの層 [`crate::guard`] が見る）。
 pub async fn upload(
     State(app): State<Arc<App>>,
@@ -472,7 +472,7 @@ async fn page(
         _ => None,
     };
     let shelf = &app.shelf;
-    // 聞けなかった訳を、画面の誤りにする（呼ぶ先の名は、artifact-shelf か pagetray）。
+    // 聞けなかった訳を、画面の誤りにする（呼ぶ先の名は artifact-shelf）。
     let failed = |e: Failure| params::failed(shelf.name(), e);
     let key_files = async {
         match &key_of {
