@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "sources": ["castlist", "artifact-shelf", "pagetray"],
+  "sources": ["castlist", "artifact-shelf", "pagetray", "four-keys"],
   "maven": {
     "dependencies": [
       "software.amazon.smithy:smithy-aws-traits:1.74.1",
@@ -32,6 +32,14 @@
       "module": "pagetray_client",
       "moduleVersion": "0.0.0",
       "moduleDescription": "pagetray の定義（model/pagetray/。pagetray の release の tag から取った物）から smithy-rs が作った呼ぶ側の crate。ci/gen.sh で作り直す。手で直さない。",
+      "moduleAuthors": ["callboard"],
+      "license": "MIT"
+    },
+    "rust-client-codegen::four-keys-client": {
+      "service": "dev.fourkeys#FourKeys",
+      "module": "four_keys_client",
+      "moduleVersion": "0.0.0",
+      "moduleDescription": "four-keys の定義（model/four-keys/。four-keys の release の tag から取った物）から smithy-rs が作った呼ぶ側の crate。ci/gen.sh で作り直す。手で直さない。",
       "moduleAuthors": ["callboard"],
       "license": "MIT"
     }

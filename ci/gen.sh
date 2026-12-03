@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# castlist・artifact-shelf・pagetray の定義（Smithy）から、呼ぶ側の crate（crates/castlist-client/・crates/artifact-shelf-client/・
-# crates/pagetray-client/）を作り直す。
+# castlist・artifact-shelf・pagetray・four-keys の定義（Smithy）から、呼ぶ側の crate（crates/castlist-client/・crates/artifact-shelf-client/・
+# crates/pagetray-client/・crates/four-keys-client/）を作り直す。
 # callboard は自分の定義を持たない（画面のサーバーで、API は castlist・artifact-shelf・pagetray の物を呼ぶだけ）。
 # 生成した物は repo に入れ、手で直さない。
-#   ci/gen.sh           定義（model/castlist/・model/artifact-shelf/・model/pagetray/）を下の tag から取り直し、3 つの crate を作り直して置き換える
+#   ci/gen.sh           定義（model/castlist/・model/artifact-shelf/・model/pagetray/・model/four-keys/）を下の tag から取り直し、4 つの crate を作り直して置き換える
 #   ci/gen.sh --check   取った定義が下の digest と合うか、作り直した物と入れてある物が同じかを見る（CI が流す）。違えば exit 1。
 #                       castlist・artifact-shelf・pagetray には取りに行かない（入れてある物を digest で見る）
 # 要る物: curl・unzip・jq・shasum か sha256sum・rustfmt（rustup。rust-toolchain.toml の版）。Smithy の CLI は JRE を同梱しているので、Java は要らない。
@@ -28,7 +28,7 @@ sha_for() {
   esac
 }
 # 取る定義を固める所。ここだけに書く。上げる時は tag と digest を一緒に替え、ci/gen.sh を流して、取った定義と
-# 3 つの crate を作り直し、同じ commit に入れる。
+# 4 つの crate を作り直し、同じ commit に入れる。
 # artifact-shelf と pagetray の定義は ai.common（castlist の common.smithy）を使う。その版が固めている castlist の版と、
 # 下の castlist の版の common.smithy が合わない時は、smithy build が落ちる（その時は、castlist と 2 つの版を揃えて上げる）。
 # AI-59 で、ページと file は artifact-shelf に、メッセージの記録は pagetray 3.0.0 に分かれた。
@@ -36,16 +36,22 @@ sha_for() {
 CASTLIST_TAG=v2.2.1
 ARTIFACT_SHELF_TAG=v1.0.0
 PAGETRAY_TAG=v3.0.0
+# four-keys の定義は ai.common を使わない（castlist の版と揃える要は無い）。t-9gxu で足した。
+FOURKEYS_TAG=v0.1.1
 PINS="castlist:common.smithy:6425614b79d58d7149f17396cebc3eb30e0e6c511516957d82004eb329fb66d0
 castlist:castlist.smithy:f54ca9bec27404382b3f696d08cd5fecac5fff09056bd9824dd2ec2250c20539
 artifact-shelf:artifact-shelf.smithy:db1b5bcd2c00e6ddeba5a6e072fab4ae8213b756e67d863e0115bc6b1dbe8da9
 pagetray:pagetray.smithy:15404d41c1b4b6f5f0430c105c92ac2cd8e5077ceec8b1b3ba26f80676905e7f"
+# four-keys の行は、名の「keys」で gitleaks が digest を鍵と見違えるので、行の終わりに断りを書けるよう別に足す（t-9gxu）。
+PINS="$PINS
+four-keys:four-keys.smithy:49699af7f360873c80d2644f79a563b49c156c6832ba958f63b287dd086ebcfe" # gitleaks:allow
 # 取る所（folder の名 → その repo の、tag の model/model/）。
 raw_for() {
   case "$1" in
     castlist) echo "https://raw.githubusercontent.com/uraitakahito/castlist/$CASTLIST_TAG/model/model" ;;
     artifact-shelf) echo "https://raw.githubusercontent.com/uraitakahito/artifact-shelf/$ARTIFACT_SHELF_TAG/model/model" ;;
     pagetray) echo "https://raw.githubusercontent.com/uraitakahito/pagetray/$PAGETRAY_TAG/model/model" ;;
+    four-keys) echo "https://raw.githubusercontent.com/uraitakahito/four-keys/$FOURKEYS_TAG/model/model" ;;
     *) return 1 ;;
   esac
 }
@@ -54,6 +60,7 @@ tag_for() {
     castlist) echo "$CASTLIST_TAG" ;;
     artifact-shelf) echo "$ARTIFACT_SHELF_TAG" ;;
     pagetray) echo "$PAGETRAY_TAG" ;;
+    four-keys) echo "$FOURKEYS_TAG" ;;
     *) return 1 ;;
   esac
 }
@@ -64,7 +71,7 @@ CURL_RETRY=(--retry 5 --retry-connrefused --retry-delay 5 --connect-timeout 20)
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 # 作る crate: 生成器の plugin の名（同じ plugin を 2 度使う物は、smithy-build.json の `<plugin>::<名>` の名）と、置き場。
-crates="rust-client-codegen:crates/castlist-client artifact-shelf-client:crates/artifact-shelf-client pagetray-client:crates/pagetray-client"
+crates="rust-client-codegen:crates/castlist-client artifact-shelf-client:crates/artifact-shelf-client pagetray-client:crates/pagetray-client four-keys-client:crates/four-keys-client"
 check=false
 case "${1:-}" in
   --check) check=true ;;
@@ -80,7 +87,7 @@ sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# 1. 取った定義（model/castlist/・model/artifact-shelf/・model/pagetray/）。--check は入れてある物を digest で見るだけ。ほかは tag から取り直してから見る。
+# 1. 取った定義（model/castlist/・model/artifact-shelf/・model/pagetray/・model/four-keys/）。--check は入れてある物を digest で見るだけ。ほかは tag から取り直してから見る。
 if ! $check; then
   for pin in $PINS; do
     dir=${pin%%:*}
@@ -110,7 +117,7 @@ for pin in $PINS; do
   [ "$got" = "$want" ] || ng "model/$dir/$f が $dir の $(tag_for "$dir") の物と違う（${got}。$want のはず）"
 done
 # 固めた file のほかの物が、定義の folder に無いか（あれば、digest を見ないまま生成に入る）。
-for dir in castlist artifact-shelf pagetray; do
+for dir in castlist artifact-shelf pagetray four-keys; do
   for path in "$root/model/$dir"/*; do
     f=$(basename "$path")
     echo "$PINS" | grep -qx "$dir:$f:[0-9a-f]*" || ng "model/$dir/ に、取った定義のほかの file がある: $f"
