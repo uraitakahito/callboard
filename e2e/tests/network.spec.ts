@@ -66,6 +66,19 @@ function counts(page: Page): Promise<Counts> {
   return page.evaluate(() => (window as unknown as { callboardNetwork: { counts: () => Counts } }).callboardNetwork.counts());
 }
 
+/**
+ * 点（席の id か `lane:<Key>`）を押す。library は、ポインタを動かした後の描く回で重なった点を決め、押した時はその点を使うので、
+ * 重なりが決まる（容れ物に pointing が付く）のを待ってから押す。
+ */
+async function press(page: Page, id: string): Promise<void> {
+  await page.locator('#network').scrollIntoViewIfNeeded();
+  const at = await point(page, id);
+  await page.mouse.move(at.x - 2, at.y - 2);
+  await page.mouse.move(at.x, at.y);
+  await expect(page.locator('#network')).toHaveClass(/pointing/);
+  await page.mouse.click(at.x, at.y);
+}
+
 /** 点（席の id か `lane:<Key>`）の、page の中の位置。 */
 async function point(page: Page, id: string): Promise<{ x: number; y: number }> {
   return page.evaluate((nodeId) => {
@@ -161,20 +174,14 @@ test('席の色は model の系統で決まり、明るい色と暗い色で sit
 test('席を押すと、そのアクターのプロフィールへ行く', async ({ page }) => {
   const tpm = byName(await lanes(page), 'tpm.1');
   await open(page);
-  await page.locator('#network').scrollIntoViewIfNeeded();
-  const at = await point(page, tpm.id);
-  await page.mouse.move(at.x, at.y);
-  await page.mouse.click(at.x, at.y);
+  await press(page, tpm.id);
   await expect(page).toHaveURL(`/actors/${tpm.id}`);
   await expect(page.locator('h1')).toContainText('tpm.1');
 });
 
 test('課題の名を押すと、その課題の筋の画面へ行く', async ({ page }) => {
   await open(page);
-  await page.locator('#network').scrollIntoViewIfNeeded();
-  const at = await point(page, 'lane:t-99');
-  await page.mouse.move(at.x, at.y);
-  await page.mouse.click(at.x, at.y);
+  await press(page, 'lane:t-99');
   await expect(page).toHaveURL('/messages/tasks/t-99');
   // 見本は t-99 のメッセージを置かないので、課題の筋の画面は 404（画面は出る）。その読み込みの誤りは、この試験の物なので数えない。
   const prior = check;
