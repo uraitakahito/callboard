@@ -24,7 +24,7 @@
 - **入口の画面**: いつも castlist・artifact-shelf（ページの一覧）・pagetray（メッセージ）の 3 つの節。
 - **起きた時の行**: 聞く先の後ろに ` artifact-shelf=<聞く先>` を足した（`container logs` の頭で、分けた先を見分けられるように）。
 - 試験と CI: 偽の server と e2e（Playwright）と image の確かめ（`ci/smoke-image.sh`）は、出した版の artifact-shelf 1.0.0 と pagetray 3.0.0 を別々に起こす（`ci/upstream.env`・`ci/artifact-shelf-binary.sh`）。
-- **使用量の画面の手伝いの説明**（t-p9s6）: 手伝いの種類 `figure-fixer`（roster の文書の図を描く skill `figure-fix` が使う。Haiku）の名の説明を足した。`general-purpose` の説明から「図を直す skill（figure-fix）もこれで動く」の 1 文を消した（roster の figure-fix が figure-fixer で動くようになったため）。呼ぶ先（castlist・pagetray）の要る版と、動かし方は変わらない。
+- **使用量の画面の手伝いの説明**（t-p9s6）: 手伝いの種類 `figure-fixer`（roster の文書の図を描く skill `figure-fix` が使う。Haiku）の名の説明を足した。`general-purpose` の説明から「図を直す skill（figure-fix）もこれで動く」の 1 文を消した（roster の figure-fix が figure-fixer で動くようになったため）。この項だけでは、呼ぶ先の要る版と動かし方は変わらない（2.0.0 の節の頭のとおり、版としては変わる）。
 
 ## 1.12.0
 
