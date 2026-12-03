@@ -67,6 +67,8 @@ export default defineConfig({
     locale: 'ja-JP',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // 相関図（AI-47）は WebGL で描く。GPU の無い runner でも描けるよう、WebGL をソフト（SwiftShader）で描かせる。
+    launchOptions: { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] },
   },
   projects: [
     { name: 'seed', testMatch: /seed\.setup\.ts/ },

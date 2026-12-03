@@ -8,6 +8,7 @@
 <title{% block title_attrs %}{% endblock %}>{% block title %}{% endblock %}</title>
 <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
 <link rel="stylesheet" href="{{ css }}">
+{% block head %}{% endblock %}
 {#- 画面の字の差し替え（AI-50）。defer を付けずに読む（static/i18n.js の頭）。 #}
 <script src="{{ crate::ui::i18n::I18NEXT_PATH }}"></script>
 <script src="{{ crate::ui::i18n::JA_JS_HREF.as_str() }}"></script>
@@ -40,6 +41,6 @@
 </main>
 <footer>{% block foot %}{% endblock %}
 {#- 画面が browser に配る、取り込んだ script の許しの文（t-p9jg）。script の名は訳さない。 #}
-<span class="licenses"><span data-i18n="common.licenses">{{ "common.licenses"|t }}</span> <a href="{{ crate::ui::CYTOSCAPE_LICENSE_PATH }}">cytoscape</a> · <a href="{{ crate::ui::I18NEXT_LICENSE_PATH }}">i18next</a> · <a href="{{ crate::ui::NETWORK3D_LICENSE_PATH }}">network3d</a></span></footer>
+<span class="licenses"><span data-i18n="common.licenses">{{ "common.licenses"|t }}</span> <a href="{{ crate::ui::I18NEXT_LICENSE_PATH }}">i18next</a> · <a href="{{ crate::ui::NETWORK3D_LICENSE_PATH }}">network3d</a></span></footer>
 </body>
 </html>

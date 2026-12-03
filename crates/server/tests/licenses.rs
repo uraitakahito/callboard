@@ -1,17 +1,13 @@
-//! 画面が browser に配る、取り込んだ script（cytoscape・i18next・束ねた network3d）の許しの文: `GET /licenses/<名>`。
+//! 画面が browser に配る、取り込んだ script（i18next・束ねた network3d）の許しの文: `GET /licenses/<名>`。
 //! - `static/vendor/` の LICENSE の写しを、text で返す。
-//! - どの画面の足にも、この 3 つへの link がある。
+//! - どの画面の足にも、この 2 つへの link がある。
 //! - 決めた名のほかは 404。
 mod common;
 
 use axum::http::{StatusCode, header};
 use common::{App, get};
 
-const FILES: [(&str, &str); 3] = [
-    (
-        "/licenses/cytoscape-LICENSE",
-        include_str!("../../../static/vendor/cytoscape-LICENSE"),
-    ),
+const FILES: [(&str, &str); 2] = [
     (
         "/licenses/i18next-LICENSE",
         include_str!("../../../static/vendor/i18next-LICENSE"),
@@ -81,7 +77,8 @@ async fn 決めた名のほかは_404() {
         "/licenses/",
         "/licenses/musl-COPYRIGHT",
         "/licenses/callboard-server.third-party.txt",
-        "/licenses/cytoscape-LICENSE/",
+        "/licenses/cytoscape-LICENSE",
+        "/licenses/i18next-LICENSE/",
         "/licenses/network3d-LICENSES",
     ] {
         let (status, _, body) = app.send(get(path)).await;

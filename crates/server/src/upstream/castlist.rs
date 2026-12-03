@@ -1,9 +1,6 @@
 //! castlist を呼ぶ所（決まりは [`super`]）。
 use std::collections::HashSet;
 
-use axum::body::Body;
-use axum::http::{Request, StatusCode, header};
-use axum::response::Response;
 use castlist_client::Client;
 use castlist_client::config::retry::RetryConfig;
 use castlist_client::config::timeout::TimeoutConfig;
@@ -15,13 +12,8 @@ use castlist_client::operation::get_timeline::GetTimelineOutput;
 use castlist_client::operation::list_actors::ListActorsOutput;
 use castlist_client::operation::list_usage::ListUsageOutput;
 use castlist_client::types::{Usage, UsageActor};
-use http_body_util::BodyExt;
 
-use super::{
-    Failure, Health, Raw, SLOW, TIMEOUT, UNREACHABLE, ask, http_client, raw_client, reason,
-    unreadable, within,
-};
-use crate::errors::{reply, with_code};
+use super::{Failure, Health, SLOW, TIMEOUT, ask, http_client, reason, unreadable, within};
 use crate::ui::i18n::Text;
 
 /// 記録に書く、呼ぶ先の名。
@@ -96,8 +88,6 @@ pub struct Castlist {
     /// 聞く先（`http://<host>:<port>`）。
     api: String,
     client: Client,
-    /// 答えをそのまま browser に返す道（[`Castlist::graph`]）が使う、生の HTTP の client。
-    raw: Raw,
 }
 
 impl Castlist {
@@ -113,7 +103,6 @@ impl Castlist {
         Self {
             api: api.to_owned(),
             client: Client::from_conf(config),
-            raw: raw_client(),
         }
     }
 
@@ -350,93 +339,5 @@ impl Castlist {
                 }
                 _ => Failure::Unavailable(reason(NAME, &self.api, &e)),
             })
-    }
-
-    /// 図の点と線（GetGraph。`GET /api/graph`）の答えを、そのまま返す（相関図の script が browser から引く）。
-    /// `query` は、問い合わせの引数の字（`label=…&from=…`。castlist が確かめる）。渡すのは引数だけで、browser の header は渡さない
-    /// （言語だけは、`ja`・`en` に直して `Accept-Language` で伝える。castlist が断った訳の字の言語になる。[`crate::lang`]）。
-    /// 返すのは、状態・本文の型・誤りの型の名（`X-Amzn-Errortype`）・本文。聞けなければ（つながらない・本文を読み終えるまで
-    /// [`TIMEOUT`]）503 `Unavailable`。
-    pub async fn graph(&self, query: Option<&str>) -> Response {
-        let uri = match query {
-            Some(query) => format!("{}/api/graph?{query}", self.api),
-            None => format!("{}/api/graph", self.api),
-        };
-        let unavailable = |why: Text| {
-            reply(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "Unavailable",
-                &Text::new("errors.unreachable")
-                    .with("service", NAME)
-                    .with_text("why", &why),
-            )
-        };
-        let request = match Request::get(&uri)
-            .header(header::HOST, "127.0.0.1")
-            .header(header::ACCEPT_LANGUAGE, crate::lang::asked().code())
-            .header(header::ACCEPT, "application/json")
-            .body(Body::empty())
-        {
-            Ok(request) => request,
-            // 引数の字が URL として読めない（守りの層を通った要求では起きない見込み）。
-            Err(_) => {
-                return reply(
-                    StatusCode::BAD_REQUEST,
-                    "ValidationException",
-                    &Text::new("errors.badArguments"),
-                );
-            }
-        };
-        // 答えの頭だけでなく、本文を読み終えるまでを [`TIMEOUT`] で区切る（[`super`] の決まり）。図の答えは小さいので、
-        // 読み終えてから返す（頭を返した後に本文が止まっても、browser を待たせ続けない）。
-        let answer = tokio::time::timeout(TIMEOUT, async {
-            let (parts, body) = self
-                .raw
-                .request(request)
-                .await
-                .map_err(|e| e.to_string())?
-                .into_parts();
-            let body = body.collect().await.map_err(|e| e.to_string())?;
-            Ok::<_, String>((parts, body.to_bytes()))
-        })
-        .await;
-        match answer {
-            Err(_) => {
-                tracing::warn!(
-                    upstream = NAME,
-                    api = self.api,
-                    error = "timeout",
-                    "呼ぶ先に聞けない"
-                );
-                unavailable(Text::new(SLOW))
-            }
-            Ok(Err(error)) => {
-                tracing::warn!(upstream = NAME, api = self.api, error, "呼ぶ先に聞けない");
-                unavailable(Text::new(UNREACHABLE))
-            }
-            Ok(Ok((parts, body))) => {
-                // 断った答えには、型の名の鍵（`code`）を足す（ブラウザーが、選んだ言語の字で出せるように）。
-                let body = if parts.status.is_success() {
-                    body.to_vec()
-                } else {
-                    let kind = parts
-                        .headers
-                        .get("x-amzn-errortype")
-                        .and_then(|v| v.to_str().ok());
-                    with_code(kind, &body).unwrap_or_else(|| body.to_vec())
-                };
-                let mut response = Response::new(Body::from(body));
-                *response.status_mut() = parts.status;
-                for name in [header::CONTENT_TYPE.as_str(), "x-amzn-errortype"] {
-                    if let Some(value) = parts.headers.get(name) {
-                        response.headers_mut().insert(
-                            header::HeaderName::from_bytes(name.as_bytes()).expect("header の名"),
-                            value.clone(),
-                        );
-                    }
-                }
-                response
-            }
-        }
     }
 }

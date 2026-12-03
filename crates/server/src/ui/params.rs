@@ -319,6 +319,33 @@ fn quick_ranges(now: OffsetDateTime) -> [(Text, String, String); 4] {
     .map(|(name, from, to)| (Text::new(name), iso(from), iso(to)))
 }
 
+/// 期間をすぐ選ぶ link を 1 つ: 今から `span` 前から今まで（[`quick_links`] の「直近 1 時間」と同じく、今の秒を切り上げる）。
+/// 今の引数のまま、期間（`names`）だけを替え、次のページの `after` は落とす。
+pub fn recent_link(
+    path: &str,
+    pairs: &Pairs,
+    names: [&str; 2],
+    now: OffsetDateTime,
+    name: Text,
+    span: time::Duration,
+) -> (Text, String) {
+    let now = now.to_offset(OFFSET);
+    let now = if now.nanosecond() == 0 {
+        now
+    } else {
+        now.truncate_to_second() + time::Duration::SECOND
+    };
+    let iso = |t: OffsetDateTime| t.format(&Rfc3339).unwrap_or_default();
+    let mut link: Pairs = pairs
+        .iter()
+        .filter(|(n, _)| n != "after" && !names.contains(&n.as_str()))
+        .cloned()
+        .collect();
+    link.push((names[0].to_owned(), iso(now - span)));
+    link.push((names[1].to_owned(), iso(now)));
+    (name, format!("{path}?{}", query(&link)))
+}
+
 /// 期間をすぐ選ぶ link（名と URL）。今の引数のまま、期間（`names`）だけを替え、次のページの `after` は落とす。
 pub fn quick_links(
     path: &str,

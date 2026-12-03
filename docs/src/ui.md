@@ -3,7 +3,7 @@
 callboard が HTML を組んで返す画面（askama。`templates/`）。callboard を動かす機械の browser で `http://127.0.0.1:8803/` を開く。
 
 - 字はみな HTML として逃がす（ラベル・名・出来事の `detail` など、送り手が書いた字も）。
-- どの画面も、`<head>` で字の差し替えの script（取り込んだ i18next・訳 2 つ・`GET /static/i18n.js`。下の「画面の字の言語」）を読む。そのほかに script を使うのは相関図（`GET /static/network.js` と、取り込んだ cytoscape）・メッセージの一覧（`GET /static/messages.js`）・課題の一覧と課題の筋（`GET /static/tasks.js`）・ページの一覧（`GET /static/pages.js`）だけで、callboard が配る file だけを読む。JavaScript を切っても、相関図のほかは日本語で読める。inline の script は無い。style は callboard が配る CSS（`GET /static/site.css`）だけで、inline の style も無い。どの file も binary に埋め込む。
+- どの画面も、`<head>` で字の差し替えの script（取り込んだ i18next・訳 2 つ・`GET /static/i18n.js`。下の「画面の字の言語」）を読む。そのほかに script を使うのは相関図（`GET /static/network.js` と、束ねた 3D の library `network3d`）・メッセージの一覧（`GET /static/messages.js`）・課題の一覧と課題の筋（`GET /static/tasks.js`）・ページの一覧（`GET /static/pages.js`）だけで、callboard が配る file だけを読む。JavaScript を切っても、相関図のほかは日本語で読める。inline の script は無い。style は callboard が配る CSS（`GET /static/site.css`。相関図は、束ねた library の CSS `GET /static/vendor/network3d.css` も）だけで、inline の style も無い。どの file も binary に埋め込む。
 - どの画面にも Content-Security-Policy を付ける: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`。browser は、castlist と pagetray の API に直には聞かない（`connect-src 'self'`）。ページの一覧だけは、pagetray が持つページの本文と file を browser が直に読むので、`img-src` と `frame-src` に pagetray の link の頭を足した物を付ける（下の「ページの一覧」）。
 - 時刻は、日本時間（UTC+9）で表示する（castlist の画面は castlist が受け取った時刻、メッセージの一覧は送り手が書いた時刻、ページの一覧は pagetray が受け取った時刻）。ISO 8601 の字（UTC・ミリ秒まで）は `<time datetime>` と `title` に置く（時刻にマウスを重ねると表示される）。
 - 明るい色と暗い色の両方を持つ（`prefers-color-scheme`）。
@@ -196,34 +196,30 @@ castlist の `ListUsage` を、アクターの 2 つの問いと一緒に、3 �
 
 ## `GET /graph/network` 相関図
 
-誰が誰を起動し、誰が誰から引き継いだかを、点と線の相関図で表示する。script が無いと読めない、ただ 1 つの画面（メッセージの一覧・課題の一覧と課題の筋・ページの一覧も script を使うが、切っても読める。頭の「画面」の節）。
+担当たちの起動の関わりを、「期間の筋」の時のトンネル（3D）で表示する（AI-47。3.1.0 から。前は cytoscape の 2D の点と線）。奥行きが時刻で、手前が期間の終わり（今）、奥ほど古い。script と WebGL が無いと読めない、ただ 1 つの画面（メッセージの一覧・課題の一覧と課題の筋・ページの一覧も script を使うが、切っても読める。頭の「画面」の節）。
 
-- 絞りは castlist の `GetGraph`（`GET /api/graph`）と同じ引数（`label`・`from`・`to`。どれも 1 つだけ。`from`・`to` は「期間の欄」）。form は空の欄も送るので、空の値は付けなかったのと同じにする。
-- callboard は引数を確かめるだけで（誤りは、引数の名を書いた 400 の画面）、点と線は描かない。同じ絞りの中継の道（下の `GET /api/castlist/graph`）の URL を、絵の場所の `data-src` に置く（期間は UTC・ミリ秒までの字に直す。castlist の API は時差の付いた時刻を受けないため）。
-- `static/network.js` が、その URL から点と線を引き、cytoscape で canvas に描く。字は DOM の `textContent` でだけ置く。
-- JavaScript を切った browser には、同じ条件のタイムラインを勧める字を表示する（`<noscript>`）。
+- 絞りは `label`・`from`・`to`（どれも 1 つだけ）。期間は「稼働した期間」（見出しは「稼働した期間（から）」「（まで）」）で、書かなければ直近 24 時間。すぐ選ぶ期間は、頭に「直近 24 時間」を足した 5 つ（ほかの 4 つは「期間の欄」と同じ）。form は空の欄も送るので、空の値は付けなかったのと同じにする。
+- callboard は引数を確かめるだけで（誤りは、引数の名を書いた 400 の画面）、絵は描かない。同じ絞りの材料の道（下の `GET /api/network/lanes`）の URL を、絵の場所の `data-src` に置く（期間は日本時間の RFC 3339）。
+- `static/network.js` が、その URL から材料を引き、束ねた 3D の library（下の「取り込んだ外の JavaScript」の network3d）で WebGL に描く。字は DOM の `textContent` でだけ置く（点に重ねた時の説明も、library の `nodeLabel`（`innerHTML` に入る）を使わず、自分の要素に置く）。
+- 3D を描けない browser には、同じ期間を「登録した期間」で絞ったタイムラインを勧める字を表示する。JavaScript を切った時は `<noscript>`、WebGL が無い時は script が文を出す。タイムラインは登録の窓で絞るので、link には効いている `from`・`to`（既定の 24 時間も）を明示して付ける（出る席の組は少し違う）。
 
 | 物 | 描き方 |
 |---|---|
-| 点 | 1 つのアクター。名前を下に書く。AI は丸、人は角を丸めた四角で縁を緑に |
-| 点の色 | 最新の model の系統（`opus`・`sonnet`・`haiku`・ほか・記録なし）。色は `site.css` の `--m-opus` などを読むので、明るい色と暗い色の両方で替わる |
-| 薄い点 | 停止したアクター（推しの幕引きで停止した者も同じ） |
-| 実線の矢印 | 起動した（`launched`） |
-| 点線の矢印 | 引き継いだ（`continued`。/clear の交代・fork の分身） |
+| 奥行き | 時刻。手前（z = 0）が期間の終わり、奥（z = -1400）が期間の始め。目盛りの輪と日付・時刻の字（日本時間。間は期間の長さで替わる） |
+| 課題の筋 | 周りに等しく並ぶ管（課題ごと。角は筋の始めの順）。課題の席の最初の登場から最後の停止まで伸びる。手前の端に課題の名（押すと課題の筋の画面 `/messages/tasks/<Key>`） |
+| 筋の上の席 | 1 つのアクター（球）。置き場は、その筋の、最初の登場の時刻。担当は筋の上、Staff Engineer 担当は少し外、ほかの役割は少し内 |
+| 真ん中の軸の席 | 人（八面体）と、課題をまたぐ席（TPM 担当・Auditor・DevOps Engineer 担当）。人は真ん中の上、DevOps Engineer 担当は下、Auditor は人のさらに上 |
+| 席の色 | 最新の model の系統（`opus`・`sonnet`・`haiku`・ほか・記録なし）。色は `site.css` の `--m-opus` などを読むので、明るい色と暗い色で替わる。止まった席は、古いほど暗い |
+| 緑の輪と光 | 動いている（窓が今まで届いていて、今稼働中の）席と筋。名を浮かべる。光は three.js の UnrealBloomPass |
+| 緑の線と粒子 | 起動した（`launched`）。動いている席へ向かう線に粒子が流れる |
+| 紫の線 | 引き継いだ（`continued`。/clear の交代・fork の分身） |
 
-- 並べ方は cytoscape の `cose`。初めの置き場は答えの順に円に置くので、同じ答えからは同じ図。点はドラッグで動かせる。
-- 点を押すと、そのアクターのプロフィールを表示する。名前にマウスを重ねると、名前・種類・model · effort・状態を表示する。
-- 「表示する点を選ぶ」の model（短い名）と effort は、ページの中だけで、合わない点と、その点に付く線を隠す（聞き直さない）。
-- 絵の下に、アクターと線の数と、castlist が答えた時刻（日本時間）を書く。条件に合うアクターがいなければ、そう書く。castlist に聞けなければ「相関図を表示できません: 503 castlist に聞けません（…）」と書く。
-
-### `GET /api/castlist/graph` 図の点と線（中継）
-
-castlist の `GetGraph`（`GET /api/graph`）の答えの、状態・型・本文を返す道（断った答えの本文には `code`・`values` を足す）。相関図の script が使う（browser は castlist に直には聞かない）。
-
-- 渡すのは、問い合わせの引数の字だけ（castlist が確かめる）。browser の header（`Cookie`・`Referer` など）は渡さず、`Host: 127.0.0.1` で聞く。言語だけは、`ja` か `en` に直して `Accept-Language` で伝える（下の「画面の字の言語」の「呼ぶ先に頼む言語」）。
-- 返すのは、castlist の答えの状態・本文の型・誤りの型の名（`X-Amzn-Errortype`）・本文。castlist の誤り（400 など）は、状態・型・本文を返す（断った答えの本文には `code`・`values` を足す。下の「画面の字の言語」の「誤りの JSON」）。
-- castlist に聞けない時（つながらない・答えを読み終えるまで 4 秒）は、503 `Unavailable`（`{"message":"castlist に聞けません（…）","code":"errors.unreachable","values":{…}}`。下の「画面の字の言語」）。castlist が断った答えには、`code`（型の名の鍵）と `values`（`detail` に castlist の訳）を足す。
-- 読むだけ（`GET`・`HEAD`）。castlist のほかの道は中継しない。
+- 地はいつも暗い（光が映えるように。明るい画面でも）。
+- カメラは、既定は横から。釦「横から」「正面から」「動いている課題へ」で動く。ドラッグで回し、ホイールで寄れる。席は動かせない（並べは callboard が決める）。
+- 席を押すと、そのアクターのプロフィールを表示する。席にマウスを重ねると、名前・種類・model · effort・状態を表示する。
+- 「表示する点を選ぶ」の model（短い名）と effort は、ページの中だけで、合わない席と、その席に付く線を隠す（聞き直さない）。
+- 絵の下に、課題とアクターと線の数と、castlist が答えた時刻（日本時間）を書く。筋に乗らない席があれば、その数を足す。期間に稼働したアクターがいなければ、そう書く。材料を引けなければ「相関図を表示できません: 503 castlist に聞けません（…）」と書く。
+- 束ねた library の力学の engine は既定の `d3` のまま（`ngraph` は `new Function` を使い、CSP が断る）。並べは計算で決めるので、力学は回さない。
 
 ### `GET /api/network/lanes` 期間の筋の材料
 
@@ -239,28 +235,22 @@ castlist の `GetGraph`（`GET /api/graph`）の答えの、状態・型・本�
 - 時刻はみな UNIX の時からのミリ秒。答えの形: `{"asOf","now","window":{"from","to"},"step","ticks":[…],"lanes":[{"key","start","end","live","actors":[id…]}],"actors":[{"id","name","kind","role","lane","axis","model","effort","present","live","inferred","start","end"}],"edges":[{"id","type","from","to"}],"unplaced","truncated"}`。
 - 引数の誤りは 400 `ValidationException`、castlist に聞けなければ 503 `Unavailable`（どちらも `code`・`values` の付いた誤りの JSON）。
 
-CSP を緩めずに cytoscape を使うための、2 つの決まり（`static/network.js`）:
-
-- cytoscape は、初めに `<style>` を head に差し込もうとする（CSP の `style-src 'self'` が断り、違反になる）。同じ id（`__________cytoscape_stylesheet`）の印を先に置くと差し込まないので、そうする。差し込むはずだった決まり（容れ物を `position: relative` に）は `site.css` に書く。
-- cytoscape は、絵の画面の中の位置を覚えておき、押した所の点を探す。覚え直すのは window の scroll と大きさの替わりの知らせが来た時だけなので、指が入った時と押す前に覚え直させる（`cy.resize()`）。
-
 ### 取り込んだ外の JavaScript
 
-- [cytoscape](https://js.cytoscape.org/) 3.35.0（MIT。The Cytoscape Consortium）。相関図が使う。npm の tarball の `package/dist/cytoscape.min.js` を、そのまま `static/vendor/cytoscape-3.35.0.min.js` に置く。license の写しは `static/vendor/cytoscape-LICENSE`。
 - [i18next](https://www.i18next.com/) 27.2.9（MIT）。画面の字を言語ごとに差し替える（AI-50）。npm の tarball の `package/dist/umd/i18next.min.js` を、そのまま `static/vendor/i18next-27.2.9.min.js` に置く。license の写しは `static/vendor/i18next-LICENSE`。
-- どちらも callboard が binary に埋め込んで配る（CDN からは読まない）。license の写しも埋め込み、`/licenses/cytoscape-LICENSE`・`/licenses/i18next-LICENSE` で返す（i18next の min.js は頭に許しの文を持たないため。どの画面の足にも、この 2 つへの link がある。image の `/licenses` にも同じ file を置く）。出どころの記録は `static/vendor/SOURCES.md`（package ごとに 1 節）。`ci/check-vendor.sh`（CI の job `test`）が、節ごとに、npm の registry の物と、commit した file とを突き合わせる（package ごとに書き替えた写しを当てること・2 つ目の節の壊れた記録を当てること・表を書き損じた節を当てることも、落ちた訳まで CI で見る）。表を書き損じた節・同じ package の節が 2 つ・どの節にも名指されない `static/vendor/` の file も落とす。
+- callboard が binary に埋め込んで配る（CDN からは読まない）。license の写しも埋め込み、`/licenses/i18next-LICENSE` で返す（i18next の min.js は頭に許しの文を持たないため。どの画面の足にも link がある。image の `/licenses` にも同じ file を置く）。出どころの記録は `static/vendor/SOURCES.md`（package ごとに 1 節）。cytoscape（3.0.0 まで相関図が使った）は 3.1.0 で外した。`ci/check-vendor.sh`（CI の job `test`）が、節ごとに、npm の registry の物と、commit した file とを突き合わせる（package ごとに書き替えた写しを当てること・2 つ目の節の壊れた記録を当てること・表を書き損じた節を当てることも、落ちた訳まで CI で見る）。表を書き損じた節・同じ package の節が 2 つ・どの節にも名指されない `static/vendor/` の file も落とす。
 
 - **束ねた network3d**（AI-47）。相関図の 3D の図に使う library（[3d-force-graph](https://github.com/vasturiano/3d-force-graph) 1.80.3・[three.js](https://threejs.org/) 0.187.0・three-spritetext 1.10.0 と、three の UnrealBloomPass）を、`vendor/network3d/` で esbuild を使って 1 つの file に束ね、`static/vendor/network3d.min.js` に置く（引く package も入れて 36。MIT・ISC・BSD-3-Clause と、dompurify の「MPL-2.0 OR Apache-2.0」の Apache-2.0）。許しの文はみな `static/vendor/network3d-LICENSES.txt` に並べ、`/licenses/network3d-LICENSES.txt` で返す（足にも link。image の `/licenses` にも置く）。
   - library が読んだ時に `<style>` を差し込む所（3d-force-graph・three-render-objects・float-tooltip）は、CSP（`style-src 'self'`）が断るので、束ねる時に差し込みを消し、その決まりを `static/vendor/network3d.css` に抜き出して callboard が配る。
   - 束ねた物には ngraph の `new Function` も入るが、使うのは 3d-force-graph の力学の engine を `ngraph` にした時だけ。画面の CSP（`script-src 'self'`）が断るので、engine は既定の `d3` のままにする。
   - npm の 1 file をそのまま取り込んだ物でないので、`SOURCES.md` に節を置かない。`ci/check-bundle.sh`（CI の job `test`）が、`vendor/network3d/` の lock から一時の folder に入れ直して束ね直し、commit した 3 つ（`vendor/network3d/OUTPUTS`）と byte で同じかを見る（1 字書き替えた写しを当てること・lock の integrity を壊した記録を当てることも、落ちた訳まで CI で見る）。名は版で替えず、画面は `?v=<中身の写しの頭>` を付けて読む。版の上げ方は [`vendor/network3d/README.md`](https://github.com/uraitakahito/callboard/blob/main/vendor/network3d/README.md)。
 
-版の上げ方（`<名>` は cytoscape か i18next）:
+版の上げ方（npm の 1 file をそのまま取り込んだ物。今は i18next）:
 
 1. 新しい版が npm の `latest` で、公開から 2 日たっていることを見る（`curl -s https://registry.npmjs.org/<名> | jq '."dist-tags", .time["<版>"]'`）。
 2. 空の folder で tarball を落とし、SOURCES.md の節の `path` の file を `static/vendor/<名>-<版>.min.js` に、`package/LICENSE` を `static/vendor/<名>-LICENSE` に写す。古い版の file は消す。
 3. `static/vendor/SOURCES.md` のその節の version・tarball・integrity・file・sha256 を書き替える。
-4. 版の入った path を替える: `crates/server/src/ui.rs` の `<名>` の `…_JS`・`…_PATH`、試験（cytoscape は `crates/server/tests/network.rs`、i18next は `crates/server/tests/i18n.rs`）、`ci/smoke-image.sh`。
+4. 版の入った path を替える: `crates/server/src/ui/i18n.rs` の `I18NEXT_…`、試験（`crates/server/tests/i18n.rs`）、`ci/smoke-image.sh`。
 5. `ci/check-vendor.sh`・`cargo test --locked`・`cd e2e && pnpm test`（console の誤りと CSP の違反が 0 か）を流す。
 
 ## 出来事の名
@@ -287,14 +277,14 @@ id は英語のまま（castlist の API）。名は画面だけで、字は訳�
 - **サーバーは日本語の字だけを組む。** 英語の字は組まない（英語の字は、ブラウザーが同じ鍵と値で組む）。 template は字を書く要素に鍵を付け（`<a href="/actors/" data-i18n="nav.actors">{{ "nav.actors"|t }}</a>`）、filter `t`（`crates/server/src/ui/i18n.rs`）が `ja.json` から日本語の字を引く。JavaScript を切っても日本語で読め、日本語の人には開いた時の字の空きが無い。属性は `data-i18n-attr="aria-label:<鍵>;title:<鍵>"`、差し込む値は `data-i18n-options='{"n":3}'`。
 - **英語はブラウザーで差し替える。** どの画面も `<head>` で、取り込んだ i18next・`/static/locales/ja.js`・`/static/locales/en.js`・`/static/i18n.js` の順に、`defer` を付けずに読む。訳の中身を同期の script で読むので、i18next は同期で起き、本文の script は起きた時から `window.callboardT(鍵, 値)` で字を引ける。
 - **言語の選び**: cookie `callboard-lang`（`ja` か `en` のほかの値は無い物とみなす）→ ブラウザーの言語の並びの初めの 1 つ（`en-US` は `en` に寄せる）→ 日本語。`ja`・`en` のほかは日本語。頭の帯の右の「日本語 / English」で選び直せ、選んだ物は cookie（1 年・`SameSite=Lax`）に残る。切り替えは JavaScript が出す（JavaScript が無い時は出さない）。選んだ言語の訳が届かなければ日本語のまま。i18next が届かない時も日本語のままで、`callboardT` は日本語の字を返す（本文の script が止まらないように、`i18n.js` が i18next を起こす前に出す仮の物。`{{名}}` に値を入れるだけ）。
-- **呼ぶ先に頼む言語**: castlist・pagetray が断った訳の字（誤りの `message`）は、呼ぶ先が言語を見て文にする（castlist 2.2.0・pagetray 2.1.0 から。それより前の版は、頭を読まずに日本語で返す）。callboard のサーバーは、画面の言語を上の「言語の選び」と同じ順（cookie `callboard-lang` → browser の `Accept-Language` の初めの 1 つ → 日本語。重み `;q=` は見ない）で決め、呼ぶ先へのどの頼みにも `Accept-Language: ja` か `Accept-Language: en` を付ける（`crates/server/src/lang.rs`。付ける所は `upstream.rs` の `ask` と、手で組む 2 つの頼み: 相関図の中継・file を上げる中継）。browser の header の字は、そのままでは渡さない。新着の知らせの中継（SSE）は、訳の字を運ばないので付けない。callboard は、ここでも英語を組まない（呼ぶ先の字を、値 `detail` として運ぶだけ）。JavaScript を切った英語の browser と、英語の訳（`/static/locales/en.js`）が届かなかった英語の browser では、日本語の画面に、呼ぶ先の英語の訳が入ることがある（サーバーは、browser が日本語に戻したことを知れない）。
+- **呼ぶ先に頼む言語**: castlist・pagetray が断った訳の字（誤りの `message`）は、呼ぶ先が言語を見て文にする（castlist 2.2.0・pagetray 2.1.0 から。それより前の版は、頭を読まずに日本語で返す）。callboard のサーバーは、画面の言語を上の「言語の選び」と同じ順（cookie `callboard-lang` → browser の `Accept-Language` の初めの 1 つ → 日本語。重み `;q=` は見ない）で決め、呼ぶ先へのどの頼みにも `Accept-Language: ja` か `Accept-Language: en` を付ける（`crates/server/src/lang.rs`。付ける所は `upstream.rs` の `ask`（相関図の材料の道の ListActors・GetGraph もこれ）と、手で組む頼み: file を上げる中継）。browser の header の字は、そのままでは渡さない。新着の知らせの中継（SSE）は、訳の字を運ばないので付けない。callboard は、ここでも英語を組まない（呼ぶ先の字を、値 `detail` として運ぶだけ）。JavaScript を切った英語の browser と、英語の訳（`/static/locales/en.js`）が届かなかった英語の browser では、日本語の画面に、呼ぶ先の英語の訳が入ることがある（サーバーは、browser が日本語に戻したことを知れない）。
 - **英語の時**: `<head>` の内に `<html>` へ `i18n-wait` を付けて本文を隠し、読み終えたら `[data-i18n]` と `[data-i18n-attr]` を差し替え、`lang="en"` にして外す。差し替えは `textContent` と属性でだけする（`innerHTML` は使わない）。途中で止まっても、`site.css` の守り（CSS だけで効く）が 1.5 秒で本文を日本語のまま見せる。
 - **JavaScript の決まり**: 新着で server の HTML を読み直す script は、比べと差し替えの前に `window.callboardLocalize(読み直した木)` で訳す。JavaScript は、起きた時に DOM の字を読まない（本文の終わりの script は差し替えより先に動くので、日本語を取る）。字は `callboardT` で引く。
 - **鍵を付ける要素の決まり**: `data-i18n` は、子の要素を持たない要素にだけ付ける（英語の時は字を丸ごと替えるので、子の link・強め・数の要素は消える）。字の中に link や時刻がある文は、その前と後で鍵を分け、それぞれを `<span>` に入れる。
 - **Rust が組む字**: Rust（`crates/server/src/`）は、画面に出す字を日本語で返さず、鍵と値（`ui/i18n.rs` の `Text`）で返す。`Text` を `{{ x }}` で書くと日本語の字、`{{ x.attrs()|safe }}` でその要素の `data-i18n`（と `data-i18n-options`）、属性の字は `x.attr("title")`。英語は、ブラウザーが同じ鍵と値で組む。時・日のように言語で替わる単位は、値に入れずに鍵を分ける（`thread.duration.minutes`・`.hours`）。鍵の無い字（数・時刻・記録の値）は `Text::plain` で、鍵を付けない。
 - **入れ子の字と名の並び**: ほかの字の中に入れる字（「castlist に聞けません（つながりません）」の「つながりません」）は、鍵と値のまま `data-i18n-options` に `{"why":{"$t":"upstream.unreachable"}}`（値があれば `{"$t":"<鍵>","values":{…}}`。入れ子の中の入れ子も同じ）で書く（`Text::with_text`）。名の並びは `{"$join":["ai","human"],"sep":"common.listSep"}`（`Text::with_list`）。サーバーは日本語で組み（区切りは「・」）、`i18n.js` は i18next に渡す前に、値の中の `$t`・`$join` を今の言語で先に組む（`callboardT(鍵, 値)` も同じ）。`$t` は値の側にだけ置き、訳の file には `$t(…)` を書かない。
 - **トークンの数**: 値は数の部分だけ（`common.tokens` の `k`（千の数。3 桁ごとに `,`））で、形は訳の file に置く（日本語も英語も「{{k}}k」。日本語の画面でも「万」は使わない。Product Manager の言葉。t-rhtq）。段の幅などは、この字を入れ子で入れる。
-- **誤りの JSON**: callboard が返す誤りの答え（守りの層・file を上げる道・中継の道）は、`message`（日本語の字。今までのまま）に、`code`（その字の鍵）と `values`（差し込む値）を足す。ブラウザーは `callboardT(code, values)` で選んだ言語の字を組む（今はページの一覧の、上げられなかった訳と、相関図の、点と線を引けなかった訳。`code` の無い本文は `message` のまま出す）。castlist・pagetray が断った答えを運ぶ時は、`code` を型の名（`X-Amzn-Errortype`。`#` の前と `:` の後は落として比べる）の鍵（`errors.kind.unsupportedMediaType` など）にし、呼ぶ先の訳（`message`、無ければ `error`）を `values` の `detail` に入れる（日本語の字は `{{detail}}` で呼ぶ先の訳のまま。英語は型ごとの決まった字に、呼ぶ先の訳を「（…）」で添える）。`code` は callboard が付けた物だけを信じ、呼ぶ先の本文に `code` があれば `upstreamCode` に移す（訳の無い本文でも移す）。訳の無い本文には `code`・`values` を足さない。
+- **誤りの JSON**: callboard が返す誤りの答え（守りの層・file を上げる道・相関図の材料の道）は、`message`（日本語の字。今までのまま）に、`code`（その字の鍵）と `values`（差し込む値）を足す。ブラウザーは `callboardT(code, values)` で選んだ言語の字を組む（今はページの一覧の、上げられなかった訳と、相関図の、点と線を引けなかった訳。`code` の無い本文は `message` のまま出す）。castlist・pagetray が断った答えを運ぶ時は、`code` を型の名（`X-Amzn-Errortype`。`#` の前と `:` の後は落として比べる）の鍵（`errors.kind.unsupportedMediaType` など）にし、呼ぶ先の訳（`message`、無ければ `error`）を `values` の `detail` に入れる（日本語の字は `{{detail}}` で呼ぶ先の訳のまま。英語は型ごとの決まった字に、呼ぶ先の訳を「（…）」で添える）。`code` は callboard が付けた物だけを信じ、呼ぶ先の本文に `code` があれば `upstreamCode` に移す（訳の無い本文でも移す）。訳の無い本文には `code`・`values` を足さない。
 - **区切りの記号**: 字の間の区切りの記号（「 ・ 」「 · 」と、全角の括弧「（…）」）は、題（`<title>`）のほかは、鍵にせず記号のまま template と字に残す（英語の時も同じ記号。題だけは、鍵の字に「 ・ callboard」「 · callboard」まで入れる）。
 - **訳の file の決まり**: 差し込みは `{{名}}` だけ（サーバーとブラウザーで字が食い違わないように。`$t(…)`・`{{n, number}}` は使わない）。数で言い分ける英語は `<鍵>_one`・`<鍵>_other`（日本語は `<鍵>_other` だけ。値の名は `count`）。`data-i18n-options` で数になるのは、数の型で渡した値だけ（字の `007` は字のまま）。`ja.json` と `en.json` は同じ鍵を持つ。画面に書いた鍵と、template と Rust の source に書いた鍵は、みな `ja.json` にある。どれも試験（`crates/server/tests/i18n.rs`・`e2e/tests/i18n.spec.ts`）が見る。画面の字の決まり（`ci/check-wording.sh`）は `ja.json` も見る。
 
@@ -334,15 +324,14 @@ id は英語のまま（castlist の API）。名は画面だけで、字は訳�
 |---|---|
 | `GET /static/site.css` | 画面の CSS（`text/css`） |
 | `GET /static/network.js` | 相関図の script（`application/javascript`） |
-| `GET /static/vendor/cytoscape-3.35.0.min.js` | 取り込んだ cytoscape |
 | `GET /static/vendor/i18next-27.2.9.min.js` | 取り込んだ i18next（画面の字の言語） |
 | `GET /static/locales/ja.js`・`GET /static/locales/en.js` | 日本語と英語の字（`static/locales/{ja,en}.json` を script に包んだ物。`application/javascript`） |
 | `GET /static/i18n.js` | 画面の字を差し替える script |
 | `GET /static/icon.svg` | browser の tab に出す印（`image/svg+xml`） |
 | `GET /static/vendor/network3d.min.js`・`GET /static/vendor/network3d.css` | 束ねた 3D の library と、その CSS（相関図。`vendor/network3d/`） |
-| `GET /licenses/cytoscape-LICENSE`・`GET /licenses/i18next-LICENSE`・`GET /licenses/network3d-LICENSES.txt` | 取り込んだ script の許しの文（`static/vendor/` の写し。`text/plain`） |
+| `GET /licenses/i18next-LICENSE`・`GET /licenses/network3d-LICENSES.txt` | 取り込んだ script の許しの文（`static/vendor/` の写し。`text/plain`） |
 
-どれも binary に埋め込む。画面は CSS と script を `?v=<中身の写しの頭>` を付けて読み、取り込んだ物（cytoscape・i18next）は版が path に入るので、中身が替われば browser は読み直す。長く持たせてよい（`Cache-Control: public, max-age=31536000, immutable`）。印と許しの文は 1 日。
+どれも binary に埋め込む。画面は CSS と script を `?v=<中身の写しの頭>` を付けて読み、取り込んだ i18next は版が path に入り、束ねた network3d（script と CSS）は `?v=` を付けて読むので、中身が替われば browser は読み直す。長く持たせてよい（`Cache-Control: public, max-age=31536000, immutable`）。印と許しの文は 1 日。
 
 ## `GET /messages` メッセージの一覧
 

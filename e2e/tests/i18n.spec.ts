@@ -418,7 +418,7 @@ test('英語のページの一覧は、新着を受けて読み直した後も�
 test('英語の相関図は、network.js が組む字（数・状態・記録なし）も英語', async ({ browser }) => {
   const { context, page } = await open(browser, 'en-US');
   await page.goto('/graph/network');
-  await expect(page.locator('#network-status')).toContainText(/Actors: \d+, edges: \d+ \(as of /);
+  await expect(page.locator('#network-status')).toContainText(/Issues: \d+, actors: \d+, edges: \d+ \(as of /);
   expect(await page.locator('#network-controls').innerText()).not.toMatch(/[ぁ-んァ-ヶ一-龠]/);
   await context.close();
 });
@@ -427,7 +427,7 @@ test('英語の相関図は、点と線を引けなかった訳も、callboard �
   const { context, page } = await open(browser, 'en-US');
   const status = page.locator('#network-status');
   const fail = async (body: object, statusCode: number) => {
-    await page.route(/\/api\/castlist\/graph/, (route) => route.fulfill({ status: statusCode, contentType: 'application/json', body: JSON.stringify(body) }));
+    await page.route(/\/api\/network\/lanes/, (route) => route.fulfill({ status: statusCode, contentType: 'application/json', body: JSON.stringify(body) }));
     await page.goto('/graph/network');
     await expect(page.locator('#network')).toHaveAttribute('data-state', 'error');
   };
@@ -445,7 +445,7 @@ test('英語の相関図は、点と線を引けなかった訳も、callboard �
   await page.unrouteAll();
   // JSON でない本文（手前の proxy の 502 など）と JSON の null: ページの一覧の上げる道と同じく、状態の字を添える。
   const raw = async (body: string, statusCode: number) => {
-    await page.route(/\/api\/castlist\/graph/, (route) => route.fulfill({ status: statusCode, contentType: 'application/json', body }));
+    await page.route(/\/api\/network\/lanes/, (route) => route.fulfill({ status: statusCode, contentType: 'application/json', body }));
     await page.goto('/graph/network');
     await expect(page.locator('#network')).toHaveAttribute('data-state', 'error');
     await page.unrouteAll();

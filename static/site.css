@@ -286,23 +286,43 @@ svg.chart { display: block; max-width: none; font-family: system-ui, "Hiragino S
 .legend .key.context { border-top-color: var(--chart-main); }
 .legend .compact-key { display: inline-block; width: 0; height: 14px; border-left: 2px dashed var(--fg); }
 
-/* 相関図（/graph/network）。点と線は static/network.js が canvas に描き、色はこの file の色を読む。 */
+/* 相関図（/graph/network）。「期間の筋」の時のトンネルを static/network.js が WebGL で描く（AI-47）。地は明るい画面でも暗い
+   （光が映えるように。network.js の BACKGROUND と同じ色）。model の色は、この file の色を読む。 */
+.network-wrap { position: relative; }
 .network {
-  height: 70vh;
-  min-height: 420px;
-  background: var(--card);
+  height: 72vh;
+  min-height: 440px;
+  background: #020308;
   border: 1px solid var(--line);
   border-radius: 8px;
+  overflow: hidden;
 }
-/* cytoscape が自分で差し込もうとする決まり（CSP が inline の style を断るので、ここに置く。network.js の MARK）。 */
-.__________cytoscape_container { position: relative; }
 .network.pointing { cursor: pointer; }
+/* 点に重ねた時の説明（network.js が字を textContent で置き、位置だけを替える）。 */
+.network-tip {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(2, 3, 8, 0.85);
+  color: #e4e8ee;
+  font-size: 0.8rem;
+  white-space: pre;
+}
+.network-tip[hidden] { display: none; }
+/* カメラの釦（横・正面・動いている課題へ）。 */
+.network-views { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.network-views[hidden] { display: none; }
 .legend .node-key { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--m-none); }
 .legend .node-key.m-opus { background: var(--m-opus); }
 .legend .node-key.m-sonnet { background: var(--m-sonnet); }
 .legend .node-key.m-haiku { background: var(--m-haiku); }
 .legend .node-key.m-other { background: var(--m-other); }
 .legend .node-key.human { width: 16px; border-radius: 3px; border: 2px solid var(--on); }
+.legend .node-key.live { background: var(--m-opus); box-shadow: 0 0 0 2px #6fd3a0, 0 0 6px 2px #6fd3a0; }
+.network-legend .key.launched { border-top-color: #6fd3a0; }
+.network-legend .key.continued { border-top-color: #9085e9; }
 .noscript { margin: 0 0 12px; }
 
 /* pagetray から移した 2 つの画面（メッセージの一覧 /messages・ページの一覧 /pages/）の、共通の作り（.tray）:

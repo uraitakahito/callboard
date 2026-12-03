@@ -1,27 +1,40 @@
-// 相関図（/graph/network）を描く。callboard が /static/network.js で配る（CSP の script-src 'self'）。
-// castlist の static/network.js を移した物。
-// - 点と線は、#network の data-src（同じ絞りの、castlist の図の API GetGraph を callboard が中継する道。connect-src 'self'）から引く。
-// - 描くのは cytoscape（static/vendor/。canvas に描くので、inline の style は要らない）。
-// - 色は site.css の色（--m-opus など）を読む。明るい色と暗い色が替われば、描き直す。
-// - 字は DOM の textContent でだけ置く（innerHTML は使わない）。
+// 相関図（/graph/network）を「期間の筋」の時のトンネルとして描く（AI-47）。callboard が /static/network.js で配る（CSP の script-src 'self'）。
+// - 材料は、#network の data-src（同じ絞りの /api/network/lanes。callboard が castlist から組む。connect-src 'self'）から引く。
+//   課題ごとの筋・真ん中の軸の席・目盛り・線は、callboard（crates/server/src/ui/network_lanes.rs）が決める。ここは 3D に置いて描くだけ。
+// - 奥行きは時刻: 手前（z = 0）が期間の終わり（今）、奥（z = -DEPTH）が期間の始め。奥ほど古い。
+// - 筋は周りに等しく並べ（角は筋の順）、課題の始めから終わりまでを管にする。席は、筋の上の、最初の登場の時刻の所。
+// - 描くのは、束ねた 3D の library（static/vendor/network3d.min.js。window.CallboardNetwork3D）。WebGL が無ければ描かず、文を出す。
+// - 色は site.css の色（--m-opus など）を読む。明るい色と暗い色が替われば、塗り直す。地はいつも暗い（光が映えるように）。
+// - 字は DOM の textContent でだけ置く（innerHTML は使わない）。点に重ねた時の説明も、library の nodeLabel（innerHTML に入る）を使わない。
 (() => {
   'use strict';
 
   const container = document.getElementById('network');
   const status = document.getElementById('network-status');
   const controls = document.getElementById('network-controls');
+  const views = document.getElementById('network-views');
+  const nowebgl = document.getElementById('network-nowebgl');
+  const tip = document.getElementById('network-tip');
   const modelSelect = document.getElementById('f-model');
   const effortSelect = document.getElementById('f-effort');
-  if (!container || !status || typeof cytoscape !== 'function') return;
+  if (!container || !status) return;
 
-  // cytoscape は初めに <style> を head に差し込もうとする（CSP の style-src が断り、違反になる）。
-  // 同じ id の印が既にあれば差し込まない。差し込むはずだった決まり（容れ物を position: relative に）は site.css に書いてある。
-  const MARK = '__________cytoscape_stylesheet';
-  if (!document.getElementById(MARK)) {
-    const mark = document.createElement('meta');
-    mark.id = MARK;
-    document.head.append(mark);
-  }
+  const lib = window.CallboardNetwork3D;
+  const T = (key, values) => window.callboardT(key, values);
+
+  /** 時のトンネルの長さ・筋の輪の半径・目盛りの輪の半径。 */
+  const DEPTH = 1400;
+  const RADIUS = 360;
+  const RING = RADIUS + 60;
+  /** 地の色（明るい画面でも暗い。光が映えるように）。 */
+  const BACKGROUND = '#020308';
+  /** 動いている筋と席の色・粒子の色・後を継いだ線の色・止まった筋の色。 */
+  const LIVE = '#6fd3a0';
+  const SPARK = '#d6ffe9';
+  const CONTINUED = '#9085e9';
+  const LANE = '#2a4f75';
+  const TICK = '#1b3550';
+  const TICK_TEXT = '#6f9cc8';
 
   /** model と effort の絞りの「記録なし」の値。 */
   const NONE = '-';
@@ -35,211 +48,325 @@
 
   const shortModel = (model) => model.replace(/^claude-/, '');
 
-  /** site.css の色。 */
+  /** site.css の model の色。 */
   function palette() {
     const css = getComputedStyle(document.documentElement);
-    const get = (name) => css.getPropertyValue(name).trim();
-    const p = { fg: get('--fg'), muted: get('--muted'), card: get('--card'), on: get('--on') };
-    for (const f of ['m-opus', 'm-sonnet', 'm-haiku', 'm-other', 'm-none']) p[f] = get(`--${f}`);
+    const p = {};
+    for (const f of ['m-opus', 'm-sonnet', 'm-haiku', 'm-other', 'm-none']) p[f] = css.getPropertyValue(`--${f}`).trim() || '#9aa1ad';
     return p;
-  }
-
-  function stylesheet(p) {
-    const families = ['m-opus', 'm-sonnet', 'm-haiku', 'm-other', 'm-none'].map((f) => ({
-      selector: `node.${f}`,
-      style: { 'background-color': p[f] },
-    }));
-    return [
-      {
-        selector: 'node',
-        style: {
-          label: 'data(name)',
-          width: 26,
-          height: 26,
-          'border-width': 2,
-          'border-color': p.card,
-          color: p.fg,
-          'font-size': 12,
-          'font-weight': 700,
-          'font-family': 'system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif',
-          'text-valign': 'bottom',
-          'text-margin-y': 5,
-          // 名の下地を絵の地の色で塗り、名を横切る線を隠す（点は線の上に描く）。
-          'text-background-color': p.card,
-          'text-background-opacity': 0.9,
-          'text-background-shape': 'round-rectangle',
-          'text-background-padding': '2px',
-        },
-      },
-      ...families,
-      { selector: 'node[kind = "human"]', style: { shape: 'round-rectangle', width: 34, height: 28, 'border-width': 3, 'border-color': p.on } },
-      // 停止したアクターは、塗りを薄く（名前は薄くしない）。
-      { selector: 'node.absent', style: { 'background-opacity': 0.4 } },
-      {
-        selector: 'edge',
-        style: {
-          width: 1.5,
-          'curve-style': 'bezier',
-          'line-color': p.muted,
-          'target-arrow-color': p.muted,
-          'target-arrow-shape': 'triangle',
-        },
-      },
-      { selector: 'edge[type = "continued"]', style: { 'line-style': 'dashed', 'line-dash-pattern': [6, 4] } },
-      { selector: '.hidden', style: { display: 'none' } },
-    ];
-  }
-
-  /** API の答えを、cytoscape の点と線に。点の初めの置き場は円に並べ（同じ答えからは同じ図）、cose で整える。 */
-  function elements(graph) {
-    const n = graph.nodes.length;
-    const radius = Math.max(80, n * 24);
-    const nodes = graph.nodes.map((node, i) => {
-      const s = node.currentSettings;
-      const angle = (2 * Math.PI * i) / Math.max(n, 1);
-      return {
-        group: 'nodes',
-        data: {
-          id: node.id,
-          name: node.name,
-          kind: node.kind,
-          model: s ? shortModel(s.model) : NONE,
-          effort: s ? s.effort : NONE,
-          present: Boolean(node.state && node.state.present),
-          inferred: Boolean(node.state && node.state.inferred),
-        },
-        classes: [family(s && s.model), node.state && node.state.present ? '' : 'absent'].join(' ').trim(),
-        position: { x: radius * Math.cos(angle), y: radius * Math.sin(angle) },
-      };
-    });
-    const known = new Set(graph.nodes.map((node) => node.id));
-    const edges = graph.edges
-      .filter((e) => known.has(e.from) && known.has(e.to))
-      .map((e) => ({ group: 'edges', data: { id: `edge-${e.id}`, source: e.from, target: e.to, type: e.type } }));
-    return [...nodes, ...edges];
-  }
-
-  /** 名前にマウスを重ねた時の説明（名前・種類・model · effort・状態。推しの幕引きで終わった者は「停止（推し）」）。 */
-  function describe(node) {
-    const d = node.data();
-    // 種類の印は人にだけ付ける（アクターはほとんど AI なので、AI には付けない）。
-    const kind = d.kind === 'human' ? window.callboardT('network.js.human') : '';
-    const setting = d.model === NONE ? window.callboardT('network.js.noModel') : `${d.model} · ${d.effort}`;
-    const state = window.callboardT(d.present ? 'common.state.running' : d.inferred ? 'common.state.stoppedInferred' : 'common.state.stopped');
-    return `${d.name}${kind}\n${setting}\n${state}`;
-  }
-
-  /** 日本時間の字（2026-11-23 09:00:00）。 */
-  function local(iso) {
-    const t = new Date(iso);
-    if (Number.isNaN(t.getTime())) return iso;
-    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo', dateStyle: 'short', timeStyle: 'medium' }).format(t);
-  }
-
-  function fillSelect(select, values) {
-    for (const value of values) {
-      const option = document.createElement('option');
-      option.value = value;
-      option.textContent = value === NONE ? window.callboardT('common.noRecord') : value;
-      select.append(option);
-    }
-  }
-
-  /** 選べる値（名の順。記録なしは終わりに）。 */
-  function choices(cy, key) {
-    const values = new Set(cy.nodes().map((n) => n.data(key)));
-    const named = [...values].filter((v) => v !== NONE).sort();
-    return values.has(NONE) ? [...named, NONE] : named;
   }
 
   function say(text) {
     status.textContent = text;
   }
 
-  function render(graph) {
-    // 絞りの欄は、cytoscape を起こす前に出す。後で出すと、絵の場所が下にずれ、cytoscape が覚えた場所と押した所が食い違う。
-    controls.hidden = graph.nodes.length === 0;
-    const cy = cytoscape({
-      container,
-      elements: elements(graph),
-      style: stylesheet(palette()),
-      layout: { name: 'preset' },
-      boxSelectionEnabled: false,
-      minZoom: 0.3,
-      maxZoom: 3,
-    });
-    // 試験と調べ物のため（browser の console から見られる）。
-    window.callboardNetwork = cy;
+  /** 日本時間の字（2026-11-23 09:00:00）。 */
+  function local(ms) {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(ms));
+  }
 
-    const total = window.callboardT('network.js.total', { actors: cy.nodes().length, edges: cy.edges().length, at: local(graph.asOf) });
-    // 見えている数は、絞りの class で数える（:visible は、次に描くまで前の様子を返す）。
-    const update = () => {
-      const shown = cy.nodes().not('.hidden');
-      if (shown.length === cy.nodes().length) {
-        say(total);
-      } else {
-        say(window.callboardT('network.js.shown', { total, actors: shown.length, edges: shown.edgesWith(shown).length }));
+  /** 目盛りの字（日本時間）。1 日より細かい間は時刻、日が替わる目盛りと 1 日ごとの間は日付も。 */
+  function tickLabel(ms, step, previous) {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tokyo', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+        .formatToParts(new Date(ms))
+        .map((p) => [p.type, p.value]),
+    );
+    const day = `${parts.month}-${parts.day}`;
+    if (step >= 86_400_000) return day;
+    const time = `${parts.hour}:${parts.minute}`;
+    return previous === undefined || tickLabel(previous, 86_400_000) !== day ? `${day} ${time}` : time;
+  }
+
+  function webgl() {
+    try {
+      const canvas = document.createElement('canvas');
+      return Boolean(window.WebGLRenderingContext && (canvas.getContext('webgl2') || canvas.getContext('webgl')));
+    } catch {
+      return false;
+    }
+  }
+
+  /** 名前に重ねた時の説明（名前・種類・model · effort・状態。推しの幕引きで終わった者は「停止（推し）」）。 */
+  function describe(actor) {
+    const kind = actor.kind === 'human' ? T('network.js.human') : '';
+    const setting = actor.model ? `${shortModel(actor.model)} · ${actor.effort ?? NONE}` : T('network.js.noModel');
+    const state = T(actor.present ? 'common.state.running' : actor.inferred ? 'common.state.stoppedInferred' : 'common.state.stopped');
+    return [`${actor.name}${kind}`, setting, state];
+  }
+
+  function fillSelect(select, values) {
+    for (const value of values) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = value === NONE ? T('common.noRecord') : value;
+      select.append(option);
+    }
+  }
+
+  /** 選べる値（名の順。記録なしは終わりに）。 */
+  function choices(actors, key) {
+    const values = new Set(actors.map((a) => a[key]));
+    const named = [...values].filter((v) => v !== NONE).sort();
+    return values.has(NONE) ? [...named, NONE] : named;
+  }
+
+  /** 答えを、3D に置いた点（席と、筋の名の札）と線にする。 */
+  function layout(answer) {
+    const { from, to } = answer.window;
+    const span = Math.max(to - from, 1);
+    const z = (ms) => -DEPTH * (to - Math.min(Math.max(ms, from), to)) / span;
+    const lanes = answer.lanes.map((lane, i) => {
+      const angle = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(answer.lanes.length, 1);
+      return { ...lane, angle, x: RADIUS * Math.cos(angle), y: RADIUS * Math.sin(angle), z0: z(lane.start), z1: z(lane.end) };
+    });
+    const byKey = new Map(lanes.map((l) => [l.key, l]));
+    // 筋の上の席は、役割で半径を少しずらす（担当は筋の上、レビューの席は外、ほかは内）。
+    const shift = (role) => (role === 'staff-engineer' ? 14 : role === 'software-engineer' || role === null ? 0 : -14);
+    // 軸の席は、役割で真ん中から少しずらす（TPM 担当は真ん中、人は少し上、DevOps Engineer 担当は下、Auditor は上）。
+    const axisY = (actor) =>
+      actor.kind === 'human' ? 60 : actor.role === 'devops-engineer' ? -60 : actor.role === 'auditor' ? 120 : 0;
+    const nodes = answer.actors.map((a) => {
+      const actor = { ...a, kind_: 'actor', model: a.model ? shortModel(a.model) : null, modelKey: a.model ? shortModel(a.model) : NONE, effortKey: a.effort ?? NONE };
+      const lane = a.lane ? byKey.get(a.lane) : null;
+      const zAt = z(a.start);
+      if (lane) {
+        const r = RADIUS + shift(a.role);
+        return { ...actor, id: a.id, fx: r * Math.cos(lane.angle), fy: r * Math.sin(lane.angle), fz: zAt };
       }
+      return { ...actor, id: a.id, fx: 0, fy: axisY(a), fz: zAt };
+    });
+    // 筋の名の札（押すと課題の筋の画面へ）。管の手前の端の少し外。
+    const tags = lanes.map((l) => ({
+      id: `lane:${l.key}`,
+      kind_: 'lane',
+      key: l.key,
+      live: l.live,
+      fx: l.x * 1.14,
+      fy: l.y * 1.14,
+      fz: l.z1 + 14,
+    }));
+    const links = answer.edges.map((e) => ({ id: e.id, type: e.type, source: e.from, target: e.to }));
+    return { lanes, nodes, tags, links, z };
+  }
+
+  function render(answer) {
+    const { ForceGraph3D, THREE, SpriteText, UnrealBloomPass } = lib;
+    const drawn = layout(answer);
+    const actors = drawn.nodes;
+    // 光らせる席: 窓が今まで届いていて、今稼働中の席（callboard が live で返す。過去の窓では光らない）。
+    const present = new Set(actors.filter((a) => a.live).map((a) => a.id));
+    let colors = palette();
+    const hidden = new Set();
+    /** 席が 1 つでも見えている筋の Key。 */
+    const shownLanes = () => new Set(actors.filter((a) => a.lane && !hidden.has(a.id)).map((a) => a.lane));
+
+    const width = () => container.clientWidth || 800;
+    const height = () => container.clientHeight || 560;
+    const graph = new ForceGraph3D(container, { controlType: 'orbit' })
+      .width(width())
+      .height(height())
+      .backgroundColor(BACKGROUND)
+      .showNavInfo(false)
+      .enableNodeDrag(false)
+      .cooldownTicks(0)
+      .warmupTicks(0)
+      .nodeLabel(() => '')
+      .linkLabel(() => '')
+      .graphData({ nodes: [...actors, ...drawn.tags], links: drawn.links })
+      .nodeVisibility((n) => (n.kind_ === 'lane' ? shownLanes().has(n.key) : !hidden.has(n.id)))
+      .linkVisibility((l) => !hidden.has(l.source.id ?? l.source) && !hidden.has(l.target.id ?? l.target))
+      .linkColor((l) => (l.type === 'continued' ? CONTINUED : present.has(l.target.id ?? l.target) ? LIVE : '#2f6f9a'))
+      .linkOpacity(0.5)
+      .linkWidth((l) => (present.has(l.target.id ?? l.target) && l.type !== 'continued' ? 1.4 : 0.4))
+      .linkCurvature(0.25)
+      .linkDirectionalParticles((l) => (l.type !== 'continued' && present.has(l.target.id ?? l.target) ? 4 : 0))
+      .linkDirectionalParticleWidth(2.6)
+      .linkDirectionalParticleColor(() => SPARK)
+      .nodeThreeObject((n) => (n.kind_ === 'lane' ? tagObject(n) : actorObject(n)));
+
+    function tagObject(n) {
+      const text = new SpriteText(n.key, 11, n.live ? '#d2f5e3' : '#8fb3d6');
+      text.backgroundColor = 'rgba(2,3,8,0.7)';
+      text.padding = 1;
+      text.fontWeight = n.live ? '700' : '400';
+      return text;
+    }
+
+    function actorObject(a) {
+      const group = new THREE.Group();
+      const r = a.live || a.kind === 'human' ? 8 : a.axis ? 6 : 3.2;
+      const color = new THREE.Color(colors[family(a.model)]);
+      // 止まった席は、古いほど暗く（奥の霧の代わり）。
+      const age = (answer.window.to - Math.max(a.start, answer.window.from)) / Math.max(answer.window.to - answer.window.from, 1);
+      const shade = a.live ? 1 : Math.max(0.3, 0.75 - age * 0.45);
+      const geometry = a.kind === 'human' ? new THREE.OctahedronGeometry(r * 1.3) : new THREE.SphereGeometry(r, 14, 10);
+      group.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: color.multiplyScalar(shade) })));
+      if (a.live) group.add(new THREE.Mesh(new THREE.TorusGeometry(r * 1.9, 0.6, 8, 40), new THREE.MeshBasicMaterial({ color: LIVE })));
+      if (a.live) {
+        const name = new SpriteText(a.name, 9, '#d2f5e3');
+        name.fontWeight = '700';
+        name.backgroundColor = 'rgba(2,3,8,0.75)';
+        name.padding = 1.2;
+        name.position.y = -(r + 8);
+        group.add(name);
+      }
+      return group;
+    }
+
+    // 筋の管と、目盛りの輪。管は、絞りで筋の席がみな隠れたら隠す（筋の名の札も。nodeVisibility）。
+    const scene = graph.scene();
+    const tubes = new Map();
+    for (const lane of drawn.lanes) {
+      const length = Math.max(4, lane.z1 - lane.z0);
+      const tube = new THREE.Mesh(
+        new THREE.CylinderGeometry(3, 3, length, 8, 1, true),
+        new THREE.MeshBasicMaterial({ color: lane.live ? LIVE : LANE, transparent: true, opacity: lane.live ? 0.85 : 0.55 }),
+      );
+      tube.rotation.x = Math.PI / 2;
+      tube.position.set(lane.x, lane.y, (lane.z0 + lane.z1) / 2);
+      scene.add(tube);
+      tubes.set(lane.key, tube);
+    }
+    answer.ticks.forEach((ms, i) => {
+      const zAt = drawn.z(ms);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(RING, 0.8, 6, 128), new THREE.MeshBasicMaterial({ color: TICK }));
+      ring.position.z = zAt;
+      scene.add(ring);
+      const label = new SpriteText(tickLabel(ms, answer.step, i > 0 ? answer.ticks[i - 1] : undefined), 18, TICK_TEXT);
+      label.position.set(0, RING + 22, zAt);
+      scene.add(label);
+    });
+    graph.postProcessingComposer().addPass(new UnrealBloomPass(new THREE.Vector2(width(), height()), 0.8, 0.5, 0.35));
+
+    // カメラ: 横（既定）・正面・動いている課題へ。
+    const cameras = {
+      side: () => [{ x: RING * 3.5, y: RING * 0.9, z: -DEPTH * 0.45 }, { x: 0, y: 0, z: -DEPTH * 0.5 }],
+      front: () => [{ x: 0, y: 0, z: RING * 2 }, { x: 0, y: 0, z: -DEPTH * 0.2 }],
+      live: () => {
+        const on = actors.filter((a) => a.live && !hidden.has(a.id));
+        if (on.length === 0) return cameras.side();
+        const m = on.reduce((s, a) => ({ x: s.x + a.fx / on.length, y: s.y + a.fy / on.length, z: s.z + a.fz / on.length }), { x: 0, y: 0, z: 0 });
+        return [{ x: m.x * 1.6 + 120, y: m.y * 1.6 + 70, z: m.z + 260 }, m];
+      },
     };
+    const look = (name, ms) => {
+      const [position, target] = cameras[name]();
+      graph.cameraPosition(position, target, ms);
+    };
+    look('side', 0);
 
-    if (cy.nodes().length === 0) {
-      container.hidden = true;
-      say(window.callboardT('network.js.empty'));
-    } else {
-      cy.layout({
-        name: 'cose',
-        animate: false,
-        randomize: false,
-        fit: true,
-        padding: 40,
-        nodeDimensionsIncludeLabels: true,
-        idealEdgeLength: () => 90,
-        nodeRepulsion: () => 12000,
-        componentSpacing: 80,
-      }).run();
+    // 数。見えている数は、絞りで隠した席を除いて数える。
+    const lanesOf = (ids) => new Set(actors.filter((a) => ids.has(a.id) && a.lane).map((a) => a.lane)).size;
+    const at = local(answer.asOf);
+    const update = () => {
+      const shown = new Set(actors.filter((a) => !hidden.has(a.id)).map((a) => a.id));
+      const edges = drawn.links.filter((l) => shown.has(l.source.id ?? l.source) && shown.has(l.target.id ?? l.target)).length;
+      const total = T('network.js.total', { lanes: drawn.lanes.length, actors: actors.length, edges: drawn.links.length, at });
+      let text = shown.size === actors.length ? total : T('network.js.shown', { total, lanes: lanesOf(shown), actors: shown.size, edges });
+      if (answer.unplaced > 0) text += T('network.js.unplaced', { count: answer.unplaced });
+      if (answer.truncated) text += T('network.js.truncated');
+      say(text);
+    };
+    update();
+
+    controls.hidden = false;
+    views.hidden = false;
+    fillSelect(modelSelect, choices(actors, 'modelKey'));
+    fillSelect(effortSelect, choices(actors, 'effortKey'));
+    const apply = () => {
+      hidden.clear();
+      for (const a of actors) {
+        const ok = (modelSelect.value === '' || a.modelKey === modelSelect.value) && (effortSelect.value === '' || a.effortKey === effortSelect.value);
+        if (!ok) hidden.add(a.id);
+      }
+      graph.nodeVisibility(graph.nodeVisibility());
+      graph.linkVisibility(graph.linkVisibility());
+      const lanes = shownLanes();
+      for (const [key, tube] of tubes) tube.visible = lanes.has(key);
       update();
-
-      fillSelect(modelSelect, choices(cy, 'model'));
-      fillSelect(effortSelect, choices(cy, 'effort'));
-      const apply = () => {
-        const model = modelSelect.value;
-        const effort = effortSelect.value;
-        cy.batch(() => {
-          cy.nodes().forEach((n) => {
-            const ok = (model === '' || n.data('model') === model) && (effort === '' || n.data('effort') === effort);
-            n.toggleClass('hidden', !ok);
-          });
-        });
-        // class の替わりを、すぐ様子に移す（cytoscape は次に描く時まで移さず、:visible などが前の様子を返す）。
-        cy.elements().cleanStyle();
-        update();
-      };
-      modelSelect.addEventListener('change', apply);
-      effortSelect.addEventListener('change', apply);
+    };
+    modelSelect.addEventListener('change', apply);
+    effortSelect.addEventListener('change', apply);
+    for (const button of views.querySelectorAll('button[data-view]')) {
+      button.addEventListener('click', () => look(button.dataset.view, 800));
     }
 
-    // cytoscape は、絵の場所（画面の中の位置）を覚えておき、押した所の点を探す。覚え直すのは window の scroll と
-    // 大きさの替わりの知らせが来た時だけなので、ほかの訳で絵が動いた後（上の字の折り返し・scroll の知らせの前に押した時など）は、
-    // 押した所と違う点を探す。指が入った時と押す前に覚え直させる（cytoscape より先に聞くよう capture で）。
-    for (const type of ['pointerenter', 'pointerdown']) {
-      container.addEventListener(type, () => cy.resize(), { capture: true });
-    }
-    cy.on('tap', 'node', (e) => {
-      window.location.assign(`/actors/${encodeURIComponent(e.target.id())}`);
+    // 押した点: 席はプロフィールへ、筋の名の札は課題の筋の画面へ。
+    const go = (n) => {
+      if (n.kind_ === 'lane') window.location.assign(`/messages/tasks/${encodeURIComponent(n.key)}`);
+      else window.location.assign(`/actors/${encodeURIComponent(n.id)}`);
+    };
+    graph.onNodeClick(go);
+
+    // 重ねた時の説明（字は textContent で置く）。
+    let pointer = { x: 0, y: 0 };
+    container.addEventListener('pointermove', (e) => {
+      const box = container.getBoundingClientRect();
+      pointer = { x: e.clientX - box.left, y: e.clientY - box.top };
+      if (!tip.hidden) place();
     });
-    cy.on('mouseover', 'node', (e) => {
-      container.title = describe(e.target);
-      container.classList.add('pointing');
+    const place = () => {
+      tip.style.left = `${pointer.x + 14}px`;
+      tip.style.top = `${pointer.y + 14}px`;
+    };
+    graph.onNodeHover((n) => {
+      container.classList.toggle('pointing', Boolean(n));
+      if (!n || n.kind_ === 'lane') {
+        tip.hidden = true;
+        return;
+      }
+      tip.replaceChildren(...describe(n).map((line) => Object.assign(document.createElement('div'), { textContent: line })));
+      tip.hidden = false;
+      place();
     });
-    cy.on('mouseout', 'node', () => {
-      container.title = '';
-      container.classList.remove('pointing');
-    });
-    // 明るい色と暗い色が替われば、site.css の色を読み直す。
+
+    // 大きさの替わり・明るい色と暗い色の替わり。
+    new ResizeObserver(() => graph.width(width()).height(height())).observe(container);
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-      cy.style().fromJson(stylesheet(palette())).update();
+      colors = palette();
+      graph.nodeThreeObject(graph.nodeThreeObject());
     });
+
+    // 試験と調べ物のため（browser の console から見られる）。
+    window.callboardNetwork = {
+      graph,
+      answer,
+      lanes: drawn.lanes,
+      actors,
+      /** 見えている席・筋・線の数。 */
+      counts: () => {
+        const shown = new Set(actors.filter((a) => !hidden.has(a.id)).map((a) => a.id));
+        return {
+          lanes: drawn.lanes.length,
+          actors: actors.length,
+          edges: drawn.links.length,
+          visibleActors: shown.size,
+          visibleEdges: drawn.links.filter((l) => shown.has(l.source.id ?? l.source) && shown.has(l.target.id ?? l.target)).length,
+        };
+      },
+      /** 点（席の id か `lane:<Key>`）の、容れ物の中の画面の位置。 */
+      screen: (id) => {
+        const n = graph.graphData().nodes.find((x) => x.id === id);
+        return n ? graph.graph2ScreenCoords(n.fx, n.fy, n.fz) : null;
+      },
+      look,
+    };
     container.dataset.state = 'ready';
+  }
+
+  // 描く library が読めない（配る道の誤り・CSP など）時と、WebGL が無い時は、訳を分けて出す。
+  if (!lib) {
+    container.hidden = true;
+    container.dataset.state = 'error';
+    say(T('network.js.nolib'));
+    return;
+  }
+  if (!webgl()) {
+    container.hidden = true;
+    container.dataset.state = 'nowebgl';
+    if (nowebgl) nowebgl.hidden = false;
+    return;
   }
 
   fetch(container.dataset.src, { headers: { accept: 'application/json' } })
@@ -248,15 +375,23 @@
       if (!response.ok) {
         // 断った訳は message に入る。code（字の鍵）と values があれば、選んだ言語の字で組む（日本語の字は message と同じ）。
         // 無ければ、ページの一覧の上げる道（pages.js）と同じく message・error・状態の字の順。
-        const why = body.code ? window.callboardT(body.code, body.values) : body.message || body.error || response.statusText;
+        const why = body.code ? T(body.code, body.values) : body.message || body.error || response.statusText;
         throw new Error(`${response.status} ${why}`.trim());
       }
       return body;
     })
-    .then(render)
+    .then((answer) => {
+      if (answer.actors.length === 0) {
+        container.hidden = true;
+        container.dataset.state = 'empty';
+        say(T('network.js.empty'));
+        return;
+      }
+      render(answer);
+    })
     .catch((e) => {
       container.hidden = true;
       container.dataset.state = 'error';
-      say(window.callboardT('network.js.failed', { why: e.message }));
+      say(T('network.js.failed', { why: e.message }));
     });
 })();
