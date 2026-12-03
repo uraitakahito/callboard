@@ -7,7 +7,10 @@
 //   pm.1 は登録・tpm.1 は出来事（登場）・other.1 は model と effort（実際の値）。se.1 と se.2 には無い。
 // トークンの使用量の行（castlist 2.1.0 から。使用量の画面 /usage/ が読む）は 4 つ: se.1 の本体（Opus。3 回・$1.50）と
 // 手伝い 2 つ（どちらも Opus。Explore 1 回・$0.10 と general-purpose 1 回・$0.15。計は 2 回・$0.25）、other.1 の本体
-// （Haiku。1 回・$0.01）。どれも、今の時（UTC）の内の行。model と手伝いの種類は model と役割ごとの行列（t-dues）のため。
+// （Haiku。1 回・$0.01）。どれも同じ 1 つの時（UTC）の行。model と手伝いの種類は model と役割ごとの行列（t-dues）のため。
+// se.1 には要約（compacted。180k → 30k）の出来事を 1 つ置く（プロフィールの図の縦の印。usage.spec.ts）。印の時刻は castlist が
+// 受けた時刻で、図の横は数の行の在る時だけなので、数の行の時は、この出来事を castlist が受けた時刻から決める（手元の時計の
+// 今で別々に決めると、間に UTC の時が替わった回だけ、印が図の外に出る。AI-67）。
 // 行の数の計（全体・役割・課題・一覧・プロフィールの数）は、行列を足す前と同じにしてある。
 import { expect, test as setup, type APIRequestContext } from '@playwright/test';
 import { CASTLIST } from './helpers';
@@ -16,9 +19,11 @@ const now = () => new Date().toISOString();
 /** 時計が 10 分遅れた送り手の時刻。 */
 const late = () => new Date(Date.now() - 10 * 60 * 1000).toISOString();
 
-async function send(request: APIRequestContext, method: 'post' | 'put', url: string, data: Record<string, unknown>): Promise<void> {
+/** 送って、答えの本文を返す。 */
+async function send(request: APIRequestContext, method: 'post' | 'put', url: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
   const response = await request[method](`${CASTLIST}${url}`, { data });
   expect(response.ok(), `${url}: ${response.status()} ${await response.text()}`).toBeTruthy();
+  return response.json();
 }
 
 function seat(prefix: string, session: string, key: string, model: string, effort: string): Record<string, unknown> {
@@ -36,9 +41,11 @@ function seat(prefix: string, session: string, key: string, model: string, effor
 const event = (by: string, type: string) => ({ issuer: 'tpm', by, type, sentAt: now() });
 const line = (type: string, from: string, to: string) => ({ issuer: 'tpm', type, from, to, sentAt: now() });
 
-/** 数の 1 行（PutUsage の本文）。区間は、今の時（UTC）の初め。`buckets` は `[段, 回の数, 額]`（和は、行の回の数と額に合わせる）。 */
-function usage(by: string, model: string, agent: string | undefined, maxContext: number, buckets: [number, number, number][]): Record<string, unknown> {
-  const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString();
+/** `at`（ISO 8601）の時（UTC）の初め。 */
+const hourOf = (at: string) => new Date(Math.floor(Date.parse(at) / 3_600_000) * 3_600_000).toISOString();
+
+/** 数の 1 行（PutUsage の本文）。区間は `hour`（時の初め）。`buckets` は `[段, 回の数, 額]`（和は、行の回の数と額に合わせる）。 */
+function usage(by: string, hour: string, model: string, agent: string | undefined, maxContext: number, buckets: [number, number, number][]): Record<string, unknown> {
   return {
     issuer: 'tpm',
     by,
@@ -92,6 +99,13 @@ setup('見本の記録を置く', async ({ request }) => {
     source: 'observed',
     sentAt: now(),
   });
+  // 要約（退く前）。数の行の時は、castlist がこれを受けた時刻から決める（上の頭の説明）。
+  const compacted = await send(request, 'put', '/api/events/e-se1-compact', {
+    ...event(SE1, 'compacted'),
+    detail: { preTokens: 180_000, postTokens: 30_000 },
+  });
+  expect(compacted.receivedAt, JSON.stringify(compacted)).toEqual(expect.any(String));
+  const hour = hourOf(compacted.receivedAt as string);
   await send(request, 'put', '/api/events/e-se1-clear', event(SE1, 'cleared'));
   await send(request, 'post', '/api/actors', seat('se', 's-se2', 't-23zs', 'claude-opus-5-5', 'high'));
   await send(request, 'put', '/api/links/l-se1-se2', line('continued', SE1, SE2));
@@ -110,10 +124,10 @@ setup('見本の記録を置く', async ({ request }) => {
   });
 
   // トークンの使用量の行（使用量の画面）。
-  await send(request, 'put', '/api/usage/u-se1-main', usage(SE1, 'claude-opus-5-5', undefined, 230_000, [[1, 1, 500_000], [9, 2, 1_000_000]]));
-  await send(request, 'put', '/api/usage/u-se1-explore', usage(SE1, 'claude-opus-5-5', 'Explore', 30_000, [[1, 1, 100_000]]));
-  await send(request, 'put', '/api/usage/u-se1-general', usage(SE1, 'claude-opus-5-5', 'general-purpose', 30_000, [[1, 1, 150_000]]));
-  await send(request, 'put', '/api/usage/u-other-main', usage(OTHER, 'claude-haiku-5-5', undefined, 10_000, [[0, 1, 10_000]]));
+  await send(request, 'put', '/api/usage/u-se1-main', usage(SE1, hour, 'claude-opus-5-5', undefined, 230_000, [[1, 1, 500_000], [9, 2, 1_000_000]]));
+  await send(request, 'put', '/api/usage/u-se1-explore', usage(SE1, hour, 'claude-opus-5-5', 'Explore', 30_000, [[1, 1, 100_000]]));
+  await send(request, 'put', '/api/usage/u-se1-general', usage(SE1, hour, 'claude-opus-5-5', 'general-purpose', 30_000, [[1, 1, 150_000]]));
+  await send(request, 'put', '/api/usage/u-other-main', usage(OTHER, hour, 'claude-haiku-5-5', undefined, 10_000, [[0, 1, 10_000]]));
 
   const graph = await (await request.get(`${CASTLIST}/api/graph`)).json();
   expect(graph.nodes.map((n: { name: string }) => n.name).sort()).toEqual(['other.1', 'pm.1', 'se.1', 'se.2', 'tpm.1']);
