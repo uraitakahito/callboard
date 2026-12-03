@@ -556,11 +556,11 @@ mod tests {
             serde_json::json!({"$t": "upstream.unreachable"})
         );
         // 鍵の無い字は、字のまま入れる。
-        let plain = Text::new("common.tokenRange")
-            .with_text("low", &Text::plain("0"))
-            .with_text("high", &Text::new("common.tokens").with("man", "2.5"));
-        assert_eq!(plain.to_string(), "0〜2.5 万");
-        assert_eq!(plain.values()["low"], "0");
+        let plain = Text::new("common.eventAt")
+            .with_text("name", &Text::plain("0"))
+            .with_text("at", &Text::new("common.tokens").with("man", "2.5"));
+        assert_eq!(plain.to_string(), "0 · 2.5 万");
+        assert_eq!(plain.values()["name"], "0");
     }
 
     #[test]
@@ -577,13 +577,11 @@ mod tests {
 
     #[test]
     fn 数で言い分ける字は_日本語は_other_を引き_count_を数で配る() {
-        let bar = Text::new("usage.byContext.bar")
-            .with_text("range", &Text::plain("0〜2.5 万"))
-            .with("cost", "$1.00")
-            .with("turns", 1)
+        let choice = Text::new("usage.filters.choice")
+            .with("name", "tpm")
             .with_num("count", 1);
-        assert_eq!(bar.to_string(), "0〜2.5 万: $1.00（1 回）");
-        assert_eq!(bar.values()["count"], 1);
+        assert_eq!(choice.to_string(), "tpm（1 席）");
+        assert_eq!(choice.values()["count"], 1);
         // 鍵の無い字は、そのまま書き、属性を付けない。
         let plain = Text::plain("$2");
         assert_eq!(plain.to_string(), "$2");

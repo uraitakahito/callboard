@@ -54,22 +54,14 @@ test('使用量は、見本の数の行を、全体・役割ごと・課題ご�
   expect(problems).toEqual([]);
 });
 
-test('使用量の図と、一覧の額の列と、プロフィールの使用量の節を出す（script は使わない）', async ({ page, request }) => {
+test('使用量の画面に図と幅の欄は無く、一覧の額の列と、プロフィールの使用量の節を出す（script は使わない）', async ({ page, request }) => {
   const problems = collectProblems(page);
-  // 使用量の画面の 2 つの図。期間が無いので直近 7 日（日ごと）。
+  // 使用量の画面の「文脈の長さの段ごとの額」と「日ごとの額」の図と、幅の欄は外した（t-kd82）。
   await page.goto('/usage/');
-  const byContext = page.locator('#by-context svg.chart');
-  await expect(byContext).toHaveAttribute('role', 'img');
-  await expect(byContext).toHaveAttribute('aria-label', /^文脈の長さの段ごとの額（本体の回）。/);
-  // 本体の段は 0（other.1）・1・9（se.1）の 3 つ。手伝いの段は混ぜない。
-  await expect(byContext.locator('rect.bar.main')).toHaveCount(3);
-  await expect(byContext.locator('line.limit')).toHaveCount(1);
-  const byDay = page.locator('#by-day svg.chart');
-  await expect(page.locator('#by-day h2')).toHaveText('日ごとの額（日本時間）');
-  // 行はみな今の時の物: 今日の棒に、本体（$1.51）と手伝い（$0.25）を積む。
-  await expect(byDay.locator('rect.bar.main')).toHaveCount(1);
-  await expect(byDay.locator('rect.bar.helper')).toHaveCount(1);
-  await expect(byDay.locator('rect.bar.main title')).toContainText('本体 $1.51（本体と手伝いの計 $1.76）');
+  await expect(page.locator('#total')).toBeVisible();
+  await expect(page.locator('svg.chart')).toHaveCount(0);
+  await expect(page.locator('#by-context, #by-day, #by-role')).toHaveCount(0);
+  await expect(page.locator('select[name="step"]')).toHaveCount(0);
   expect(await page.locator('body script').count()).toBe(0);
 
   // 一覧の行の、額といちばん長い文脈。数の無い席は「—」。
@@ -94,69 +86,6 @@ test('使用量の図と、一覧の額の列と、プロフィールの使用�
   await expect(line.locator('line.compact')).toHaveCount(1);
   await expect(line.locator('line.compact title')).toContainText('（18 万 → 3 万）');
   expect(await page.locator('body script').count()).toBe(0);
-  expect(problems).toEqual([]);
-});
-
-// 幅の欄と 10 分ごとの額（t-ztu7）。見本の行は、決まった過去の時刻（2026-10-01 の日本時間 10:30〜11:00）に置いてあり、期間を名指して
-// 開くので、試験を流す時刻に依らない（今の時刻の行を数える上の試験と違い、時や日の境で結果が変わらない）。
-test('幅を 10 分にすると 10 分ごとの額の棒になり、棒を押すとその 10 分に絞る（script は使わない）', async ({ page }) => {
-  const problems = collectProblems(page);
-  await page.goto('/usage/?from=2026-10-01T10:00&to=2026-10-01T12:00');
-  // 幅を選ばなければ、今までどおり時ごと。この 2 時間の行は、どれも 10 時台。
-  await expect(page.locator('#by-day h2')).toHaveText('時ごとの額（日本時間）');
-  await expect(page.locator('#by-day svg.chart rect.bar.main')).toHaveCount(1);
-  await expect(page.locator('#by-day svg.chart rect.bar.main title')).toContainText('10-01 10:00: 本体 $1.80');
-  // 幅の欄で 10 分を選んで絞る。
-  await page.getByLabel('幅').selectOption('10m');
-  await page.getByRole('button', { name: '絞り込む' }).click();
-  await expect(page).toHaveURL(/step=10m/);
-  await expect(page.locator('#by-day h2')).toHaveText('10 分ごとの額（日本時間）');
-  await expect(page.getByLabel('幅')).toHaveValue('10m');
-  const chart = page.locator('#by-day svg.chart');
-  // 10 分で切った行は、その枠に正確に。10 分で切る前の形の行は、掛かる 2 つの枠に半分ずつ（見立て）。
-  await expect(chart.locator('rect.bar.main')).toHaveCount(3);
-  await expect(chart.locator('rect.bar.main.est')).toHaveCount(2);
-  await expect(chart.locator('rect.bar.main title')).toHaveText([
-    '10-01 10:30: 本体 $1.20（本体と手伝いの計 $1.20）',
-    '10-01 10:40: 本体 $0.30（本体と手伝いの計 $0.30。見立てを含む）',
-    '10-01 10:50: 本体 $0.30（本体と手伝いの計 $0.30。見立てを含む）',
-  ]);
-  await expect(page.locator('#estimated')).toContainText('薄い棒は、見立てを含みます（額の在る 3 本のうち 2 本）。');
-  // 見立ての棒は、薄い（同じ色で、透けさせる）。
-  expect(await chart.locator('rect.bar.main.est').first().evaluate((el) => getComputedStyle(el).fillOpacity)).toBe('0.45');
-  // 棒の下の升（区切りごと × 役割）: 見本の席に役割のラベルは無いので、「（無し）」の 1 行。升は、棒と同じ 3 つの枠に、棒と同じ横の置き場で。
-  await expect(chart.locator('text.role')).toHaveText(['（無し）']);
-  await expect(chart.locator('rect.cell')).toHaveCount(3);
-  await expect(chart.locator('rect.cell.est')).toHaveCount(2);
-  await expect(chart.locator('text.cell-text')).toHaveText(['$1.2', '$0.3', '$0.3']);
-  await expect(chart.locator('rect.cell title')).toHaveText(['10-01 10:30 —: $1.20', '10-01 10:40 —: ≈$0.30', '10-01 10:50 —: ≈$0.30']);
-  const x = (selector: string) => chart.locator(selector).first().evaluate((el) => el.getAttribute('x'));
-  expect(await x('rect.cell')).toBe(await x('rect.hit'));
-  // 色は、行列と同じ色（いちばん多い升は段 3）。
-  const heat = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--heat-3').trim());
-  expect(heat).not.toBe('');
-  await expect(chart.locator('rect.cell').first()).toHaveClass('cell heat-3');
-  await expect(page.locator('#by-role')).toContainText('手伝い（subagent）の額は、起こした席の役割に入れています');
-  expect(await page.locator('body script').count()).toBe(0);
-
-  // 10:30 の棒を押すと、その 10 分に絞る。表は、その 10 分に収まる行だけ。
-  await chart.locator('a').first().click();
-  await expect(page).toHaveURL(/from=2026-10-01T10:30:00%2B09:00&to=2026-10-01T10:40:00%2B09:00&step=10m/);
-  await expect(page.locator('#window')).toContainText('2026-10-01 10:30:00 から 2026-10-01 10:40:00 まで');
-  await expect(page.locator('#total dd').nth(2)).toHaveText('$1.20');
-  await expect(page.locator('#edge-note')).toHaveCount(0);
-  // 10:40 の 10 分は、端をまたぐ行だけ。棒には見立てで入り、表には入れずに額を書く。
-  await page.goto('/usage/?from=2026-10-01T10:40&to=2026-10-01T10:50&step=10m');
-  await expect(page.locator('#total dd').nth(2)).toHaveText('$0.00');
-  await expect(page.locator('#edge-note')).toContainText('期間の内に当たる見立ての額 $0.30 は、棒には入れ、下の表');
-  // 升を押しても、その区切りに絞る（役割の無い行なので、区切りだけ）。
-  await page.goto('/usage/?from=2026-10-01T10:00&to=2026-10-01T12:00&step=10m');
-  await page.locator('#by-day svg.chart a:has(rect.cell)').first().click();
-  await expect(page).toHaveURL(/from=2026-10-01T10:30:00%2B09:00&to=2026-10-01T10:40:00%2B09:00&step=10m/);
-  await page.goto('/usage/?from=2026-10-01T10:40&to=2026-10-01T10:50&step=10m');
-  await page.locator('#edge-note a').click();
-  await expect(page.locator('#by-day h2')).toHaveText('時ごとの額（日本時間）');
-  await expect(page.locator('#total dd').nth(2)).toHaveText('$1.80');
   expect(problems).toEqual([]);
 });
 
