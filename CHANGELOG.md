@@ -2,9 +2,11 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
-## Unreleased
+## 3.0.0
 
-- **画面と設定で、ページの置き場を artifact-shelf の名で呼ぶ**（AI-63。設定の名と道が替わるので、次の版は頭を上げる）:
+画面と設定で、ページの置き場を artifact-shelf の名で呼ぶ版（AI-63）。設定の名と道を替えたので、版の頭を上げる。呼ぶ先（castlist・artifact-shelf・pagetray）の要る版は 2.1.0 と同じ。動かし方は、`CALLBOARD_PAGETRAY_LINK_URL` を書いていなければ同じ（image を `ghcr.io/uraitakahito/callboard:v3.0.0` にして起こし直す。書いていれば `CALLBOARD_ARTIFACT_SHELF_LINK_URL` に書き替える）。開いている画面は、起こし直した後に読み直す（新着の知らせの道が替わった）。AI-47 の相関図の 3D の library の取り込み（画面はまだ替えない）も、この版に載る。
+
+- **画面と設定で、ページの置き場を artifact-shelf の名で呼ぶ**（AI-63）:
   - 画面: ページの画面の題を「ページの置き場（artifact-shelf）」／ "Page store (artifact-shelf)"、メッセージの画面の題を「メッセージの記録（pagetray）」／ "Message log (pagetray)" にした（tab の題も）。入口の説明を「アクターの台帳（castlist）、ページの置き場（artifact-shelf）、メッセージの記録（pagetray）の画面の入口です。」に、ページの画面の下の注を「artifact-shelf が受け取った時刻」にした。
   - **設定の名を替えた**: `CALLBOARD_PAGETRAY_LINK_URL` → `CALLBOARD_ARTIFACT_SHELF_LINK_URL`（browser がページの本文と file を開く URL の頭。既定は同じ `http://127.0.0.1:8801`）。**前の名が書いてあれば起きない**（前の改名（0.2.0 の `CALLBOARD_CASTLIST_LINK_URL`・1.10.0 の `CALLBOARD_USAGESCOPE_LINK_URL`）と違い、黙って読まずにはおかない。この名は既定と違う値を書いた時だけ要るので、黙って既定に戻ると、書いた値が効いていないことに気づけないため）。roster の setup はこの名を渡していないので、動かし方は変わらない。
   - **道を替えた**: file を上げる道 `POST /api/pagetray/projects/{project}/keys/{key}/files` → `POST /api/artifact-shelf/projects/{project}/keys/{key}/files`。新着の知らせの道 `GET /api/pagetray/events` → `GET /api/events`（pagetray と artifact-shelf の両方の知らせを流し、ページの画面も聞くので、持ち主を言わない名にした）。前の道は 404。開いている画面は、起こし直した後に読み直すまで新着が来ない。
