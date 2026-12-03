@@ -424,6 +424,7 @@ dependencies = [
  "aws-smithy-types",
  "axum",
  "castlist_client",
+ "four_keys_client",
  "futures-util",
  "http-body 1.1.0",
  "http-body-util",
@@ -639,6 +640,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
+]
+
+[[package]]
+name = "four_keys_client"
+version = "0.0.0"
+dependencies = [
+ "aws-smithy-async",
+ "aws-smithy-http",
+ "aws-smithy-http-client",
+ "aws-smithy-json",
+ "aws-smithy-protocol-test",
+ "aws-smithy-runtime",
+ "aws-smithy-runtime-api",
+ "aws-smithy-schema",
+ "aws-smithy-types",
+ "bytes",
+ "fastrand",
+ "http 1.5.0",
+ "pretty_assertions",
+ "tokio",
+ "tracing",
+ "tracing-test",
 ]
 
 [[package]]

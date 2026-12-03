@@ -159,6 +159,11 @@ pub fn shelf_routes() -> Router {
         )
 }
 
+/// 生きている偽の four-keys（版 0.1.1）。`/healthz` の答えは castlist と同じ形（status・version・now）。
+pub fn four_keys_routes() -> Router {
+    Router::new().route("/healthz", route(|| async { castlist_health("0.1.1") }))
+}
+
 pub fn pagetray_routes() -> Router {
     Router::new().route("/healthz", route(|| async { pagetray_health("1.1.1") }))
 }
@@ -182,6 +187,7 @@ pub fn settings_split(castlist: &str, pagetray: &str, shelf: &str) -> Settings {
             api: shelf.to_owned(),
             link: ARTIFACT_SHELF_LINK.to_owned(),
         },
+        four_keys: None,
         apps: Apps::default(),
         exchanges_since: None,
     }
@@ -242,6 +248,27 @@ impl App {
             shelf: Some(shelf),
             router,
         }
+    }
+
+    /// 生きている偽の castlist と pagetray に、偽の four-keys（`four_keys`）を足して起こす。four-keys の偽の server も返す。
+    pub async fn start_four_keys(four_keys: Router) -> (Self, Fake) {
+        let castlist = Fake::start(castlist_routes()).await;
+        let pagetray = Fake::start(pagetray_routes()).await;
+        let four_keys = Fake::start(four_keys).await;
+        let settings = Settings {
+            four_keys: Some(four_keys.url()),
+            ..settings(&castlist.url(), &pagetray.url())
+        };
+        let router = callboard::app_with(&settings, callboard::Config::default());
+        (
+            Self {
+                castlist,
+                pagetray,
+                shelf: None,
+                router,
+            },
+            four_keys,
+        )
     }
 
     pub async fn send(&self, request: Request) -> (StatusCode, HeaderMap, String) {

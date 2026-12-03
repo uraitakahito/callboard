@@ -1,8 +1,8 @@
-# castlist・artifact-shelf・pagetray の画面をまとめるサーバー（callboard-server）。server は crates/server。
-# castlist・artifact-shelf・pagetray は、その定義（Smithy。model/ に release の tag から取って置く）から作った呼ぶ側の crate
-# （crates/castlist-client/・crates/artifact-shelf-client/・crates/pagetray-client/）で呼ぶ。
+# castlist・artifact-shelf・pagetray・four-keys の画面をまとめるサーバー（callboard-server）。server は crates/server。
+# castlist・artifact-shelf・pagetray・four-keys は、その定義（Smithy。model/ に release の tag から取って置く）から作った呼ぶ側の crate
+# （crates/castlist-client/・crates/artifact-shelf-client/・crates/pagetray-client/・crates/four-keys-client/）で呼ぶ。
 [workspace]
-members = ["crates/server", "crates/castlist-client", "crates/artifact-shelf-client", "crates/pagetray-client"]
+members = ["crates/server", "crates/castlist-client", "crates/artifact-shelf-client", "crates/pagetray-client", "crates/four-keys-client"]
 resolver = "3"
 # 生成した crate は手で直さないので、既定の cargo の命令（clippy・test）からは外す。
 # その中の、定義の例から作った試験（protocol の試験）は、CI が `cargo test --locked --workspace` で流す。

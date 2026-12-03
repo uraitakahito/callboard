@@ -1,10 +1,10 @@
-//! 呼ぶ先（castlist・artifact-shelf・pagetray）。どれも、その定義（Smithy）から作った client で呼ぶ（crates/castlist-client/・
-//! crates/artifact-shelf-client/・crates/pagetray-client/）。
+//! 呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）。どれも、その定義（Smithy）から作った client で呼ぶ（crates/castlist-client/・
+//! crates/artifact-shelf-client/・crates/pagetray-client/・crates/four-keys-client/）。four-keys だけは任意（[`crate::config`]）。
 //!
 //! - HTTP の client は、TLS の無い HTTP/1.1（`aws-smithy-http-client` の hyper の作りの `build_http`）。呼ぶ先は同じ機械の中の
 //!   `http://` だけなので、TLS の crate を build しない。接続は使い回さない（1 度ごとにつなぐ。古い接続で落ちて送り直す、が起きない）。
 //! - 待つのは 1 度に [`TIMEOUT`]（つなぐ・送る・答えを読み終えるまでの全部）。送り直さない。
-//! - castlist と pagetray は、`Host` が 127.0.0.1・localhost でない要求と、`Origin` の付いた書く要求を断る。だから、つなぐ先が
+//! - castlist・pagetray・four-keys は、`Host` が 127.0.0.1・localhost でない要求と、`Origin` の付いた書く要求を断る。だから、つなぐ先が
 //!   どこでも `Host: 127.0.0.1` で送り、`Origin` は付けない（pagetray が castlist に聞く時と同じ）。
 //! - 呼ぶ先の答えの `url` の欄は使わない（呼ぶ先は、要求の `Host` から URL を組むので、callboard から聞いた答えでは
 //!   `http://127.0.0.1/…` になり、browser からは開けない）。画面の link は、答えの path を link の頭（[`crate::config`]）で組み直す。
@@ -13,6 +13,7 @@
 pub mod artifact_shelf;
 pub mod castlist;
 pub mod events;
+pub mod four_keys;
 pub mod pagetray;
 
 use std::time::Duration;

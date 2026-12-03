@@ -76,6 +76,10 @@
     },
     "artifactShelf": {
       "pages": "ページの一覧"
+    },
+    "notConfigured": "設定がありません",
+    "fourKeys": {
+      "title": "4 つの数"
     }
   },
   "error": {

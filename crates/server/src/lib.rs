@@ -1,5 +1,5 @@
-//! callboard の server: castlist（アクターの台帳）・artifact-shelf（ページの置き場）・pagetray（メッセージの記録）の画面を
-//! まとめる。
+//! callboard の server: castlist（アクターの台帳）・artifact-shelf（ページの置き場）・pagetray（メッセージの記録）・
+//! four-keys（開発の 4 つの数。任意）の画面をまとめる。
 //!
 //! - castlist・artifact-shelf・pagetray は API を通して使う（[`upstream`]。Smithy の定義から作った client）。DB は持たない。
 //! - 入口には、castlist・pagetray と同じ守りの層（[`guard`]）を掛ける。
@@ -30,6 +30,7 @@ use crate::config::Settings;
 use crate::upstream::artifact_shelf::ArtifactShelf;
 use crate::upstream::castlist::Castlist;
 use crate::upstream::events::Feed;
+use crate::upstream::four_keys::FourKeys;
 use crate::upstream::pagetray::Pagetray;
 
 /// 画面の応答に付ける Content-Security-Policy。script と style は、callboard 自身が配る file だけを許す。
@@ -74,6 +75,8 @@ struct App {
     pagetray: Pagetray,
     /// ページと file を聞く先。
     shelf: ArtifactShelf,
+    /// 4 つの数を聞く先（任意。設定 `CALLBOARD_FOUR_KEYS_URL`）。
+    four_keys: Option<FourKeys>,
     nav: ui::Nav,
     /// ページの一覧の答えに付ける Content-Security-Policy（[`CSP`] に、pagetray の link の頭を足した物）。
     pages_csp: axum::http::HeaderValue,
@@ -108,6 +111,7 @@ pub fn app_with(settings: &Settings, config: Config) -> Router {
         castlist,
         pagetray,
         shelf,
+        four_keys: settings.four_keys.as_deref().map(FourKeys::new),
         nav,
         pages_csp,
         events_wait: config.events_wait,
