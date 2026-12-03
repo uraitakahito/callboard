@@ -1,5 +1,5 @@
 //! 画面: 入口（`/`）・アクターの一覧（`/actors/`）・プロフィール（`/actors/{id}`）・タイムライン（`/graph/timeline`）・
-//! 相関図（`/graph/network`）・使用量（`/usage/`）・メッセージの一覧（`/messages`）・課題の一覧（`/messages/tasks`）・課題の筋（`/messages/tasks/{key}`）・
+//! 相関図（`/graph/network`）・使用量（`/usage/`）・Four Keys（`/four-keys/`）・メッセージの一覧（`/messages`）・課題の一覧（`/messages/tasks`）・課題の筋（`/messages/tasks/{key}`）・
 //! ページの一覧（`/pages/`）と、それが読む CSS（`/static/site.css`）と script（`/static/network.js` と束ねた network3d、
 //! `/static/messages.js`、`/static/tasks.js`、`/static/pages.js`、取り込んだ i18next）。
 //!
@@ -9,8 +9,7 @@
 //! - ページの本文と file の中身は pagetray が持つ。ページの一覧の、本文の枠と file の link は、pagetray の link の頭
 //!   （[`crate::config`]）で組む（[`pages`]）。
 mod exchanges;
-// 段 C2 の頁（ui::four_keys）が使うまで、形だけを置く。
-#[allow(dead_code)]
+mod four_keys;
 mod four_keys_summary;
 pub(crate) mod i18n;
 mod list;
@@ -222,6 +221,8 @@ pub struct Nav {
     timeline: String,
     network: String,
     usage: String,
+    /// Four Keys（開発の 4 つの数。four-keys の API から。t-9gxu）。
+    four_keys: String,
     pages: String,
     messages: String,
     /// callboard の外の画面（頭の帯の右の「ほかの画面」。新しい tab で開く）。どれも入口（`<頭>/`）を指す。
@@ -240,6 +241,8 @@ impl Nav {
             network: "/graph/network".to_owned(),
             // 使用量（トークンの数と額。castlist 2.1.0 の ListUsage から）。
             usage: usage::PATH.to_owned(),
+            // Four Keys（four-keys の聞く先が無くても、頁は「設定がありません」と出すので、いつも出す）。
+            four_keys: four_keys::PATH.to_owned(),
             // ページの一覧も callboard に移した。
             pages: pages::PATH.to_owned(),
             // メッセージの一覧は callboard に移した。
@@ -267,15 +270,18 @@ struct Service<'a> {
 }
 
 impl<'a> Service<'a> {
-    /// 聞く先を設定していない呼ぶ先（入口に「設定がありません」と出す）。
-    fn unset(id: &'static str, title: &'static str) -> Self {
+    /// 聞く先を設定していない呼ぶ先（入口に「設定がありません」と出す）。画面への link は出す（画面も「設定がありません」と書く）。
+    fn unset(id: &'static str, title: &'static str, links: Vec<(&'static str, &'a str)>) -> Self {
         Self {
             id,
             unset: true,
             title: Text::new(title),
             version: None,
             reason: None,
-            links: Vec::new(),
+            links: links
+                .into_iter()
+                .map(|(name, href)| (Text::new(name), href))
+                .collect(),
         }
     }
 
@@ -357,6 +363,7 @@ pub fn routes(app: Arc<App>) -> Router {
         .route("/graph/network", get(network::network))
         .route(network::LANES_PATH, get(network::lanes))
         .route(usage::PATH, get(usage::usage))
+        .route(four_keys::PATH, get(four_keys::four_keys))
         .route(messages::PATH, get(messages::messages))
         .route(messages::EVENTS_PATH, get(messages::events))
         .route(tasks::PATH, get(tasks::tasks))
@@ -424,8 +431,17 @@ async fn home(State(app): State<Arc<App>>) -> Response {
             vec![("nav.messages", &nav.messages)],
         ),
         match four_keys {
-            Some(health) => Service::new(FOUR_KEYS, "home.fourKeys.title", health, Vec::new()),
-            None => Service::unset(FOUR_KEYS, "home.fourKeys.title"),
+            Some(health) => Service::new(
+                FOUR_KEYS,
+                "home.fourKeys.title",
+                health,
+                vec![("nav.fourKeys", &nav.four_keys)],
+            ),
+            None => Service::unset(
+                FOUR_KEYS,
+                "home.fourKeys.title",
+                vec![("nav.fourKeys", &nav.four_keys)],
+            ),
         },
     ];
     let page = HomePage {

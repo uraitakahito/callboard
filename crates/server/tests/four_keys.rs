@@ -95,7 +95,15 @@ async fn four_keys_の頁は_週の棒と_repo_の表と_今の状態を出す()
     for cell in ["13（推し量り 2）", "8%（推 1）", "2.0 時間", "$1.00"] {
         assert!(r0.contains(cell), "{cell}: {r0}");
     }
-    assert!(r0.starts_with(" class=\"inferred\""), "{r0}");
+    // 推し量りを含む数は黄の地（class）。含まない数には付けない。
+    assert!(
+        r0.contains("<span class=\"inferred\" data-i18n=\"fourKeys.inferred\""),
+        "{r0}"
+    );
+    assert!(
+        !row(weeks, "$2.50").contains("class=\"inferred\""),
+        "{weeks}"
+    );
     let r1 = row(weeks, "$2.50");
     for cell in [">24<", ">8%<", "5.0 時間"] {
         assert!(r1.contains(cell), "{cell}: {r1}");
@@ -296,7 +304,8 @@ async fn castlist_だけが止まった時は_額の所だけに訳を書き_数
         weeks.contains("週の額を出せません: castlist に聞けません（つながりません）"),
         "{weeks}"
     );
-    assert!(!weeks.contains('$'), "{weeks}");
+    // 額の欄は「-」（訳の値の `$t` のほかに、ドルの字が無い）。
+    assert!(!weeks.contains("$0.") && !weeks.contains("$1."), "{weeks}");
     assert!(!section(&body, "repos").contains("聞けません"), "{body}");
     assert!(!section(&body, "now").contains("聞けません"), "{body}");
     common::check_i18n("four-keys castlist 止まった", &body);

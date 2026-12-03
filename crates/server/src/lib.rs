@@ -1,7 +1,7 @@
 //! callboard の server: castlist（アクターの台帳）・artifact-shelf（ページの置き場）・pagetray（メッセージの記録）・
 //! four-keys（開発の 4 つの数。任意）の画面をまとめる。
 //!
-//! - castlist・artifact-shelf・pagetray は API を通して使う（[`upstream`]。Smithy の定義から作った client）。DB は持たない。
+//! - castlist・artifact-shelf・pagetray・four-keys は API を通して使う（[`upstream`]。Smithy の定義から作った client）。DB は持たない。
 //! - 入口には、castlist・pagetray と同じ守りの層（[`guard`]）を掛ける。
 //! - 画面（[`ui`]）は、サーバーが HTML を組んで返す。
 pub mod config;

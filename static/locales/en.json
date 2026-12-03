@@ -5,6 +5,7 @@
     "timeline": "Timeline",
     "network": "Network",
     "usage": "Usage",
+    "fourKeys": "Four Keys",
     "pages": "Pages",
     "messages": "Messages",
     "apps": {
@@ -612,6 +613,87 @@
         "figureFixer": "A helper that draws a document figure from the writer's draft and, looking at Archify visual-check captures, adjusts positions only (the figure-fix skill; Haiku)."
       }
     }
+  },
+  "fourKeys": {
+    "title": "Four Keys · callboard",
+    "heading": "Four Keys",
+    "subheading": "Four development metrics (four-keys)",
+    "window": {
+      "after": " (Japan time; 4 weeks from Monday 00:00 UTC; the current week is in progress)."
+    },
+    "mode": {
+      "all": "Including inferred records.",
+      "toRecorded": "Show recorded only",
+      "recorded": "Showing recorded records only.",
+      "toAll": "Include inferred"
+    },
+    "weeks": {
+      "heading": "Weekly (all repos combined)"
+    },
+    "repos": {
+      "heading": "By repo"
+    },
+    "chart": {
+      "label": "Deployments per week",
+      "title": "{{week}}: {{deployments}} deployments"
+    },
+    "inferred": "{{count}} (inferred {{inferred}})",
+    "inferredShort": "{{count}} (inferred {{inferred}})",
+    "week": {
+      "done": "{{week}}",
+      "current": "{{week}} (in progress)"
+    },
+    "hours": "{{hours}} h",
+    "level": {
+      "elite": "Elite",
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "key": {
+      "recorded": "Recorded deployments",
+      "inferred": "Inferred deployments"
+    },
+    "col": {
+      "week": "Week",
+      "repo": "Repo",
+      "deployments": "Deployments",
+      "failureRate": "Change failure rate",
+      "leadTimeWeek": "Lead time (median)",
+      "leadTime": "Lead time (median)",
+      "recovery": "Time to restore (median)",
+      "cost": "Cost"
+    },
+    "now": {
+      "heading": "Current state",
+      "incidents": "Open incidents",
+      "gaps": "Possibly unrecorded",
+      "synced": "Last sync",
+      "never": "Never synced:"
+    },
+    "gap": {
+      "fixWithoutIncident": "Fix release deployed without a recorded incident",
+      "openTooLong": "Incident open for more than 7 days",
+      "unknownVersion": "Deployment with an unreadable version"
+    },
+    "notes": {
+      "sum": "Weekly numbers are summed over repos. The change failure rate is recomputed as summed failures divided by summed deployments. Time to restore is shown only per repo, because medians cannot be summed.",
+      "leadTime": "The weekly lead time is the median lead time of the changes deployed that week (excluding bots; merged within the window).",
+      "cost": "Cost is the cost of castlist usage rows (an estimate at API prices, same as the Usage screen), added to the UTC week of each row's end time.",
+      "inferred": "Inferred: deployments of releases without a restart record, and incidents of fix releases from before recording started. Inferred deployments are the default count minus the recorded-only count.",
+      "levels": "Below each number is the level over the whole window (DORA 2023). Time to restore is \"-\" when no incident was closed.",
+      "synced": "Last sync is the oldest end time of each repo's latest change sync (the numbers cover up to this time).",
+      "inferredUnread": "Cannot show the inferred part: {{why}}",
+      "leadTimeUnread": "Cannot show the weekly lead time: {{why}}",
+      "costUnread": "Cannot show the weekly cost: {{why}}",
+      "costTooMany": "Too many usage rows to read them all (cost of the {{read}} rows read)",
+      "costTooSlow": "Could not read all usage rows in time (cost of the {{read}} rows read)"
+    },
+    "unset": {
+      "before": "Set ",
+      "after": " (where to ask four-keys) to show the four metrics here."
+    },
+    "toHexascope": "Explore by issue in hexascope"
   },
   "upstream": {
     "slow": "no answer in time",

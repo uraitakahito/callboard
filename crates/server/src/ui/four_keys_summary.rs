@@ -12,6 +12,8 @@
 //! - **週の額**: castlist の使用量の行の `costMicroUsd` を、行の `toAt` の ISO の週（UTC）に足す（すべての行。使用量の画面と同じ）。
 use std::collections::HashMap;
 
+use time::OffsetDateTime;
+
 /// 窓の週の数（今の週を含む）。
 pub const WEEKS: i64 = 4;
 /// 1 日と 1 週（秒）。
@@ -27,14 +29,30 @@ pub struct Window {
 
 /// 今の時刻から窓を決める（今の週の月曜 0 時から 3 週前〜次の月曜 0 時）。
 pub fn window(now: i64) -> Window {
-    let _ = now;
-    Window { from: 0, to: 0 }
+    // UNIX の時の初め（1970-01-01）は木曜なので、初めの月曜 0 時は 4 日後。
+    const FIRST_MONDAY: i64 = 4 * DAY;
+    let monday = (now - FIRST_MONDAY).div_euclid(WEEK) * WEEK + FIRST_MONDAY;
+    Window {
+        from: monday - (WEEKS - 1) * WEEK,
+        to: monday + WEEK,
+    }
 }
 
 /// 月曜 0 時の、ISO の週の名（`2026-W49`）と、four-keys の答えの週の初めの字（`2026-11-30`）。
 pub fn week_names(monday: i64) -> (String, String) {
-    let _ = monday;
-    (String::new(), String::new())
+    let date = OffsetDateTime::from_unix_timestamp(monday)
+        .unwrap_or(OffsetDateTime::UNIX_EPOCH)
+        .date();
+    let (year, week, _) = date.to_iso_week_date();
+    (
+        format!("{year}-W{week:02}"),
+        format!(
+            "{:04}-{:02}-{:02}",
+            date.year(),
+            u8::from(date.month()),
+            date.day()
+        ),
+    )
 }
 
 /// four-keys の数（週 1 つ、か窓の全体）。
@@ -121,8 +139,70 @@ pub fn weeks(
     changes: Option<&[Change]>,
     costs: Option<&[Cost]>,
 ) -> Vec<WeekSum> {
-    let _ = (window, now, shown, recorded, changes, costs);
-    Vec::new()
+    let shown: Vec<(&str, HashMap<&str, &Numbers>)> = shown
+        .iter()
+        .map(|r| (r.name.as_str(), by_monday(r)))
+        .collect();
+    let recorded: Option<HashMap<&str, HashMap<&str, &Numbers>>> = recorded.map(|repos| {
+        repos
+            .iter()
+            .map(|r| (r.name.as_str(), by_monday(r)))
+            .collect()
+    });
+    (0..WEEKS)
+        .map(|i| {
+            let monday = window.from + i * WEEK;
+            let end = monday + WEEK;
+            let (name, day) = week_names(monday);
+            let mut sum = WeekSum {
+                monday,
+                name,
+                current: (monday..end).contains(&now),
+                deployments: 0,
+                inferred: recorded.as_ref().map(|_| 0),
+                failed: 0,
+                inferred_failed: 0,
+                failure_rate: None,
+                lead_time: None,
+                cost: None,
+            };
+            for (repo, weeks) in &shown {
+                let Some(n) = weeks.get(day.as_str()) else {
+                    continue;
+                };
+                sum.deployments += n.deployments;
+                sum.failed += n.failed;
+                sum.inferred_failed += n.inferred_failed;
+                if let (Some(inferred_sum), Some(recorded)) = (sum.inferred.as_mut(), &recorded) {
+                    let kept = recorded
+                        .get(repo)
+                        .and_then(|weeks| weeks.get(day.as_str()))
+                        .map_or(0, |r| r.deployments);
+                    *inferred_sum += inferred(n.deployments, kept, &format!("{repo} {day}"));
+                }
+            }
+            sum.failure_rate = rate(sum.failed, sum.deployments);
+            sum.lead_time = changes.and_then(|changes| {
+                median(
+                    changes
+                        .iter()
+                        .filter(|c| {
+                            !c.bot && c.deployed_at.is_some_and(|t| (monday..end).contains(&t))
+                        })
+                        .filter_map(|c| c.lead_time)
+                        .collect(),
+                )
+            });
+            sum.cost = costs.map(|costs| {
+                costs
+                    .iter()
+                    .filter(|c| (monday..end).contains(&c.to_at))
+                    .map(|c| c.micro_usd)
+                    .sum()
+            });
+            sum
+        })
+        .collect()
 }
 
 /// repo ごとの表の行（窓の全体）。
@@ -143,26 +223,72 @@ pub struct RepoRow {
 
 /// repo ごとの表（デプロイの多い順、同じなら名の順）。
 pub fn repos(shown: &[Repo], recorded: Option<&[Repo]>) -> Vec<RepoRow> {
-    let _ = (shown, recorded);
-    Vec::new()
+    let recorded: Option<HashMap<&str, i64>> = recorded.map(|repos| {
+        repos
+            .iter()
+            .map(|r| (r.name.as_str(), r.total.deployments))
+            .collect()
+    });
+    let mut rows: Vec<RepoRow> = shown
+        .iter()
+        .map(|r| RepoRow {
+            name: r.name.clone(),
+            deployments: r.total.deployments,
+            inferred: recorded.as_ref().map(|recorded| {
+                inferred(
+                    r.total.deployments,
+                    recorded.get(r.name.as_str()).copied().unwrap_or(0),
+                    &r.name,
+                )
+            }),
+            lead_time: r.total.lead_time,
+            failure_rate: rate(r.total.failed, r.total.deployments),
+            inferred_failed: r.total.inferred_failed,
+            recovery: (r.total.recoveries > 0)
+                .then_some(r.total.recovery)
+                .flatten(),
+            levels: r.levels.clone(),
+        })
+        .collect();
+    rows.sort_by(|a, b| {
+        b.deployments
+            .cmp(&a.deployments)
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    rows
 }
 
 /// 推し量りのデプロイ（既定 − 記した物）。負なら 0 にして、記録に残す（`what` は記録に書く所の名）。
 pub fn inferred(default: i64, recorded: i64, what: &str) -> i64 {
-    let _ = (default, recorded, what);
-    -1
+    let diff = default - recorded;
+    if diff < 0 {
+        tracing::warn!(
+            what,
+            default,
+            recorded,
+            "記した物だけのデプロイが既定より多い（推し量りのデプロイを 0 にした）"
+        );
+        return 0;
+    }
+    diff
 }
 
 /// 障害 ÷ デプロイ。デプロイが無ければ無い。
 pub fn rate(failed: i64, deployments: i64) -> Option<f64> {
-    let _ = (failed, deployments);
-    None
+    // 数はデプロイの数ほど（2^53 より小さい）なので、f64 で失わない。
+    #[allow(clippy::cast_precision_loss)]
+    (deployments > 0).then(|| failed as f64 / deployments as f64)
 }
 
 /// 中央（数が偶数なら、真ん中の 2 つの平均）。無ければ無い。
-pub fn median(values: Vec<f64>) -> Option<f64> {
-    let _ = values;
-    None
+pub fn median(mut values: Vec<f64>) -> Option<f64> {
+    values.sort_by(f64::total_cmp);
+    let n = values.len();
+    match n {
+        0 => None,
+        _ if n % 2 == 1 => Some(values[n / 2]),
+        _ => Some(f64::midpoint(values[n / 2 - 1], values[n / 2])),
+    }
 }
 
 /// 取り込みの今（repo ごとの、種類 `changes` の最後の回の終わり）。
@@ -176,12 +302,30 @@ pub struct Synced {
 
 /// repo ごとの取り込みの回（種類と終わりの時）から、いちばん古い `changes` の終わりを引く。
 pub fn synced(states: &[(String, Vec<(String, i64)>)]) -> Synced {
-    let _ = states;
-    Synced::default()
+    let mut synced = Synced::default();
+    for (repo, runs) in states {
+        let last = runs
+            .iter()
+            .filter(|(kind, _)| kind == "changes")
+            .map(|(_, at)| *at)
+            .max();
+        match last {
+            None => synced.never.push(repo.clone()),
+            Some(at) => {
+                if synced
+                    .oldest
+                    .as_ref()
+                    .is_none_or(|(oldest, _)| at < *oldest)
+                {
+                    synced.oldest = Some((at, repo.clone()));
+                }
+            }
+        }
+    }
+    synced
 }
 
 /// 週の初めの字ごとの数を引く表（答えに無い週は無い）。
-#[allow(dead_code)]
 fn by_monday(repo: &Repo) -> HashMap<&str, &Numbers> {
     repo.weeks.iter().map(|(m, n)| (m.as_str(), n)).collect()
 }
@@ -189,7 +333,6 @@ fn by_monday(repo: &Repo) -> HashMap<&str, &Numbers> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use time::OffsetDateTime;
     use time::format_description::well_known::Rfc3339;
 
     fn at(iso: &str) -> i64 {
