@@ -2,7 +2,9 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
-## Unreleased
+## 3.2.0
+
+開発の 4 つの数（four-keys）を出す版（t-9gxu）と、相関図の「動いている課題へ」の直し（AI-47）。呼ぶ先の castlist・artifact-shelf・pagetray の要る版は 3.1.0 と同じ。four-keys は 0.1.1 から（任意）。動かし方: image を `ghcr.io/uraitakahito/callboard:v3.2.0` にして起こし直す。four-keys の数を出す所では `-e CALLBOARD_FOUR_KEYS_URL=http://four-keys.box:8080` を足す（書かなくても起き、入口の four-keys の節に「設定がありません」と出る）。
 
 - **入口に four-keys の節を足した**（t-9gxu の C1）: four-keys（開発の 4 つの数を数える server）が生きているかと版。聞く先 `CALLBOARD_FOUR_KEYS_URL` は**任意**（書かなくても起きる。書かなければ節に「設定がありません」）。起きた行の終わりに `four-keys=<聞く先か ->` を足した。four-keys の定義（v0.1.1）から呼ぶ側の crate（`crates/four-keys-client/`）を作った。
 - **Four Keys の頁（`/four-keys/`）を足した**（t-9gxu の C2）: 頭の帯の「使用量」と「ページ」の間に「Four Keys」。入口の four-keys の節からも link する。今の週を含む直近 4 週（UTC の月曜 0 時から）の、週ごとのデプロイの棒（記したデプロイの上に推し量りのデプロイを黄で積み、「（推 n）」と字でも書く）と、週の表（デプロイ・変更障害率・リードタイムの中央・額）・repo ごとの表（デプロイ・リードタイム・変更障害率・復元と、それぞれの段）・今の状態（開いた障害・記し忘れの候補・取り込みの時刻）・hexascope への link。数は four-keys の API（GetMetrics を既定と `recordedOnly=true` の 2 度・ListChanges・ListIncidents・ListGaps・ListRepos と repo ごとの GetSyncState）を、週の額は castlist の使用量を、開くたびに並べて読む（どれにも同じ窓の from・to を渡す）。`?recorded=true` で記した物だけ。上流が落ちても頁は 200 で、落ちた所にだけ訳を書く。`CALLBOARD_FOUR_KEYS_URL` が無ければ「設定がありません」と設定の名を書く。CSS に推し量りの色の変数（`--inferred`・`--inferred-bg`。明るい画面と暗い画面）を足した。要る four-keys は 0.1.1 から（`/api/metrics`・`/api/changes`・`/api/gaps`・`/api/repos/{owner}/{name}/sync-state`）。
