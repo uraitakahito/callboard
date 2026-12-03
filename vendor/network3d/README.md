@@ -30,7 +30,8 @@ node build.mjs            # static/vendor/ に 3 つを書く
 ```
 
 - 同じ lock から束ねれば、どの機械でも同じ byte になる（出す字に path・時刻を入れない）。`ci/check-bundle.sh` が、一時の folder で lock から入れ直して束ね直し、commit した 3 つと同じかを見る（CI の job `test`）。
-- `build.mjs` は、three が 2 つ（別の版・別の path）入った時・`styleInject` の呼び出しを消せなかった時・LICENSE の file の無い package がある時に落ちる。
+- `build.mjs` は、three が 2 つ（別の版・別の path）入った時・`styleInject` の呼び出しを消せなかった時・LICENSE の file の無い package がある時・許しを選べる package（「A OR B」）のどれで使うかを `CHOSEN` に決めていない時に落ちる。
+- **CSP の下では、3d-force-graph の力学の engine（`forceEngine`）は既定の `d3` のままにする**。`ngraph` は `new Function` でコードを作り、画面の CSP（`script-src 'self'`。`'unsafe-eval'` が無い）が断る（EvalError）。
 - Node は `.node-version`、pnpm は `package.json` の `packageManager` の版（e2e/ と同じ）。公開から 2 日たっていない版は入れない（`pnpm-workspace.yaml` の `minimumReleaseAge`）。
 
 ## 版を上げる

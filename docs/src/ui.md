@@ -238,6 +238,7 @@ CSP を緩めずに cytoscape を使うための、2 つの決まり（`static/n
 
 - **束ねた network3d**（AI-47）。相関図の 3D の図に使う library（[3d-force-graph](https://github.com/vasturiano/3d-force-graph) 1.80.3・[three.js](https://threejs.org/) 0.187.0・three-spritetext 1.10.0 と、three の UnrealBloomPass）を、`vendor/network3d/` で esbuild を使って 1 つの file に束ね、`static/vendor/network3d.min.js` に置く（引く package も入れて 36。MIT・ISC・BSD-3-Clause と、dompurify の「MPL-2.0 OR Apache-2.0」の Apache-2.0）。許しの文はみな `static/vendor/network3d-LICENSES.txt` に並べ、`/licenses/network3d-LICENSES.txt` で返す（足にも link。image の `/licenses` にも置く）。
   - library が読んだ時に `<style>` を差し込む所（3d-force-graph・three-render-objects・float-tooltip）は、CSP（`style-src 'self'`）が断るので、束ねる時に差し込みを消し、その決まりを `static/vendor/network3d.css` に抜き出して callboard が配る。
+  - 束ねた物には ngraph の `new Function` も入るが、使うのは 3d-force-graph の力学の engine を `ngraph` にした時だけ。画面の CSP（`script-src 'self'`）が断るので、engine は既定の `d3` のままにする。
   - npm の 1 file をそのまま取り込んだ物でないので、`SOURCES.md` に節を置かない。`ci/check-bundle.sh`（CI の job `test`）が、`vendor/network3d/` の lock から一時の folder に入れ直して束ね直し、commit した 3 つ（`vendor/network3d/OUTPUTS`）と byte で同じかを見る（1 字書き替えた写しを当てること・lock の integrity を壊した記録を当てることも、落ちた訳まで CI で見る）。名は版で替えず、画面は `?v=<中身の写しの頭>` を付けて読む。版の上げ方は [`vendor/network3d/README.md`](https://github.com/uraitakahito/callboard/blob/main/vendor/network3d/README.md)。
 
 版の上げ方（`<名>` は cytoscape か i18next）:

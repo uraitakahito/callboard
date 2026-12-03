@@ -19,23 +19,26 @@ function fail(message) {
 }
 
 // library の dist は、rollup の styleInject で <style> を差し込む: `var css_248z = "…";` と `styleInject(css_248z);`。
-// 差し込む行を消し、字を集める。差し込みの関数は呼ばれなくなり、minify が落とす。
+// 差し込む行を消し、字を集める（file の path ごと。onLoad は並べて走るので、つなぐ時に path の順に並べ直す）。
+// 差し込みの関数は呼ばれなくなり、minify が落とす。
 const styles = new Map();
 const noStyleInject = {
   name: 'no-style-inject',
   setup(b) {
-    b.onLoad({ filter: /node_modules[\\/].*\.m?js$/ }, (args) => {
+    b.onLoad({ filter: /node_modules[\\/].*\.[cm]?js$/ }, (args) => {
       const source = readFileSync(args.path, 'utf8');
       if (!source.includes('styleInject(')) return undefined;
       const pkg = packageOf(args.path);
       let found = 0;
       const contents = source.replace(/^var (css_\w+) = ("(?:[^"\\\n]|\\.)*");\nstyleInject\(\1\);$/gm, (_, _name, literal) => {
         found += 1;
-        styles.set(pkg, (styles.get(pkg) ?? '') + JSON.parse(literal));
+        styles.set(args.path, { pkg, css: (styles.get(args.path)?.css ?? '') + JSON.parse(literal) });
         return '';
       });
       // 差し込みの呼び出しが残れば、CSP の違反になる。形が替わった版は、ここで落とす。
-      if (found === 0 || /^styleInject\(/m.test(contents)) fail(`${pkg}: styleInject の呼び出しを消せなかった（${args.path}）`);
+      // 関数の定義（function styleInject(）のほかに styleInject( が残れば（字下げした呼び出しなど）、落とす。
+      const left = contents.replace(/function styleInject\(/g, '').includes('styleInject(');
+      if (found === 0 || left) fail(`${pkg}: styleInject の呼び出しを消せなかった（${args.path}）`);
       return { contents, loader: 'js' };
     });
   },
@@ -57,6 +60,8 @@ function rootOf(path) {
 }
 
 const result = await build({
+  // metafile の inputs の path は、この folder からの相対になる（下で resolve(here, …) で読む。どこから打っても同じ）。
+  absWorkingDir: here,
   entryPoints: [join(here, 'entry.js')],
   bundle: true,
   minify: true,
@@ -92,14 +97,25 @@ const licenses = names.map((name) => {
   const text = readFileSync(join(root, file), 'utf8').replace(/\r\n/g, '\n').trimEnd();
   return `${'='.repeat(72)}\n${name}@${version}（${license}）\n${'='.repeat(72)}\n\n${text}\n`;
 });
-const head =
-  'callboard の相関図が配る network3d.min.js に束ねた package の許しの文（package の名の順）。\n' +
-  'dompurify は「MPL-2.0 OR Apache-2.0」のうち Apache-2.0 で使う。\n\n';
+// 許しを選べる package（「A OR B」）は、どれで使うかを頭に書く。決めていない package・式が替わった package が入れば落とす。
+const CHOSEN = { dompurify: { expression: '(MPL-2.0 OR Apache-2.0)', use: 'Apache-2.0' } };
+const choices = [];
+for (const name of names) {
+  const { license } = packages.get(name);
+  if (!/\bOR\b/.test(String(license))) continue;
+  const chosen = CHOSEN[name];
+  if (!chosen || chosen.expression !== license) fail(`${name}: 許しの式 ${license} のどれで使うかを決めていない（build.mjs の CHOSEN）`);
+  choices.push(`${name} は「${license.replace(/^\((.*)\)$/, '$1')}」のうち ${chosen.use} で使う。\n`);
+}
+const head = 'callboard の相関図が配る network3d.min.js に束ねた package の許しの文（package の名の順）。\n' + choices.join('') + '\n';
 
 const js = result.outputFiles[0].contents;
-const css = [...styles.keys()].sort().map((pkg) => `/* ${pkg} */\n${styles.get(pkg).trimEnd()}\n`).join('\n');
+const css = [...styles.keys()]
+  .sort()
+  .map((path) => `/* ${styles.get(path).pkg} */\n${styles.get(path).css.trimEnd()}\n`)
+  .join('\n');
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'network3d.min.js'), js);
 writeFileSync(join(out, 'network3d.css'), css);
 writeFileSync(join(out, 'network3d-LICENSES.txt'), head + licenses.join('\n'));
-console.log(`束ねた: ${names.length} package（${names.join(', ')}）・抜き出した style: ${[...styles.keys()].sort().join(', ')}`);
+console.log(`束ねた: ${names.length} package（${names.join(', ')}）・抜き出した style: ${[...styles.values()].map((s) => s.pkg).sort().join(', ')}`);

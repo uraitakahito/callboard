@@ -104,6 +104,9 @@ jobs:
             echo "NG: 壊した lock を当てなかった" >&2
             exit 1
           fi
+          cat "$RUNNER_TEMP/err.txt"
+          # integrity が合わないので落ちたこと（registry に届かない・pnpm の版が合わない、など別の訳で落ちたのを「当てた」と数えない）。
+          grep -F 'ERR_PNPM_TARBALL_INTEGRITY' "$RUNNER_TEMP/err.txt"
           grep -F 'NG: lock のとおりに入れられなかった' "$RUNNER_TEMP/err.txt"
   model:
     if: github.event_name != 'schedule'
