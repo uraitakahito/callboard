@@ -236,7 +236,7 @@ castlist の `GetGraph`（`GET /api/graph`）の答えの、状態・型・本�
 - 「動いている」（筋と席の `live`）は、窓が今まで届いていて（窓の終わりが今かそれより後）、席が今稼働中の時だけ。過去の窓では、今稼働中の席も光らない（席の `present` は今の状態のまま）。
 - 線: castlist の `GetGraph` を、筋に置く席の最も古い登録から期間の終わりまで（登録の窓）引き、両端が答えの席に在る線だけを、種類（`launched` 起こした・`continued` 後を継いだ）ごと返す。GetGraph は、窓に登録された席に触れる線を返すので、筋の席の線はみな拾える。拾えないのは、どちらの端も筋の席の最も古い登録より前に登録された席（軸の席どうしなど）の線だけ。
 - 目盛り（`ticks`。日本時間の切りのよい時刻）の間（`step`）は、期間の長さで替える: 2 時間まで 15 分・2 日まで 3 時間・14 日まで 1 日・それより長ければ 7 日。
-- 時刻はみな UNIX の時からのミリ秒。答えの形: `{"asOf","now","window":{"from","to"},"step","ticks":[…],"lanes":[{"key","start","end","live","actors":[id…]}],`"actors":[{"id","name","kind","role","lane","axis","model","effort","present","live","inferred","start","end"}],"edges":[{"id","type","from","to"}],"unplaced","truncated"}`。
+- 時刻はみな UNIX の時からのミリ秒。答えの形: `{"asOf","now","window":{"from","to"},"step","ticks":[…],"lanes":[{"key","start","end","live","actors":[id…]}],"actors":[{"id","name","kind","role","lane","axis","model","effort","present","live","inferred","start","end"}],"edges":[{"id","type","from","to"}],"unplaced","truncated"}`。
 - 引数の誤りは 400 `ValidationException`、castlist に聞けなければ 503 `Unavailable`（どちらも `code`・`values` の付いた誤りの JSON）。
 
 CSP を緩めずに cytoscape を使うための、2 つの決まり（`static/network.js`）:
