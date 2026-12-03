@@ -6,8 +6,8 @@ import { CASTLIST, collectProblems, openLive, placePage, putMessage, reply, revi
 /** 頭の帯の画面の link の字（出た順）。 */
 const navTexts = (page: Page) => page.locator('header.bar nav.screens a').allTextContents();
 
-const JA_NAV = ['アクター', 'タイムライン', '相関図', '使用量', 'ページ', 'メッセージ'];
-const EN_NAV = ['Actors', 'Timeline', 'Network', 'Usage', 'Pages', 'Messages'];
+const JA_NAV = ['アクター', 'タイムライン', '相関図', '使用量', 'Four Keys', 'ページ', 'メッセージ'];
+const EN_NAV = ['Actors', 'Timeline', 'Network', 'Usage', 'Four Keys', 'Pages', 'Messages'];
 
 /** 鍵を見る画面: 7 つの画面と、プロフィール（seed のアクター se.1）。 */
 async function screens(request: APIRequestContext): Promise<string[]> {
