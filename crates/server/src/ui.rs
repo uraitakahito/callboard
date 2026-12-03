@@ -40,6 +40,7 @@ use sha2::{Digest, Sha256};
 use crate::App;
 use crate::upstream::Health;
 use crate::upstream::artifact_shelf::ARTIFACT_SHELF;
+use crate::upstream::four_keys::FOUR_KEYS;
 use crate::upstream::pagetray::PAGETRAY;
 use i18n::{Text, filters};
 
@@ -249,8 +250,10 @@ impl Nav {
 
 /// 入口に出す、呼ぶ先 1 つ。
 struct Service<'a> {
-    /// 呼ぶ先の名（`castlist`・`pagetray`・`artifact-shelf`）。
+    /// 呼ぶ先の名（`castlist`・`pagetray`・`artifact-shelf`・`four-keys`）。
     id: &'static str,
+    /// 聞く先を設定していない（任意の呼ぶ先の four-keys だけ）。版も訳も無い。
+    unset: bool,
     title: Text,
     /// つながれば、呼ぶ先の版。
     version: Option<String>,
@@ -261,6 +264,18 @@ struct Service<'a> {
 }
 
 impl<'a> Service<'a> {
+    /// 聞く先を設定していない呼ぶ先（入口に「設定がありません」と出す）。
+    fn unset(id: &'static str, title: &'static str) -> Self {
+        Self {
+            id,
+            unset: true,
+            title: Text::new(title),
+            version: None,
+            reason: None,
+            links: Vec::new(),
+        }
+    }
+
     fn new(
         id: &'static str,
         title: &'static str,
@@ -278,6 +293,7 @@ impl<'a> Service<'a> {
             .collect();
         Self {
             id,
+            unset: false,
             title,
             version,
             reason,
@@ -363,14 +379,21 @@ pub fn routes(app: Arc<App>) -> Router {
         .with_state(app)
 }
 
-/// `GET /`: 入口。castlist・artifact-shelf・pagetray が生きているか（版）と、それぞれの画面への link。
-/// 呼ぶ先が答えなくても 200 で返し、届かないことと訳を書く。
+/// `GET /`: 入口。castlist・artifact-shelf・pagetray・four-keys が生きているか（版）と、それぞれの画面への link。
+/// 呼ぶ先が答えなくても 200 で返し、届かないことと訳を書く。four-keys の聞く先が無ければ、その節に「設定がありません」。
 async fn home(State(app): State<Arc<App>>) -> Response {
     let nav = &app.nav;
-    let (castlist, shelf, pagetray) = tokio::join!(
+    let four_keys = async {
+        match &app.four_keys {
+            Some(four_keys) => Some(four_keys.health().await),
+            None => None,
+        }
+    };
+    let (castlist, shelf, pagetray, four_keys) = tokio::join!(
         app.castlist.health(),
         app.shelf.health(),
-        app.pagetray.health()
+        app.pagetray.health(),
+        four_keys
     );
     // ページと file は artifact-shelf が、メッセージの記録は pagetray が持つ（AI-59）。
     let services = vec![
@@ -397,6 +420,10 @@ async fn home(State(app): State<Arc<App>>) -> Response {
             pagetray,
             vec![("nav.messages", &nav.messages)],
         ),
+        match four_keys {
+            Some(health) => Service::new(FOUR_KEYS, "home.fourKeys.title", health, Vec::new()),
+            None => Service::unset(FOUR_KEYS, "home.fourKeys.title"),
+        },
     ];
     let page = HomePage {
         css: &CSS_HREF,

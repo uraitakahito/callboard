@@ -145,7 +145,11 @@ impl Settings {
             castlist: api("CASTLIST")?,
             pagetray,
             artifact_shelf,
-            four_keys: None,
+            four_keys: get("CALLBOARD_FOUR_KEYS_URL")
+                .map(|value| {
+                    parse_base(&value).map_err(|rule| format!("CALLBOARD_FOUR_KEYS_URL は {rule}"))
+                })
+                .transpose()?,
             apps: Apps {
                 hexascope: link_or("HEXASCOPE", DEFAULT_HEXASCOPE_LINK)?,
                 authzdesk: link_or("AUTHZDESK", DEFAULT_AUTHZDESK_LINK)?,

@@ -76,6 +76,10 @@
     },
     "artifactShelf": {
       "pages": "Page list"
+    },
+    "notConfigured": "Not configured",
+    "fourKeys": {
+      "title": "Four keys"
     }
   },
   "error": {

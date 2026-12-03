@@ -2,6 +2,10 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+- **入口に four-keys の節を足した**（t-9gxu の C1）: four-keys（開発の 4 つの数を数える server）が生きているかと版。聞く先 `CALLBOARD_FOUR_KEYS_URL` は**任意**（書かなくても起きる。書かなければ節に「設定がありません」）。起きた行の終わりに `four-keys=<聞く先か ->` を足した。four-keys の定義（v0.1.1）から呼ぶ側の crate（`crates/four-keys-client/`）を作った。
+
 ## 3.1.0
 
 相関図を「期間の筋」の時のトンネル（3D）にする版（AI-47）。呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方（設定）は 3.0.1 と同じ（image を `ghcr.io/uraitakahito/callboard:v3.1.0` にして起こし直す）。相関図は WebGL で描くので、WebGL の使える browser で開く（使えない browser には、タイムラインを勧める文を出す）。image の `/licenses` は file 7 つ（cytoscape の許しの文を外し、束ねた network3d の許しの文を 3.0.0 で足した）。

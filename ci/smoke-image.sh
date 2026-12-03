@@ -122,6 +122,8 @@ if grep -qF '届きません' "$tmp/index.html"; then
   exit 1
 fi
 test "$(grep -cF 'つながっています' "$tmp/index.html")" = 3
+# four-keys の聞く先は任意で、ここでは書かない（3.2.0 から）。その節は「設定がありません」で、「つながっています」の数に入らない。
+grep -qF '設定がありません' "$tmp/index.html"
 grep -qF "<code>$castlist_version</code>" "$tmp/index.html"
 grep -qF "<code>$shelf_version</code>" "$tmp/index.html"
 grep -qF "<code>$pagetray_version</code>" "$tmp/index.html"

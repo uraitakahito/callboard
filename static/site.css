@@ -202,6 +202,7 @@ tr.past td { color: var(--muted); }
 .state { font-weight: 700; }
 .state.on { color: var(--on); }
 .state.off { color: var(--off); }
+.state.unset { color: var(--muted); }
 .event { color: var(--fg); }
 .kind { font-size: 0.9rem; color: var(--muted); font-weight: 400; }
 .skew, .mismatch {

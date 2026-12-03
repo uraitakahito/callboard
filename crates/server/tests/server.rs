@@ -148,7 +148,7 @@ impl Server {
 #[test]
 fn 起きて_healthz_に答え_外の_host_を断り_止める合図で自分から終わる() {
     let server = Server::start();
-    // 起きた時の行に、版と、聞く先が出る。
+    // 起きた時の行に、版と、聞く先が出る（four-keys は任意。書かなければ「-」）。
     assert!(
         server
             .line
@@ -158,7 +158,7 @@ fn 起きて_healthz_に答え_外の_host_を断り_止める合図で自分か
     );
     assert!(
         server.line.ends_with(&format!(
-            "castlist={NOWHERE} pagetray={NOWHERE} artifact-shelf={NOWHERE_SHELF}"
+            "castlist={NOWHERE} pagetray={NOWHERE} artifact-shelf={NOWHERE_SHELF} four-keys=-"
         )),
         "{}",
         server.line

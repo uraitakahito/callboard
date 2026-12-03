@@ -31,6 +31,8 @@ castlist にあった画面との違い（画面の中身。頭の帯の下）�
 
 castlist・artifact-shelf・pagetray が生きているか（「つながっています」と版。聞けなければ「届きません」と訳）と、それぞれの画面への link（ページの一覧は artifact-shelf の節、メッセージは pagetray の節）。呼ぶ先が答えなくても 200 で返す。生きているかは、開くたびに聞く（1 秒まで待つ）。
 
+3.2.0 から、four-keys（開発の 4 つの数）の節も出す（t-9gxu）。聞く先（`CALLBOARD_FOUR_KEYS_URL`）は任意なので、書いていなければ、生きているかを聞かずに「設定がありません」（灰）と出す。「届きません」とは分けて書く（設定していない所で、止まっているように見せない）。
+
 ## 期間の欄
 
 一覧の稼働した期間（`active_from`・`active_to`）と、2 つの図（タイムライン・相関図）の登録した期間（`from`・`to`）と、使用量の期間（`from`・`to`）の欄は、browser の日時の欄（`<input type="datetime-local" step="any">`。script は使わない）。
