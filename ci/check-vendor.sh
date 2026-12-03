@@ -7,7 +7,8 @@
 #   4. tarball の中の path の file の sha256 が、記録の sha256 と同じ
 #   5. commit した file の sha256 も同じ。license の file も、tarball の中の物と同じ
 # 節は見出しごとに 1 つ。表を書き損じた節（項が無い・字下げした）も落とす。同じ package の節が 2 つあれば落とす。
-# static/vendor/ の file（SOURCES.md のほか）は、みなどれかの節の file か license_file に名指されていること。
+# static/vendor/ の file（SOURCES.md のほか）は、みなどれかの節の file か license_file に名指されていること
+# （束ねた物は vendor/network3d/OUTPUTS に名指され、ci/check-bundle.sh が見る）。
 # macOS の bash（3.2）でも動く書き方にする。curl と jq と openssl が要る。
 # 使い方: ci/check-vendor.sh [<package> <commit した file の代わりの写し>]
 #   引数は、見張りが違いを本当に当てるかを見る時に、書き替えた写しを渡すため（その package の file の代わりに見る）。
@@ -131,6 +132,8 @@ if [ -n "$override_package" ] && [ "$seen_override" -eq 0 ]; then
 fi
 
 # static/vendor/ の file（SOURCES.md のほか）は、みなどれかの節の file か license_file に名指されている（記録の無い file を置かない）。
+# 束ねた物（vendor/network3d/OUTPUTS が名指す file）は、ci/check-bundle.sh が lock から束ね直して見るので、ここでは名指されたとみなす。
+sed 's|^|static/vendor/|' "$root/vendor/network3d/OUTPUTS" >>"$work/named"
 for path in "$root"/static/vendor/*; do
   name="static/vendor/$(basename "$path")"
   [ "$name" = "static/vendor/SOURCES.md" ] && continue

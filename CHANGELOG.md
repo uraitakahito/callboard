@@ -2,6 +2,10 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+- **相関図の 3D の library を取り込んだ**（AI-47 の PR 1。画面はまだ替えない）: three.js 0.187.0・3d-force-graph 1.80.3・three-spritetext 1.10.0 と three の UnrealBloomPass を、`vendor/network3d/` で esbuild を使って 1 つの file に束ね、`/static/vendor/network3d.min.js` と、library が差し込む `<style>` を抜き出した `/static/vendor/network3d.css` で配る。束ねに入った 36 の package の許しの文を `/licenses/network3d-LICENSES.txt` で返し（どの画面の足にも link）、image の `/licenses` にも置く（file が 8 つになる）。CI の job `test` が、lock から束ね直した物と commit した物が同じかを `ci/check-bundle.sh` で見る。
+
 ## 2.1.0
 
 使用量の画面から、「文脈の長さの段ごとの額」と「日ごとの額（日本時間）」の 2 つの図を外す版（t-kd82）。呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方（設定）は 2.0.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v2.1.0` にして起こし直す）。

@@ -2,6 +2,8 @@
 
 画面が使う外の JavaScript。CDN から読まず、callboard が binary に埋め込んで自分で配る。package ごとに `## <名>` の節を 1 つ置く。`ci/check-vendor.sh` が、節ごとに、表の値と、npm の registry の物と、commit した file とを突き合わせる（CI の job `test`）。
 
+束ねた物（相関図の 3D の library。`static/vendor/network3d.min.js`・`network3d.css`・`network3d-LICENSES.txt`）は、npm の 1 file をそのまま取り込んだ物でないので、この表に節を置かない。束ねる元（版を固めた `package.json`・`pnpm-lock.yaml`・入口・束ねる手順）は [`vendor/network3d/`](../../vendor/network3d/README.md) にあり、`ci/check-bundle.sh` が lock から束ね直して commit した物と同じかを見る（CI の job `test`）。出す file の名は `vendor/network3d/OUTPUTS`。
+
 ## cytoscape
 
 相関図（`/graph/network`）が使う（castlist の画面が配っていた物と同じ file）。

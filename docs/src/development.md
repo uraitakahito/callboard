@@ -15,6 +15,7 @@ ci/check-wording.sh                                                # 公開す�
 ci/test-check-wording.sh                                           # 上の見張りが、悪い例を当てるか（空白を含む path も）
 ci/test-check-release-version.sh                                   # release の tag と版の突き合わせの試験
 ci/check-vendor.sh                                                 # 取り込んだ cytoscape・i18next が npm の物と同じか（static/vendor/SOURCES.md）
+ci/check-bundle.sh                                                 # 束ねた 3D の library（static/vendor/network3d.*）が、vendor/network3d/ の lock から束ね直した物と同じか（Node と pnpm が要る）
 (cd e2e && CALLBOARD_E2E_CASTLIST=<castlist-server の binary> CALLBOARD_E2E_ARTIFACT_SHELF=<artifact-shelf-server の binary> CALLBOARD_E2E_PAGETRAY=<pagetray-server の binary> pnpm test)   # 画面を、本物の castlist・artifact-shelf・pagetray を相手に、本物の browser で見る（下の「browser の試験の相手」）
 CALLBOARD_LISTEN=127.0.0.1:18813 CALLBOARD_CASTLIST_URL=http://127.0.0.1:8802 CALLBOARD_ARTIFACT_SHELF_URL=http://127.0.0.1:8801 CALLBOARD_PAGETRAY_URL=http://127.0.0.1:8806 cargo run --bin callboard-server   # 手元で起こす（動いている callboard の 8803 とは別の port。castlist と pagetray は読むだけ）
 mdbook build docs                                                  # この本を作る
@@ -39,7 +40,8 @@ ci/gen.sh --check                                                  # 取った�
 | `crates/server/` | server（package `callboard`・binary `callboard-server`）。`src/config.rs` 設定・`src/guard.rs` 入口の守り・`src/upstream/` castlist・artifact-shelf・pagetray を呼ぶ所と、新着の知らせの中継（`events.rs`）・`src/ui.rs` と `src/ui/` 画面 |
 | `crates/castlist-client/`・`crates/artifact-shelf-client/`・`crates/pagetray-client/` | castlist・artifact-shelf・pagetray の定義から作った、呼ぶ側の crate。**手で直さない** |
 | `model/` | castlist・artifact-shelf・pagetray の release の tag から取った定義（`model/castlist/`・`model/artifact-shelf/`・`model/pagetray/`）と、生成器の設定（`smithy-build.json`） |
-| `templates/`・`static/` | 画面の template（askama）と、配る CSS・script・取り込んだ cytoscape と i18next（`static/vendor/`）。binary に埋め込む |
+| `templates/`・`static/` | 画面の template（askama）と、配る CSS・script・取り込んだ cytoscape と i18next・束ねた network3d（`static/vendor/`）。binary に埋め込む |
+| `vendor/network3d/` | 相関図の 3D の library を esbuild で束ねる所（版を固めた `package.json` と lock・入口・束ねる手順）。image には入らない |
 | `e2e/` | 画面の browser の試験（Playwright） |
 | `ci/` | 生成（`gen.sh`）と、出す image に入ってよい物だけが入っているか・動くかを見る script |
 | `docs/` | この本（mdBook。日本語だけ） |

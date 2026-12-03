@@ -73,6 +73,41 @@ jobs:
             exit 1
           fi
           grep -F 'NG: SOURCES.md の節「## extra」に package が 0 個' "$RUNNER_TEMP/err.txt"
+      # 束ねた 3D の library（static/vendor/network3d.*）を、vendor/network3d/ の lock から束ね直して見る（Node と pnpm が要る）。
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: vendor/network3d/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: vendor/network3d/.node-version
+      - run: ci/check-bundle.sh
+      - name: 見張りが、書き替えた束ねた file を当てるか
+        run: |
+          cp static/vendor/network3d.min.js "$RUNNER_TEMP/bad-network3d.min.js"
+          echo '//' >>"$RUNNER_TEMP/bad-network3d.min.js"
+          if ci/check-bundle.sh network3d.min.js "$RUNNER_TEMP/bad-network3d.min.js" 2>"$RUNNER_TEMP/err.txt"; then
+            echo "NG: 書き替えた束ねた file を当てなかった" >&2
+            exit 1
+          fi
+          grep -E '^NG: network3d\.min\.js: 束ね直した物と .*bad-network3d\.min\.js が違う' "$RUNNER_TEMP/err.txt"
+      - name: 見張りが、integrity を壊した lock を当てるか
+        run: |
+          cp -R vendor/network3d "$RUNNER_TEMP/bad-network3d"
+          rm -rf "$RUNNER_TEMP/bad-network3d/node_modules"
+          # three の integrity の頭の 10 字を替える（registry の tarball と合わなくなる）。
+          sed -E '/^  three@0\.187\.0:$/{n;s/(integrity: sha512-)[A-Za-z0-9+\/]{10}/\1AAAAAAAAAA/;}' vendor/network3d/pnpm-lock.yaml >"$RUNNER_TEMP/bad-network3d/pnpm-lock.yaml"
+          if cmp -s vendor/network3d/pnpm-lock.yaml "$RUNNER_TEMP/bad-network3d/pnpm-lock.yaml"; then
+            echo "NG: lock を壊せなかった（three@0.187.0 の integrity の行が無い）" >&2
+            exit 1
+          fi
+          if CHECK_BUNDLE_SOURCE="$RUNNER_TEMP/bad-network3d" ci/check-bundle.sh 2>"$RUNNER_TEMP/err.txt"; then
+            echo "NG: 壊した lock を当てなかった" >&2
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/err.txt"
+          # integrity が合わないので落ちたこと（registry に届かない・pnpm の版が合わない、など別の訳で落ちたのを「当てた」と数えない）。
+          grep -F 'ERR_PNPM_TARBALL_INTEGRITY' "$RUNNER_TEMP/err.txt"
+          grep -F 'NG: lock のとおりに入れられなかった' "$RUNNER_TEMP/err.txt"
   model:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -185,4 +220,7 @@ jobs:
         with:
           node-version-file: e2e/.node-version
       - working-directory: e2e
+        run: pnpm audit
+      # 相関図の 3D の library を束ねる所（vendor/network3d/）の依存の弱点。lock だけを見る（入れない）。
+      - working-directory: vendor/network3d
         run: pnpm audit

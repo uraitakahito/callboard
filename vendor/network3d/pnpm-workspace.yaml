@@ -1,0 +1,6 @@
+# 公開から 2 日（2880 分）たっていない version は入れない（.cargo/config.toml の global-min-publish-age と同じ）。
+minimumReleaseAge: 2880
+engineStrict: true
+# esbuild の postinstall（入った binary を確かめるだけ）は流さない。binary は platform ごとの optional の package から入る。
+allowBuilds:
+  esbuild: false
