@@ -158,6 +158,8 @@
     const present = new Set(actors.filter((a) => a.live).map((a) => a.id));
     let colors = palette();
     const hidden = new Set();
+    /** 席が 1 つでも見えている筋の Key。 */
+    const shownLanes = () => new Set(actors.filter((a) => a.lane && !hidden.has(a.id)).map((a) => a.lane));
 
     const width = () => container.clientWidth || 800;
     const height = () => container.clientHeight || 560;
@@ -172,7 +174,7 @@
       .nodeLabel(() => '')
       .linkLabel(() => '')
       .graphData({ nodes: [...actors, ...drawn.tags], links: drawn.links })
-      .nodeVisibility((n) => n.kind_ === 'lane' || !hidden.has(n.id))
+      .nodeVisibility((n) => (n.kind_ === 'lane' ? shownLanes().has(n.key) : !hidden.has(n.id)))
       .linkVisibility((l) => !hidden.has(l.source.id ?? l.source) && !hidden.has(l.target.id ?? l.target))
       .linkColor((l) => (l.type === 'continued' ? CONTINUED : present.has(l.target.id ?? l.target) ? LIVE : '#2f6f9a'))
       .linkOpacity(0.5)
@@ -212,8 +214,9 @@
       return group;
     }
 
-    // 筋の管と、目盛りの輪。
+    // 筋の管と、目盛りの輪。管は、絞りで筋の席がみな隠れたら隠す（筋の名の札も。nodeVisibility）。
     const scene = graph.scene();
+    const tubes = new Map();
     for (const lane of drawn.lanes) {
       const length = Math.max(4, lane.z1 - lane.z0);
       const tube = new THREE.Mesh(
@@ -223,6 +226,7 @@
       tube.rotation.x = Math.PI / 2;
       tube.position.set(lane.x, lane.y, (lane.z0 + lane.z1) / 2);
       scene.add(tube);
+      tubes.set(lane.key, tube);
     }
     answer.ticks.forEach((ms, i) => {
       const zAt = drawn.z(ms);
@@ -278,6 +282,8 @@
       }
       graph.nodeVisibility(graph.nodeVisibility());
       graph.linkVisibility(graph.linkVisibility());
+      const lanes = shownLanes();
+      for (const [key, tube] of tubes) tube.visible = lanes.has(key);
       update();
     };
     modelSelect.addEventListener('change', apply);
@@ -349,7 +355,14 @@
     container.dataset.state = 'ready';
   }
 
-  if (!lib || !webgl()) {
+  // 描く library が読めない（配る道の誤り・CSP など）時と、WebGL が無い時は、訳を分けて出す。
+  if (!lib) {
+    container.hidden = true;
+    container.dataset.state = 'error';
+    say(T('network.js.nolib'));
+    return;
+  }
+  if (!webgl()) {
     container.hidden = true;
     container.dataset.state = 'nowebgl';
     if (nowebgl) nowebgl.hidden = false;

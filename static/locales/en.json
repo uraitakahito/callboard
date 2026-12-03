@@ -274,10 +274,11 @@
       "unplaced": ". {{count}} actors are not on any issue (not drawn)",
       "truncated": ". There are many actors; only the first 10000 are drawn",
       "empty": "No actors were active in this period. Widen the period or clear the filters.",
-      "failed": "Cannot show the network: {{why}}"
+      "failed": "Cannot show the network: {{why}}",
+      "nolib": "Cannot load the library that draws the network (network3d). Reload the page."
     },
     "errors": {
-      "notAfter": "Make \"Period (to)\" later than \"Period (from)\".",
+      "notAfter": "Make \"Active period (to)\" later than \"Active period (from)\".",
       "range": "The period is outside the supported range (up to the year 9999). Change the period."
     }
   },

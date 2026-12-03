@@ -230,6 +230,18 @@ test('model と effort の絞りは、合わない席とその線を隠し、外
   await page.selectOption('#f-model', 'haiku-5');
   expect(await counts(page)).toMatchObject({ actors: 5, edges: 4, visibleActors: 1, visibleEdges: 0 });
   await expect(page.locator('#network-status')).toContainText('見えているのは 1 の課題・1 のアクター');
+  // 席がみな隠れた筋（t-23zs）は、名の札も隠れる。席の残る筋（t-99）の札は見える。
+  const tags = () =>
+    page.evaluate(() => {
+      const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+      // 隠した点は、library が 3D の物を外す（__threeObj が無い）か、見えなくする。
+      const visible = (id: string) => {
+        const o = net.graph.graphData().nodes.find((n: any) => n.id === id).__threeObj;
+        return Boolean(o && o.visible && o.parent);
+      };
+      return { busy: visible('lane:t-23zs'), other: visible('lane:t-99') };
+    });
+  await expect.poll(tags).toEqual({ busy: false, other: true });
 
   await page.selectOption('#f-model', '');
   await page.selectOption('#f-effort', 'high');
