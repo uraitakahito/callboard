@@ -2,6 +2,10 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+- **トークンの数を、日本語の画面でも「k」の形で出す**（t-rhtq。Product Manager の言葉: 「万」は要らない。121k の形でよい）: アクターの一覧の「いちばん長い文脈」・プロフィールの使用量（いちばん長い文脈・圧縮の印の前と後の文脈の長さ・線の図の縦の目盛りとマウスを重ねた時の字）・使用量の画面（いちばん長い文脈・中央と上から 1 割の段の下の端・段の幅の注）の数を、「12.1 万」「22.5 万〜」から「121k」「225k〜」にした（英語の画面と同じ形。千に四捨五入し、3 桁ごとに `,`）。決まった字の「20 万」（図の点線の字・「20 万以上の回」の列と注）も「200k」にした。訳の値 `common.tokens` の `man`（万の数）を外し、`k` だけにした。呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方は変わらない。
+
 ## 3.0.0
 
 画面と設定で、ページの置き場を artifact-shelf の名で呼ぶ版（AI-63）。設定の名と道を替えたので、版の頭を上げる。呼ぶ先（castlist・artifact-shelf・pagetray）の要る版は 2.1.0 と同じ。動かし方は、`CALLBOARD_PAGETRAY_LINK_URL` を書いていなければ同じ（image を `ghcr.io/uraitakahito/callboard:v3.0.0` にして起こし直す。書いていれば `CALLBOARD_ARTIFACT_SHELF_LINK_URL` に書き替える）。開いている画面は、起こし直した後に読み直す（新着の知らせの道が替わった）。AI-47 の相関図の 3D の library の取り込み（画面はまだ替えない）も、この版に載る。
@@ -14,8 +18,6 @@
 
 - **相関図の 3D の library を取り込んだ**（AI-47 の PR 1。画面はまだ替えない）: three.js 0.187.0・3d-force-graph 1.80.3・three-spritetext 1.10.0 と three の UnrealBloomPass を、`vendor/network3d/` で esbuild を使って 1 つの file に束ね、`/static/vendor/network3d.min.js` と、library が差し込む `<style>` を抜き出した `/static/vendor/network3d.css` で配る。束ねに入った 36 の package の許しの文を `/licenses/network3d-LICENSES.txt` で返し（どの画面の足にも link）、image の `/licenses` にも置く（file が 8 つになる）。CI の job `test` が、lock から束ね直した物と commit した物が同じかを `ci/check-bundle.sh` で見る。
 - **相関図の「期間の筋」の材料の道 `GET /api/network/lanes` を足した**（AI-47 の PR 2。画面はまだ替えない）: 期間（既定は直近 24 時間）に稼働した席を castlist の `ListActors` から引き、ラベル（`tpm.subject`・`tpm.key`・`tpm.role`）で課題ごとの筋と真ん中の軸（人・TPM 担当・Auditor・DevOps Engineer 担当）に分け、`GetGraph` の線（筋の席の最も古い登録から）と目盛りを付けて JSON で返す（人の席は、稼働の窓に入らないことがあるので、GetGraph が線の端として返す点から足す）。呼ぶ先の要る版は替わらない。
-
-- **トークンの数を、日本語の画面でも「k」の形で出す**（t-rhtq。Product Manager の言葉: 「万」は要らない。121k の形でよい）: アクターの一覧の「いちばん長い文脈」・プロフィールの使用量（いちばん長い文脈・圧縮の印の前と後の文脈の長さ・線の図の縦の目盛りとマウスを重ねた時の字）・使用量の画面（いちばん長い文脈・中央と上から 1 割の段の下の端・段の幅の注）の数を、「12.1 万」「22.5 万〜」から「121k」「225k〜」にした（英語の画面と同じ形。千に四捨五入し、3 桁ごとに `,`）。決まった字の「20 万」（図の点線の字・「20 万以上の回」の列と注）も「200k」にした。訳の値 `common.tokens` の `man`（万の数）を外し、`k` だけにした。呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方は変わらない。
 
 ## 2.1.0
 
