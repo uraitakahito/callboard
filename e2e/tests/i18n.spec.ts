@@ -339,14 +339,12 @@ test('英語のブラウザーでは、使用量の画面の万の数と入れ�
   const { context, page } = await open(browser, 'en-US');
   await page.goto('/usage/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  // 段の幅（入れ子の万の数）。
-  await expect(page.locator('#by-context p.legend')).toContainText('bands of 25k');
-  await expect(page.locator('#by-context svg.chart')).toHaveAttribute('aria-label', /bands of 25k/);
-  // 目盛りの万の数と、棒の title（段の範囲は入れ子の中の入れ子、回の数は数で言い分ける）。
-  await expect(page.locator('#by-context svg text.tick', { hasText: /^200k$/ })).toHaveCount(1);
-  const titles = await page.locator('#by-context svg rect.bar title').allTextContents();
-  expect(titles.length).toBeGreaterThan(0);
-  for (const title of titles) expect(title).toMatch(/^[\d,.]+k?–([\d,.]+k)?: \$[\d,.]+ \(\d+ responses?\)$/);
+  // 段の幅（入れ子の万の数）。図は外した（t-kd82）ので、表の下の注で見る。
+  await expect(page.locator('main')).toContainText('approximations from bands of 25k');
+  // 役割ごとの文脈の長さの表の、段の下の端（入れ子の万の数。「25k–」の形）。
+  const contexts = page.locator('#role-contexts tbody tr').first().locator('td.num');
+  await expect(contexts.nth(0)).toHaveText('25k–');
+  await expect(contexts.nth(1)).toHaveText('225k–');
   await context.close();
 });
 
