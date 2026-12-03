@@ -1,6 +1,18 @@
 # 変えたこと
 
-版ごとに、画面と、呼ぶ先（castlist・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
+版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
+
+## 2.0.0
+
+ページと file は artifact-shelf に、メッセージの記録は pagetray に、いつも分けて聞く版（AI-59 の段 7）。**`CALLBOARD_ARTIFACT_SHELF_URL` を必ず書く**（1.12.0 の「書かなければ pagetray に聞く」を外したので、設定の形が変わる。版を 2 に上げた）。
+
+- **呼ぶ先の要る版**: artifact-shelf 1.0.0 から・pagetray 3.0.0 から（メッセージの記録の操作の形は 2.x と同じなので、`CALLBOARD_PAGETRAY_URL` が pagetray 2.x を指していても、メッセージの画面は動く）。castlist は 1.12.0 と同じ。
+- **設定**: `CALLBOARD_ARTIFACT_SHELF_URL` は要る（無い・空なら起きない）。`CALLBOARD_PAGETRAY_URL` と同じ値（後ろの `/` の有る無しと、字の大小を問わない）も起きない（同じ server を 2 つに書くと、新着の知らせが 2 度流れるため）。1.12.0 で `CALLBOARD_ARTIFACT_SHELF_URL` を書いて動かしていた所は、設定を替えずに image を `ghcr.io/uraitakahito/callboard:v2.0.0` にして起こし直す。本文と file を開く link の頭は、名を替えずに `CALLBOARD_PAGETRAY_LINK_URL`（指すのは artifact-shelf の口 8801）。
+- **client を 2 つの定義から作る**: artifact-shelf v1.0.0 の定義（`ai.artifactshelf`）から `crates/artifact-shelf-client/` を足し、`crates/pagetray-client/` を pagetray v3.0.0 の定義（メッセージの記録だけ）から作り直した。server の呼ぶ所も `src/upstream/artifact_shelf.rs`（ページと file）と `src/upstream/pagetray.rs`（メッセージの記録）に分け、新着の知らせの中継は `src/upstream/events.rs` にした。
+- **新着の知らせの中継**（`GET /api/pagetray/events`）: いつも artifact-shelf と pagetray の両方につなぎ、知らせ 1 つずつ混ぜる（1 つの呼ぶ先の時に塊をそのまま流す道は外した）。空の行が来ないまま 1 MiB を超えた流れは、誤りで閉じる（browser がつなぎ直す。空の行を送らない呼ぶ先で、溜める所が上限なく育たないように）。
+- **入口の画面**: いつも castlist・artifact-shelf（ページの一覧）・pagetray（メッセージ）の 3 つの節。
+- **起きた時の行**: 聞く先の後ろに ` artifact-shelf=<聞く先>` を足した（`container logs` の頭で、分けた先を見分けられるように）。
+- 試験と CI: 偽の server と e2e（Playwright）と image の確かめ（`ci/smoke-image.sh`）は、出した版の artifact-shelf 1.0.0 と pagetray 3.0.0 を別々に起こす（`ci/upstream.env`・`ci/artifact-shelf-binary.sh`）。
 
 ## Unreleased
 

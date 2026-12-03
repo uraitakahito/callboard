@@ -600,7 +600,7 @@ async fn 誤りの画面() {
     let (status, _, body) = app.send(get("/pages/?at=zz")).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert!(
-        body.contains("pagetray が引数を断りました: nextToken が読めない"),
+        body.contains("artifact-shelf が引数を断りました: nextToken が読めない"),
         "{body}"
     );
 
@@ -617,7 +617,7 @@ async fn 誤りの画面() {
     let (status, _, body) = app.send(get("/pages/")).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert!(
-        body.contains("pagetray に聞けません（404 が返りました）"),
+        body.contains("artifact-shelf に聞けません（404 が返りました）"),
         "{body}"
     );
 }

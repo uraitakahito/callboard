@@ -1,4 +1,5 @@
-//! 呼ぶ先（castlist・pagetray）。どちらも、その定義（Smithy）から作った client で呼ぶ（crates/castlist-client/・crates/pagetray-client/）。
+//! 呼ぶ先（castlist・artifact-shelf・pagetray）。どれも、その定義（Smithy）から作った client で呼ぶ（crates/castlist-client/・
+//! crates/artifact-shelf-client/・crates/pagetray-client/）。
 //!
 //! - HTTP の client は、TLS の無い HTTP/1.1（`aws-smithy-http-client` の hyper の作りの `build_http`）。呼ぶ先は同じ機械の中の
 //!   `http://` だけなので、TLS の crate を build しない。接続は使い回さない（1 度ごとにつなぐ。古い接続で落ちて送り直す、が起きない）。
@@ -9,7 +10,9 @@
 //!   `http://127.0.0.1/…` になり、browser からは開けない）。画面の link は、答えの path を link の頭（[`crate::config`]）で組み直す。
 //! - 聞けなかった時は、どの呼ぶ先か・聞く先・訳を記録（stdout）に 1 行残す。画面には、決まった字の訳だけを出し、聞く先の URL と
 //!   中の誤りの字は出さない。
+pub mod artifact_shelf;
 pub mod castlist;
+pub mod events;
 pub mod pagetray;
 
 use std::time::Duration;

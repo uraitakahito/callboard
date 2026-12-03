@@ -15,6 +15,8 @@ fn binary() -> &'static str {
 
 /// だれも待っていない聞く先（この試験は、呼ぶ先が止まっている形で起こす）。
 const NOWHERE: &str = "http://127.0.0.1:9";
+/// artifact-shelf の聞く先（pagetray と同じ所は断るので、別の port。どちらも届かない）。
+const NOWHERE_SHELF: &str = "http://127.0.0.1:19";
 
 /// 設定の環境変数を付けた命令（外の `CALLBOARD_…` は渡さない）。
 fn command(env: &[(&str, &str)]) -> Command {
@@ -32,7 +34,7 @@ fn command(env: &[(&str, &str)]) -> Command {
 struct Server {
     child: Child,
     port: u16,
-    /// 起きた時の 1 行（`callboard <版> listen=… castlist=… pagetray=…`）。
+    /// 起きた時の 1 行（`callboard <版> listen=… castlist=… pagetray=… artifact-shelf=…`）。
     line: String,
     /// その後に stdout に出た行。
     lines: Arc<Mutex<Vec<String>>>,
@@ -52,6 +54,7 @@ impl Server {
             ("CALLBOARD_LISTEN", "127.0.0.1:0"),
             ("CALLBOARD_CASTLIST_URL", NOWHERE),
             ("CALLBOARD_PAGETRAY_URL", NOWHERE),
+            ("CALLBOARD_ARTIFACT_SHELF_URL", NOWHERE_SHELF),
         ])
         .stdout(Stdio::piped())
         .spawn()
@@ -154,9 +157,9 @@ fn 起きて_healthz_に答え_外の_host_を断り_止める合図で自分か
         server.line
     );
     assert!(
-        server
-            .line
-            .ends_with(&format!("castlist={NOWHERE} pagetray={NOWHERE}")),
+        server.line.ends_with(&format!(
+            "castlist={NOWHERE} pagetray={NOWHERE} artifact-shelf={NOWHERE_SHELF}"
+        )),
         "{}",
         server.line
     );
@@ -227,17 +230,40 @@ fn 呼ぶ先に聞けなかった訳と_守りが断った要求を_記録に残
 fn 聞く先の設定が無い_形が違う時は_訳を出して起きない() {
     for (env, word) in [
         (
-            vec![("CALLBOARD_PAGETRAY_URL", NOWHERE)],
+            vec![
+                ("CALLBOARD_PAGETRAY_URL", NOWHERE),
+                ("CALLBOARD_ARTIFACT_SHELF_URL", NOWHERE_SHELF),
+            ],
             "CALLBOARD_CASTLIST_URL",
         ),
         (
-            vec![("CALLBOARD_CASTLIST_URL", NOWHERE)],
+            vec![
+                ("CALLBOARD_CASTLIST_URL", NOWHERE),
+                ("CALLBOARD_ARTIFACT_SHELF_URL", NOWHERE_SHELF),
+            ],
             "CALLBOARD_PAGETRAY_URL",
+        ),
+        // 2.0.0 から、artifact-shelf も要る（無ければ pagetray に聞く、は無くした）。
+        (
+            vec![
+                ("CALLBOARD_CASTLIST_URL", NOWHERE),
+                ("CALLBOARD_PAGETRAY_URL", NOWHERE),
+            ],
+            "CALLBOARD_ARTIFACT_SHELF_URL",
+        ),
+        (
+            vec![
+                ("CALLBOARD_CASTLIST_URL", NOWHERE),
+                ("CALLBOARD_PAGETRAY_URL", NOWHERE),
+                ("CALLBOARD_ARTIFACT_SHELF_URL", NOWHERE),
+            ],
+            "CALLBOARD_ARTIFACT_SHELF_URL",
         ),
         (
             vec![
                 ("CALLBOARD_CASTLIST_URL", NOWHERE),
                 ("CALLBOARD_PAGETRAY_URL", "https://pagetray:8080"),
+                ("CALLBOARD_ARTIFACT_SHELF_URL", NOWHERE_SHELF),
             ],
             "https://pagetray:8080",
         ),

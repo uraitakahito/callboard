@@ -1,4 +1,5 @@
-//! 試験の道具: castlist・pagetray の代わりに、決めた答えを返す偽の server を process の中に立て、callboard の Router を直に呼ぶ。
+//! 試験の道具: castlist・artifact-shelf・pagetray の代わりに、決めた答えを返す偽の server を process の中に立て、callboard の
+//! Router を直に呼ぶ。
 // 試験ごとに使う物が違う。
 #![allow(dead_code)]
 
@@ -138,6 +139,26 @@ pub fn castlist_routes() -> Router {
     Router::new().route("/healthz", route(|| async { castlist_health("1.0.0") }))
 }
 
+/// 生きている偽の artifact-shelf（版 1.0.0）。新着の知らせ（`/api/events`）は、つないだまま何も流さない。
+pub fn shelf_routes() -> Router {
+    Router::new()
+        .route("/healthz", route(|| async { pagetray_health("1.0.0") }))
+        .route(
+            "/api/events",
+            route(|| async {
+                (
+                    [
+                        (header::CONTENT_TYPE, "text/event-stream"),
+                        (header::CACHE_CONTROL, "no-cache"),
+                    ],
+                    Body::from_stream(futures_util::stream::pending::<
+                        Result<axum::body::Bytes, std::convert::Infallible>,
+                    >()),
+                )
+            }),
+        )
+}
+
 pub fn pagetray_routes() -> Router {
     Router::new().route("/healthz", route(|| async { pagetray_health("1.1.1") }))
 }
@@ -145,7 +166,14 @@ pub fn pagetray_routes() -> Router {
 /// link の頭（試験の値。聞く先と違う所にして、取り違えを見分ける）。
 pub const PAGETRAY_LINK: &str = "http://127.0.0.1:18801";
 
+/// 設定。ページと file（artifact-shelf）も `pagetray` に聞く（偽の server 1 つで、両方の道を答える。本物の設定では断る形だが、
+/// 道と JSON が同じなので、一覧やメッセージの試験はこれで足りる）。分ける試験は [`settings_split`]。
 pub fn settings(castlist: &str, pagetray: &str) -> Settings {
+    settings_split(castlist, pagetray, pagetray)
+}
+
+/// 設定（artifact-shelf と pagetray を別の偽の server に聞く）。
+pub fn settings_split(castlist: &str, pagetray: &str, shelf: &str) -> Settings {
     Settings {
         listen: "127.0.0.1:0".to_owned(),
         castlist: castlist.to_owned(),
@@ -153,16 +181,19 @@ pub fn settings(castlist: &str, pagetray: &str) -> Settings {
             api: pagetray.to_owned(),
             link: PAGETRAY_LINK.to_owned(),
         },
-        artifact_shelf: None,
+        artifact_shelf: shelf.to_owned(),
         apps: Apps::default(),
         exchanges_since: None,
     }
 }
 
-/// 偽の castlist と pagetray と、それを呼ぶ callboard の Router。
+/// 偽の castlist と pagetray（と、分けた時の artifact-shelf）と、それを呼ぶ callboard の Router。
 pub struct App {
     pub castlist: Fake,
+    /// メッセージの記録の偽の server。[`App::start_with`] では、ページと file もここが答える。
     pub pagetray: Fake,
+    /// ページと file の偽の server（[`App::start_split`] の時だけ）。
+    pub shelf: Option<Fake>,
     pub router: Router,
 }
 
@@ -177,6 +208,8 @@ impl App {
         .await
     }
 
+    /// ページと file も `pagetray` の偽の server に聞く。新着の知らせ（`/api/events`）は、同じ偽の server に 2 度つなぐので、
+    /// 知らせの試験は [`App::start_split`] を使う。
     pub async fn start_with(castlist: Router, pagetray: Router, config: callboard::Config) -> Self {
         let castlist = Fake::start(castlist).await;
         let pagetray = Fake::start(pagetray).await;
@@ -184,6 +217,29 @@ impl App {
         Self {
             castlist,
             pagetray,
+            shelf: None,
+            router,
+        }
+    }
+
+    /// artifact-shelf を別の偽の server（`shelf`）に分けて起こす。
+    pub async fn start_split(
+        castlist: Router,
+        pagetray: Router,
+        shelf: Router,
+        config: callboard::Config,
+    ) -> Self {
+        let castlist = Fake::start(castlist).await;
+        let pagetray = Fake::start(pagetray).await;
+        let shelf = Fake::start(shelf).await;
+        let router = callboard::app_with(
+            &settings_split(&castlist.url(), &pagetray.url(), &shelf.url()),
+            config,
+        );
+        Self {
+            castlist,
+            pagetray,
+            shelf: Some(shelf),
             router,
         }
     }

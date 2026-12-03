@@ -622,13 +622,14 @@ async fn listen(app: &App) -> (StatusCode, axum::http::HeaderMap, Body) {
     (parts.status, parts.headers, body)
 }
 
-/// pagetray の知らせ（`GET /api/events`）を、名も中身もそのまま流す。callboard の時間切れ（答えの頭まで）は、流れを切らない。
+/// pagetray の知らせ（`GET /api/events`）を、名も中身もそのまま流す（artifact-shelf の流れと、知らせ 1 つずつ混ぜる）。callboard の時間切れ（答えの頭まで）は、流れを切らない。
 #[tokio::test]
 async fn 知らせを_そのまま流す() {
     let (routes, tx) = events_pagetray();
-    let app = App::start_with(
+    let app = App::start_split(
         common::castlist_routes(),
         routes,
+        common::shelf_routes(),
         callboard::Config {
             timeout: Duration::from_millis(100),
             ..callboard::Config::default()
@@ -681,9 +682,10 @@ async fn 知らせを_そのまま流す() {
 async fn 止める合図で_流れを閉じる() {
     let (routes, tx) = events_pagetray();
     let closing = callboard::Closing::new();
-    let app = App::start_with(
+    let app = App::start_split(
         common::castlist_routes(),
         routes,
+        common::shelf_routes(),
         callboard::Config {
             closing: closing.clone(),
             ..callboard::Config::default()

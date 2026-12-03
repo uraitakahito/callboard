@@ -230,9 +230,9 @@ pub async fn messages(
 }
 
 /// `GET /api/pagetray/events`: pagetray（メッセージの記録）と artifact-shelf（ページと file）の新着の知らせを、1 つの流れで
-/// 流す（分けていなければ、pagetray の流れをそのまま。[`crate::upstream::pagetray::events`]）。
+/// 流す（[`crate::upstream::events::events`]）。
 pub async fn events(State(app): State<Arc<App>>) -> Response {
-    crate::upstream::pagetray::events(&app.event_sources(), app.events_wait, app.closing.clone())
+    crate::upstream::events::events(&app.event_sources(), app.events_wait, app.closing.clone())
         .await
 }
 
