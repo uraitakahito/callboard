@@ -178,13 +178,19 @@ pub fn ticks(from: i64, to: i64) -> Vec<i64> {
 
 /// 席の稼働した間（最初の登場、無ければ登録。最後の退場、稼働中なら今、退場も無ければ登場）。終わりは窓の終わり（`to`）で切る。
 fn span(seat: &Seat, now: i64, to: i64) -> (i64, i64) {
+    let (start, end) = lived(seat, now);
+    (start, end.min(to).max(start.min(to)))
+}
+
+/// 席の稼働した間（窓で切る前）。
+fn lived(seat: &Seat, now: i64) -> (i64, i64) {
     let start = seat.entered.unwrap_or(seat.received);
     let end = if seat.present {
         now
     } else {
         seat.exited.unwrap_or(start).max(start)
     };
-    (start, end.min(to).max(start.min(to)))
+    (start, end)
 }
 
 /// 期間の筋の答え（`GET /api/network/lanes` の本文）。`from`・`to` は窓、`now` は今、`as_of` は castlist が読み始めた時刻。
@@ -214,6 +220,12 @@ pub fn build(
     let mut placed: HashSet<&str> = HashSet::new();
     let mut unplaced = 0;
     for seat in seats {
+        // castlist の稼働の窓は、稼働中の席を先の窓にも入れる。稼働した間（稼働中なら今まで）が窓に掛からない席は落とす。
+        // 人の席は、期間の席と線で結ばれた時だけ与えられるので、落とさない。
+        let (lived_from, lived_to) = lived(seat, now);
+        if seat.kind != "human" && (lived_to < from || lived_from > to) {
+            continue;
+        }
         let where_ = place(seat);
         if where_ == Place::Unplaced {
             unplaced += 1;
@@ -606,5 +618,30 @@ mod tests {
         assert_eq!(answer["lanes"][0]["live"], true);
         assert_eq!(answer["actors"][0]["live"], true);
         assert_eq!(answer["actors"][0]["end"], now);
+    }
+
+    #[test]
+    fn 稼働した間が窓に掛からない席は落とす_先の窓の稼働中の席も() {
+        let now = T0 + DAY;
+        let mut running = seat("r", "ai-47-swe.1", &[(KEY, "AI-47")]);
+        running.present = true;
+        running.exited = None;
+        let mut later = seat("l", "ai-48-swe.1", &[(KEY, "AI-48")]);
+        later.entered = Some(T0 + 4 * DAY);
+        // 先の窓（今より後）: 稼働中の席は今までしか稼働していないので、入らない。
+        let answer = build(
+            &[running.clone(), later.clone()],
+            &[],
+            (now + DAY, now + 2 * DAY),
+            now,
+            now,
+            false,
+        );
+        assert_eq!(answer["actors"], json!([]), "{answer}");
+        assert_eq!(answer["lanes"], json!([]));
+        // 今を含む窓では入る（窓の後に登場した席は入らない）。
+        let answer = build(&[running, later], &[], (T0, now), now, now, false);
+        assert_eq!(answer["actors"].as_array().unwrap().len(), 1);
+        assert_eq!(answer["actors"][0]["id"], "r");
     }
 }
