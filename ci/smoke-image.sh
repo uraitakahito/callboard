@@ -225,7 +225,7 @@ if grep -qiE '<style|style=' "$tmp/messages.html"; then
 fi
 scripts_are "$tmp/messages.html" メッセージの一覧 '<script src="/static/messages.js">'
 grep -qF '合うメッセージは無い' "$tmp/messages.html"
-grep -qF 'data-events="/api/pagetray/events"' "$tmp/messages.html"
+grep -qF 'data-events="/api/events"' "$tmp/messages.html"
 curl -fsS -D "$tmp/js-head.txt" -o "$tmp/got.js" "$url/static/messages.js"
 tr -d '\r' <"$tmp/js-head.txt" | grep -qi '^content-type: application/javascript'
 cmp -s "$tmp/got.js" "$here/../static/messages.js" || {
@@ -275,25 +275,25 @@ test "$(code "$url/pages/?kind=a&kind=b")" = 400
 # file を上げる道: この callboard の画面の form からの要求（Origin が自分）だけを通し、本物の artifact-shelf に、役割 product-manager で置く
 # （browser が書いた役割は読まない）。ほかの site・Origin の無い要求は 403 で、何も置かない。
 printf 'hello' >"$tmp/upload.txt"
-up_path='api/pagetray/projects/smoke/keys/K-1/files?name=a.txt&role=tpm'
+up_path='api/artifact-shelf/projects/smoke/keys/K-1/files?name=a.txt&role=tpm'
 test "$(code -X POST -H 'Origin: https://evil.example' -H 'Content-Type: text/plain' --data-binary "@$tmp/upload.txt" "$url/$up_path")" = 403
 test "$(code -X POST -H 'Content-Type: text/plain' --data-binary "@$tmp/upload.txt" "$url/$up_path")" = 403
 test "$(curl -s -o "$tmp/uploaded.json" -w '%{http_code}' -X POST -H "Origin: $url" -H 'Content-Type: text/plain' --data-binary "@$tmp/upload.txt" "$url/$up_path")" = 201
 jq -e '.role == "product-manager" and .workspace == "" and .name == "a" and .n == "1" and .size == 5' "$tmp/uploaded.json" >/dev/null
 # 種類の合わない中身は、artifact-shelf が断った訳（415）が、そのまま返る。
-test "$(code -X POST -H "Origin: $url" -H 'Content-Type: image/png' --data-binary "@$tmp/upload.txt" "$url/api/pagetray/projects/smoke/keys/K-1/files?name=b.png")" = 415
+test "$(code -X POST -H "Origin: $url" -H 'Content-Type: image/png' --data-binary "@$tmp/upload.txt" "$url/api/artifact-shelf/projects/smoke/keys/K-1/files?name=b.png")" = 415
 # Key の画面に、上げた file が 1 つだけ出る。
 curl -fsS -o "$tmp/key.html" "$url/pages/?project=smoke&key=K-1"
 test "$(grep -c 'data-file=' "$tmp/key.html")" = 1
 grep -qF 'data-file="/smoke/K-1/files/a-1.txt"' "$tmp/key.html"
-grep -qF 'data-upload="/api/pagetray/projects/smoke/keys/K-1/files"' "$tmp/key.html"
+grep -qF 'data-upload="/api/artifact-shelf/projects/smoke/keys/K-1/files"' "$tmp/key.html"
 # 新着の知らせの中継: 本物の artifact-shelf と pagetray の流れ（SSE）につながる。流れは終わらないので、頭を見たら切る（curl は時間切れの 28 で終わる）。
-curl -s -N -D "$tmp/events-head.txt" -o /dev/null --max-time 2 "$url/api/pagetray/events" || test $? = 28
+curl -s -N -D "$tmp/events-head.txt" -o /dev/null --max-time 2 "$url/api/events" || test $? = 28
 tr -d '\r' <"$tmp/events-head.txt" | grep -qi '^HTTP/1.1 200'
 tr -d '\r' <"$tmp/events-head.txt" | grep -qix 'content-type: text/event-stream'
 # 止める合図（SIGTERM）で、自分から終わるか（PID 1 は受け口が無いと合図を無視する）。新着の知らせの流れを開いたままでも、
 # 流れを閉じて終わる（閉じないと、browser が切るまで終われず、docker が 10 秒後に SIGKILL で落とす: 終わりの code が 137 になる）。
-curl -s -N -o /dev/null "$url/api/pagetray/events" &
+curl -s -N -o /dev/null "$url/api/events" &
 stream=$!
 sleep 1
 kill -0 "$stream"
@@ -320,7 +320,7 @@ test "$(grep -cF '届きません' "$tmp/index.html")" = 1
 test "$(curl -s -o "$tmp/pages.html" -w '%{http_code}' "$url/pages/")" = 503
 grep -qF 'artifact-shelf に聞けません' "$tmp/pages.html"
 test "$(code -X POST -H "Origin: $url" -H 'Content-Type: text/plain' --data-binary "@$tmp/upload.txt" "$url/$up_path")" = 503
-test "$(curl -s -D "$tmp/events-head.txt" -o "$tmp/events.json" -w '%{http_code}' --max-time 10 "$url/api/pagetray/events")" = 503
+test "$(curl -s -D "$tmp/events-head.txt" -o "$tmp/events.json" -w '%{http_code}' --max-time 10 "$url/api/events")" = 503
 tr -d '\r' <"$tmp/events-head.txt" | grep -qix 'x-amzn-errortype: unavailable'
 grep -qF 'artifact-shelf' "$tmp/events.json"
 test "$(code "$url/messages")" = 200

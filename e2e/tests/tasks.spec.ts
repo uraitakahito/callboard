@@ -59,7 +59,7 @@ test('メッセージの一覧の「課題ごと」から課題の一覧へ。�
 test('英語にすると、課題の様子と数が英語になる。新しい記録が置かれると、読み直す印が出る', async ({ page, request }) => {
   const problems = collectProblems(page);
   await place(request);
-  const live = page.waitForResponse((r) => r.url().endsWith('/api/pagetray/events') && r.status() === 200);
+  const live = page.waitForResponse((r) => r.url().endsWith('/api/events') && r.status() === 200);
   await page.goto('/messages/tasks');
   await live;
   await page.locator('#lang-switch button[data-lang="en"]').click();

@@ -41,12 +41,12 @@ if (!pagetray) throw new Error('CALLBOARD_E2E_PAGETRAY に、起こす pagetray-
 const server = process.env.CALLBOARD_E2E_SERVER;
 const build = server ? `exec "${server}"` : 'cargo build --locked --bin callboard-server && exec ../target/debug/callboard-server';
 // 先に起きた castlist・artifact-shelf・pagetray の port（wait が置いた環境変数）は、起こす時の shell が読む。
-// ページの本文と file を browser が開く link の頭（CALLBOARD_PAGETRAY_LINK_URL）は、artifact-shelf の口。
+// ページの本文と file を browser が開く link の頭（CALLBOARD_ARTIFACT_SHELF_LINK_URL）は、artifact-shelf の口。
 const upstream = [
   'export CALLBOARD_CASTLIST_URL="http://127.0.0.1:$CALLBOARD_E2E_CASTLIST_PORT"',
   'CALLBOARD_ARTIFACT_SHELF_URL="http://127.0.0.1:$CALLBOARD_E2E_ARTIFACT_SHELF_PORT"',
   'CALLBOARD_PAGETRAY_URL="http://127.0.0.1:$CALLBOARD_E2E_PAGETRAY_PORT"',
-  'CALLBOARD_PAGETRAY_LINK_URL="http://127.0.0.1:$CALLBOARD_E2E_ARTIFACT_SHELF_PORT"',
+  'CALLBOARD_ARTIFACT_SHELF_LINK_URL="http://127.0.0.1:$CALLBOARD_E2E_ARTIFACT_SHELF_PORT"',
 ].join(' ');
 
 export default defineConfig({

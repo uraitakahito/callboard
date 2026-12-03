@@ -1,4 +1,4 @@
-//! メッセージの一覧（`GET /messages`）と、新着の知らせの道（`GET /api/pagetray/events`）。pagetray の画面（pagetray の
+//! メッセージの一覧（`GET /messages`）と、新着の知らせの道（`GET /api/events`）。pagetray の画面（pagetray の
 //! `/messages`）から移した物。
 //!
 //! - pagetray は、ほかの道具（roster）が配ったメッセージの記録を見せるだけ。callboard は、その記録を pagetray の API
@@ -27,8 +27,9 @@ use crate::upstream::pagetray::{FacetCount, Message, MessageSearch};
 /// 一覧の道。
 pub const PATH: &str = "/messages";
 
-/// script が新着の知らせを聞く道。pagetray（と artifact-shelf）の `GET /api/events` を流す。ページの一覧の script も聞く。
-pub const EVENTS_PATH: &str = "/api/pagetray/events";
+/// script が新着の知らせを聞く道。pagetray と artifact-shelf の `GET /api/events` を流す。ページの一覧の script も聞くので、
+/// 持ち主を言わない名にする（3.0.0 まで `/api/pagetray/events`。AI-63）。
+pub const EVENTS_PATH: &str = "/api/events";
 
 /// 1 度に出す数（pagetray の画面と同じ）。
 const PAGE_SIZE: i32 = 200;
@@ -229,7 +230,7 @@ pub async fn messages(
     }
 }
 
-/// `GET /api/pagetray/events`: pagetray（メッセージの記録）と artifact-shelf（ページと file）の新着の知らせを、1 つの流れで
+/// `GET /api/events`: pagetray（メッセージの記録）と artifact-shelf（ページと file）の新着の知らせを、1 つの流れで
 /// 流す（[`crate::upstream::events::events`]）。
 pub async fn events(State(app): State<Arc<App>>) -> Response {
     crate::upstream::events::events(&app.event_sources(), app.events_wait, app.closing.clone())

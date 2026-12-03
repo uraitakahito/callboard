@@ -258,7 +258,7 @@ test('英語のブラウザーでは、file を上げられなかった訳も、
   // 中身が拡張子と合わない file は、artifact-shelf が 415（UnsupportedMediaType）で断る。callboard は型の名の鍵を足して返す。
   await box.locator('input[type=file]').setInputFiles({ name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('not a png') });
   await box.getByRole('checkbox').check();
-  const answer = page.waitForResponse((r) => r.url().includes('/api/pagetray/projects/i18n-up/keys/U-1/files'));
+  const answer = page.waitForResponse((r) => r.url().includes('/api/artifact-shelf/projects/i18n-up/keys/U-1/files'));
   await box.locator('button[type=submit]').click();
   const json = await (await answer).json();
   expect(json.code).toBe('errors.kind.unsupportedMediaType');
@@ -279,7 +279,7 @@ test('英語のブラウザーでは、上げる道が 503 の時も、code の�
   const box = page.locator('#upload');
   const say = box.locator('form > .say');
   const send = async (body: object, status: number) => {
-    await page.route(/\/api\/pagetray\/projects\/i18n-up\/keys\/U-2\/files/, (route) =>
+    await page.route(/\/api\/artifact-shelf\/projects\/i18n-up\/keys\/U-2\/files/, (route) =>
       route.request().method() === 'POST' ? route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) }) : route.fallback(),
     );
     await box.locator('input[type=file]').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('text') });
@@ -368,7 +368,7 @@ test('英語のメッセージの一覧は、新着を受けて読み直した�
   // link。差し替えは #filters の中身を替えるので、#filters そのものの印は消えない）に印を付けてから、つながせる。
   let release = () => {};
   const gate = new Promise<void>((resolve) => (release = resolve));
-  await page.route(/\/api\/pagetray\/events$/, async (route) => {
+  await page.route(/\/api\/events$/, async (route) => {
     await gate;
     await route.continue();
   });

@@ -517,9 +517,7 @@ async fn 画面は_課題の_key_を持つ_新着の印が_その課題の記録
     let app = start(records(), &["K-1", "K-1.staff"]).await;
     let page = app.html("/messages/tasks/K-1").await;
     assert!(
-        page.contains(
-            r#"<div class="tray thread" data-events="/api/pagetray/events" data-key="K-1">"#
-        ),
+        page.contains(r#"<div class="tray thread" data-events="/api/events" data-key="K-1">"#),
         "{page}"
     );
 }

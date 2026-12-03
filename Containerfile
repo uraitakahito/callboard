@@ -37,7 +37,7 @@ RUN cargo fetch --locked && mkdir /licenses \
 FROM scratch
 COPY --from=build /src/target/release/callboard-server /callboard-server
 COPY --from=build /licenses /licenses
-# 聞く先（CALLBOARD_CASTLIST_URL・CALLBOARD_PAGETRAY_URL）は、動かす時に渡す（docs/src/run.md）。
+# 聞く先（CALLBOARD_CASTLIST_URL・CALLBOARD_ARTIFACT_SHELF_URL・CALLBOARD_PAGETRAY_URL）は、動かす時に渡す（docs/src/run.md）。
 ENV CALLBOARD_LISTEN=0.0.0.0:8080
 EXPOSE 8080
 ENTRYPOINT ["/callboard-server"]

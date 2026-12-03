@@ -80,7 +80,7 @@ test('依頼書の往復の「時間の軸を、この往復に絞る」で絞�
 test('英語にすると、種類・持ち手・長さ・課題の様子が英語になる。新しい記録が置かれると、読み直す印が出る', async ({ page, request }) => {
   const problems = collectProblems(page);
   await place(request);
-  const live = page.waitForResponse((r) => r.url().endsWith('/api/pagetray/events') && r.status() === 200);
+  const live = page.waitForResponse((r) => r.url().endsWith('/api/events') && r.status() === 200);
   await page.goto(`/messages/tasks/TH-1?project=${PROJECT}`);
   await live;
   await page.locator('#lang-switch button[data-lang="en"]').click();
@@ -95,7 +95,7 @@ test('英語にすると、種類・持ち手・長さ・課題の様子が英�
   // 知らせが browser に届くのを待つ（同じ流れで、後から置いたこの課題の席の記録で印が出るのを待てば、前の 2 つは届いている）。
   await putMessage(request, PROJECT, 'n0', message('review', 'TH-1.staff', 'TH-1', '04:07:00', '席の記録', { key: 'TH-1.staff' }));
   await expect(page.locator('#fresh')).toBeVisible();
-  const again = page.waitForResponse((r) => r.url().endsWith('/api/pagetray/events') && r.status() === 200);
+  const again = page.waitForResponse((r) => r.url().endsWith('/api/events') && r.status() === 200);
   await page.reload();
   await again;
   await expect(page.locator('#fresh')).toBeHidden();

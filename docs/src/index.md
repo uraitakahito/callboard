@@ -1,6 +1,6 @@
 # callboard
 
-castlist（アクターの台帳）と pagetray（ページの置き場）の画面をまとめるサーバー。
+castlist（アクターの台帳）・artifact-shelf（ページの置き場）・pagetray（メッセージの記録）の画面をまとめるサーバー。
 
 - 画面は callboard が持ち、castlist・artifact-shelf（ページの置き場）・pagetray（メッセージの記録）は API を通して使う。API の形は、それぞれの repo の Smithy の定義で決まり、callboard はその定義から作った client で呼ぶ。
 - data は持たない（DB も volume も無い）。止めても、起こし直しても、失う物は無い。

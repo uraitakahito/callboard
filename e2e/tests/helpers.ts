@@ -79,7 +79,7 @@ export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAA
  */
 export async function openLive(page: Page, url: string): Promise<void> {
   const path = new URL(url, 'http://x').pathname;
-  const live = page.waitForResponse((r) => r.url().endsWith('/api/pagetray/events') && r.status() === 200);
+  const live = page.waitForResponse((r) => r.url().endsWith('/api/events') && r.status() === 200);
   const pulled = page.waitForResponse((r) => new URL(r.url()).pathname === path && r.request().resourceType() === 'fetch');
   await page.goto(url);
   await live;

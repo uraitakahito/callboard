@@ -84,9 +84,9 @@ pub async fn guard(mut request: Request, next: Next) -> Response {
     }
 }
 
-/// file を上げる道（`/api/pagetray/projects/{project}/keys/{key}/files`。後ろに何も付かない物）か。
+/// file を上げる道（`/api/artifact-shelf/projects/{project}/keys/{key}/files`。後ろに何も付かない物）か。
 pub fn is_upload(path: &str) -> bool {
-    let Some(rest) = path.strip_prefix("/api/pagetray/projects/") else {
+    let Some(rest) = path.strip_prefix("/api/artifact-shelf/projects/") else {
         return false;
     };
     let parts: Vec<&str> = rest.split('/').collect();

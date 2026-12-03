@@ -164,7 +164,7 @@ pub fn pagetray_routes() -> Router {
 }
 
 /// link の頭（試験の値。聞く先と違う所にして、取り違えを見分ける）。
-pub const PAGETRAY_LINK: &str = "http://127.0.0.1:18801";
+pub const ARTIFACT_SHELF_LINK: &str = "http://127.0.0.1:18801";
 
 /// 設定。ページと file（artifact-shelf）も `pagetray` に聞く（偽の server 1 つで、両方の道を答える。本物の設定では断る形だが、
 /// 道と JSON が同じなので、一覧やメッセージの試験はこれで足りる）。分ける試験は [`settings_split`]。
@@ -177,11 +177,11 @@ pub fn settings_split(castlist: &str, pagetray: &str, shelf: &str) -> Settings {
     Settings {
         listen: "127.0.0.1:0".to_owned(),
         castlist: castlist.to_owned(),
-        pagetray: Base {
-            api: pagetray.to_owned(),
-            link: PAGETRAY_LINK.to_owned(),
+        pagetray: pagetray.to_owned(),
+        artifact_shelf: Base {
+            api: shelf.to_owned(),
+            link: ARTIFACT_SHELF_LINK.to_owned(),
         },
-        artifact_shelf: shelf.to_owned(),
         apps: Apps::default(),
         exchanges_since: None,
     }

@@ -249,7 +249,7 @@ async fn 新しい_1000_通を_1_回読み_課題ごとに_最新の順で出す
     assert!(page.contains(r#"<p class="thread-note" data-i18n="tasks.window" data-i18n-options="{&#34;n&#34;:9}">新しい 9 通から作っています</p>"#), "{page}");
     assert!(!page.contains("common.tray.more"), "{page}");
     assert!(
-        page.contains(r#"<div class="tray tasks" data-events="/api/pagetray/events">"#)
+        page.contains(r#"<div class="tray tasks" data-events="/api/events">"#)
             && page.contains(r#"<script src="/static/tasks.js?v="#),
         "{page}"
     );
@@ -423,9 +423,7 @@ async fn メッセージの一覧と課題の筋の操作の帯から_課題の�
     assert!(page.contains(r#"<a class="btn" href="/messages/tasks?project=p" data-i18n="messages.toTasks">課題ごと</a>"#), "{page}");
     let page = app.html("/messages/tasks?project=p").await;
     assert!(
-        page.contains(
-            r#"<div class="tray tasks" data-events="/api/pagetray/events" data-project="p">"#
-        ),
+        page.contains(r#"<div class="tray tasks" data-events="/api/events" data-project="p">"#),
         "{page}"
     );
 }
