@@ -173,6 +173,45 @@ async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は
 }
 
 #[tokio::test]
+async fn 人の席は_期間に稼働した席と線で結ばれた時だけ足す() {
+    // 席の無い窓（偽の castlist は窓を見ずに同じ席を返すので、席の無い答えの castlist を立てる）。
+    let app = App::start_with(
+        common::castlist_routes()
+            .route(
+                "/api/actors",
+                route_get(|| async {
+                    common::json(StatusCode::OK, r#"{"asOf":"2026-12-03T12:00:00Z","actors":[]}"#)
+                }),
+            )
+            .route(
+                "/api/graph",
+                route_get(|| async {
+                    let body = json!({
+                        "asOf": "2026-12-03T12:00:00Z",
+                        "nodes": [{
+                            "id": "h1", "name": "product-manager.1", "kind": "human", "issuer": "tpm",
+                            "sentAt": "2026-11-20T00:00:00Z", "receivedAt": "2026-11-20T00:00:00Z", "clockSkew": false,
+                            "state": {"present": false, "inferred": false},
+                        }],
+                        "edges": [{"id": "l4", "type": "launched", "from": "h1", "to": "t1",
+                                   "sentAt": "2026-12-03T00:00:00Z", "receivedAt": "2026-12-03T00:00:00Z", "clockSkew": false}],
+                    });
+                    common::json(StatusCode::OK, &body.to_string())
+                }),
+            ),
+        common::pagetray_routes(),
+        callboard::Config::default(),
+    )
+    .await;
+    let (status, _, body) = app.send(get("/api/network/lanes")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let answer: Value = serde_json::from_str(&body).unwrap();
+    // 線の向こうの端（t1）が期間の席に無いので、人の席は出さない。
+    assert_eq!(answer["actors"], json!([]), "{answer}");
+    assert_eq!(answer["edges"], json!([]));
+}
+
+#[tokio::test]
 async fn 期間を書かなければ直近_24_時間() {
     let app = start().await;
     let (status, _, body) = app.send(get("/api/network/lanes")).await;
