@@ -625,13 +625,14 @@
         "auditor": "担当の仕組みを証拠で調べ、Product Manager に勧告する（直さない・決めない）。Product Manager が起こした時だけ動く。"
       },
       "helper": {
-        "generalPurpose": "本体が、調べ物や数段の作業をまとめて任せる何でも屋の手伝い。図を直す skill（figure-fix）もこれで動く。任せた仕事が大きいと額も大きい。",
+        "generalPurpose": "本体が、調べ物や数段の作業をまとめて任せる何でも屋の手伝い。任せた仕事が大きいと額も大きい。",
         "explore": "file や字を探して、在り処と抜き書きを返す、読むだけの手伝い。探しを何度も繰り返すので、回が多くなりやすい。",
         "plan": "実装の計画を立てる、読むだけの手伝い。",
         "webFetch": "web のページを取って読み、答えをまとめて返す手伝い。",
         "claudeCodeGuide": "Claude Code や Claude API の使い方の問いに、docs を読んで答える手伝い。",
         "statuslineSetup": "Claude Code の状態の行の設定をする手伝い。",
-        "auditReader": "Auditor が件の証拠を集める時（audit-evidence の skill）だけ使う、読むだけの手伝い。"
+        "auditReader": "Auditor が件の証拠を集める時（audit-evidence の skill）だけ使う、読むだけの手伝い。",
+        "figureFixer": "文書の図を書き手の下書きから描き、Archify の visual-check の写しを見て位置だけを直す手伝い（figure-fix の skill。Haiku）。"
       }
     },
     "step": {

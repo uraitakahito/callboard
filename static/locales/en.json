@@ -629,13 +629,14 @@
         "auditor": "Examines how the seats work, with evidence, and makes recommendations to the Product Manager (does not fix or decide). Runs only when the Product Manager starts it."
       },
       "helper": {
-        "generalPurpose": "A catch-all helper the main seat hands research or multi-step work to. The skill that fixes figures (figure-fix) also runs on it. The bigger the task handed over, the bigger the cost.",
+        "generalPurpose": "A catch-all helper the main seat hands research or multi-step work to. The bigger the task handed over, the bigger the cost.",
         "explore": "A read-only helper that searches files and text and returns where things are, with excerpts. It repeats searches many times, so its responses tend to be many.",
         "plan": "A read-only helper that drafts implementation plans.",
         "webFetch": "A helper that fetches and reads web pages and returns a summarized answer.",
         "claudeCodeGuide": "A helper that answers questions about using Claude Code and the Claude API by reading the docs.",
         "statuslineSetup": "A helper that configures Claude Code's status line.",
-        "auditReader": "A read-only helper used only when the Auditor collects evidence for a case (the audit-evidence skill)."
+        "auditReader": "A read-only helper used only when the Auditor collects evidence for a case (the audit-evidence skill).",
+        "figureFixer": "A helper that draws a document figure from the writer's draft and, looking at Archify visual-check captures, adjusts positions only (the figure-fix skill; Haiku)."
       }
     },
     "step": {

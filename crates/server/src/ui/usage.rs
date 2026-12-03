@@ -393,6 +393,7 @@ const HELPER_ABOUT: &[(&str, &str)] = &[
     ("claude-code-guide", "usage.about.helper.claudeCodeGuide"),
     ("statusline-setup", "usage.about.helper.statuslineSetup"),
     ("audit-reader", "usage.about.helper.auditReader"),
+    ("figure-fixer", "usage.about.helper.figureFixer"),
 ];
 
 /// 役割（`helper` が false）か手伝いの種類（true）の名の説明。名にマウスを重ねると出す（`title`）。

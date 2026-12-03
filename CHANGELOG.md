@@ -2,6 +2,10 @@
 
 版ごとに、画面と、呼ぶ先（castlist・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+- **使用量の画面の手伝いの説明**（t-p9s6）: 手伝いの種類 `figure-fixer`（roster の文書の図を描く skill `figure-fix` が使う。Haiku）の名の説明を足した。`general-purpose` の説明から「図を直す skill（figure-fix）もこれで動く」の 1 文を消した（roster の figure-fix が figure-fixer で動くようになったため）。呼ぶ先（castlist・pagetray）の要る版と、動かし方は変わらない。
+
 ## 1.12.0
 
 ページと file を、pagetray から分けた artifact-shelf に聞けるようにする版（AI-59）。設定を書かなければ、画面の振る舞い・呼ぶ先（castlist・pagetray）の要る版・動かし方は 1.11.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v1.12.0` にして起こし直す）。

@@ -307,7 +307,7 @@ test('英語の画面では、行列の見出しと行の名と下の行と effo
   await expect(page.locator('#models tbody td.heat-3')).toHaveAttribute('title', '$0.500 per response');
   await expect(page.locator('#models tbody .helper', { hasText: 'general-purpose' })).toHaveAttribute(
     'title',
-    'A catch-all helper the main seat hands research or multi-step work to. The skill that fixes figures (figure-fix) also runs on it. The bigger the task handed over, the bigger the cost.',
+    'A catch-all helper the main seat hands research or multi-step work to. The bigger the task handed over, the bigger the cost.',
   );
   expect(problems).toEqual([]);
   await context.close();
