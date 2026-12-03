@@ -11,6 +11,7 @@
 # 画面の日本語の字（static/locales/ja.json）では、数を「万」で書かない（トークンの数は「20 万」でなく「200k」。英語の画面と同じ形。
 # Product Manager の言葉: 万という表現は不要。t-rhtq）。数の形は訳の file が持つので、ja.json だけを見る（docs の「100 万分の 1 ドル」
 # などは当てない）。数の後の「万」のほか、差し込みの後（「{{man}} 万」）・全角の数字（「２０万」）・漢数字（「二十万」）の後も当てる。
+# 全角の数字と漢数字は、範囲（[０-９]）でなく字を並べて書く（GNU grep は、locale が C.UTF-8 だと多バイトの字の範囲を「Invalid collation character」で読めずに落ちる。CI で落ちた）。
 # 見る形: 語の Mac（macOS は当てない）・/Users/<名>・札・上の前の字・費え・ja.json の「<数> 万」
 # 1 つでも当たれば、file と行を出して exit 1。見る path が無い時と、見る file や folder を読めない時も exit 1（黙って通さない）。
 # 使い方: ci/check-wording.sh [path…]（既定は README.md・CHANGELOG.md・docs/src・templates・画面の日本語の字 static/locales/ja.json。前の画面の字と「費え」は crates/server/src と static/*.js も）
@@ -84,6 +85,6 @@ for f in "${files[@]}"; do
 done
 if [ "${#locales[@]}" -gt 0 ]; then
   hit "公開する字（画面の日本語の字）に、数を「万」で書いた所がある（上の行）。日本語の画面でも、数を「万」で書かない（トークンの数は英語の画面と同じ「200k」「121k」の形）" \
-    -nE '([0-9０-９一二三四五六七八九十百千]|\}\}) ?万' "${locales[@]}"
+    -nE '([0-9]|０|１|２|３|４|５|６|７|８|９|一|二|三|四|五|六|七|八|九|十|百|千|\}\}) ?万' "${locales[@]}"
 fi
 echo "ok: 公開する字に、1 台の機械やある人の手元を指す言い方と「札」と、前の画面の字（「費え」も）と、画面の日本語の字の「万」は無い"
