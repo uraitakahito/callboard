@@ -194,8 +194,8 @@ test('釦「動いている課題へ」は、筋の上の動いている席だ�
     });
   await expect.poll(async () => (await where()).gap).toBeLessThan(1);
   expect((await where()).names).toEqual(['se.2']);
-  // その席は、画面（絵の容れ物）の中に映る。
-  const inside = await page.evaluate(() => {
+  // その席は、画面（絵の容れ物）の中に映る（カメラが動き終わるのを待つ）。
+  const inside = () => page.evaluate(() => {
     const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
     const box = document.getElementById('network')!.getBoundingClientRect();
     return net.actors
@@ -205,7 +205,32 @@ test('釦「動いている課題へ」は、筋の上の動いている席だ�
         return p.x > 0 && p.y > 0 && p.x < box.width && p.y < box.height;
       });
   });
-  expect(inside).toBe(true);
+  await expect.poll(inside, { timeout: 5000 }).toBe(true);
+});
+
+test('釦「動いている課題へ」は、離れた筋の席がいくつも動いていても、みなを画面に入れる', async ({ page }) => {
+  await open(page);
+  // 見本で動いている筋の席は 1 つなので、離れた筋（t-99）の席も、図の中で動いていることにする（寄る先は押す時に読む）。
+  await page.evaluate(() => {
+    const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+    for (const a of net.actors) if (a.lane) a.live = true;
+  });
+  await page.locator('#network-views button[data-view="live"]').click();
+  const outside = () =>
+    page.evaluate(() => {
+      const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+      const box = document.getElementById('network')!.getBoundingClientRect();
+      return net.actors
+        .filter((a: any) => a.live && a.lane)
+        .filter((a: any) => {
+          const p = net.screen(a.id);
+          return !(p.x > 0 && p.y > 0 && p.x < box.width && p.y < box.height);
+        })
+        .map((a: any) => a.name);
+    });
+  // カメラが動き終わるのを待って、どの席も外に出ていない。
+  await expect.poll(outside, { timeout: 5000 }).toEqual([]);
+  expect(await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.actors.filter((a: any) => a.live && a.lane).length)).toBe(3);
 });
 
 test('課題の名を押すと、その課題の筋の画面へ行く', async ({ page }) => {
