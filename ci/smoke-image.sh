@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # image が、空の image の中で起き、/healthz に答え、外の Host と browser からの書き込みを断り、
-# 入口の画面と CSS が CSP の決まりどおりに出て、取り込んだ script の許しの文が /licenses/ で読めて、castlist と pagetray に名で届き、一覧・タイムライン・相関図・プロフィール・使用量が castlist の API を、
-# メッセージの一覧・新着の知らせの中継・ページの一覧・file を上げる道が pagetray の API を通して動き、止める合図で（流れを開いたままでも）自分から終わり、
+# 入口の画面と CSS が CSP の決まりどおりに出て、取り込んだ script の許しの文が /licenses/ で読めて、castlist・artifact-shelf・pagetray に名で届き、
+# 一覧・タイムライン・相関図・プロフィール・使用量が castlist の API を、メッセージの一覧が pagetray の API を、ページの一覧・file を上げる道が
+# artifact-shelf の API を、新着の知らせの中継が artifact-shelf と pagetray の流れを通して動き、止める合図で（流れを開いたままでも）自分から終わり、
 # 起こし直しても答えるかを見る。
-# 呼ぶ先は、出した版の castlist と pagetray の image（ghcr.io の物を digest で取る）を、同じ network に起こす。
+# 呼ぶ先は、出した版の castlist・artifact-shelf・pagetray の image（ghcr.io の物を digest で取る）を、同じ network に起こす。
 # 使い方: ci/smoke-image.sh <image>
-# container の名は smoke-callboard で始める（callboard・castlist・pagetray の設定の守りの match（--name callboard など）に当てないため）。
+# container の名は smoke-callboard で始める（callboard・castlist・artifact-shelf・pagetray の設定の守りの match（--name callboard など）に当てないため）。
 # 手元で流す時は、名と port を SMOKE_NAME・SMOKE_PORT で替えられる（既定は smoke-callboard と 18813。
 # 動いている pagetray・castlist・callboard の port（8801・8802・8803）とは別の port にする）。
 set -euo pipefail
@@ -26,10 +27,12 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/upstream.env"
 castlist=$CASTLIST_IMAGE
 castlist_version=$CASTLIST_VERSION
+shelf=$ARTIFACT_SHELF_IMAGE
+shelf_version=$ARTIFACT_SHELF_VERSION
 pagetray=$PAGETRAY_IMAGE
 pagetray_version=$PAGETRAY_VERSION
 # 定義を取った版と、ここで起こす image の版がずれていないか（片方だけ上げると、古い image を相手に通ってしまう）。
-for pair in "CASTLIST_TAG:$castlist_version" "PAGETRAY_TAG:$pagetray_version"; do
+for pair in "CASTLIST_TAG:$castlist_version" "ARTIFACT_SHELF_TAG:$shelf_version" "PAGETRAY_TAG:$pagetray_version"; do
   tag=$(sed -n "s/^${pair%%:*}=v\(.*\)\$/\1/p" "$here/gen.sh")
   if [ "$tag" != "${pair#*:}" ]; then
     echo "NG: ci/gen.sh の ${pair%%:*}（v${tag}）と、ci/upstream.env の版（${pair#*:}）が違う" >&2
@@ -46,7 +49,7 @@ up() {
 }
 # 後片付け: container と network を消す（落ちた時は、消す前に log を出す）。
 cleanup() {
-  for c in "$name" "$name-castlist" "$name-pagetray"; do
+  for c in "$name" "$name-castlist" "$name-shelf" "$name-pagetray"; do
     if docker inspect "$c" >/dev/null 2>&1; then docker logs "$c" || true; fi
     docker rm -f -v "$c" >/dev/null 2>&1 || true
   done
@@ -57,9 +60,11 @@ trap cleanup EXIT
 # 同じ network の container は、名で引ける。呼ぶ先は host に出さない（callboard だけが聞く）。
 docker network create "$name-net" >/dev/null
 docker run -d --name "$name-castlist" --network "$name-net" "$castlist"
+docker run -d --name "$name-shelf" --network "$name-net" "$shelf"
 docker run -d --name "$name-pagetray" --network "$name-net" "$pagetray"
 docker run -d --name "$name" --network "$name-net" -p "127.0.0.1:$port:8080" \
   -e "CALLBOARD_CASTLIST_URL=http://$name-castlist:8080" \
+  -e "CALLBOARD_ARTIFACT_SHELF_URL=http://$name-shelf:8080" \
   -e "CALLBOARD_PAGETRAY_URL=http://$name-pagetray:8080" \
   "$image"
 up | tee "$tmp/healthz.json"
@@ -67,7 +72,7 @@ jq -e '.status == "ok" and (.version | length > 0) and (.now | length > 0)' "$tm
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 test "$(code -H 'Host: evil.example' "$url/healthz")" = 403
 test "$(code -X POST -H 'Origin: https://evil.example' --data '{}' "$url/")" = 403
-# 断る答えは、castlist・pagetray の誤りと同じ restJson1 の形（header に型の名・本文は JSON の message）。
+# 断る答えは、castlist・artifact-shelf・pagetray の誤りと同じ restJson1 の形（header に型の名・本文は JSON の message）。
 for header in 'Host: evil.example' 'Origin: https://evil.example'; do
   curl -s -D "$tmp/forbidden-head.txt" -o "$tmp/forbidden.json" -X POST -H "$header" --data '{}' "$url/"
   tr -d '\r' <"$tmp/forbidden-head.txt" | grep -qix 'x-amzn-errortype: forbidden'
@@ -110,14 +115,15 @@ if grep -qiE '<style|style=' "$tmp/index.html"; then
 fi
 scripts_are "$tmp/index.html" 入口
 grep -qF '<link rel="stylesheet" href="/static/site.css' "$tmp/index.html"
-# castlist と pagetray に、container の名で届き、Host: 127.0.0.1 で聞けている（どちらも、ほかの Host を断る）。
+# castlist・artifact-shelf・pagetray に、container の名で届き、Host: 127.0.0.1 で聞けている（どれも、ほかの Host を断る）。
 if grep -qF '届きません' "$tmp/index.html"; then
   echo "NG: 入口が、呼ぶ先に届かないと出した" >&2
   cat "$tmp/index.html" >&2
   exit 1
 fi
-test "$(grep -cF 'つながっています' "$tmp/index.html")" = 2
+test "$(grep -cF 'つながっています' "$tmp/index.html")" = 3
 grep -qF "<code>$castlist_version</code>" "$tmp/index.html"
+grep -qF "<code>$shelf_version</code>" "$tmp/index.html"
 grep -qF "<code>$pagetray_version</code>" "$tmp/index.html"
 curl -fsS -D "$tmp/css-head.txt" -o "$tmp/site.css" "$url/static/site.css"
 tr -d '\r' <"$tmp/css-head.txt" | grep -qi '^content-type: text/css'
@@ -236,7 +242,7 @@ cmp -s "$tmp/got.js" "$here/../static/tasks.js" || {
   exit 1
 }
 # ページの一覧: この画面だけの CSP（本文の枠と図に、pagetray の link の頭を足した物。設定を書いていないので、既定の
-# http://127.0.0.1:8801）が付き、inline の style が無く、script は字の差し替えの 4 つと、callboard が配る 1 つ。本物の pagetray（空の置き場）の
+# http://127.0.0.1:8801）が付き、inline の style が無く、script は字の差し替えの 4 つと、callboard が配る 1 つ。本物の artifact-shelf（空の置き場）の
 # API（ListPages と、1.3.0 からの GetPageFacets）に聞いた答えを出す。
 pages_csp="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: http://127.0.0.1:8801; connect-src 'self'; frame-src http://127.0.0.1:8801; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 curl -fsS -D "$tmp/pages-head.txt" -o "$tmp/pages.html" "$url/pages/"
@@ -253,7 +259,7 @@ cmp -s "$tmp/got.js" "$here/../static/pages.js" || {
   exit 1
 }
 test "$(code "$url/pages/?kind=a&kind=b")" = 400
-# file を上げる道: この callboard の画面の form からの要求（Origin が自分）だけを通し、本物の pagetray に、役割 product-manager で置く
+# file を上げる道: この callboard の画面の form からの要求（Origin が自分）だけを通し、本物の artifact-shelf に、役割 product-manager で置く
 # （browser が書いた役割は読まない）。ほかの site・Origin の無い要求は 403 で、何も置かない。
 printf 'hello' >"$tmp/upload.txt"
 up_path='api/pagetray/projects/smoke/keys/K-1/files?name=a.txt&role=tpm'
@@ -261,14 +267,14 @@ test "$(code -X POST -H 'Origin: https://evil.example' -H 'Content-Type: text/pl
 test "$(code -X POST -H 'Content-Type: text/plain' --data-binary "@$tmp/upload.txt" "$url/$up_path")" = 403
 test "$(curl -s -o "$tmp/uploaded.json" -w '%{http_code}' -X POST -H "Origin: $url" -H 'Content-Type: text/plain' --data-binary "@$tmp/upload.txt" "$url/$up_path")" = 201
 jq -e '.role == "product-manager" and .workspace == "" and .name == "a" and .n == "1" and .size == 5' "$tmp/uploaded.json" >/dev/null
-# 種類の合わない中身は、pagetray が断った訳（415）が、そのまま返る。
+# 種類の合わない中身は、artifact-shelf が断った訳（415）が、そのまま返る。
 test "$(code -X POST -H "Origin: $url" -H 'Content-Type: image/png' --data-binary "@$tmp/upload.txt" "$url/api/pagetray/projects/smoke/keys/K-1/files?name=b.png")" = 415
 # Key の画面に、上げた file が 1 つだけ出る。
 curl -fsS -o "$tmp/key.html" "$url/pages/?project=smoke&key=K-1"
 test "$(grep -c 'data-file=' "$tmp/key.html")" = 1
 grep -qF 'data-file="/smoke/K-1/files/a-1.txt"' "$tmp/key.html"
 grep -qF 'data-upload="/api/pagetray/projects/smoke/keys/K-1/files"' "$tmp/key.html"
-# 新着の知らせの中継: 本物の pagetray の流れ（SSE）につながる。流れは終わらないので、頭を見たら切る（curl は時間切れの 28 で終わる）。
+# 新着の知らせの中継: 本物の artifact-shelf と pagetray の流れ（SSE）につながる。流れは終わらないので、頭を見たら切る（curl は時間切れの 28 で終わる）。
 curl -s -N -D "$tmp/events-head.txt" -o /dev/null --max-time 2 "$url/api/pagetray/events" || test $? = 28
 tr -d '\r' <"$tmp/events-head.txt" | grep -qi '^HTTP/1.1 200'
 tr -d '\r' <"$tmp/events-head.txt" | grep -qix 'content-type: text/event-stream'
@@ -287,21 +293,26 @@ up
 # 起きた時の行に、版と聞く先が出る（grep -q に pipe でつながない: grep が先に終わると、書く側が SIGPIPE で落ちる）。
 logs=$(mktemp)
 docker logs "$name" >"$logs" 2>&1
-grep -q "callboard .* listen=0.0.0.0:8080 castlist=http://$name-castlist:8080 pagetray=http://$name-pagetray:8080" "$logs"
+grep -q "callboard .* listen=0.0.0.0:8080 castlist=http://$name-castlist:8080 pagetray=http://$name-pagetray:8080 artifact-shelf=http://$name-shelf:8080" "$logs"
 grep -q 'signal SIGTERM' "$logs"
 rm -f "$logs"
 # 呼ぶ先を止めても、callboard は生きていると答え、入口は届かないと出す。
-docker stop "$name-pagetray" >/dev/null
+# artifact-shelf を止める: ページの一覧・file を上げる道・新着の知らせの中継は 503（中継は、restJson1 の形の Unavailable）、
+# メッセージの一覧は動く。
+docker stop "$name-shelf" >/dev/null
 curl -fsS "$url/healthz" >/dev/null
 curl -fsS -o "$tmp/index.html" "$url/"
-test "$(grep -cF 'つながっています' "$tmp/index.html")" = 1
+test "$(grep -cF 'つながっています' "$tmp/index.html")" = 2
 test "$(grep -cF '届きません' "$tmp/index.html")" = 1
-# メッセージの一覧・新着の知らせの中継・ページの一覧・file を上げる道は 503（中継は、restJson1 の形の Unavailable）。
-test "$(curl -s -o "$tmp/messages.html" -w '%{http_code}' "$url/messages")" = 503
-grep -qF 'pagetray に聞けません' "$tmp/messages.html"
 test "$(curl -s -o "$tmp/pages.html" -w '%{http_code}' "$url/pages/")" = 503
-grep -qF 'pagetray に聞けません' "$tmp/pages.html"
+grep -qF 'artifact-shelf に聞けません' "$tmp/pages.html"
 test "$(code -X POST -H "Origin: $url" -H 'Content-Type: text/plain' --data-binary "@$tmp/upload.txt" "$url/$up_path")" = 503
 test "$(curl -s -D "$tmp/events-head.txt" -o "$tmp/events.json" -w '%{http_code}' --max-time 10 "$url/api/pagetray/events")" = 503
 tr -d '\r' <"$tmp/events-head.txt" | grep -qix 'x-amzn-errortype: unavailable'
+grep -qF 'artifact-shelf' "$tmp/events.json"
+test "$(code "$url/messages")" = 200
+# pagetray も止める: メッセージの一覧も 503。
+docker stop "$name-pagetray" >/dev/null
+test "$(curl -s -o "$tmp/messages.html" -w '%{http_code}' "$url/messages")" = 503
+grep -qF 'pagetray に聞けません' "$tmp/messages.html"
 echo "image は動く: ${image}"

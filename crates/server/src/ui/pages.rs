@@ -1,8 +1,8 @@
 //! ページの一覧（`GET /pages/`）と、file を上げる道（`POST /api/pagetray/projects/{project}/keys/{key}/files`）。
 //! pagetray の画面（pagetray の `/`）から移した物。
 //!
-//! - ページと file は、`CALLBOARD_ARTIFACT_SHELF_URL` を書けば artifact-shelf（pagetray から分けた server。道と JSON は同じ）に
-//!   聞く。書かなければ pagetray に聞く（[`crate::config`]）。下の「pagetray」は、そのどちらか。道の名（`/api/pagetray/…`）は替えない。
+//! - ページと file は artifact-shelf（pagetray から分けた server。AI-59。[`crate::upstream::artifact_shelf`]）に聞く。下の
+//!   「pagetray」は、分ける前に持っていた物の名で、今は artifact-shelf のこと。道の名（`/api/pagetray/…`）は替えない。
 //! - ページは pagetray が持つ。callboard は、pagetray の API（ListPages・GetPageFacets・ListReviews と、Key の画面では
 //!   ListFiles・GetFileRules）で読んで出す。ページの本文と file の中身は、browser が pagetray から直に読む
 //!   （本文の枠の `<iframe>` と図の `src` は、pagetray の link の頭で組む。この画面の CSP だけが、それを許す）。
@@ -30,7 +30,7 @@ use super::{CSS_HREF, Nav, PAGES_JS_HREF, error_page};
 use crate::App;
 use crate::errors::reply;
 use crate::upstream::Failure;
-use crate::upstream::pagetray::{FacetCount, File, Page, PageSearch, ReviewOf, Sender};
+use crate::upstream::artifact_shelf::{FacetCount, File, Page, PageSearch, ReviewOf, Sender};
 
 /// 一覧の道。
 pub const PATH: &str = "/pages/";
@@ -428,7 +428,7 @@ pub async fn upload(
     let Some(name) = name.filter(|name| !name.is_empty()) else {
         return invalid("pages.upload.errors.name");
     };
-    app.shelf()
+    app.shelf
         .upload(
             &project,
             &key,
@@ -471,7 +471,7 @@ async fn page(
         }
         _ => None,
     };
-    let shelf = app.shelf();
+    let shelf = &app.shelf;
     // 聞けなかった訳を、画面の誤りにする（呼ぶ先の名は、artifact-shelf か pagetray）。
     let failed = |e: Failure| params::failed(shelf.name(), e);
     let key_files = async {

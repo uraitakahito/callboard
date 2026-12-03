@@ -2,11 +2,11 @@
 
 castlist（アクターの台帳）と pagetray（ページの置き場）の画面をまとめるサーバー。
 
-- 画面は callboard が持ち、castlist と pagetray は API を通して使う。API の形は、それぞれの repo の Smithy の定義で決まり、callboard はその定義から作った client で呼ぶ。
+- 画面は callboard が持ち、castlist・artifact-shelf（ページの置き場）・pagetray（メッセージの記録）は API を通して使う。API の形は、それぞれの repo の Smithy の定義で決まり、callboard はその定義から作った client で呼ぶ。
 - data は持たない（DB も volume も無い）。止めても、起こし直しても、失う物は無い。
 - 画面は、サーバーが HTML を組んで返す。
 
-v1.12.0 を出した（image は `ghcr.io/uraitakahito/callboard:v1.12.0`。ページと file を、pagetray から分けた artifact-shelf に聞けるようにした版（設定 `CALLBOARD_ARTIFACT_SHELF_URL`。書かなければ今までどおり pagetray に聞く）。画面は日本語と英語で出す（1.1.0 から）。castlist と pagetray の画面は、1.0.0 でみな移し終えた。変えたことは repo の `CHANGELOG.md`）。今あるのは、入口（`/`。castlist と pagetray が生きているかと版、それぞれの画面への link）と、castlist から移した 4 つの画面（アクターの一覧 `/actors/`・プロフィール `/actors/{id}`・タイムライン `/graph/timeline`・相関図 `/graph/network`）と、pagetray から移した 2 つの画面（メッセージの一覧 `/messages`・ページの一覧 `/pages/`）と、メッセージの記録を課題ごとに見る 2 つの画面（課題の一覧 `/messages/tasks`・課題の筋 `/messages/tasks/{key}`）と、callboard で初めて作った使用量の画面（`/usage/`）。castlist は 1.1.0 から（使用量は 2.1.0 から）、pagetray は 1.3.0 からが要る。
+v2.0.0 を出した（image は `ghcr.io/uraitakahito/callboard:v2.0.0`。ページと file は artifact-shelf に、メッセージの記録は pagetray に、いつも分けて聞く版（設定 `CALLBOARD_ARTIFACT_SHELF_URL` が要る。AI-59）。画面は日本語と英語で出す（1.1.0 から）。castlist と pagetray の画面は、1.0.0 でみな移し終えた。変えたことは repo の `CHANGELOG.md`）。今あるのは、入口（`/`。castlist・artifact-shelf・pagetray が生きているかと版、それぞれの画面への link）と、castlist から移した 4 つの画面（アクターの一覧 `/actors/`・プロフィール `/actors/{id}`・タイムライン `/graph/timeline`・相関図 `/graph/network`）と、pagetray から移した 2 つの画面（メッセージの一覧 `/messages`・ページの一覧 `/pages/`）と、メッセージの記録を課題ごとに見る 2 つの画面（課題の一覧 `/messages/tasks`・課題の筋 `/messages/tasks/{key}`）と、callboard で初めて作った使用量の画面（`/usage/`）。castlist は 1.1.0 から（使用量は 2.1.0 から）、artifact-shelf は 1.0.0 から、pagetray は 3.0.0 からが要る。
 
 ## 守り
 

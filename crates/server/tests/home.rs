@@ -33,7 +33,13 @@ async fn 入口は_castlist_と_pagetray_がつながっていることと版を
 
 #[tokio::test]
 async fn 呼ぶ先には_host_127_0_0_1_で聞き_browser_の_header_を渡さない() {
-    let app = App::start().await;
+    let app = App::start_split(
+        common::castlist_routes(),
+        common::pagetray_routes(),
+        common::shelf_routes(),
+        callboard::Config::default(),
+    )
+    .await;
     let request = Request::get("/")
         .header(header::HOST, "localhost:8803")
         .header(header::ORIGIN, "http://localhost:8803")
@@ -42,7 +48,7 @@ async fn 呼ぶ先には_host_127_0_0_1_で聞き_browser_の_header_を渡さ�
         .body(axum::body::Body::empty())
         .unwrap();
     assert_eq!(app.send(request).await.0, StatusCode::OK);
-    for fake in [&app.castlist, &app.pagetray] {
+    for fake in [&app.castlist, &app.pagetray, app.shelf.as_ref().unwrap()] {
         let seen = fake.seen();
         assert_eq!(seen.len(), 1, "{seen:?}");
         assert_eq!(seen[0].method, "GET");
@@ -70,14 +76,13 @@ async fn 入口と頭の_link_は_どの画面も_callboard_の道で指す() {
         assert!(castlist.contains(&link), "{link}: {castlist}");
     }
     assert!(!body.contains(":8802"), "{body}");
+    // ページの一覧は artifact-shelf の節、メッセージは pagetray の節（どちらの画面も callboard にある）。
+    let shelf = section(&body, "artifact-shelf");
+    let link = "<a href=\"/pages/\" data-i18n=\"home.pagetray.pages\">ページの一覧</a>";
+    assert!(shelf.contains(link), "{link}: {shelf}");
     let pagetray = section(&body, "pagetray");
-    // pagetray の 2 つの画面も、callboard に移した。
-    for link in [
-        "<a href=\"/pages/\" data-i18n=\"home.pagetray.pages\">ページの一覧</a>",
-        "<a href=\"/messages\" data-i18n=\"nav.messages\">メッセージ</a>",
-    ] {
-        assert!(pagetray.contains(link), "{link}: {pagetray}");
-    }
+    let link = "<a href=\"/messages\" data-i18n=\"nav.messages\">メッセージ</a>";
+    assert!(pagetray.contains(link), "{link}: {pagetray}");
     assert!(!body.contains(PAGETRAY_LINK), "{body}");
     // 頭の link（どの画面にも出す）。無い道の画面にも出る。
     let (_, _, missing) = app.send(get("/no/such")).await;

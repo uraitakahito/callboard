@@ -1,9 +1,9 @@
-// ページの一覧（/pages/）を、本物の pagetray を相手に、本物の browser で見る。pagetray の e2e の list・reply・review・files の
+// ページの一覧（/pages/）を、本物の artifact-shelf（AI-59 で pagetray から分けた）を相手に、本物の browser で見る。pagetray の e2e の list・reply・review・files の
 // 試験から、browser でしか見えない物（script の動き・本文の枠・file を上げる枠）と、人が押してたどる道を移した物。
 // HTML の字は crates/server/tests/pages.rs（Rust）が見る。
 // 待ちの数（返事待ち・レビュー待ち・上げた）は置き場の全部を数えるので、待ちにしたページは、試験の終わりまでに答えたにする。
 import { expect, test } from '@playwright/test';
-import { PAGETRAY, PNG, choice, collectProblems, fileRows, fresh, openLive, pageRow, pageRows, placeFile, placePage, reply, reviewMarks, uploadBox, viewer, waitingCount } from './helpers';
+import { SHELF, PNG, choice, collectProblems, fileRows, fresh, openLive, pageRow, pageRows, placeFile, placePage, reply, reviewMarks, uploadBox, viewer, waitingCount } from './helpers';
 
 const html = (title: string, body = '<p>本文</p>') => `<!doctype html><title>${title}</title><h1>${title}</h1>${body}`;
 
@@ -37,16 +37,16 @@ test('行を押すと本文の枠に 1 枚だけ出る。絞り込み・検索�
   // 行を押すと、本文の枠に pagetray のページが出る（URL に open が付く。枠の中身は pagetray から直に読む）。
   await row.locator(':scope > a').click();
   await expect(page).toHaveURL(/open=%2Fpg-rows%2FA-1%2Fplan-1\.html/);
-  await expect(viewer(page).locator('iframe')).toHaveAttribute('src', `${PAGETRAY}${plan}`);
+  await expect(viewer(page).locator('iframe')).toHaveAttribute('src', `${SHELF}${plan}`);
   await expect(page.frameLocator('#viewer iframe').locator('#mark')).toHaveText('みかんの本文');
-  await expect(viewer(page).getByRole('link', { name: '別の tab で開く' })).toHaveAttribute('href', `${PAGETRAY}${plan}`);
+  await expect(viewer(page).getByRole('link', { name: '別の tab で開く' })).toHaveAttribute('href', `${SHELF}${plan}`);
   await expect(pageRow(page, plan).locator(':scope > a')).toHaveAttribute('aria-current', 'true');
 
   // 絞り込み: 候補を押すと合う行だけになり、もう一度押すと外れる。本文の枠は、そのまま。
   await choice(page, 'Key', 'B-2').click();
   await expect(pageRows(page)).toHaveCount(1);
   await expect(pageRow(page, brief)).toBeVisible();
-  await expect(viewer(page).locator('iframe')).toHaveAttribute('src', `${PAGETRAY}${plan}`);
+  await expect(viewer(page).locator('iframe')).toHaveAttribute('src', `${SHELF}${plan}`);
   await choice(page, 'Key', 'B-2').click();
   await expect(pageRows(page)).toHaveCount(3);
   // 検索: 題と本文。
@@ -86,7 +86,7 @@ test('新着の知らせ: 置かれると押さずに頭に入り、tab の題�
 
   // 開くと（本文の枠に出すと）、読んだ物になる。
   await pageRow(page, second).locator(':scope > a').click();
-  await expect(viewer(page).locator('iframe')).toHaveAttribute('src', `${PAGETRAY}${second}`);
+  await expect(viewer(page).locator('iframe')).toHaveAttribute('src', `${SHELF}${second}`);
   await expect(pageRow(page, second)).not.toHaveClass(/unread/);
   expect(problems).toEqual([]);
 });
@@ -129,7 +129,7 @@ test('返事の状態とレビューの印: 書かれると、押さずに行の
   await expect(pageRow(page, plan).locator('.links.reviews .verdict')).toHaveText('気になる所あり');
   // 見た物の link を押すと、本文の枠に、そのページが出る。
   await pageRow(page, review).locator('.links.targets a').first().click();
-  await expect(viewer(page).locator('iframe')).toHaveAttribute('src', `${PAGETRAY}${plan}`);
+  await expect(viewer(page).locator('iframe')).toHaveAttribute('src', `${SHELF}${plan}`);
 });
 
 test('Key の画面: file の枠に file が出て、form から上げると、役割 product-manager で置かれて枠に入る', async ({ page, request }) => {
@@ -145,7 +145,7 @@ test('Key の画面: file の枠に file が出て、form から上げると、�
   await expect(fileRows(page).first().locator('.name')).toHaveText('before-1.png');
   await expect(fileRows(page).first().locator('.ref')).toHaveText('files/before-1.png');
   // file の link と図の URL は、pagetray の link の頭で組む。
-  const shot = `${PAGETRAY}/pg-files/K-1/files/before-1.png`;
+  const shot = `${SHELF}/pg-files/K-1/files/before-1.png`;
   await expect(fileRows(page).first().locator('a.thumb')).toHaveAttribute('href', shot);
   await expect(fileRows(page).first().locator('a.name')).toHaveAttribute('href', shot);
   await expect(fileRows(page).first().locator('img')).toHaveAttribute('src', shot);
@@ -170,7 +170,7 @@ test('Key の画面: file の枠に file が出て、form から上げると、�
   await expect(fileRows(page).first().locator('.name')).toHaveText('my-shot-1-1.png');
   await expect(fileRows(page).first().locator('.who')).toContainText('product-manager');
   // 置き場の記録: 役割は product-manager、workspace は空、送り手は無い。
-  const files = await (await request.get(`${PAGETRAY}/api/files?project=pg-files&key=K-1`)).json();
+  const files = await (await request.get(`${SHELF}/api/files?project=pg-files&key=K-1`)).json();
   const placed = files.files.find((f: { name: string }) => f.name === 'my-shot-1');
   expect(placed).toMatchObject({ role: 'product-manager', workspace: '', ext: 'png', n: '1' });
   expect(placed.sender).toBeUndefined();
@@ -237,7 +237,7 @@ test('同じ名の引数を 2 度書いた物と、値の形が違う引数は�
   for (const query of ['?project=a%2Fb', '?kind=Plan', '?at=zz', '?actor=not-a-uuid']) {
     const now = await request.get(`/pages/${query}`);
     expect(now.status(), query).toBe(400);
-    expect(await now.text(), query).toContain('pagetray が引数を断りました');
+    expect(await now.text(), query).toContain('artifact-shelf が引数を断りました');
   }
 });
 
@@ -246,13 +246,13 @@ test('上げる道は、ほかの site と、本文の枠の中のページか�
   const path = '/api/pagetray/projects/pg-guard/keys/K-1/files?name=a.png';
   for (const headers of [
     { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' },
-    { origin: PAGETRAY, 'sec-fetch-site': 'same-site' },
+    { origin: SHELF, 'sec-fetch-site': 'same-site' },
     { origin: 'null' },
     {},
   ]) {
     const response = await request.post(path, { data: PNG, headers: { 'content-type': 'image/png', ...headers } });
     expect(response.status(), JSON.stringify(headers)).toBe(403);
   }
-  const files = await (await request.get(`${PAGETRAY}/api/files?project=pg-guard`)).json();
+  const files = await (await request.get(`${SHELF}/api/files?project=pg-guard`)).json();
   expect(files.files).toEqual([]);
 });

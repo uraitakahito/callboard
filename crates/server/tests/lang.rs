@@ -134,9 +134,16 @@ async fn file_を上げる中継も_言語を伝える() {
 
 #[tokio::test]
 async fn 入口の画面が呼ぶ先の様子を聞く時も_言語を付ける() {
-    let app = App::start().await;
+    let app = App::start_split(
+        common::castlist_routes(),
+        common::pagetray_routes(),
+        common::shelf_routes(),
+        callboard::Config::default(),
+    )
+    .await;
     app.send(with(get("/"), header::COOKIE, "callboard-lang=en"))
         .await;
     assert_eq!(asked(&app.castlist, "/healthz"), en());
     assert_eq!(asked(&app.pagetray, "/healthz"), en());
+    assert_eq!(asked(app.shelf.as_ref().unwrap(), "/healthz"), en());
 }

@@ -1,7 +1,8 @@
-//! ページと file を artifact-shelf に分けた時の呼び分け（AI-59。設定 `CALLBOARD_ARTIFACT_SHELF_URL`）。
-//! - 分けなければ（書かない・空・pagetray と同じ所）、どの問いも pagetray に聞く（分ける前と同じ）。
-//! - 分ければ、ページと file（一覧・候補・レビュー・file の枠・上げる道）は artifact-shelf に、メッセージの記録は pagetray に聞く。
-//! - 新着の知らせの中継（`GET /api/pagetray/events`）は、分ければ 2 つの流れを知らせ 1 つずつ混ぜ、分けなければ 1 度だけつなぐ。
+//! ページと file は artifact-shelf に、メッセージの記録は pagetray に聞く呼び分け（AI-59。設定 `CALLBOARD_ARTIFACT_SHELF_URL`。
+//! 2.0.0 から要る）。
+//! - ページと file（一覧・候補・レビュー・file の枠・上げる道）は artifact-shelf に、メッセージの記録は pagetray に聞く。
+//! - 新着の知らせの中継（`GET /api/pagetray/events`）は、2 つの流れを知らせ 1 つずつ混ぜる。
+//! - 2 つに同じ所を書けば、起きない（1.12.0 までの「分けない」の形は無くした）。
 //!
 //! 画面の中身と、1 つの呼ぶ先の時の誤りの扱いは、pages.rs・messages.rs・home.rs が見る。
 mod common;
@@ -29,8 +30,8 @@ fn answer(value: Value) -> axum::routing::MethodRouter {
     })
 }
 
-/// 版 `version` で、ページと file・メッセージの記録の両方に答える偽の server（分ける前の pagetray と同じ道）。
-fn upstream(version: &'static str) -> Router {
+/// 版 `version` で、ページと file に答える偽の artifact-shelf。
+fn shelf_upstream(version: &'static str) -> Router {
     Router::new()
         .route(
             "/healthz",
@@ -58,14 +59,23 @@ fn upstream(version: &'static str) -> Router {
             "/api/files/rules",
             answer(json!({ "types": [{ "ext": "png", "type": "image/png" }], "maxBytes": 16 })),
         )
+        .route(
+            "/api/projects/{project}/keys/{key}/files",
+            route_post(|| async { common::json(StatusCode::CREATED, "{}") }),
+        )
+}
+
+/// 版 `version` で、メッセージの記録に答える偽の pagetray（3.0.0 から、ページと file の道は無い）。
+fn pagetray_upstream(version: &'static str) -> Router {
+    Router::new()
+        .route(
+            "/healthz",
+            route_get(move || async move { common::pagetray_health(version) }),
+        )
         .route("/api/messages", answer(json!({ "messages": [] })))
         .route(
             "/api/messages/facets",
             answer(json!({ "states": [], "to": [], "from": [], "keys": [], "projects": [] })),
-        )
-        .route(
-            "/api/projects/{project}/keys/{key}/files",
-            route_post(|| async { common::json(StatusCode::CREATED, "{}") }),
         )
 }
 
@@ -93,27 +103,20 @@ fn with_events(routes: Router) -> (Router, mpsc::UnboundedSender<&'static str>) 
     (routes, tx)
 }
 
-/// castlist・pagetray と、分けていれば artifact-shelf。
+/// castlist・pagetray・artifact-shelf。
 struct Split {
     _castlist: Fake,
     pagetray: Fake,
-    shelf: Option<Fake>,
+    shelf: Fake,
     router: Router,
 }
 
 impl Split {
-    /// `shelf` が有れば、ページと file をそこに分ける。
-    async fn start(pagetray: Router, shelf: Option<Router>) -> Self {
+    async fn start(pagetray: Router, shelf: Router) -> Self {
         let castlist = Fake::start(common::castlist_routes()).await;
         let pagetray = Fake::start(pagetray).await;
-        let shelf = match shelf {
-            Some(routes) => Some(Fake::start(routes).await),
-            None => None,
-        };
-        let settings = Settings {
-            artifact_shelf: shelf.as_ref().map(Fake::url),
-            ..common::settings(&castlist.url(), &pagetray.url())
-        };
+        let shelf = Fake::start(shelf).await;
+        let settings = common::settings_split(&castlist.url(), &pagetray.url(), &shelf.url());
         let router = callboard::app(&settings);
         Self {
             _castlist: castlist,
@@ -181,50 +184,31 @@ fn section<'a>(body: &'a str, id: &str) -> Option<&'a str> {
     Some(&rest[..rest.find("</section>").expect("節の終わり")])
 }
 
-/// 分けなければ（`CALLBOARD_PAGETRAY_URL` だけ）、ページと file もメッセージも pagetray に聞く。入口は pagetray の節 1 つ。
-#[tokio::test]
-async fn 分けなければ_どの問いも_pagetray_に聞く() {
-    let app = Split::start(upstream("1.1.1"), None).await;
-    open_all(&app).await;
-    let mut want: Vec<String> = SHELF_PATHS.iter().map(|p| (*p).to_owned()).collect();
-    want.extend([
-        "/api/messages".to_owned(),
-        "/api/messages/facets".to_owned(),
-    ]);
-    want.sort();
-    assert_eq!(paths(&app.pagetray), want);
-
-    let (_, body) = app.send(get("/")).await;
-    let pagetray = section(&body, "pagetray").expect("pagetray の節");
-    assert!(pagetray.contains("<code>1.1.1</code>"), "{pagetray}");
-    assert!(pagetray.contains("href=\"/pages/\""), "{pagetray}");
-    assert!(pagetray.contains("href=\"/messages\""), "{pagetray}");
-    assert_eq!(section(&body, "artifact-shelf"), None, "{body}");
-}
-
-/// 設定を読む所から: `CALLBOARD_ARTIFACT_SHELF_URL` が空か、pagetray と同じ所なら、分けない。
+/// 設定を読む所から: `CALLBOARD_ARTIFACT_SHELF_URL` が無い・空・pagetray と同じ所なら、起きない（2.0.0 から）。
 #[test]
-fn 空か_pagetray_と同じ所なら_分けない() {
+fn 無いか_空か_pagetray_と同じ所なら_起きない() {
     for shelf in [None, Some(""), Some("http://pagetray.box:8080/")] {
-        let settings = Settings::read(|name| match name {
+        let error = Settings::read(|name| match name {
             "CALLBOARD_CASTLIST_URL" => Some("http://castlist.box:8080".to_owned()),
             "CALLBOARD_PAGETRAY_URL" => Some("http://pagetray.box:8080".to_owned()),
             "CALLBOARD_ARTIFACT_SHELF_URL" => shelf.map(str::to_owned),
             _ => None,
         })
-        .unwrap();
-        assert_eq!(settings.artifact_shelf, None, "{shelf:?}");
+        .unwrap_err();
+        assert!(
+            error.contains("CALLBOARD_ARTIFACT_SHELF_URL"),
+            "{shelf:?}: {error}"
+        );
     }
 }
 
-/// 分ければ、ページと file（上げる道も）は artifact-shelf に、メッセージの記録は pagetray に聞く。入口は 2 つの節に分け、
-/// それぞれの版を出す。本文の link の頭は替わらない（`CALLBOARD_PAGETRAY_LINK_URL`）。
+/// ページと file（上げる道も）は artifact-shelf に、メッセージの記録は pagetray に聞く。入口は 2 つの節に分け、
+/// それぞれの版を出す。本文の link の頭は `CALLBOARD_PAGETRAY_LINK_URL`（artifact-shelf の口）。
 #[tokio::test]
-async fn 分ければ_ページと_file_は_artifact_shelf_に_メッセージは_pagetray_に聞く() {
-    let app = Split::start(upstream("3.0.0"), Some(upstream("1.0.0"))).await;
+async fn ページと_file_は_artifact_shelf_に_メッセージは_pagetray_に聞く() {
+    let app = Split::start(pagetray_upstream("3.0.0"), shelf_upstream("1.0.0")).await;
     open_all(&app).await;
-    let shelf = app.shelf.as_ref().unwrap();
-    assert_eq!(paths(shelf), SHELF_PATHS);
+    assert_eq!(paths(&app.shelf), SHELF_PATHS);
     assert_eq!(
         paths(&app.pagetray),
         ["/api/messages", "/api/messages/facets"]
@@ -257,16 +241,14 @@ async fn 分ければ_ページと_file_は_artifact_shelf_に_メッセージ�
     assert!(!pagetray.contains("href=\"/pages/\""), "{pagetray}");
 }
 
-/// 分けた時、artifact-shelf が止まっていれば、ページの画面と上げる道は artifact-shelf の名で 503 を返し、メッセージの画面は
+/// artifact-shelf が止まっていれば、ページの画面と上げる道は artifact-shelf の名で 503 を返し、メッセージの画面は
 /// 動く。入口は artifact-shelf だけを届かないと書く。
 #[tokio::test]
-async fn 分けた時_artifact_shelf_が止まっても_メッセージは見られる() {
+async fn artifact_shelf_が止まっても_メッセージは見られる() {
     let castlist = Fake::start(common::castlist_routes()).await;
-    let pagetray = Fake::start(upstream("3.0.0")).await;
-    let settings = Settings {
-        artifact_shelf: Some(common::nowhere().await),
-        ..common::settings(&castlist.url(), &pagetray.url())
-    };
+    let pagetray = Fake::start(pagetray_upstream("3.0.0")).await;
+    let settings =
+        common::settings_split(&castlist.url(), &pagetray.url(), &common::nowhere().await);
     let router = callboard::app(&settings);
     let (status, _, body) = common::send(&router, get("/pages/")).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
@@ -331,13 +313,13 @@ fn events_seen(fake: &Fake) -> usize {
         .count()
 }
 
-/// 分ければ、pagetray（message-record）と artifact-shelf（ページ・file・返事・レビュー）の両方につなぎ、知らせ 1 つずつ
+/// pagetray（message-record）と artifact-shelf（ページ・file・返事・レビュー）の両方につなぎ、知らせ 1 つずつ
 /// 届いた順に混ぜる。塊の途中で切れた知らせに、もう一方の知らせは割り込まない。どちらかが閉じれば、流れも終わる。
 #[tokio::test]
-async fn 分ければ_2_つの知らせを_1_つずつ混ぜる() {
-    let (pagetray, to_pagetray) = with_events(upstream("3.0.0"));
-    let (shelf, to_shelf) = with_events(upstream("1.0.0"));
-    let app = Split::start(pagetray, Some(shelf)).await;
+async fn 二つの知らせを_1_つずつ混ぜる() {
+    let (pagetray, to_pagetray) = with_events(pagetray_upstream("3.0.0"));
+    let (shelf, to_shelf) = with_events(shelf_upstream("1.0.0"));
+    let app = Split::start(pagetray, shelf).await;
     let (status, mut body) = listen(&app.router).await;
     assert_eq!(status, StatusCode::OK);
 
@@ -371,7 +353,7 @@ async fn 分ければ_2_つの知らせを_1_つずつ混ぜる() {
 
     // どちらにも 1 度ずつつないだ。
     assert_eq!(events_seen(&app.pagetray), 1);
-    assert_eq!(events_seen(app.shelf.as_ref().unwrap()), 1);
+    assert_eq!(events_seen(&app.shelf), 1);
 
     // artifact-shelf が閉じれば（起こし直しなど）、pagetray が開いていても流れは終わる（browser が両方につなぎ直す）。
     drop(to_shelf);
@@ -379,49 +361,15 @@ async fn 分ければ_2_つの知らせを_1_つずつ混ぜる() {
     drop(to_pagetray);
 }
 
-/// 分けなければ（書かない・pagetray と同じ所）、pagetray に 1 度だけつなぎ、届いた塊をそのまま流す（同じ知らせを 2 度流さない）。
+/// どちらかにつなげなければ、503 `Unavailable`（つなげなかった方の名を書く。browser は少し待ってつなぎ直す）。
 #[tokio::test]
-async fn 分けなければ_知らせには_1_度だけつなぐ() {
-    let (routes, tx) = with_events(upstream("1.1.1"));
-    let castlist = Fake::start(common::castlist_routes()).await;
-    let pagetray = Fake::start(routes).await;
-    // pagetray と同じ所を artifact-shelf に書いても、分けない。
-    let settings = Settings::read(|name| match name {
-        "CALLBOARD_CASTLIST_URL" => Some(castlist.url()),
-        "CALLBOARD_PAGETRAY_URL" | "CALLBOARD_ARTIFACT_SHELF_URL" => Some(pagetray.url()),
-        _ => None,
-    })
-    .unwrap();
-    let router = callboard::app(&settings);
-    let (status, mut body) = listen(&router).await;
-    assert_eq!(status, StatusCode::OK);
-    for sent in [
-        "data: {\"path\":\"/p/A-1/plan-1.html\"}\n\n",
-        "event: message-record\ndata: {}\n\n",
-        // 分けなければ切り直さない（塊のまま流す）。
-        "event: file\ndata: {",
-    ] {
-        tx.send(sent).unwrap();
-        assert_eq!(chunk(&mut body).await.as_deref(), Some(sent));
-    }
-    quiet(&mut body).await;
-    assert_eq!(events_seen(&pagetray), 1);
-    drop(tx);
-    assert_eq!(chunk(&mut body).await, None);
-}
-
-/// 分けた時、どちらかにつなげなければ、503 `Unavailable`（つなげなかった方の名を書く。1 つの時と同じ扱い。browser は
-/// 少し待ってつなぎ直す）。
-#[tokio::test]
-async fn 分けた時_どちらかにつなげなければ_503() {
+async fn どちらかにつなげなければ_503() {
     // artifact-shelf が止まっている。
     let castlist = Fake::start(common::castlist_routes()).await;
-    let (routes, _to_pagetray) = with_events(upstream("3.0.0"));
+    let (routes, _to_pagetray) = with_events(pagetray_upstream("3.0.0"));
     let pagetray = Fake::start(routes).await;
-    let settings = Settings {
-        artifact_shelf: Some(common::nowhere().await),
-        ..common::settings(&castlist.url(), &pagetray.url())
-    };
+    let settings =
+        common::settings_split(&castlist.url(), &pagetray.url(), &common::nowhere().await);
     let (status, headers, body) =
         common::send(&callboard::app(&settings), get("/api/pagetray/events")).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
@@ -432,8 +380,8 @@ async fn 分けた時_どちらかにつなげなければ_503() {
     );
 
     // pagetray に知らせの道が無い（404）。
-    let (shelf, _to_shelf) = with_events(upstream("1.0.0"));
-    let app = Split::start(upstream("3.0.0"), Some(shelf)).await;
+    let (shelf, _to_shelf) = with_events(shelf_upstream("1.0.0"));
+    let app = Split::start(pagetray_upstream("3.0.0"), shelf).await;
     let (status, headers, body) = common::send(&app.router, get("/api/pagetray/events")).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(common::error_type(&headers), "Unavailable");

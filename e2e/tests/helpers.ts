@@ -4,10 +4,13 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 /** 試験の castlist（playwright.config.ts が起こす）。見本の記録を置く時と、古い画面・API と比べる時に、直に聞く。 */
 export const CASTLIST = `http://127.0.0.1:${process.env.CALLBOARD_E2E_CASTLIST_PORT}`;
 
-// --- pagetray（メッセージの一覧） ---
+// --- pagetray（メッセージの一覧）と artifact-shelf（ページの一覧） ---
 
-/** 試験の pagetray（playwright.config.ts が起こす）。記録を置く時と、古い画面と比べる時に、直に聞く。 */
+/** 試験の pagetray（playwright.config.ts が起こす。メッセージの記録だけを持つ。3.0.0 から）。記録を置く時に、直に聞く。 */
 export const PAGETRAY = `http://127.0.0.1:${process.env.CALLBOARD_E2E_PAGETRAY_PORT}`;
+
+/** 試験の artifact-shelf（playwright.config.ts が起こす。ページと file を持つ。AI-59）。ページと file を置く時に、直に聞く。 */
+export const SHELF = `http://127.0.0.1:${process.env.CALLBOARD_E2E_ARTIFACT_SHELF_PORT}`;
 
 export type Message = {
   key?: string;
@@ -29,10 +32,10 @@ export async function putMessage(request: APIRequestContext, project: string, id
   expect(response.ok(), await response.text()).toBeTruthy();
 }
 
-/** pagetray の API で、ページを 1 枚置き、置き場の中の path（`/<project>/<key>/<kind>-<n>.html`）を返す。 */
+/** artifact-shelf の API で、ページを 1 枚置き、置き場の中の path（`/<project>/<key>/<kind>-<n>.html`）を返す。 */
 export async function placePage(request: APIRequestContext, project: string, key: string, kind: string, html: string, role = 'tpm', workspace = ''): Promise<string> {
   const query = new URLSearchParams({ role, ...(workspace ? { workspace } : {}) });
-  const response = await request.post(`${PAGETRAY}/api/projects/${project}/keys/${key}/kinds/${kind}/pages?${query}`, {
+  const response = await request.post(`${SHELF}/api/projects/${project}/keys/${key}/kinds/${kind}/pages?${query}`, {
     data: html,
     headers: { 'content-type': 'text/html' },
   });
@@ -43,24 +46,24 @@ export async function placePage(request: APIRequestContext, project: string, key
 /** ページ 1 枚の API の道（`/api/projects/{p}/keys/{k}/kinds/{kind}/pages/{n}`）。`path` は `placePage` が返した物。 */
 const pageApi = (path: string) => {
   const [, project, key, kind, n] = /^\/([^/]+)\/([^/]+)\/(.+)-(\d+)\.html$/.exec(path)!;
-  return `${PAGETRAY}/api/projects/${project}/keys/${key}/kinds/${kind}/pages/${n}`;
+  return `${SHELF}/api/projects/${project}/keys/${key}/kinds/${kind}/pages/${n}`;
 };
 
-/** pagetray の API で、ページ 1 枚の返事の状態を書く。 */
+/** artifact-shelf の API で、ページ 1 枚の返事の状態を書く。 */
 export async function reply(request: APIRequestContext, path: string, state: 'waiting' | 'answered', on?: 'review' | 'tpm'): Promise<void> {
   const response = await request.put(`${pageApi(path)}/reply`, { data: on ? { state, on } : { state } });
   expect(response.ok(), await response.text()).toBeTruthy();
 }
 
-/** pagetray の API で、レビューのページに印（判定・見た物）を書く。 */
+/** artifact-shelf の API で、レビューのページに印（判定・見た物）を書く。 */
 export async function reviewMarks(request: APIRequestContext, path: string, marks: { verdict?: string; targets?: string[] }): Promise<void> {
   const response = await request.post(`${pageApi(path)}/review`, { data: marks });
   expect(response.ok(), await response.text()).toBeTruthy();
 }
 
-/** pagetray の API で、file を 1 つ置く。 */
+/** artifact-shelf の API で、file を 1 つ置く。 */
 export async function placeFile(request: APIRequestContext, project: string, key: string, name: string, type: string, body: Buffer | string): Promise<void> {
-  const response = await request.post(`${PAGETRAY}/api/projects/${project}/keys/${key}/files?name=${name}&role=tpm`, {
+  const response = await request.post(`${SHELF}/api/projects/${project}/keys/${key}/files?name=${name}&role=tpm`, {
     data: body,
     headers: { 'content-type': type },
   });

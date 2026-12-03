@@ -255,7 +255,7 @@ test('英語のブラウザーでは、file を上げられなかった訳も、
   await page.goto('/pages/?project=i18n-up&key=U-1');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   const box = page.locator('#upload');
-  // 中身が拡張子と合わない file は、pagetray が 415（UnsupportedMediaType）で断る。callboard は型の名の鍵を足して返す。
+  // 中身が拡張子と合わない file は、artifact-shelf が 415（UnsupportedMediaType）で断る。callboard は型の名の鍵を足して返す。
   await box.locator('input[type=file]').setInputFiles({ name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('not a png') });
   await box.getByRole('checkbox').check();
   const answer = page.waitForResponse((r) => r.url().includes('/api/pagetray/projects/i18n-up/keys/U-1/files'));

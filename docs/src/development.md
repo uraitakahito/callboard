@@ -15,10 +15,10 @@ ci/check-wording.sh                                                # 公開す�
 ci/test-check-wording.sh                                           # 上の見張りが、悪い例を当てるか（空白を含む path も）
 ci/test-check-release-version.sh                                   # release の tag と版の突き合わせの試験
 ci/check-vendor.sh                                                 # 取り込んだ cytoscape・i18next が npm の物と同じか（static/vendor/SOURCES.md）
-(cd e2e && CALLBOARD_E2E_CASTLIST=<castlist-server の binary> CALLBOARD_E2E_PAGETRAY=<pagetray-server の binary> pnpm test)   # 画面を、本物の castlist と pagetray を相手に、本物の browser で見る（下の「browser の試験の相手」）
-CALLBOARD_LISTEN=127.0.0.1:18813 CALLBOARD_CASTLIST_URL=http://127.0.0.1:8802 CALLBOARD_PAGETRAY_URL=http://127.0.0.1:8801 cargo run --bin callboard-server   # 手元で起こす（動いている callboard の 8803 とは別の port。castlist と pagetray は読むだけ）
+(cd e2e && CALLBOARD_E2E_CASTLIST=<castlist-server の binary> CALLBOARD_E2E_ARTIFACT_SHELF=<artifact-shelf-server の binary> CALLBOARD_E2E_PAGETRAY=<pagetray-server の binary> pnpm test)   # 画面を、本物の castlist・artifact-shelf・pagetray を相手に、本物の browser で見る（下の「browser の試験の相手」）
+CALLBOARD_LISTEN=127.0.0.1:18813 CALLBOARD_CASTLIST_URL=http://127.0.0.1:8802 CALLBOARD_ARTIFACT_SHELF_URL=http://127.0.0.1:8801 CALLBOARD_PAGETRAY_URL=http://127.0.0.1:8806 cargo run --bin callboard-server   # 手元で起こす（動いている callboard の 8803 とは別の port。castlist と pagetray は読むだけ）
 mdbook build docs                                                  # この本を作る
-ci/gen.sh                                                          # castlist と pagetray の定義を tag から取り直し、呼ぶ側の crate を作り直す
+ci/gen.sh                                                          # castlist・artifact-shelf・pagetray の定義を tag から取り直し、呼ぶ側の crate を作り直す
 ci/gen.sh --check                                                  # 取った定義と、作り直した物が、入れてある物と同じか（CI の job model）
 ```
 
@@ -26,19 +26,19 @@ ci/gen.sh --check                                                  # 取った�
 
 ### browser の試験の相手
 
-`e2e/` の試験は、出した版の castlist と pagetray の server を一時の DB で起こし、それぞれの API で見本の記録を置いてから、callboard の画面を開く。pagetray の画面（古い画面）と中身を比べていた試験（新旧の比べ）は、pagetray が 2.0.0 で画面を外したので、1.0.0 で外した。
+`e2e/` の試験は、出した版の castlist・artifact-shelf・pagetray の server を一時の DB で起こし、それぞれの API で見本の記録を置いてから、callboard の画面を開く。pagetray の画面（古い画面）と中身を比べていた試験（新旧の比べ）は、pagetray が 2.0.0 で画面を外したので、1.0.0 で外した。
 
-- CI（job `e2e`）は、`ci/castlist-binary.sh` と `ci/pagetray-binary.sh` が、出した版の image（`ci/upstream.env`）から binary を取り出す（arm64 の Linux の binary なので、同じ種類の機械で流す）。
+- CI（job `e2e`）は、`ci/castlist-binary.sh`・`ci/artifact-shelf-binary.sh`・`ci/pagetray-binary.sh` が、出した版の image（`ci/upstream.env`）から binary を取り出す（arm64 の Linux の binary なので、同じ種類の機械で流す）。
 - ほかの機械では、castlist の同じ版の tag を build した binary を、`CALLBOARD_E2E_CASTLIST` に渡す。castlist の repo を変えないように、tag を別の folder に取り出して build する: `git -C <castlist の repo> archive v2.2.1 | tar -x -C <空の folder>` の後、その folder で `cargo build --locked --bin castlist-server`（binary は `target/debug/castlist-server`）。版は `ci/upstream.env` の `CASTLIST_VERSION` に合わせる。
-- pagetray も同じ: 同じ版の tag を取り出して `cargo build --locked --bin pagetray-server` し、binary を `CALLBOARD_E2E_PAGETRAY` に渡す（版は `PAGETRAY_VERSION`）。
+- artifact-shelf と pagetray も同じ: 同じ版の tag を取り出して `cargo build --locked --bin artifact-shelf-server`・`cargo build --locked --bin pagetray-server` し、binary を `CALLBOARD_E2E_ARTIFACT_SHELF`・`CALLBOARD_E2E_PAGETRAY` に渡す（版は `ARTIFACT_SHELF_VERSION`・`PAGETRAY_VERSION`）。
 
 ## 置き場所
 
 | 所 | 中身 |
 |---|---|
-| `crates/server/` | server（package `callboard`・binary `callboard-server`）。`src/config.rs` 設定・`src/guard.rs` 入口の守り・`src/upstream/` castlist と pagetray を呼ぶ所・`src/ui.rs` と `src/ui/` 画面 |
-| `crates/castlist-client/`・`crates/pagetray-client/` | castlist と pagetray の定義から作った、呼ぶ側の crate。**手で直さない** |
-| `model/` | castlist と pagetray の release の tag から取った定義（`model/castlist/`・`model/pagetray/`）と、生成器の設定（`smithy-build.json`） |
+| `crates/server/` | server（package `callboard`・binary `callboard-server`）。`src/config.rs` 設定・`src/guard.rs` 入口の守り・`src/upstream/` castlist・artifact-shelf・pagetray を呼ぶ所と、新着の知らせの中継（`events.rs`）・`src/ui.rs` と `src/ui/` 画面 |
+| `crates/castlist-client/`・`crates/artifact-shelf-client/`・`crates/pagetray-client/` | castlist・artifact-shelf・pagetray の定義から作った、呼ぶ側の crate。**手で直さない** |
+| `model/` | castlist・artifact-shelf・pagetray の release の tag から取った定義（`model/castlist/`・`model/artifact-shelf/`・`model/pagetray/`）と、生成器の設定（`smithy-build.json`） |
 | `templates/`・`static/` | 画面の template（askama）と、配る CSS・script・取り込んだ cytoscape と i18next（`static/vendor/`）。binary に埋め込む |
 | `e2e/` | 画面の browser の試験（Playwright） |
 | `ci/` | 生成（`gen.sh`）と、出す image に入ってよい物だけが入っているか・動くかを見る script |
@@ -46,18 +46,19 @@ ci/gen.sh --check                                                  # 取った�
 
 ## 定義と生成
 
-callboard は自分の API の定義を持たない。castlist と pagetray の定義（Smithy）を、それぞれの repo の release の tag から取り、呼ぶ側の crate を作る。
+callboard は自分の API の定義を持たない。castlist・artifact-shelf・pagetray の定義（Smithy）を、それぞれの repo の release の tag から取り、呼ぶ側の crate を作る。
 
-- 取る版は `ci/gen.sh` の頭（`CASTLIST_TAG`・`PAGETRAY_TAG` と、file ごとの digest）に固めてある。`ci/gen.sh` は、取った file の digest が合わなければ何も替えない。
+- 取る版は `ci/gen.sh` の頭（`CASTLIST_TAG`・`ARTIFACT_SHELF_TAG`・`PAGETRAY_TAG` と、file ごとの digest）に固めてある。`ci/gen.sh` は、取った file の digest が合わなければ何も替えない。
 - 生成した crate は workspace の member だが、既定の命令（`default-members`）の外で clippy は掛けない（server の crate が引くので `cargo clippy` も見るが、`ci/gen.sh` が `lib.rs` の頭に `#![allow(clippy::all)]` を足す）。中の protocol の試験は `cargo test --locked --workspace` で流す。`--workspace` では client の crate の依存（`aws-smithy-http-client` の `test-util`）が `serde_json` の `preserve_order` を入れ、server の crate にも効く（Cargo は一緒に組む crate の feature を合わせる）ので、server の試験も、本番（`cargo test --locked`・`-p callboard`）と違う組み方でもう 1 度流れる。画面に字で書く JSON（`data-i18n-options` など、試験が字で比べる物）は、`serde_json::Map` の並びに頼らず、`BTreeMap` で並べてから書く（`ui/i18n.rs` の `options_map`・`ui/profile.rs` の `json`）。API の JSON の本文（`errors.rs`）は、読む側も試験も JSON として読むので並べない。fmt は生成器が `rust-toolchain.toml` の rustfmt で整えた物を、`cargo fmt --all --check` が見る。
 - 生成器の版は `model/smithy-build.json`（Maven の物）と `ci/gen.sh`（Smithy の CLI と digest）に書く。CLI と trait の package の版は揃える。`smithy-build.json` に名指した Maven の物は、公開から 2 日たっていなければ `ci/gen.sh` が断る。
-- pagetray の定義は、castlist の定義の共通の形（`ai.common`）を使う。pagetray のその版が固めている castlist の版と、callboard が固めた castlist の版が合わないと、生成が落ちる。その時は、2 つの版を揃えて上げる。
+- artifact-shelf と pagetray の定義は、castlist の定義の共通の形（`ai.common`）を使う。その版が固めている castlist の版と、callboard が固めた castlist の版が合わないと、生成が落ちる。その時は、版を揃えて上げる。
+- AI-59（2.0.0）で、pagetray（2.x はページと file とメッセージの記録を持った）から、ページと file を artifact-shelf に分けた。API の道と JSON は分ける前と同じだが、定義の名前空間（`ai.artifactshelf`）と操作の組が違うので、client を 2 つ作る。
 
-### castlist・pagetray の版を上げる時
+### castlist・artifact-shelf・pagetray の版を上げる時
 
-1. `ci/gen.sh` の tag と digest を替える（digest は、その tag の `model/model/` の file の SHA-256）。`ci/upstream.env` の、呼ぶ先の image の digest と版も替える（`ci/smoke-image.sh` が、2 つの版が同じかを見る）。
+1. `ci/gen.sh` の tag と digest を替える（digest は、その tag の `model/model/` の file の SHA-256）。`ci/upstream.env` の、呼ぶ先の image の digest と版も替える（`ci/smoke-image.sh` が、どちらの版も同じかを見る）。
 2. `ci/gen.sh` を流し、取った定義と作り直した crate を、同じ commit に入れる。
-3. 動いている castlist・pagetray が、その版より古くないことを見る（新しい操作を呼ぶと、古い server は 404 を返す）。
+3. 動いている castlist・artifact-shelf・pagetray が、その版より古くないことを見る（新しい操作を呼ぶと、古い server は 404 を返す）。
 
 ## 試験を先に書く
 
@@ -72,12 +73,12 @@ callboard は自分の API の定義を持たない。castlist と pagetray の�
 | 層 | 中身 | 在り処 |
 |---|---|---|
 | 受け入れ | 本物の binary を空いた port で起こし、HTTP で叩く（起きる・設定の誤りで起きない・止める合図で終わる） | `crates/server/tests/server.rs` |
-| 道筋 | castlist・pagetray の代わりに、決めた答えを返す偽の server を process の中に立て、Router を直に呼ぶ。偽の server が受けた要求（path・header）も見る | `crates/server/tests/` の `guard.rs`（守りの層）・`health.rs`・`home.rs`（入口）・`list.rs`（一覧）・`profile.rs`（プロフィール）・`timeline.rs`（タイムライン。大きな図を組む間も、ほかの問い合わせを待たせないこと）・`network.rs`（相関図と中継の道）・`usage.rs`（使用量。時の境に揃えた期間と、頁をまたいで引くこと・図・model と役割ごとの行列）・`messages.rs`（メッセージの一覧と、新着の知らせの中継）・`tasks.rs`（課題の一覧）・`thread.rs`（課題の筋）・`pages.rs`（ページの一覧と、file を上げる道とその守り）（道具は `crates/server/tests/common/`） |
-| browser | 出した版の castlist・pagetray と、同じ commit の callboard を、それぞれが自分で取った port（`127.0.0.1:0`）で起こし（castlist は 2.2.1 から、pagetray は 2.1.1 から、取った port を起きた行に出す）、それぞれの API で見本を置き、Chromium で開く。相関図の点と線の数・押した先・絞り・色・console の誤りと CSP の違反が 0、プロフィールの中身、一覧とタイムラインの中身と期間の欄、使用量の表と図・一覧の額の列・プロフィールの節「使用量」（見本の数の行は、castlist の `PutUsage` で置く）、引数の誤りの画面、課題の一覧（課題ごと → 筋・返事待ちの絞り・英語・新着の印）、課題の筋（棒の色と幅・行を開く・時間の軸を絞る・英語・新着の印）、メッセージの一覧（新着の知らせでの差し替え・つなぎ直し・続きの頁）、ページの一覧（本文の枠・新着と未読・返事と判定の印・file を上げる・続きの頁）、相手の castlist と pagetray が画面を持たないことを見る | `e2e/`（Playwright。CI の job `e2e`。Node の依存の弱点は job `advisories` の `pnpm audit`） |
+| 道筋 | castlist・artifact-shelf・pagetray の代わりに、決めた答えを返す偽の server を process の中に立て、Router を直に呼ぶ。偽の server が受けた要求（path・header）も見る | `crates/server/tests/` の `guard.rs`（守りの層）・`health.rs`・`home.rs`（入口）・`list.rs`（一覧）・`profile.rs`（プロフィール）・`timeline.rs`（タイムライン。大きな図を組む間も、ほかの問い合わせを待たせないこと）・`network.rs`（相関図と中継の道）・`usage.rs`（使用量。時の境に揃えた期間と、頁をまたいで引くこと・図・model と役割ごとの行列）・`messages.rs`（メッセージの一覧と、新着の知らせの中継）・`tasks.rs`（課題の一覧）・`thread.rs`（課題の筋）・`pages.rs`（ページの一覧と、file を上げる道とその守り）・`artifact_shelf.rs`（ページと file は artifact-shelf に、メッセージは pagetray に聞く呼び分けと、2 つの新着の知らせを混ぜる中継）（道具は `crates/server/tests/common/`） |
+| browser | 出した版の castlist・artifact-shelf・pagetray と、同じ commit の callboard を、それぞれが自分で取った port（`127.0.0.1:0`）で起こし（castlist は 2.2.1 から、pagetray は 2.1.1 から、artifact-shelf は 1.0.0 から、取った port を起きた行に出す）、それぞれの API で見本を置き、Chromium で開く。相関図の点と線の数・押した先・絞り・色・console の誤りと CSP の違反が 0、プロフィールの中身、一覧とタイムラインの中身と期間の欄、使用量の表と図・一覧の額の列・プロフィールの節「使用量」（見本の数の行は、castlist の `PutUsage` で置く）、引数の誤りの画面、課題の一覧（課題ごと → 筋・返事待ちの絞り・英語・新着の印）、課題の筋（棒の色と幅・行を開く・時間の軸を絞る・英語・新着の印）、メッセージの一覧（新着の知らせでの差し替え・つなぎ直し・続きの頁）、ページの一覧（本文の枠・新着と未読・返事と判定の印・file を上げる・続きの頁）、相手の castlist と pagetray が画面を持たないことを見る | `e2e/`（Playwright。CI の job `e2e`。Node の依存の弱点は job `advisories` の `pnpm audit`） |
 | 単体 | 外に触らない純な関数（メッセージの記録を往復と片道に分ける `src/ui/exchanges.rs` と、課題の筋の棒の位置・本文の中の link `src/ui/thread.rs` と、課題ごとのまとめ `src/ui/tasks.rs`。タイムラインの並べる計算 `src/ui/timeline_layout.rs` は、castlist から試験ごと移した。使用量のまとめる計算と model と役割ごとの行列 `src/ui/usage_summary.rs` と、図の座標の計算 `src/ui/usage_chart.rs` と、絞りのラベルの候補 `src/ui/usage_labels.rs`） | 各 file の `#[cfg(test)]` |
 | 字の見張り | 悪い例を当て（当たった file と行と NG の行まで）、空白を含む path（名指した file・folder・空白を含む folder に clone した repo の既定の見る所）でも当て、無い path と読めない file で落ちる | `ci/test-check-wording.sh`（CI の job `test`） |
 | release の版 | tag と `Cargo.toml` の版・`CHANGELOG.md` の節の突き合わせを、通る形と落ちる形で打つ | `ci/test-check-release-version.sh`（CI の job `test`） |
-| image | 空の image の中で起き、出した版の castlist と pagetray の image に名で届き、相関図と中継の道が本物の castlist を通して出て、断るべき物を断り、止める合図で終わる | `ci/smoke-image.sh <image>`（CI の job `image`） |
+| image | 空の image の中で起き、出した版の castlist・artifact-shelf・pagetray の image に名で届き、相関図と中継の道が本物の castlist を通して出て、断るべき物を断り、止める合図で終わる | `ci/smoke-image.sh <image>`（CI の job `image`） |
 
 ## 待たせない書き方
 

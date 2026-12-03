@@ -89,14 +89,14 @@ jobs:
             !~/.cache/callboard-smithy/*/smithy-cli-*
             ~/.m2/repository
           key: smithy-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ci/gen.sh', 'model/smithy-build.json') }}
-      # castlist と pagetray から取った定義（model/）が固めた digest と合うか、そこから作った crate（crates/castlist-client/・
-      # crates/pagetray-client/）が、入れてある物と同じか。
+      # castlist・artifact-shelf・pagetray から取った定義（model/）が固めた digest と合うか、そこから作った crate
+      # （crates/castlist-client/・crates/artifact-shelf-client/・crates/pagetray-client/）が、入れてある物と同じか。
       # Smithy の CLI は版と digest を固めて取る（JRE を同梱しているので Java は要らない）。生成器は公開から 2 日たった物だけ。
       - run: ci/gen.sh --check
   e2e:
     if: github.event_name != 'schedule'
-    # callboard の画面を、出した版の castlist と pagetray を相手に、本物の browser（Chromium）で見る（e2e/ の Playwright の試験）。
-    # 相手の castlist と pagetray は、出した版の image（arm64）から取り出した binary なので、同じ種類の機械で流す。
+    # callboard の画面を、出した版の castlist・artifact-shelf・pagetray を相手に、本物の browser（Chromium）で見る（e2e/ の Playwright の試験）。
+    # 相手の castlist・artifact-shelf・pagetray は、出した版の image（arm64）から取り出した binary なので、同じ種類の機械で流す。
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     permissions:
@@ -106,9 +106,10 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
       - name: 試験が起こす callboard を作る
         run: cargo build --locked --bin callboard-server
-      - name: 相手の castlist と pagetray の binary を、出した版の image から取り出す
+      - name: 相手の castlist・artifact-shelf・pagetray の binary を、出した版の image から取り出す
         run: |
           ci/castlist-binary.sh "$RUNNER_TEMP/castlist-server"
+          ci/artifact-shelf-binary.sh "$RUNNER_TEMP/artifact-shelf-server"
           ci/pagetray-binary.sh "$RUNNER_TEMP/pagetray-server"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -134,6 +135,7 @@ jobs:
         run: |
           CALLBOARD_E2E_SERVER=../target/debug/callboard-server \
           CALLBOARD_E2E_CASTLIST="$RUNNER_TEMP/castlist-server" \
+          CALLBOARD_E2E_ARTIFACT_SHELF="$RUNNER_TEMP/artifact-shelf-server" \
           CALLBOARD_E2E_PAGETRAY="$RUNNER_TEMP/pagetray-server" \
           pnpm test
       - if: failure()
@@ -161,7 +163,7 @@ jobs:
           sudo tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C /usr/local/bin gitleaks
       - name: image に、入ってよい物だけが入っているか（中身の一覧・設定・秘密の走査）
         run: ci/check-image.sh callboard:ci
-      - name: 空の image の中で起き、castlist と pagetray に届き、断るべき物を断り、止めて起こし直せるか
+      - name: 空の image の中で起き、castlist・artifact-shelf・pagetray に届き、断るべき物を断り、止めて起こし直せるか
         run: ci/smoke-image.sh callboard:ci
   advisories:
     runs-on: ubuntu-latest

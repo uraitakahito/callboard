@@ -40,11 +40,12 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
     let listener = tokio::net::TcpListener::bind(&settings.listen).await?;
     // 待ち受けた所を出す（port を 0 にして空いた port を取らせた時も、取れた port が読める）。
     tracing::info!(
-        "callboard {} listen={} castlist={} pagetray={}",
+        "callboard {} listen={} castlist={} pagetray={} artifact-shelf={}",
         env!("CARGO_PKG_VERSION"),
         listener.local_addr()?,
         settings.castlist,
         settings.pagetray.api,
+        settings.artifact_shelf,
     );
     // 流し続ける答え（新着の知らせの中継）は、合図で閉じる（閉じないと、browser が切るまで終われない）。
     let closing = callboard::Closing::new();
