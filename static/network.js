@@ -111,6 +111,21 @@
     return values.has(NONE) ? [...named, NONE] : named;
   }
 
+  const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+  const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+  const unit = (a) => {
+    const l = Math.hypot(a.x, a.y, a.z) || 1;
+    return { x: a.x / l, y: a.y / l, z: a.z / l };
+  };
+
+  /**
+   * 点を置き場に固める（fx・fy・fz）。x・y・z にも同じ値を入れる（力学の 1 回目が回る前から、library の箱（zoomToFit）と
+   * 画面の位置が、置き場の値で決まるように）。
+   */
+  function pin(node, x, y, z) {
+    return Object.assign(node, { fx: x, fy: y, fz: z, x, y, z });
+  }
+
   /** 答えを、3D に置いた点（席と、筋の名の札）と線にする。 */
   function layout(answer) {
     const { from, to } = answer.window;
@@ -132,20 +147,19 @@
       const zAt = z(a.start);
       if (lane) {
         const r = RADIUS + shift(a.role);
-        return { ...actor, id: a.id, fx: r * Math.cos(lane.angle), fy: r * Math.sin(lane.angle), fz: zAt };
+        return pin({ ...actor, id: a.id }, r * Math.cos(lane.angle), r * Math.sin(lane.angle), zAt);
       }
-      return { ...actor, id: a.id, fx: 0, fy: axisY(a), fz: zAt };
+      return pin({ ...actor, id: a.id }, 0, axisY(a), zAt);
     });
     // 筋の名の札（押すと課題の筋の画面へ）。管の手前の端の少し外。
-    const tags = lanes.map((l) => ({
-      id: `lane:${l.key}`,
-      kind_: 'lane',
-      key: l.key,
-      live: l.live,
-      fx: l.x * 1.14,
-      fy: l.y * 1.14,
-      fz: l.z1 + 14,
-    }));
+    const tags = lanes.map((l) =>
+      pin(
+        { id: `lane:${l.key}`, kind_: 'lane', key: l.key, live: l.live },
+        l.x * 1.14,
+        l.y * 1.14,
+        l.z1 + 14,
+      ),
+    );
     const links = answer.edges.map((e) => ({ id: e.id, type: e.type, source: e.from, target: e.to }));
     return { lanes, nodes, tags, links, z };
   }
@@ -243,11 +257,34 @@
     const cameras = {
       side: () => [{ x: RING * 3.5, y: RING * 0.9, z: -DEPTH * 0.45 }, { x: 0, y: 0, z: -DEPTH * 0.5 }],
       front: () => [{ x: 0, y: 0, z: RING * 2 }, { x: 0, y: 0, z: -DEPTH * 0.2 }],
+      // 動いている課題へ: 寄る先は、筋の上の動いている席だけ（軸の席は真ん中に在り、入れると寄る先が真ん中へ引かれ、
+      // 筋が画面の外に出る）。筋の上に動いている席が無ければ、軸の動いている席へ。どれも無ければ横から。
       live: () => {
-        const on = actors.filter((a) => a.live && !hidden.has(a.id));
+        const shown = actors.filter((a) => a.live && !hidden.has(a.id));
+        const on = shown.some((a) => a.lane) ? shown.filter((a) => a.lane) : shown;
         if (on.length === 0) return cameras.side();
         const m = on.reduce((s, a) => ({ x: s.x + a.fx / on.length, y: s.y + a.fy / on.length, z: s.z + a.fz / on.length }), { x: 0, y: 0, z: 0 });
-        return [{ x: m.x * 1.6 + 120, y: m.y * 1.6 + 70, z: m.z + 260 }, m];
+        // 筋の外側から、手前から見る向き（長さ 1）。
+        const flat = Math.hypot(m.x, m.y);
+        const out = flat > 1 ? { x: m.x / flat, y: m.y / flat } : { x: 0, y: 0 };
+        const dir = unit({ x: out.x * 0.6, y: out.y * 0.6, z: 1 });
+        // カメラの右と上（世界の上 y を基に）。
+        const right = unit(cross(dir, Math.abs(dir.y) > 0.99 ? { x: 0, y: 0, z: 1 } : { x: 0, y: 1, z: 0 }));
+        const up = cross(right, dir);
+        // 遠さ: どの席も、縦と横の視野に収まる長さ（席の手前までの奥行き × tan(視野の半分) ≥ 横と縦のずれ）。名の札の分、縁を空ける。
+        const camera = graph.camera();
+        const tanV = Math.tan(((camera.fov * Math.PI) / 180) / 2) * 0.85;
+        const tanH = tanV * camera.aspect;
+        const margin = 30;
+        const far = Math.max(
+          260,
+          ...on.map((a) => {
+            const v = { x: a.fx - m.x, y: a.fy - m.y, z: a.fz - m.z };
+            const depth = dot(v, dir);
+            return depth + Math.max((Math.abs(dot(v, right)) + margin) / tanH, (Math.abs(dot(v, up)) + margin) / tanV);
+          }),
+        );
+        return [{ x: m.x + dir.x * far, y: m.y + dir.y * far, z: m.z + dir.z * far }, m];
       },
     };
     const look = (name, ms) => {
