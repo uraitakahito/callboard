@@ -305,7 +305,7 @@ const NESTED = {
   retry: ['errors.unreachableRetry', { service: 'castlist', why: { $t: 'upstream.returned', values: { status: 404 } } }],
   deep: ['list.costNote.unreadable', { why: { $t: 'errors.unreachable', values: { service: 'pagetray', why: { $t: 'upstream.unreachable' } } } }],
   join: ['params.choice', { name: 'kind', choices: { $join: ['ai', 'human'], sep: 'common.listSep' } }],
-  range: ['usage.byContext.bar', { range: { $t: 'common.tokenRange', values: { low: '0', high: { $t: 'common.tokens', values: { man: '2.5', k: '25' } } } }, cost: '$0.11', turns: '1', count: 1 }],
+  range: ['usage.filters.choice', { name: { $t: 'common.tokens', values: { man: '2.5', k: '25' } }, count: 1 }],
 } as const;
 
 test('入れ子の字・名の並び・万の数は、callboardT が選んだ言語で先に組む（i18next が無い時の仮の物も）', async ({ browser }) => {
@@ -314,13 +314,13 @@ test('入れ子の字・名の並び・万の数は、callboardT が選んだ言
       retry: 'Cannot reach castlist (returned 404). Wait a moment and reload.',
       deep: 'Cannot read cost and longest context (Cannot reach pagetray (cannot connect)). The list is shown as is.',
       join: 'kind must be one of ai, human',
-      range: '0–25k: $0.11 (1 response)',
+      range: '25k (1 seat)',
     },
     ja: {
       retry: 'castlist に聞けません（404 が返りました）。少し待ってから開き直してください。',
       deep: '額といちばん長い文脈を読めません（pagetray に聞けません（つながりません））。一覧は、そのまま出しています。',
       join: 'kind は ai・human のどれか',
-      range: '0〜2.5 万: $0.11（1 回）',
+      range: '2.5 万（1 席）',
     },
   };
   for (const [locale, lang, blockI18next] of [['en-US', 'en', false], ['ja-JP', 'ja', false], ['en-US', 'ja', true]] as const) {
@@ -339,14 +339,12 @@ test('英語のブラウザーでは、使用量の画面の万の数と入れ�
   const { context, page } = await open(browser, 'en-US');
   await page.goto('/usage/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  // 段の幅（入れ子の万の数）。
-  await expect(page.locator('#by-context p.legend')).toContainText('bands of 25k');
-  await expect(page.locator('#by-context svg.chart')).toHaveAttribute('aria-label', /bands of 25k/);
-  // 目盛りの万の数と、棒の title（段の範囲は入れ子の中の入れ子、回の数は数で言い分ける）。
-  await expect(page.locator('#by-context svg text.tick', { hasText: /^200k$/ })).toHaveCount(1);
-  const titles = await page.locator('#by-context svg rect.bar title').allTextContents();
-  expect(titles.length).toBeGreaterThan(0);
-  for (const title of titles) expect(title).toMatch(/^[\d,.]+k?–([\d,.]+k)?: \$[\d,.]+ \(\d+ responses?\)$/);
+  // 段の幅（入れ子の万の数）。図は外した（t-kd82）ので、表の下の注で見る。
+  await expect(page.locator('main')).toContainText('approximations from bands of 25k');
+  // 役割ごとの文脈の長さの表の、段の下の端（入れ子の万の数。「25k–」の形）。
+  const contexts = page.locator('#role-contexts tbody tr').first().locator('td.num');
+  await expect(contexts.nth(0)).toHaveText('25k–');
+  await expect(contexts.nth(1)).toHaveText('225k–');
   await context.close();
 });
 

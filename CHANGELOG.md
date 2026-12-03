@@ -16,6 +16,12 @@
 
 ## Unreleased
 
+- **使用量の画面の 2 つの図を外した**（t-kd82。Product Manager の言葉: 「文脈の長さの段ごとの額」と「日ごとの額（日本時間）」は不要）:
+  - 図「文脈の長さの段ごとの額（本体の回）」（節の id `by-context`）と、図「日ごとの額・時ごとの額・10 分ごとの額（日本時間）」（節の id `by-day`。棒の下の区切りごと × 役割の升と、畳んだ 2 つの字の表を含む）を消した。表（全体・model と役割ごと・役割ごと・役割ごとの文脈の長さ・課題ごと）は今までどおり。
+  - 図の棒の区切りを選ぶ「幅」の欄（引数 `step`）も外した。`step` を付けた URL は、ほかの知らない引数と同じく 400 の画面になる。10 分の幅の時だけの期間の揃え方（10 分の境）と、期間の端をまたぐ記録の注も無くなり、期間はいつも時の境に揃える。
+  - 図だけに使っていた計算（区切りに額を配る `spread`・升の `by_slot_role` と `slot_heat`・段ごとの額 `by_bucket`・棒の座標）と、訳の字（`usage.byContext`・`usage.bySlot`・`usage.byRole`・`usage.step` など）と、CSS の規則（棒・升・本体と手伝いの色の見本。`--chart-helper`）を消した。castlist の `ListUsage` の答えの欄は替えない（段 `buckets` は、役割ごとの文脈の長さの表が使う。答えの形は castlist の物）。
+  - プロフィールの節「使用量」の文脈の長さの線の図は、そのまま。
+  - 呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方は 2.0.0 と同じ。
 - **使用量の画面の手伝いの説明**（t-p9s6）: 手伝いの種類 `figure-fixer`（roster の文書の図を描く skill `figure-fix` が使う。Haiku）の名の説明を足した。`general-purpose` の説明から「図を直す skill（figure-fix）もこれで動く」の 1 文を消した（roster の figure-fix が figure-fixer で動くようになったため）。呼ぶ先（castlist・pagetray）の要る版と、動かし方は変わらない。
 
 ## 1.12.0
