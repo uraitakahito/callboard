@@ -3,7 +3,7 @@
 // general-purpose 1 回・$0.15）、other.1 の本体（Haiku。1 回・$0.01）。席の最新の effort は se.1 が high・other.1 が low。
 // 見本のアクターに役割のラベル（tpm.role）は無いので、役割は「（無し）」の 1 行。課題は tpm.key（t-23zs・t-99）。
 import { expect, test, type Page } from '@playwright/test';
-import { CASTLIST, collectProblems } from './helpers';
+import { collectProblems } from './helpers';
 
 /** 表（役割ごと `roles`・役割ごとの文脈の長さ `role-contexts`・課題ごと `subjects`）の、名の行の、数の欄。 */
 const cells = (page: Page, section: string, name: string) =>
@@ -54,7 +54,7 @@ test('使用量は、見本の数の行を、全体・役割ごと・課題ご�
   expect(problems).toEqual([]);
 });
 
-test('使用量の画面に図と幅の欄は無く、一覧の額の列と、プロフィールの使用量の節を出す（script は使わない）', async ({ page, request }) => {
+test('使用量の画面に図と幅の欄は無く、一覧の額の列と、プロフィールの使用量の節を出す（script は使わない）', async ({ page }) => {
   const problems = collectProblems(page);
   // 使用量の画面の「文脈の長さの段ごとの額」と「日ごとの額」の図と、幅の欄は外した（t-kd82）。
   await page.goto('/usage/');
@@ -70,11 +70,8 @@ test('使用量の画面に図と幅の欄は無く、一覧の額の列と、�
   await expect(row('se.1').locator('td.num')).toHaveText(['$1.75', '230k']);
   await expect(row('se.2').locator('td.num')).toHaveText(['—', '—']);
 
-  // プロフィールの使用量の節。要約の出来事（前と後の文脈の長さ付き）を、castlist の API で置いてから開く。
-  const event = await request.put(`${CASTLIST}/api/events/e-se1-compact`, {
-    data: { issuer: 'tpm', by: 'claude.session:s-se1', type: 'compacted', detail: { preTokens: 180_000, postTokens: 30_000 }, sentAt: new Date().toISOString() },
-  });
-  expect(event.ok(), await event.text()).toBeTruthy();
+  // プロフィールの使用量の節。要約の出来事（前と後の文脈の長さ付き）は seed.setup.ts が置く。印の時刻は castlist が受けた時刻で、
+  // 図の横は数の行の在る時だけなので、試験の中で置くと、seed との間に UTC の時が替わった回だけ印が図の外に出る（AI-67）。
   await row('se.1').locator('a.name').click();
   await expect(page).toHaveTitle('se.1 ・ callboard');
   const usage = page.locator('#usage');
