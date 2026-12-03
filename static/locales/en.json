@@ -256,6 +256,10 @@
       "shown": "{{total}}. Showing actors: {{actors}}, edges: {{edges}}",
       "empty": "No actors match the filters. Remove some filters or clear them.",
       "failed": "Cannot show the network: {{why}}"
+    },
+    "errors": {
+      "notAfter": "Make \"Period (to)\" later than \"Period (from)\".",
+      "range": "The period is outside the supported range (up to the year 9999). Change the period."
     }
   },
   "timeline": {

@@ -13,6 +13,7 @@ pub(crate) mod i18n;
 mod list;
 mod messages;
 mod network;
+mod network_lanes;
 mod pages;
 mod params;
 mod profile;
@@ -348,6 +349,7 @@ pub fn routes(app: Arc<App>) -> Router {
         .route("/graph/timeline", get(timeline::timeline))
         .route("/graph/network", get(network::network))
         .route(network::DATA_PATH, get(network::graph))
+        .route(network::LANES_PATH, get(network::lanes))
         .route(usage::PATH, get(usage::usage))
         .route(messages::PATH, get(messages::messages))
         .route(messages::EVENTS_PATH, get(messages::events))
