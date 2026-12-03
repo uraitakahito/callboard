@@ -234,22 +234,11 @@ async fn lanes_answer(
         .graph_of(label.as_deref(), smithy(lines_from), smithy(to))
         .await
         .map_err(|e| params::failed("castlist", e))?;
-    // 人の席は、登場の出来事を持たないと稼働の窓に入らない（castlist の決まり）。線の端として GetGraph が返す点から足す。
-    // 足すのは、もう一方の端が期間に稼働した席の線を持つ人だけ（期間に誰も起こしていない人は出さない）。
+    // 人の席は、登場の出来事を持たないと稼働の窓に入らない（castlist の決まり）。線の端として GetGraph が返す点から足す
+    // （期間に稼働した席と線で結ばれた人だけを残すのは、[`network_lanes::build`]）。
     let known: std::collections::HashSet<String> = seats.iter().map(|s| s.id.clone()).collect();
-    let linked: std::collections::HashSet<&str> = lines
-        .edges
-        .iter()
-        .flat_map(|l| {
-            [
-                known.contains(&l.to).then_some(l.from.as_str()),
-                known.contains(&l.from).then_some(l.to.as_str()),
-            ]
-        })
-        .flatten()
-        .collect();
     for node in &lines.nodes {
-        if node.kind == "human" && !known.contains(&node.id) && linked.contains(node.id.as_str()) {
+        if node.kind == "human" && !known.contains(&node.id) {
             seats.push(Seat {
                 id: node.id.clone(),
                 name: node.name.clone(),

@@ -4,7 +4,7 @@
 //! - 時刻は UNIX の時からのミリ秒（castlist が受けた時刻）。
 //! - 席は、castlist の `ListActors` を稼働した期間の窓で引いた物（最初の登場から最後の退場まで、退場が無ければ今まで、が窓に掛かる席）と、
 //!   人の席（登場の出来事を持たないことがあり、稼働の窓に入らないので、GetGraph が線の端として返す点から足す。期間に稼働した席と線で
-//!   結ばれていない人は入らない）。
+//!   結ばれていない人は入らない）。稼働した間（稼働中なら今まで）が窓に掛からない席は落とす（castlist は稼働中の席を先の窓にも入れる）。
 //! - 置き場（[`Place`]）: 人と、課題をまたぐ席（役割が `tpm`・`auditor`・`devops-engineer`）は真ん中の軸。ほかの席は、課題の Key
 //!   （ラベル `tpm.subject`、無ければ `tpm.key`）の筋。役割はラベル `tpm.role`。ラベルの無い席（前の版の roster が起こした席など）
 //!   だけ、名の決まり `<Key>-<役>.<番号>` を控えに使う。Key も役割も取れない席は、筋に乗せず数だけを返す。
@@ -219,11 +219,34 @@ pub fn build(
     let mut actors = Vec::new();
     let mut placed: HashSet<&str> = HashSet::new();
     let mut unplaced = 0;
+    // castlist の稼働の窓は、稼働中の席を先の窓にも入れる。稼働した間（稼働中なら今まで）が窓に掛からない席は落とす。
+    // 人の席（稼働の窓に入らないことがあり、線の端として与えられる）は、残した人でない席と線で結ばれた時だけ残す。
+    let kept: HashSet<&str> = seats
+        .iter()
+        .filter(|s| s.kind != "human")
+        .filter(|s| {
+            let (lived_from, lived_to) = lived(s, now);
+            lived_to >= from && lived_from <= to
+        })
+        .map(|s| s.id.as_str())
+        .collect();
+    let linked: HashSet<&str> = lines
+        .iter()
+        .flat_map(|l| {
+            [
+                kept.contains(l.to.as_str()).then_some(l.from.as_str()),
+                kept.contains(l.from.as_str()).then_some(l.to.as_str()),
+            ]
+        })
+        .flatten()
+        .collect();
     for seat in seats {
-        // castlist の稼働の窓は、稼働中の席を先の窓にも入れる。稼働した間（稼働中なら今まで）が窓に掛からない席は落とす。
-        // 人の席は、期間の席と線で結ばれた時だけ与えられるので、落とさない。
-        let (lived_from, lived_to) = lived(seat, now);
-        if seat.kind != "human" && (lived_to < from || lived_from > to) {
+        let keep = if seat.kind == "human" {
+            linked.contains(seat.id.as_str())
+        } else {
+            kept.contains(seat.id.as_str())
+        };
+        if !keep {
             continue;
         }
         let where_ = place(seat);
@@ -643,5 +666,45 @@ mod tests {
         let answer = build(&[running, later], &[], (T0, now), now, now, false);
         assert_eq!(answer["actors"].as_array().unwrap().len(), 1);
         assert_eq!(answer["actors"][0]["id"], "r");
+    }
+
+    #[test]
+    fn 人の席は_残した席と線で結ばれた時だけ残す() {
+        let now = T0 + DAY;
+        let mut pm = seat("h", "product-manager.1", &[]);
+        pm.kind = "human".to_owned();
+        pm.entered = None;
+        pm.received = T0 - 30 * DAY;
+        let mut tpm = seat("t", "ai-tpm.13", &[(ROLE, "tpm")]);
+        tpm.present = true;
+        tpm.exited = None;
+        let lines = [line("l1", "launched", "h", "t")];
+        // 今を含む窓: TPM 担当が残り、線で結ばれた人も残る（登録が窓の前でも）。
+        let answer = build(
+            &[tpm.clone(), pm.clone()],
+            &lines,
+            (T0, now),
+            now,
+            now,
+            false,
+        );
+        let names: Vec<_> = answer["actors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a["name"].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(names, ["ai-tpm.13", "product-manager.1"]);
+        assert_eq!(answer["edges"].as_array().unwrap().len(), 1);
+        // 先の窓: TPM 担当は落ち、結ばれる席の無い人も落ちる。
+        let answer = build(
+            &[tpm, pm],
+            &lines,
+            (now + DAY, now + 2 * DAY),
+            now,
+            now,
+            false,
+        );
+        assert_eq!(answer["actors"], json!([]), "{answer}");
     }
 }
