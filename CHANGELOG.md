@@ -2,6 +2,17 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## 2.1.0
+
+使用量の画面から、「文脈の長さの段ごとの額」と「日ごとの額（日本時間）」の 2 つの図を外す版（t-kd82）。呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方（設定）は 2.0.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v2.1.0` にして起こし直す）。
+
+- **使用量の画面の 2 つの図を外した**（t-kd82。Product Manager の言葉: 「文脈の長さの段ごとの額」と「日ごとの額（日本時間）」は不要）:
+  - 図「文脈の長さの段ごとの額（本体の回）」（節の id `by-context`）と、図「日ごとの額・時ごとの額・10 分ごとの額（日本時間）」（節の id `by-day`。棒の下の区切りごと × 役割の升と、畳んだ 2 つの字の表を含む）を消した。表（全体・model と役割ごと・役割ごと・役割ごとの文脈の長さ・課題ごと）は今までどおり。
+  - 図の棒の区切りを選ぶ「幅」の欄（引数 `step`）も外した。`step` を付けた URL は、ほかの知らない引数と同じく 400 の画面になる。10 分の幅の時だけの期間の揃え方（10 分の境）と、期間の端をまたぐ記録の注も無くなり、期間はいつも時の境に揃える。
+  - 図だけに使っていた計算（区切りに額を配る `spread`・升の `by_slot_role` と `slot_heat`・段ごとの額 `by_bucket`・棒の座標）と、訳の字（`usage.byContext`・`usage.bySlot`・`usage.byRole`・`usage.step` など）と、CSS の規則（棒・升・本体と手伝いの色の見本。`--chart-helper`）を消した。castlist の `ListUsage` の答えの欄は替えない（段 `buckets` は、役割ごとの文脈の長さの表が使う。答えの形は castlist の物）。
+  - プロフィールの節「使用量」の文脈の長さの線の図は、そのまま。
+  - 呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方は 2.0.0 と同じ。
+
 ## 2.0.0
 
 ページと file は artifact-shelf に、メッセージの記録は pagetray に、いつも分けて聞く版（AI-59 の段 7）。**`CALLBOARD_ARTIFACT_SHELF_URL` を必ず書く**（1.12.0 の「書かなければ pagetray に聞く」を外したので、設定の形が変わる。版を 2 に上げた）。
@@ -13,15 +24,6 @@
 - **入口の画面**: いつも castlist・artifact-shelf（ページの一覧）・pagetray（メッセージ）の 3 つの節。
 - **起きた時の行**: 聞く先の後ろに ` artifact-shelf=<聞く先>` を足した（`container logs` の頭で、分けた先を見分けられるように）。
 - 試験と CI: 偽の server と e2e（Playwright）と image の確かめ（`ci/smoke-image.sh`）は、出した版の artifact-shelf 1.0.0 と pagetray 3.0.0 を別々に起こす（`ci/upstream.env`・`ci/artifact-shelf-binary.sh`）。
-
-## Unreleased
-
-- **使用量の画面の 2 つの図を外した**（t-kd82。Product Manager の言葉: 「文脈の長さの段ごとの額」と「日ごとの額（日本時間）」は不要）:
-  - 図「文脈の長さの段ごとの額（本体の回）」（節の id `by-context`）と、図「日ごとの額・時ごとの額・10 分ごとの額（日本時間）」（節の id `by-day`。棒の下の区切りごと × 役割の升と、畳んだ 2 つの字の表を含む）を消した。表（全体・model と役割ごと・役割ごと・役割ごとの文脈の長さ・課題ごと）は今までどおり。
-  - 図の棒の区切りを選ぶ「幅」の欄（引数 `step`）も外した。`step` を付けた URL は、ほかの知らない引数と同じく 400 の画面になる。10 分の幅の時だけの期間の揃え方（10 分の境）と、期間の端をまたぐ記録の注も無くなり、期間はいつも時の境に揃える。
-  - 図だけに使っていた計算（区切りに額を配る `spread`・升の `by_slot_role` と `slot_heat`・段ごとの額 `by_bucket`・棒の座標）と、訳の字（`usage.byContext`・`usage.bySlot`・`usage.byRole`・`usage.step` など）と、CSS の規則（棒・升・本体と手伝いの色の見本。`--chart-helper`）を消した。castlist の `ListUsage` の答えの欄は替えない（段 `buckets` は、役割ごとの文脈の長さの表が使う。答えの形は castlist の物）。
-  - プロフィールの節「使用量」の文脈の長さの線の図は、そのまま。
-  - 呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方は 2.0.0 と同じ。
 - **使用量の画面の手伝いの説明**（t-p9s6）: 手伝いの種類 `figure-fixer`（roster の文書の図を描く skill `figure-fix` が使う。Haiku）の名の説明を足した。`general-purpose` の説明から「図を直す skill（figure-fix）もこれで動く」の 1 文を消した（roster の figure-fix が figure-fixer で動くようになったため）。呼ぶ先（castlist・pagetray）の要る版と、動かし方は変わらない。
 
 ## 1.12.0
