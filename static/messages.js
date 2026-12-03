@@ -34,13 +34,14 @@
     fresh.hidden = false;
     fresh.textContent = text;
   };
-  // 差し替えても、開いていた本文は開いたままにし、下へ送っていた時は、見えていた頭の行を同じ所に置く。
+  // 差し替えても、開いていた本文は開いたままにし、下へ送っていた時は、見えていた頭の行を、見えている所の頭（狭い幅では、
+  // 画面の頭に留まる操作の帯の下の端）から同じ距離に置く。
   // 操作の帯の釦を替える band も、この中で呼ぶ（狭い幅では、釦が増えて帯が 2 段になると、下の行がみな動くため）。
   const swap = (next, nextFilters, band) => {
     const el = scroller();
     const top = viewTop(el);
     const anchor = atTop() ? null : rowsOf(list).find((li) => li.getBoundingClientRect().bottom > top);
-    const from = anchor?.getBoundingClientRect().top;
+    const from = anchor && anchor.getBoundingClientRect().top - top;
     band();
     if (filters.innerHTML !== nextFilters.innerHTML) filters.replaceChildren(...nextFilters.childNodes);
     if (next) {
@@ -52,7 +53,7 @@
       }
     }
     const same = anchor && rowsOf(list).find((li) => li.dataset.id === anchor.dataset.id);
-    if (same) el.scrollTop += same.getBoundingClientRect().top - from;
+    if (same) el.scrollTop += same.getBoundingClientRect().top - viewTop(el) - from;
   };
   const pull = async () => {
     if (pulling) {

@@ -104,6 +104,21 @@ export const messageRows = (page: Page) => page.locator('#list li[data-id]');
 export const messageRow = (page: Page, project: string, id: string) => page.locator(`#list li[data-id="${project}/${id}"]`);
 export const undelivered = (page: Page) => page.locator('#undelivered');
 export const fresh = (page: Page) => page.locator('#fresh');
+
+// トレイの画面（メッセージの一覧・ページの一覧）の送り。
+/** 操作の帯の下の端（画面の中の y）。狭い幅では帯が画面の頭に留まるので、その下が見えている所の頭。 */
+export const bandBottom = async (page: Page): Promise<number> => {
+  const band = (await page.locator('#toolbar').boundingBox())!;
+  return band.y + band.height;
+};
+/** 一覧の列を `by` px 下へ送る（広い幅では一覧の列の枠、狭い幅では画面全体）。 */
+export const scrollListDown = (page: Page, by: number) =>
+  page.evaluate((by) => {
+    const list = document.getElementById('list')!;
+    const box = list.parentElement!;
+    if (box.scrollHeight > box.clientHeight) box.scrollTop = by;
+    else window.scrollTo(0, list.getBoundingClientRect().top + window.scrollY + by);
+  }, by);
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** 絞り込みの列の候補。見出し（状態・受け手・送り手・Key・project）と、候補の名で選ぶ。 */
 export const choice = (page: Page, heading: string, label: string) =>

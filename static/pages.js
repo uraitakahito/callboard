@@ -63,14 +63,14 @@
     fresh.hidden = false;
     fresh.textContent = text;
   };
-  // 一覧の列を下へ送っていた時は、差し替える前に見えていた頭の行を、差し替えた後も同じ所に置く
-  // （絞り込みの列の高さが変わる、狭い幅の時も）。頭にいた時は、そのまま（新しい行が頭に見える）。
+  // 一覧の列を下へ送っていた時は、差し替える前に見えていた頭の行を、差し替えた後も、見えている所の頭
+  // （狭い幅では、画面の頭に留まる操作の帯の下の端）から同じ距離に置く（絞り込みの列の高さが変わる、狭い幅の時も）。頭にいた時は、そのまま（新しい行が頭に見える）。
   // 操作の帯の釦を替える band も、この中で呼ぶ（狭い幅では、釦が増えて帯が 2 段になると、下の行がみな動くため）。
   const swap = (next, nextFilters, band) => {
     const el = scroller();
     const top = viewTop(el);
     const anchor = atTop() ? null : rowsOf(list).find((li) => li.getBoundingClientRect().bottom > top);
-    const from = anchor?.getBoundingClientRect().top;
+    const from = anchor && anchor.getBoundingClientRect().top - top;
     const focused = document.activeElement?.closest?.('#list li[data-path]')?.dataset.path;
     band();
     if (filters.innerHTML !== nextFilters.innerHTML) filters.replaceChildren(...nextFilters.childNodes);
@@ -79,7 +79,7 @@
       markUnread(list);
     }
     const same = anchor && rowsOf(list).find((li) => li.dataset.path === anchor.dataset.path);
-    if (same) el.scrollTop += same.getBoundingClientRect().top - from;
+    if (same) el.scrollTop += same.getBoundingClientRect().top - viewTop(el) - from;
     if (focused) rowsOf(list).find((li) => li.dataset.path === focused)?.querySelector('a')?.focus({ preventScroll: true });
   };
   const pull = async () => {
