@@ -2,15 +2,20 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## 3.1.0
+
+相関図を「期間の筋」の時のトンネル（3D）にする版（AI-47）。呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方（設定）は 3.0.1 と同じ（image を `ghcr.io/uraitakahito/callboard:v3.1.0` にして起こし直す）。相関図は WebGL で描くので、WebGL の使える browser で開く（使えない browser には、タイムラインを勧める文を出す）。image の `/licenses` は file 7 つ（cytoscape の許しの文を外し、束ねた network3d の許しの文を 3.0.0 で足した）。
+
+- **相関図を「期間の筋」の時のトンネル（3D）にした**（AI-47 の PR 3。Product Manager の選び: 3d-force-graph の 3D・時のトンネル・課題の筋（横から）・期間の筋）: 奥行きが時刻（手前が今、奥ほど古い）で、期間（既定は直近 24 時間）に稼働した課題ごとの筋を周りに並べ、人と課題をまたぐ席（TPM 担当・Auditor・DevOps Engineer 担当）を真ん中の軸に置く。動いている席と筋は緑に光り、起動した線に粒子が流れる。カメラの釦（横から・正面から・動いている課題へ）。課題の名を押すと課題の筋の画面へ。描くのは PR 1 で取り込んだ network3d、材料は PR 2 の `/api/network/lanes`。
+  - 期間の欄は「稼働した期間」になり、すぐ選ぶ期間の頭に「直近 24 時間」を足した。
+  - WebGL の無い browser には、同じ期間を登録した期間で絞ったタイムラインを勧める文を出す。
+  - cytoscape（`/static/vendor/cytoscape-3.35.0.min.js`・`/licenses/cytoscape-LICENSE`）と、中継の道 `GET /api/castlist/graph` を外した（image の `/licenses` は file 7 つ）。
+
 ## 3.0.1
 
 トークンの数を、日本語の画面でも「121k」の形で出す版（t-rhtq）。呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方（設定）は 3.0.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v3.0.1` にして起こし直す）。
 
 - **トークンの数を、日本語の画面でも「k」の形で出す**（t-rhtq。Product Manager の言葉: 「万」は要らない。121k の形でよい）: アクターの一覧の「いちばん長い文脈」・プロフィールの使用量（いちばん長い文脈・圧縮の印の前と後の文脈の長さ・線の図の縦の目盛りとマウスを重ねた時の字）・使用量の画面（いちばん長い文脈・中央と上から 1 割の段の下の端・段の幅の注）の数を、「12.1 万」「22.5 万〜」から「121k」「225k〜」にした（英語の画面と同じ形。千に四捨五入し、3 桁ごとに `,`）。決まった字の「20 万」（図の点線の字・「20 万以上の回」の列と注）も「200k」にした。訳の値 `common.tokens` の `man`（万の数）を外し、`k` だけにした。呼ぶ先（castlist・artifact-shelf・pagetray）の要る版と、動かし方は変わらない。
-- **相関図を「期間の筋」の時のトンネル（3D）にした**（AI-47 の PR 3。Product Manager の選び: 3d-force-graph の 3D・時のトンネル・課題の筋（横から）・期間の筋）: 奥行きが時刻（手前が今、奥ほど古い）で、期間（既定は直近 24 時間）に稼働した課題ごとの筋を周りに並べ、人と課題をまたぐ席（TPM 担当・Auditor・DevOps Engineer 担当）を真ん中の軸に置く。動いている席と筋は緑に光り、起動した線に粒子が流れる。カメラの釦（横から・正面から・動いている課題へ）。課題の名を押すと課題の筋の画面へ。描くのは PR 1 で取り込んだ network3d、材料は PR 2 の `/api/network/lanes`。
-  - 期間の欄は「稼働した期間」になり、すぐ選ぶ期間の頭に「直近 24 時間」を足した。
-  - WebGL の無い browser には、同じ期間を登録した期間で絞ったタイムラインを勧める文を出す。
-  - cytoscape（`/static/vendor/cytoscape-3.35.0.min.js`・`/licenses/cytoscape-LICENSE`）と、中継の道 `GET /api/castlist/graph` を外した（image の `/licenses` は file 7 つ）。
 
 ## 3.0.0
 
