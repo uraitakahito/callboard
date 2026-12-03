@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # castlist・artifact-shelf・pagetray・four-keys の定義（Smithy）から、呼ぶ側の crate（crates/castlist-client/・crates/artifact-shelf-client/・
 # crates/pagetray-client/・crates/four-keys-client/）を作り直す。
-# callboard は自分の定義を持たない（画面のサーバーで、API は castlist・artifact-shelf・pagetray の物を呼ぶだけ）。
+# callboard は自分の定義を持たない（画面のサーバーで、API は castlist・artifact-shelf・pagetray・four-keys の物を呼ぶだけ）。
 # 生成した物は repo に入れ、手で直さない。
 #   ci/gen.sh           定義（model/castlist/・model/artifact-shelf/・model/pagetray/・model/four-keys/）を下の tag から取り直し、4 つの crate を作り直して置き換える
 #   ci/gen.sh --check   取った定義が下の digest と合うか、作り直した物と入れてある物が同じかを見る（CI が流す）。違えば exit 1。
-#                       castlist・artifact-shelf・pagetray には取りに行かない（入れてある物を digest で見る）
+#                       castlist・artifact-shelf・pagetray・four-keys には取りに行かない（入れてある物を digest で見る）
 # 要る物: curl・unzip・jq・shasum か sha256sum・rustfmt（rustup。rust-toolchain.toml の版）。Smithy の CLI は JRE を同梱しているので、Java は要らない。
 # 生成器の版は model/smithy-build.json に書く。そこに名指した Maven の物は、公開から 2 日たっていなければ使わない
 # （crate と pnpm の待ちに合わせた物。名指した物だけを見て、それが引く物は見ない）。
 # 作るのは repo の中（model/build。git は無視）。字の並びは rust-toolchain.toml の版の rustfmt で整える（下の 4）。
-# 作り方は pagetray の ci/gen.sh と同じ（違うのは、定義がみな外から取った物で、作るのが呼ぶ側の crate 3 つなこと。
+# 作り方は pagetray の ci/gen.sh と同じ（違うのは、定義がみな外から取った物で、作るのが呼ぶ側の crate 4 つなこと。
 # 自分の定義が無いので、壊す変わりを見る --diff は無い）。
 # macOS の bash（3.2）でも動く書き方にする。
 set -euo pipefail
@@ -199,7 +199,7 @@ for pair in $crates; do
   lib="$made/src/lib.rs"
   [ -f "$lib" ] || ng "$plugin の lib.rs が無い"
   { echo '#![allow(clippy::all)]'; cat "$lib"; } >"$lib.new" && mv "$lib.new" "$lib"
-  # 呼ぶ側の crate は、既定で https の client（rustls と aws-lc）を引く。callboard が castlist・artifact-shelf・pagetray を呼ぶのは、
+  # 呼ぶ側の crate は、既定で https の client（rustls と aws-lc）を引く。callboard が castlist・artifact-shelf・pagetray・four-keys を呼ぶのは、
   # 同じ機械の中の http:// だけなので、既定の features から外し、その 2 つの features（rustls・default-https-client）も消す
   # （TLS の crate を build せず、license の見張りにも入れない）。features を残すと、workspace の member の features は
   # みな Cargo.lock の解決に入るので、build しない古い rustls（0.21。features の rustls が引く）の名が Cargo.lock に載り、

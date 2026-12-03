@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% macro opt(t, inferred = false) %}{% if let Some(t) = t %}<span{% if inferred %} class="inferred"{% endif %}{{ t.attrs()|safe }}>{{ t }}</span>{% else %}<span class="none">-</span>{% endif %}{% endmacro %}
+{% block title_attrs %} data-i18n="fourKeys.title"{% endblock %}
+{% block title %}{{ "fourKeys.title"|t }}{% endblock %}
+{% block main %}
+<h1><span data-i18n="fourKeys.heading">{{ "fourKeys.heading"|t }}</span> <span class="kind" data-i18n="fourKeys.subheading">{{ "fourKeys.subheading"|t }}</span></h1>
+{% if let Some(b) = body %}
+<p class="note" id="window"><span data-i18n="common.window.before">{{ "common.window.before"|t }}</span>{% call m::time(from) %}{% endcall %}<span data-i18n="list.costs.middle">{{ "list.costs.middle"|t }}</span>{% call m::time(to) %}{% endcall %}<span data-i18n="fourKeys.window.after">{{ "fourKeys.window.after"|t }}</span></p>
+<p class="mode">{% if recorded %}<strong data-i18n="fourKeys.mode.recorded">{{ "fourKeys.mode.recorded"|t }}</strong> <a href="/four-keys/" data-i18n="fourKeys.mode.toAll">{{ "fourKeys.mode.toAll"|t }}</a>{% else %}<span data-i18n="fourKeys.mode.all">{{ "fourKeys.mode.all"|t }}</span> <a href="/four-keys/?recorded=true" data-i18n="fourKeys.mode.toRecorded">{{ "fourKeys.mode.toRecorded"|t }}</a>{% endif %}</p>
+<section id="weeks">
+<h2 data-i18n="fourKeys.weeks.heading">{{ "fourKeys.weeks.heading"|t }}</h2>
+{% match b.weeks %}{% when Ok((c, weeks, _)) %}
+<div class="scroll">
+<svg class="chart four-keys" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ ChartView::WIDTH }} {{ ChartView::HEIGHT }}" width="{{ ChartView::WIDTH }}" height="{{ ChartView::HEIGHT }}" role="img" aria-label="{{ c.label }}"{{ c.label.attr("aria-label")|safe }}>
+<g class="axis">{% for tick in c.ticks %}<line class="grid" x1="{{ ChartView::LEFT }}" y1="{{ tick.y }}" x2="{{ ChartView::RIGHT }}" y2="{{ tick.y }}"/><text class="tick" x="{{ ChartView::TICK_X }}" y="{{ tick.y + 4 }}" text-anchor="end">{{ tick.label }}</text>{% endfor %}<line class="base" x1="{{ ChartView::LEFT }}" y1="{{ ChartView::BASE }}" x2="{{ ChartView::RIGHT }}" y2="{{ ChartView::BASE }}"/></g>
+{% for bar in c.bars %}<g class="week">{% for r in bar.rects %}<rect class="{{ r.class }}" x="{{ r.x }}" y="{{ r.y }}" width="{{ r.w }}" height="{{ r.h }}"/>{% endfor %}<title{{ bar.title.attrs()|safe }}>{{ bar.title }}</title><text class="value" x="{{ bar.mid }}" y="{{ bar.label_y }}" text-anchor="middle"{{ bar.label.attrs()|safe }}>{{ bar.label }}</text><text class="tick" x="{{ bar.mid }}" y="{{ ChartView::WEEK_Y }}" text-anchor="middle"{{ bar.week.attrs()|safe }}>{{ bar.week }}</text></g>{% endfor %}
+</svg>
+</div>
+<ul class="legend keys">{% if !recorded %}<li><span class="swatch deploy"></span><span data-i18n="fourKeys.key.recorded">{{ "fourKeys.key.recorded"|t }}</span></li><li><span class="swatch inferred"></span><span data-i18n="fourKeys.key.inferred">{{ "fourKeys.key.inferred"|t }}</span></li>{% else %}<li><span class="swatch deploy"></span><span data-i18n="fourKeys.key.recorded">{{ "fourKeys.key.recorded"|t }}</span></li>{% endif %}</ul>
+<div class="scroll">
+<table class="usage four-keys-weeks">
+<thead><tr><th data-i18n="fourKeys.col.week">{{ "fourKeys.col.week"|t }}</th><th class="num" data-i18n="fourKeys.col.deployments">{{ "fourKeys.col.deployments"|t }}</th><th class="num" data-i18n="fourKeys.col.failureRate">{{ "fourKeys.col.failureRate"|t }}</th><th class="num" data-i18n="fourKeys.col.leadTimeWeek">{{ "fourKeys.col.leadTimeWeek"|t }}</th><th class="num" data-i18n="fourKeys.col.cost">{{ "fourKeys.col.cost"|t }}</th></tr></thead>
+<tbody>
+{% for w in weeks %}<tr><td><span{{ w.week.attrs()|safe }}>{{ w.week }}</span></td><td class="num"><span{% if w.deployments_inferred %} class="inferred"{% endif %}{{ w.deployments.attrs()|safe }}>{{ w.deployments }}</span></td><td class="num">{% call opt(w.failure_rate, w.failures_inferred) %}{% endcall %}</td><td class="num">{% call opt(w.lead_time) %}{% endcall %}</td><td class="num">{% if let Some(cost) = w.cost %}{{ cost }}{% else %}<span class="none">-</span>{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% if let Some(note) = b.inferred_note %}<p class="error"{{ note.attrs()|safe }}>{{ note }}</p>{% endif %}
+{% if let Some(note) = b.changes_note %}<p class="error"{{ note.attrs()|safe }}>{{ note }}</p>{% endif %}
+{% if let Some(note) = b.cost_note %}<p class="error"{{ note.attrs()|safe }}>{{ note }}</p>{% endif %}
+<ul class="legend">
+<li data-i18n="fourKeys.notes.sum">{{ "fourKeys.notes.sum"|t }}</li>
+<li data-i18n="fourKeys.notes.leadTime">{{ "fourKeys.notes.leadTime"|t }}</li>
+<li data-i18n="fourKeys.notes.cost">{{ "fourKeys.notes.cost"|t }}</li>
+{% if !recorded %}<li data-i18n="fourKeys.notes.inferred">{{ "fourKeys.notes.inferred"|t }}</li>{% endif %}
+</ul>
+{% when Err(why) %}
+<p class="error"{{ why.attrs()|safe }}>{{ why }}</p>
+{% endmatch %}
+</section>
+<section id="repos">
+<h2><span data-i18n="fourKeys.repos.heading">{{ "fourKeys.repos.heading"|t }}</span> <span class="kind">{{ first_week }}〜{{ last_week }}</span></h2>
+{% match b.weeks %}{% when Ok((_, _, repos)) %}
+<div class="scroll">
+<table class="usage four-keys-repos">
+<thead><tr><th data-i18n="fourKeys.col.repo">{{ "fourKeys.col.repo"|t }}</th><th class="num" data-i18n="fourKeys.col.deployments">{{ "fourKeys.col.deployments"|t }}</th><th class="num" data-i18n="fourKeys.col.leadTime">{{ "fourKeys.col.leadTime"|t }}</th><th class="num" data-i18n="fourKeys.col.failureRate">{{ "fourKeys.col.failureRate"|t }}</th><th class="num" data-i18n="fourKeys.col.recovery">{{ "fourKeys.col.recovery"|t }}</th></tr></thead>
+<tbody>
+{% for r in repos %}<tr><td>{{ r.name }}</td><td class="num"><span{% if r.deployments_inferred %} class="inferred"{% endif %}{{ r.deployments.attrs()|safe }}>{{ r.deployments }}</span><br><span class="level">{% call opt(r.levels[0]) %}{% endcall %}</span></td><td class="num">{% call opt(r.lead_time) %}{% endcall %}<br><span class="level">{% call opt(r.levels[1]) %}{% endcall %}</span></td><td class="num">{% call opt(r.failure_rate, r.failures_inferred) %}{% endcall %}<br><span class="level">{% call opt(r.levels[2]) %}{% endcall %}</span></td><td class="num">{% call opt(r.recovery) %}{% endcall %}<br><span class="level">{% call opt(r.levels[3]) %}{% endcall %}</span></td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<p class="legend" data-i18n="fourKeys.notes.levels">{{ "fourKeys.notes.levels"|t }}</p>
+{% when Err(why) %}
+<p class="error"{{ why.attrs()|safe }}>{{ why }}</p>
+{% endmatch %}
+</section>
+<section id="now">
+<h2 data-i18n="fourKeys.now.heading">{{ "fourKeys.now.heading"|t }}</h2>
+<dl class="facts">
+<dt data-i18n="fourKeys.now.incidents">{{ "fourKeys.now.incidents"|t }}</dt>
+<dd>{% match b.incidents %}{% when Ok(list) %}{{ list.len() }}{% if !list.is_empty() %}<ul class="plain">{% for i in list %}<li><span class="chip">{{ i.repo }}</span> {{ i.title }} {% call m::time(i.started) %}{% endcall %}</li>{% endfor %}</ul>{% endif %}{% when Err(why) %}<span class="error"{{ why.attrs()|safe }}>{{ why }}</span>{% endmatch %}</dd>
+<dt data-i18n="fourKeys.now.gaps">{{ "fourKeys.now.gaps"|t }}</dt>
+<dd>{% match b.gaps %}{% when Ok(list) %}{{ list.len() }}{% if !list.is_empty() %}<ul class="plain">{% for g in list %}<li><span class="chip">{{ g.repo }}</span> <span{{ g.kind.attrs()|safe }}>{{ g.kind }}</span>{% if let Some(what) = g.what %} <code>{{ what }}</code>{% endif %} {% call m::time(g.at) %}{% endcall %}</li>{% endfor %}</ul>{% endif %}{% when Err(why) %}<span class="error"{{ why.attrs()|safe }}>{{ why }}</span>{% endmatch %}</dd>
+<dt data-i18n="fourKeys.now.synced">{{ "fourKeys.now.synced"|t }}</dt>
+<dd>{% match b.synced %}{% when Ok(sync) %}{% if let Some((at, repo)) = sync.oldest %}{% call m::time(at) %}{% endcall %} <span class="muted">({{ repo }})</span>{% else %}<span class="none">-</span>{% endif %}{% if !sync.never.is_empty() %} <span class="muted"><span data-i18n="fourKeys.now.never">{{ "fourKeys.now.never"|t }}</span> {% for r in sync.never %}{% if !loop.first %}<span data-i18n="common.listSep">{{ "common.listSep"|t }}</span>{% endif %}{{ r }}{% endfor %}</span>{% endif %}{% when Err(why) %}<span class="error"{{ why.attrs()|safe }}>{{ why }}</span>{% endmatch %}</dd>
+</dl>
+<p class="legend" data-i18n="fourKeys.notes.synced">{{ "fourKeys.notes.synced"|t }}</p>
+</section>
+{% else %}
+<section id="unset">
+<p><span class="state unset" data-i18n="home.notConfigured">{{ "home.notConfigured"|t }}</span></p>
+<p class="note"><span data-i18n="fourKeys.unset.before">{{ "fourKeys.unset.before"|t }}</span><code>{{ setting }}</code><span data-i18n="fourKeys.unset.after">{{ "fourKeys.unset.after"|t }}</span></p>
+</section>
+{% endif %}
+<p class="to-hexascope"><a href="{{ hexascope }}" target="_blank" rel="noopener" data-i18n="fourKeys.toHexascope">{{ "fourKeys.toHexascope"|t }}</a></p>
+{% endblock %}

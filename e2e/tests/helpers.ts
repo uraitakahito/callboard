@@ -12,6 +12,9 @@ export const PAGETRAY = `http://127.0.0.1:${process.env.CALLBOARD_E2E_PAGETRAY_P
 /** 試験の artifact-shelf（playwright.config.ts が起こす。ページと file を持つ。AI-59）。ページと file を置く時に、直に聞く。 */
 export const SHELF = `http://127.0.0.1:${process.env.CALLBOARD_E2E_ARTIFACT_SHELF_PORT}`;
 
+/** 試験の four-keys（playwright.config.ts が起こす。t-9gxu）。repo とデプロイを置く時に、直に聞く。 */
+export const FOUR_KEYS = `http://127.0.0.1:${process.env.CALLBOARD_E2E_FOUR_KEYS_PORT}`;
+
 export type Message = {
   key?: string;
   heading: string;

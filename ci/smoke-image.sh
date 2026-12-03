@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # image が、空の image の中で起き、/healthz に答え、外の Host と browser からの書き込みを断り、
-# 入口の画面と CSS が CSP の決まりどおりに出て、取り込んだ script の許しの文が /licenses/ で読めて、castlist・artifact-shelf・pagetray に名で届き、
+# 入口の画面と CSS が CSP の決まりどおりに出て、取り込んだ script の許しの文が /licenses/ で読めて、castlist・artifact-shelf・pagetray・four-keys に名で届き、
 # 一覧・タイムライン・相関図・プロフィール・使用量が castlist の API を、メッセージの一覧が pagetray の API を、ページの一覧・file を上げる道が
-# artifact-shelf の API を、新着の知らせの中継が artifact-shelf と pagetray の流れを通して動き、止める合図で（流れを開いたままでも）自分から終わり、
+# artifact-shelf の API を、Four Keys の頁が four-keys の API を、新着の知らせの中継が artifact-shelf と pagetray の流れを通して動き、止める合図で（流れを開いたままでも）自分から終わり、
 # 起こし直しても答えるかを見る。
-# 呼ぶ先は、出した版の castlist・artifact-shelf・pagetray の image（ghcr.io の物を digest で取る）を、同じ network に起こす。
+# 呼ぶ先は、出した版の castlist・artifact-shelf・pagetray・four-keys の image（ghcr.io の物を digest で取る）を、同じ network に起こす。
 # 使い方: ci/smoke-image.sh <image>
 # container の名は smoke-callboard で始める（callboard・castlist・artifact-shelf・pagetray の設定の守りの match（--name callboard など）に当てないため）。
 # 手元で流す時は、名と port を SMOKE_NAME・SMOKE_PORT で替えられる（既定は smoke-callboard と 18813。
@@ -31,8 +31,10 @@ shelf=$ARTIFACT_SHELF_IMAGE
 shelf_version=$ARTIFACT_SHELF_VERSION
 pagetray=$PAGETRAY_IMAGE
 pagetray_version=$PAGETRAY_VERSION
+four_keys=$FOUR_KEYS_IMAGE
+four_keys_version=$FOUR_KEYS_VERSION
 # 定義を取った版と、ここで起こす image の版がずれていないか（片方だけ上げると、古い image を相手に通ってしまう）。
-for pair in "CASTLIST_TAG:$castlist_version" "ARTIFACT_SHELF_TAG:$shelf_version" "PAGETRAY_TAG:$pagetray_version"; do
+for pair in "CASTLIST_TAG:$castlist_version" "ARTIFACT_SHELF_TAG:$shelf_version" "PAGETRAY_TAG:$pagetray_version" "FOURKEYS_TAG:$four_keys_version"; do
   tag=$(sed -n "s/^${pair%%:*}=v\(.*\)\$/\1/p" "$here/gen.sh")
   if [ "$tag" != "${pair#*:}" ]; then
     echo "NG: ci/gen.sh の ${pair%%:*}（v${tag}）と、ci/upstream.env の版（${pair#*:}）が違う" >&2
@@ -49,7 +51,7 @@ up() {
 }
 # 後片付け: container と network を消す（落ちた時は、消す前に log を出す）。
 cleanup() {
-  for c in "$name" "$name-castlist" "$name-shelf" "$name-pagetray"; do
+  for c in "$name" "$name-castlist" "$name-shelf" "$name-pagetray" "$name-four-keys"; do
     if docker inspect "$c" >/dev/null 2>&1; then docker logs "$c" || true; fi
     docker rm -f -v "$c" >/dev/null 2>&1 || true
   done
@@ -62,10 +64,12 @@ docker network create "$name-net" >/dev/null
 docker run -d --name "$name-castlist" --network "$name-net" "$castlist"
 docker run -d --name "$name-shelf" --network "$name-net" "$shelf"
 docker run -d --name "$name-pagetray" --network "$name-net" "$pagetray"
+docker run -d --name "$name-four-keys" --network "$name-net" "$four_keys"
 docker run -d --name "$name" --network "$name-net" -p "127.0.0.1:$port:8080" \
   -e "CALLBOARD_CASTLIST_URL=http://$name-castlist:8080" \
   -e "CALLBOARD_ARTIFACT_SHELF_URL=http://$name-shelf:8080" \
   -e "CALLBOARD_PAGETRAY_URL=http://$name-pagetray:8080" \
+  -e "CALLBOARD_FOUR_KEYS_URL=http://$name-four-keys:8080" \
   "$image"
 up | tee "$tmp/healthz.json"
 jq -e '.status == "ok" and (.version | length > 0) and (.now | length > 0)' "$tmp/healthz.json" >/dev/null
@@ -115,18 +119,23 @@ if grep -qiE '<style|style=' "$tmp/index.html"; then
 fi
 scripts_are "$tmp/index.html" 入口
 grep -qF '<link rel="stylesheet" href="/static/site.css' "$tmp/index.html"
-# castlist・artifact-shelf・pagetray に、container の名で届き、Host: 127.0.0.1 で聞けている（どれも、ほかの Host を断る）。
+# castlist・artifact-shelf・pagetray・four-keys に、container の名で届き、Host: 127.0.0.1 で聞けている（どれも、ほかの Host を断る）。
 if grep -qF '届きません' "$tmp/index.html"; then
   echo "NG: 入口が、呼ぶ先に届かないと出した" >&2
   cat "$tmp/index.html" >&2
   exit 1
 fi
-test "$(grep -cF 'つながっています' "$tmp/index.html")" = 3
-# four-keys の聞く先は任意で、ここでは書かない（3.2.0 から）。その節は「設定がありません」で、「つながっています」の数に入らない。
-grep -qF '設定がありません' "$tmp/index.html"
+# four-keys の聞く先は任意（3.2.0 から）。ここでは書くので、4 つが「つながっています」（書かない時の「設定がありません」は、
+# crates/server/tests/home.rs が見る）。
+test "$(grep -cF 'つながっています' "$tmp/index.html")" = 4
+if grep -qF '設定がありません' "$tmp/index.html"; then
+  echo "NG: four-keys の聞く先を書いたのに、入口が「設定がありません」と出した" >&2
+  exit 1
+fi
 grep -qF "<code>$castlist_version</code>" "$tmp/index.html"
 grep -qF "<code>$shelf_version</code>" "$tmp/index.html"
 grep -qF "<code>$pagetray_version</code>" "$tmp/index.html"
+grep -qF "<code>$four_keys_version</code>" "$tmp/index.html"
 curl -fsS -D "$tmp/css-head.txt" -o "$tmp/site.css" "$url/static/site.css"
 tr -d '\r' <"$tmp/css-head.txt" | grep -qi '^content-type: text/css'
 tr -d '\r' <"$tmp/css-head.txt" | grep -qix 'x-content-type-options: nosniff'
@@ -216,6 +225,22 @@ fi
 scripts_are "$tmp/page.html" usage/
 grep -qF 'この期間に、数の記録はありません' "$tmp/page.html"
 test "$(code "$url/usage/?nope=1")" = 400
+# Four Keys の頁: 同じ CSP が付き、inline の script と style が無く、本物の four-keys（空の記録）の API（GetMetrics・ListChanges・
+# ListIncidents・ListGaps・ListRepos）と castlist の使用量に聞いた答えを出す（4 週の棒と、空の repo の表。どこにも訳が出ない）。
+curl -fsS -D "$tmp/page-head.txt" -o "$tmp/page.html" "$url/four-keys/"
+tr -d '\r' <"$tmp/page-head.txt" | grep -qixF "content-security-policy: $csp"
+if grep -qiE '<style|style=' "$tmp/page.html"; then
+  echo "NG: four-keys/ に inline の style がある" >&2
+  exit 1
+fi
+scripts_are "$tmp/page.html" four-keys/
+test "$(grep -oF '<g class="week">' "$tmp/page.html" | grep -c '')" = 4
+if grep -qF '聞けません' "$tmp/page.html"; then
+  echo "NG: Four Keys の頁が、呼ぶ先に聞けないと出した" >&2
+  cat "$tmp/page.html" >&2
+  exit 1
+fi
+test "$(code "$url/four-keys/?recorded=1")" = 400
 # プロフィール: castlist に無いアクターは 404 の画面（castlist に聞いた答え）。
 test "$(curl -s -o "$tmp/profile.html" -w '%{http_code}' "$url/actors/019a0000-0000-7000-8000-0000000000ff")" = 404
 grep -qF 'そのアクターは無い' "$tmp/profile.html"
@@ -310,7 +335,7 @@ up
 # 起きた時の行に、版と聞く先が出る（grep -q に pipe でつながない: grep が先に終わると、書く側が SIGPIPE で落ちる）。
 logs=$(mktemp)
 docker logs "$name" >"$logs" 2>&1
-grep -q "callboard .* listen=0.0.0.0:8080 castlist=http://$name-castlist:8080 pagetray=http://$name-pagetray:8080 artifact-shelf=http://$name-shelf:8080" "$logs"
+grep -q "callboard .* listen=0.0.0.0:8080 castlist=http://$name-castlist:8080 pagetray=http://$name-pagetray:8080 artifact-shelf=http://$name-shelf:8080 four-keys=http://$name-four-keys:8080" "$logs"
 grep -q 'signal SIGTERM' "$logs"
 rm -f "$logs"
 # 呼ぶ先を止めても、callboard は生きていると答え、入口は届かないと出す。
@@ -319,7 +344,7 @@ rm -f "$logs"
 docker stop "$name-shelf" >/dev/null
 curl -fsS "$url/healthz" >/dev/null
 curl -fsS -o "$tmp/index.html" "$url/"
-test "$(grep -cF 'つながっています' "$tmp/index.html")" = 2
+test "$(grep -cF 'つながっています' "$tmp/index.html")" = 3
 test "$(grep -cF '届きません' "$tmp/index.html")" = 1
 test "$(curl -s -o "$tmp/pages.html" -w '%{http_code}' "$url/pages/")" = 503
 grep -qF 'artifact-shelf に聞けません' "$tmp/pages.html"

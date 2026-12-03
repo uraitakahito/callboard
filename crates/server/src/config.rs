@@ -6,7 +6,7 @@
 //! | `CALLBOARD_CASTLIST_URL` | castlist に聞く先 | 無い（要る） |
 //! | `CALLBOARD_PAGETRAY_URL` | pagetray に聞く先（メッセージの記録） | 無い（要る） |
 //! | `CALLBOARD_ARTIFACT_SHELF_URL` | artifact-shelf に聞く先（ページと file） | 無い（要る） |
-//! | `CALLBOARD_FOUR_KEYS_URL` | four-keys に聞く先（4 つの数） | 無い（任意。無ければ、four-keys の物を出さない） |
+//! | `CALLBOARD_FOUR_KEYS_URL` | four-keys に聞く先（4 つの数。入口の four-keys の節と Four Keys の頁） | 無い（任意。無ければ入口の four-keys の節と Four Keys の頁は「設定がありません」で、聞かない） |
 //! | `CALLBOARD_ARTIFACT_SHELF_LINK_URL` | browser がページの本文と file を開く URL の頭（artifact-shelf の口） | `http://127.0.0.1:8801` |
 //! | `CALLBOARD_HEXASCOPE_LINK_URL` | 頭の帯の link で、browser が hexascope を開く URL の頭 | `http://127.0.0.1:8804` |
 //! | `CALLBOARD_AUTHZDESK_LINK_URL` | 頭の帯の link で、browser が authzdesk を開く URL の頭 | `http://127.0.0.1:8805` |
@@ -28,7 +28,7 @@
 //! この名は既定と違う値を書いた時だけ要る物なので、黙って既定に戻ると、書いた値が効いていないことに気づけないため。
 //!
 //! four-keys は、ほかの聞く先と違って任意（t-9gxu）。`roster setup` は four-keys を起こさないので、書かなくても起きる。
-//! 書かなければ、入口の four-keys の節に「設定がありません」と出す。
+//! 書かなければ、入口の four-keys の節と Four Keys の頁（`/four-keys/`）に「設定がありません」と出し、four-keys には聞かない。
 //!
 //! `CALLBOARD_EXCHANGES_SINCE` は、課題の筋（`/messages/tasks/{key}`）が読む。それより前に送った頼みは、返事が無くても待ちにしない
 //! （返事の先を付ける前の記録は、頼みと返事がつながっていない）。無ければ、どの頼みも数える。
