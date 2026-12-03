@@ -265,7 +265,7 @@ struct RoleView {
     median: Option<Text>,
     p90: Option<Text>,
     max_context: Option<Text>,
-    /// 20 万以上の段の回の数と額、と、その割合（分母は段を持つ本体の回と額）。段を持つ本体の回が無ければ、みな無い。
+    /// 200k 以上の段の回の数と額、と、その割合（分母は段を持つ本体の回と額）。段を持つ本体の回が無ければ、みな無い。
     over_turns: Option<String>,
     over_turns_share: Option<String>,
     over_cost: Option<String>,
@@ -583,7 +583,7 @@ pub(super) struct BarView {
     pub title: Text,
 }
 
-/// 20 万の点線と、その字の置き場。
+/// 200k の点線と、その字の置き場。
 pub(super) struct LimitView {
     pub x1: u32,
     pub y1: u32,
@@ -622,7 +622,7 @@ pub(super) struct ChartView {
     pub marks: Vec<MarkView>,
 }
 
-/// 20 万（段 8 の下の端）。
+/// 200k（段 8 の下の端）。
 const LIMIT: i64 = OVER_BUCKET as i64 * BUCKET_WIDTH;
 
 /// 目盛りと縁だけの図。

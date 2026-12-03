@@ -82,6 +82,11 @@ expect_hit "$repo/static/locales/ja.json" 1 "$repo/ci/check-wording.sh"
 mkdir -p "$tmp/locales"
 printf '{"limit": "200k",\n "tokens": "{{k}}k",\n "x": "2.5万"}\n' >"$tmp/locales/ja.json"
 expect_hit "$tmp/locales/ja.json" 3
+# 差し込みの後・全角の数字・漢数字の後の「万」も当てる。
+for bad in '{{man}} 万' '２０万' '二十万'; do
+  printf '{"limit": "200k",\n "x": "%s"}\n' "$bad" >"$tmp/locales/ja.json"
+  expect_hit "$tmp/locales/ja.json" 2
+done
 
 # 当たらない file は exit 0。
 printf '# 見張りの試し\n\nmacOS でも動く。ラベルで絞り込む。\n' >"$tmp/good.md"
