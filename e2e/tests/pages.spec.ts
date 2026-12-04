@@ -127,8 +127,9 @@ test('新着の知らせ: 下へ送って見ている時は、頭に入った数
 
 // 一覧を開き直す時、前の一覧も、画面が替わるまでは知らせにつながっていて、置かれるたびに同じ path を読み直す。openLive は、
 // その読み直しでなく、開いた一覧の読み直しを待つ（AI-71。取り違えると、断ち切られた前の読み直しの終わりを待ち続けて落ちた）。
-// 前の一覧が生きている間を決まった長さにするため、開く画面の要求を 1 秒止める。前の一覧の読み直しは、openLive を呼んだ後に
-// 出る回と、呼ぶ前に出て答えが呼んだ後に来る回（答えを 300ms 止める）の 2 つ。
+// 前の一覧の読み直しの答えが、開く画面へ移る前に来る形を、時刻に頼らずに作る: 開く画面の要求（document）は、前の一覧の
+// 読み直しが済むまで止める。前の一覧の読み直しは、openLive を呼んだ後に出る回（a）と、呼ぶ前に出て答えが呼んだ後に来る回
+// （b。答えを 300ms 止める）の 2 つ。
 for (const early of [false, true]) {
   test(`一覧を開き直す時は、前の一覧の読み直しでなく、開いた一覧の読み直しを待つ（試験の道具 openLive。前の読み直しが ${early ? 'openLive の前' : 'openLive の後'}）`, async ({ page, request }) => {
     const before = `pg-reopen-a-${early}`;
@@ -136,11 +137,24 @@ for (const early of [false, true]) {
     await placePage(request, before, 'K-1', 'plan', html('前'));
     await placePage(request, after, 'K-1', 'plan', html('次'));
     await openLive(page, `/pages/?project=${before}`);
-    const listOf = (u: URL, project: string) => u.pathname === '/pages/' && u.searchParams.get('project') === project;
+    const project = (r: { url(): string; resourceType(): string }) => {
+      const u = new URL(r.url());
+      return u.pathname === '/pages/' && r.resourceType() === 'fetch' ? u.searchParams.get('project') : null;
+    };
+    // 前の一覧の読み直しが済んだ（か断ち切られた）こと。開いた一覧の読み直しは「済んだ」ことを見る。
+    let rereadDone!: () => void;
+    const reread = new Promise<void>((resolve) => (rereadDone = resolve));
+    const finished: string[] = [];
+    page.on('requestfinished', (r) => {
+      if (project(r) === before) rereadDone();
+      if (project(r)) finished.push(project(r)!);
+    });
+    page.on('requestfailed', (r) => void (project(r) === before && rereadDone()));
+    const listOf = (u: URL, name: string) => u.pathname === '/pages/' && u.searchParams.get('project') === name;
     await page.route(
       (u) => listOf(u, after),
       async (route) => {
-        if (route.request().isNavigationRequest()) await new Promise((r) => setTimeout(r, 1000));
+        if (route.request().isNavigationRequest()) await reread;
         await route.continue();
       },
     );
@@ -151,28 +165,18 @@ for (const early of [false, true]) {
         await route.continue();
       },
     );
-    // 前の一覧の読み直しは「出た」ことだけを見る（画面の移りで断ち切られてもよい）。開いた一覧の読み直しは「済んだ」ことを見る。
-    const asked: string[] = [];
-    const finished: string[] = [];
-    const project = (r: { url(): string; resourceType(): string }) => {
-      const u = new URL(r.url());
-      return u.pathname === '/pages/' && r.resourceType() === 'fetch' ? u.searchParams.get('project') : null;
-    };
-    page.on('request', (r) => void (project(r) && asked.push(project(r)!)));
-    page.on('requestfinished', (r) => void (project(r) && finished.push(project(r)!)));
     let opening: Promise<void>;
     if (early) {
-      const reread = page.waitForRequest((r) => project(r) === before);
+      const asked = page.waitForRequest((r) => project(r) === before);
       await placePage(request, before, 'K-1', 'plan', html('前 2'));
-      await reread;
+      await asked;
       opening = openLive(page, `/pages/?project=${after}`);
     } else {
       opening = openLive(page, `/pages/?project=${after}`);
-      await new Promise((r) => setTimeout(r, 200));
       await placePage(request, before, 'K-1', 'plan', html('前 2'));
     }
     await opening;
-    expect(asked).toContain(before);
+    expect(finished).toContain(before);
     expect(finished).toContain(after);
   });
 }

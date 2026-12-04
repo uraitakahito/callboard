@@ -83,6 +83,7 @@ export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAA
  * 同じ path を読み直す。その読み直しを開いた画面の物と取り違えると、画面が替わる時に断ち切られた答えの終わりを待ち続ける
  * （AI-71。pages.spec の狭い幅の回が 30 秒で落ちた）。開いた画面の要求は、どれも画面が替わった（main frame が移った）後に
  * 出るので、移った後に出た要求だけを集めて、その中から選ぶ（ここを呼ぶ前に出た前の画面の要求も、みな外れる）。
+ * 移ったかは main frame の初めの移りで決めるので、前の画面の移り（goto・goBack・click で始めた物）は、済ませてから呼ぶ。
  */
 export async function openLive(page: Page, url: string): Promise<void> {
   const path = new URL(url, 'http://x').pathname;
