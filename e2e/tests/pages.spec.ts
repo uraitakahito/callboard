@@ -127,31 +127,55 @@ test('新着の知らせ: 下へ送って見ている時は、頭に入った数
 
 // 一覧を開き直す時、前の一覧も、画面が替わるまでは知らせにつながっていて、置かれるたびに同じ path を読み直す。openLive は、
 // その読み直しでなく、開いた一覧の読み直しを待つ（AI-71。取り違えると、断ち切られた前の読み直しの終わりを待ち続けて落ちた）。
-// 前の一覧が生きている間を決まった長さにするため、開く画面の要求を 1 秒止め、その間に前の一覧の project にページを置く。
-test('一覧を開き直す時は、前の一覧の読み直しでなく、開いた一覧の読み直しを待つ（試験の道具 openLive）', async ({ page, request }) => {
-  await placePage(request, 'pg-reopen-a', 'K-1', 'plan', html('前'));
-  await placePage(request, 'pg-reopen-b', 'K-1', 'plan', html('次'));
-  await openLive(page, '/pages/?project=pg-reopen-a');
-  await page.route(
-    (u) => u.pathname === '/pages/' && u.searchParams.get('project') === 'pg-reopen-b',
-    async (route) => {
-      if (route.request().isNavigationRequest()) await new Promise((r) => setTimeout(r, 1000));
-      await route.continue();
-    },
-  );
-  const pulled: string[] = [];
-  page.on('requestfinished', (r) => {
-    const u = new URL(r.url());
-    if (u.pathname === '/pages/' && r.resourceType() === 'fetch') pulled.push(u.searchParams.get('project')!);
+// 前の一覧が生きている間を決まった長さにするため、開く画面の要求を 1 秒止める。前の一覧の読み直しは、openLive を呼んだ後に
+// 出る回と、呼ぶ前に出て答えが呼んだ後に来る回（答えを 300ms 止める）の 2 つ。
+for (const early of [false, true]) {
+  test(`一覧を開き直す時は、前の一覧の読み直しでなく、開いた一覧の読み直しを待つ（試験の道具 openLive。前の読み直しが ${early ? 'openLive の前' : 'openLive の後'}）`, async ({ page, request }) => {
+    const before = `pg-reopen-a-${early}`;
+    const after = `pg-reopen-b-${early}`;
+    await placePage(request, before, 'K-1', 'plan', html('前'));
+    await placePage(request, after, 'K-1', 'plan', html('次'));
+    await openLive(page, `/pages/?project=${before}`);
+    const listOf = (u: URL, project: string) => u.pathname === '/pages/' && u.searchParams.get('project') === project;
+    await page.route(
+      (u) => listOf(u, after),
+      async (route) => {
+        if (route.request().isNavigationRequest()) await new Promise((r) => setTimeout(r, 1000));
+        await route.continue();
+      },
+    );
+    await page.route(
+      (u) => listOf(u, before),
+      async (route) => {
+        await new Promise((r) => setTimeout(r, 300));
+        await route.continue();
+      },
+    );
+    // 前の一覧の読み直しは「出た」ことだけを見る（画面の移りで断ち切られてもよい）。開いた一覧の読み直しは「済んだ」ことを見る。
+    const asked: string[] = [];
+    const finished: string[] = [];
+    const project = (r: { url(): string; resourceType(): string }) => {
+      const u = new URL(r.url());
+      return u.pathname === '/pages/' && r.resourceType() === 'fetch' ? u.searchParams.get('project') : null;
+    };
+    page.on('request', (r) => void (project(r) && asked.push(project(r)!)));
+    page.on('requestfinished', (r) => void (project(r) && finished.push(project(r)!)));
+    let opening: Promise<void>;
+    if (early) {
+      const reread = page.waitForRequest((r) => project(r) === before);
+      await placePage(request, before, 'K-1', 'plan', html('前 2'));
+      await reread;
+      opening = openLive(page, `/pages/?project=${after}`);
+    } else {
+      opening = openLive(page, `/pages/?project=${after}`);
+      await new Promise((r) => setTimeout(r, 200));
+      await placePage(request, before, 'K-1', 'plan', html('前 2'));
+    }
+    await opening;
+    expect(asked).toContain(before);
+    expect(finished).toContain(after);
   });
-  const opening = openLive(page, '/pages/?project=pg-reopen-b');
-  await new Promise((r) => setTimeout(r, 200));
-  await placePage(request, 'pg-reopen-a', 'K-1', 'plan', html('前 2'));
-  await opening;
-  // 前の一覧の読み直しは在ったが、openLive が返った時には、開いた一覧の読み直しが済んでいる。
-  expect(pulled).toContain('pg-reopen-a');
-  expect(pulled).toContain('pg-reopen-b');
-});
+}
 
 test('返事の状態とレビューの印: 書かれると、押さずに行の印と待ちの数が替わる', async ({ page, request }) => {
   const confirm = await placePage(request, 'pg-marks', 'K-1', 'confirm', html('確認'));
