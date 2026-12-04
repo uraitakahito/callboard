@@ -258,13 +258,14 @@
     "controls": {
       "legend": "Choose nodes to show"
     },
-    "legend": "Depth is time: the near end is the end of the period (now), and the farther back, the older. Each tube around the edge is an issue lane: it runs from the first time a seat of that issue entered to the last time one stopped, with the issue name at its near end. The center axis holds humans and the seats that span issues (TPM, Auditor, DevOps Engineer). Each node is an actor, colored by its latest model. Click a node to open its profile, click an issue name to open its thread, and hover over a node to see model · effort and state. Drag to rotate; scroll to zoom.",
+    "legend": "Depth is time: the near end is the end of the period (now), and the farther back, the older. Each thin line around the edge is an issue lane: it runs from the first time a seat of that issue entered to the last time one stopped, with the issue name at its near end. The thin tubes along a lane are each seat's running spans; a span breaks when the seat stops and enters again. The center axis holds humans and the seats that span issues (TPM, Auditor, DevOps Engineer). Each node is an actor, colored by its latest model. Click a node to open its profile, click an issue name to open its thread, and hover over a node to see model · effort and state, or over a thin tube to see when it ran. Drag to rotate; scroll to zoom.",
     "keys": {
       "otherModel": "Other model",
       "human": "Octahedron: human",
       "live": "Green ring and glow: running actor or issue",
       "launched": "Green line with particles: launched (to a running actor)",
-      "continued": "Purple line: continued (/clear handoff or fork)"
+      "continued": "Purple line: continued (/clear handoff or fork)",
+      "band": "Thin tube: a seat's running span (colored by model; faint if the stop was inferred)"
     },
     "views": {
       "side": "Side",
@@ -274,6 +275,9 @@
     "js": {
       "human": " (human)",
       "noModel": "no model record",
+      "span": "{{start}} to {{end}}",
+      "spanOpen": "from {{start}} (running)",
+      "spanOpenPast": "from {{start}} (still running after {{end}})",
       "total": "Issues: {{lanes}}, actors: {{actors}}, edges: {{edges}} (as of {{at}})",
       "shown": "{{total}}. Showing issues: {{lanes}}, actors: {{actors}}, edges: {{edges}}",
       "unplaced": ". {{count}} actors are not on any issue (not drawn)",

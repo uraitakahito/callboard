@@ -6,7 +6,6 @@ use castlist_client::config::retry::RetryConfig;
 use castlist_client::config::timeout::TimeoutConfig;
 use castlist_client::config::{BehaviorVersion, Config};
 use castlist_client::operation::get_actor::GetActorOutput;
-use castlist_client::operation::get_graph::GetGraphOutput;
 use castlist_client::operation::get_lineage::GetLineageOutput;
 use castlist_client::operation::get_timeline::GetTimelineOutput;
 use castlist_client::operation::list_actors::ListActorsOutput;
@@ -316,16 +315,16 @@ impl Castlist {
             })
     }
 
-    /// 図の点と線（GetGraph）を読む（相関図の期間の筋が、線を引くのに使う）。`label` は `鍵:値`（画面が確かめた物）、
-    /// `from`・`to` は登録を受けた時刻の窓。castlist が引数を断れば [`Failure::Rejected`]。
-    pub async fn graph_of(
+    /// 図の点と線と、点の出来事（GetTimeline）を、時刻の窓で読む（相関図の期間の筋が、線と席ごとの帯を引くのに使う）。
+    /// `label` は `鍵:値`（画面が確かめた物）、`from`・`to` は登録を受けた時刻の窓。castlist が引数を断れば [`Failure::Rejected`]。
+    pub async fn timeline_of(
         &self,
         label: Option<&str>,
         from: aws_smithy_types::DateTime,
         to: aws_smithy_types::DateTime,
-    ) -> Result<GetGraphOutput, Failure> {
+    ) -> Result<GetTimelineOutput, Failure> {
         self.client
-            .get_graph()
+            .get_timeline()
             .set_label(label.map(str::to_owned))
             .from(from)
             .to(to)

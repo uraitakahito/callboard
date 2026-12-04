@@ -2,7 +2,9 @@
 // - 材料は、#network の data-src（同じ絞りの /api/network/lanes。callboard が castlist から組む。connect-src 'self'）から引く。
 //   課題ごとの筋・真ん中の軸の席・目盛り・線は、callboard（crates/server/src/ui/network_lanes.rs）が決める。ここは 3D に置いて描くだけ。
 // - 奥行きは時刻: 手前（z = 0）が期間の終わり（今）、奥（z = -DEPTH）が期間の始め。奥ほど古い。
-// - 筋は周りに等しく並べ（角は筋の順）、課題の始めから終わりまでを管にする。席は、筋の上の、最初の登場の時刻の所。
+// - 筋は周りに等しく並べ（角は筋の順）、課題の始めから終わりまでを細い案内の線にする。席は、筋の上の、最初の登場の時刻の所。
+// - 筋の席ごとに、稼働した間（callboard が返す spans。停止と再入で切れる）を細い管（帯）にする。同じ筋の席は、役割の位置から
+//   少しずつ外へずらし、4 段を超えたら内へ折り返して畳む（席の多い筋が壁にならないように）。帯に重ねると、名と初めと終わりの時刻。
 // - 描くのは、束ねた 3D の library（static/vendor/network3d.min.js。window.CallboardNetwork3D）。WebGL が無ければ描かず、文を出す。
 // - 色は site.css の色（--m-opus など）を読む。明るい色と暗い色が替われば、塗り直す。地はいつも暗い（光が映えるように）。
 // - 字は DOM の textContent でだけ置く（innerHTML は使わない）。点に重ねた時の説明も、library の nodeLabel（innerHTML に入る）を使わない。
@@ -87,6 +89,19 @@
     }
   }
 
+  /** 帯に重ねた時の説明（名前・初めと終わりの日本時間。稼働中の帯は「稼働中」、推しの幕引きで終わった帯は「停止（推し）」）。 */
+  function describeSpan(actor, span) {
+    // 稼働中の帯: 窓が今まで届いていれば「（稼働中）」、過去の窓なら、窓の終わりで切っただけで、その後も稼働していると書く。
+    const when = span.open && actor.live
+      ? T('network.js.spanOpen', { start: local(span.start) })
+      : span.open
+        ? T('network.js.spanOpenPast', { start: local(span.start), end: local(span.end) })
+        : T('network.js.span', { start: local(span.start), end: local(span.end) });
+    const lines = [actor.name, when];
+    if (span.inferred) lines.push(T('common.state.stoppedInferred'));
+    return lines;
+  }
+
   /** 名前に重ねた時の説明（名前・種類・model · effort・状態。推しの幕引きで終わった者は「停止（推し）」）。 */
   function describe(actor) {
     const kind = actor.kind === 'human' ? T('network.js.human') : '';
@@ -136,8 +151,22 @@
       return { ...lane, angle, x: RADIUS * Math.cos(angle), y: RADIUS * Math.sin(angle), z0: z(lane.start), z1: z(lane.end) };
     });
     const byKey = new Map(lanes.map((l) => [l.key, l]));
-    // 筋の上の席は、役割で半径を少しずらす（担当は筋の上、レビューの席は外、ほかは内）。
+    // 筋の上の席は、役割で半径を少しずらす（担当は筋の上、レビューの席は外、ほかは内）。同じ筋・同じ役割の位置の席は、そこから
+    // 1 段ずつ外へずらし、4 段（0〜3）を超えたら内へ折り返す（0, 1, 2, 3, 2, 1, 0, …）。段の幅の合計（3 × 3 = 9）は役割の位置の
+    // 間（14）より狭くし、隣の役割の席の帯（幅 3.6）と重ならないようにする。
     const shift = (role) => (role === 'staff-engineer' ? 14 : role === 'software-engineer' || role === null ? 0 : -14);
+    const STEP = 3;
+    const fold = (k) => {
+      const m = k % 6;
+      return (m <= 3 ? m : 6 - m) * STEP;
+    };
+    const seen = new Map();
+    const offset = (a) => {
+      const key = `${a.lane}\u0000${shift(a.role)}`;
+      const k = seen.get(key) ?? 0;
+      seen.set(key, k + 1);
+      return shift(a.role) + fold(k);
+    };
     // 軸の席は、役割で真ん中から少しずらす（TPM 担当は真ん中、人は少し上、DevOps Engineer 担当は下、Auditor は上）。
     const axisY = (actor) =>
       actor.kind === 'human' ? 60 : actor.role === 'devops-engineer' ? -60 : actor.role === 'auditor' ? 120 : 0;
@@ -146,7 +175,7 @@
       const lane = a.lane ? byKey.get(a.lane) : null;
       const zAt = z(a.start);
       if (lane) {
-        const r = RADIUS + shift(a.role);
+        const r = RADIUS + offset(a);
         return pin({ ...actor, id: a.id }, r * Math.cos(lane.angle), r * Math.sin(lane.angle), zAt);
       }
       return pin({ ...actor, id: a.id }, 0, axisY(a), zAt);
@@ -228,20 +257,39 @@
       return group;
     }
 
-    // 筋の管と、目盛りの輪。管は、絞りで筋の席がみな隠れたら隠す（筋の名の札も。nodeVisibility）。
+    // 筋の案内の線と、席ごとの帯と、目盛りの輪。案内の線は、絞りで筋の席がみな隠れたら隠す（筋の名の札も。nodeVisibility）。
+    // 帯は、絞りで隠した席の物を隠す。
     const scene = graph.scene();
+    /** 奥行きの間（z0 から z1）を、(x, y) を通る細い管にする。 */
+    const tubeAt = (x, y, z0, z1, radius, material) => {
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, Math.max(2, z1 - z0), 8, 1, true), material);
+      tube.rotation.x = Math.PI / 2;
+      tube.position.set(x, y, (z0 + z1) / 2);
+      scene.add(tube);
+      return tube;
+    };
     const tubes = new Map();
     for (const lane of drawn.lanes) {
-      const length = Math.max(4, lane.z1 - lane.z0);
-      const tube = new THREE.Mesh(
-        new THREE.CylinderGeometry(3, 3, length, 8, 1, true),
-        new THREE.MeshBasicMaterial({ color: lane.live ? LIVE : LANE, transparent: true, opacity: lane.live ? 0.85 : 0.55 }),
-      );
-      tube.rotation.x = Math.PI / 2;
-      tube.position.set(lane.x, lane.y, (lane.z0 + lane.z1) / 2);
-      scene.add(tube);
-      tubes.set(lane.key, tube);
+      const material = new THREE.MeshBasicMaterial({ color: lane.live ? LIVE : LANE, transparent: true, opacity: lane.live ? 0.45 : 0.3 });
+      tubes.set(lane.key, tubeAt(lane.x, lane.y, lane.z0, lane.z1, 1, material));
     }
+    const bands = [];
+    const paintBands = () => {
+      for (const band of bands) {
+        const { actor, span } = band.userData;
+        const live = span.open && actor.live;
+        band.material.color = live ? new THREE.Color(LIVE) : new THREE.Color(colors[family(actor.model)]);
+        band.material.opacity = span.inferred ? 0.3 : live ? 0.95 : 0.75;
+      }
+    };
+    for (const actor of actors) {
+      for (const span of actor.spans ?? []) {
+        const band = tubeAt(actor.fx, actor.fy, drawn.z(span.start), drawn.z(span.end), 1.8, new THREE.MeshBasicMaterial({ transparent: true }));
+        band.userData = { actor, span };
+        bands.push(band);
+      }
+    }
+    paintBands();
     answer.ticks.forEach((ms, i) => {
       const zAt = drawn.z(ms);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(RING, 0.8, 6, 128), new THREE.MeshBasicMaterial({ color: TICK }));
@@ -321,6 +369,7 @@
       graph.linkVisibility(graph.linkVisibility());
       const lanes = shownLanes();
       for (const [key, tube] of tubes) tube.visible = lanes.has(key);
+      for (const band of bands) band.visible = !hidden.has(band.userData.actor.id);
       update();
     };
     modelSelect.addEventListener('change', apply);
@@ -335,27 +384,66 @@
       else window.location.assign(`/actors/${encodeURIComponent(n.id)}`);
     };
     graph.onNodeClick(go);
+    // 帯を押すと、その席のプロフィールへ（帯は library の点でないので、地を押した時に、重ねている帯を見る）。
+    graph.onBackgroundClick(() => {
+      if (overBand) go(overBand.userData.actor);
+    });
 
-    // 重ねた時の説明（字は textContent で置く）。
+    // 重ねた時の説明（字は textContent で置く）。点は library が見る。帯は、点に重ねていない時に、ここで光線を当てて見る。
     let pointer = { x: 0, y: 0 };
+    let overNode = null;
+    let overBand = null;
+    const raycaster = new THREE.Raycaster();
+    const show = (lines) => {
+      tip.replaceChildren(...lines.map((line) => Object.assign(document.createElement('div'), { textContent: line })));
+      tip.hidden = false;
+      place();
+    };
+    const bandAt = (x, y) => {
+      const ndc = new THREE.Vector2((x / width()) * 2 - 1, -(y / height()) * 2 + 1);
+      raycaster.setFromCamera(ndc, graph.camera());
+      const hit = raycaster.intersectObjects(bands.filter((b) => b.visible), false)[0];
+      return hit ? hit.object : null;
+    };
+    /** 今の pointer の下の帯を見て、説明と pointing を替える（点に重ねている間は、library に任せる）。 */
+    const hoverBand = () => {
+      overBand = bandAt(pointer.x, pointer.y);
+      container.classList.toggle('pointing', Boolean(overBand));
+      if (overBand) show(describeSpan(overBand.userData.actor, overBand.userData.span));
+      else tip.hidden = true;
+    };
     container.addEventListener('pointermove', (e) => {
       const box = container.getBoundingClientRect();
       pointer = { x: e.clientX - box.left, y: e.clientY - box.top };
+      if (!overNode) hoverBand();
       if (!tip.hidden) place();
+    });
+    // 容れ物の外へ出たら、帯の重ねを消す（速く出ると、外で pointermove が来ないので）。
+    container.addEventListener('pointerleave', () => {
+      overBand = null;
+      if (!overNode) {
+        container.classList.remove('pointing');
+        tip.hidden = true;
+      }
     });
     const place = () => {
       tip.style.left = `${pointer.x + 14}px`;
       tip.style.top = `${pointer.y + 14}px`;
     };
     graph.onNodeHover((n) => {
-      container.classList.toggle('pointing', Boolean(n));
-      if (!n || n.kind_ === 'lane') {
+      overNode = n;
+      overBand = null;
+      // 点から外れた時は、同じ所に帯があれば、その帯の説明に替える（library の知らせは、pointer が止まった後に来ることがある）。
+      if (!n) {
+        hoverBand();
+        return;
+      }
+      container.classList.add('pointing');
+      if (n.kind_ === 'lane') {
         tip.hidden = true;
         return;
       }
-      tip.replaceChildren(...describe(n).map((line) => Object.assign(document.createElement('div'), { textContent: line })));
-      tip.hidden = false;
-      place();
+      show(describe(n));
     });
 
     // 大きさの替わり・明るい色と暗い色の替わり。
@@ -363,6 +451,7 @@
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
       colors = palette();
       graph.nodeThreeObject(graph.nodeThreeObject());
+      paintBands();
     });
 
     // 試験と調べ物のため（browser の console から見られる）。
@@ -381,6 +470,18 @@
           visibleActors: shown.size,
           visibleEdges: drawn.links.filter((l) => shown.has(l.source.id ?? l.source) && shown.has(l.target.id ?? l.target)).length,
         };
+      },
+      /** 席ごとの帯（席の id と、帯の初めと終わり）。 */
+      bands: () => bands.map((b) => ({ id: b.userData.actor.id, ...b.userData.span, visible: b.visible })),
+      /** 席の i 本目の帯の真ん中の、容れ物の中の画面の位置。 */
+      bandScreen: (id, i) => {
+        const band = bands.filter((b) => b.userData.actor.id === id)[i];
+        return band ? graph.graph2ScreenCoords(band.position.x, band.position.y, band.position.z) : null;
+      },
+      /** 席の i 本目の帯に重ねた時の説明の行。 */
+      describeBand: (id, i) => {
+        const band = bands.filter((b) => b.userData.actor.id === id)[i];
+        return band ? describeSpan(band.userData.actor, band.userData.span) : null;
       },
       /** 点（席の id か `lane:<Key>`）の、容れ物の中の画面の位置。 */
       screen: (id) => {

@@ -113,6 +113,9 @@ setup('見本の記録を置く', async ({ request }) => {
   await send(request, 'post', '/api/actors', seat('other', 's-other', 't-99', 'claude-haiku-5', 'low'));
   await send(request, 'put', '/api/links/l-tpm-other', line('launched', TPM, OTHER));
   await send(request, 'put', '/api/events/e-other-in', event(OTHER, 'entered'));
+  // other.1 は 1 度退いて、また来た（相関図の席ごとの帯が、停止と再入で 2 本に切れる）。
+  await send(request, 'put', '/api/events/e-other-exit', event(OTHER, 'exited'));
+  await send(request, 'put', '/api/events/e-other-back', event(OTHER, 'reentered'));
   // castlist は、最新と同じ値の行を足さない。値を 1 度替えて（時刻ずれの行）、すぐ戻す（最新は haiku-5 · low のまま）。
   const observed = (effort: string, sentAt: string) => ({ issuer: 'tpm', by: OTHER, model: 'claude-haiku-5', effort, source: 'observed', sentAt });
   await send(request, 'put', '/api/settings/t-other-medium', observed('medium', late()));

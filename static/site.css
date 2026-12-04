@@ -338,6 +338,7 @@ ul.plain { margin: 2px 0 0; padding-left: 1.2em; }
 .legend .node-key.live { background: var(--m-opus); box-shadow: 0 0 0 2px #6fd3a0, 0 0 6px 2px #6fd3a0; }
 .network-legend .key.launched { border-top-color: #6fd3a0; }
 .network-legend .key.continued { border-top-color: #9085e9; }
+.network-legend .key.band { border-top: 4px solid var(--m-opus); border-radius: 2px; }
 .noscript { margin: 0 0 12px; }
 
 /* pagetray から移した 2 つの画面（メッセージの一覧 /messages・ページの一覧 /pages/）の、共通の作り（.tray）:

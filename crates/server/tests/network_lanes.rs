@@ -1,5 +1,6 @@
 //! 相関図の「期間の筋」の材料を引く道（`GET /api/network/lanes`。AI-47）。
-//! - castlist の `ListActors` を稼働した期間の窓で頁をみな引き、`GetGraph` を筋の席の最も古い登録から引く。人の席は、GetGraph が線の端として返す点から足す。
+//! - castlist の `ListActors` を稼働した期間の窓で頁をみな引き、`GetTimeline` を筋の席の最も古い登録（期間の 7 日前まで）から引く。
+//!   人の席は、GetTimeline が線の端として返す点から足す。筋の席ごとの帯（`spans`）は、GetTimeline の出来事から作る。
 //! - 答えは、課題ごとの筋・真ん中の軸の席・目盛り・線（並べ方の細かい決まりは、src/ui/network_lanes.rs の単体の試験）。
 //! - 期間を書かなければ直近 24 時間。誤った引数は 400、castlist に聞けなければ 503（`reply` の形）。
 mod common;
@@ -24,8 +25,8 @@ fn row(id: &str, name: &str, labels: Value, present: bool) -> Value {
     })
 }
 
-/// 偽の castlist: 席は 2 頁（`nextToken` で続く）。GetGraph は、線の端の人の席（h1）を点に持ち、線は 4 本（1 本は片方の端が席に無い）。
-/// SWE の席（w1）は、期間より前（11-30）に登録された。
+/// 偽の castlist: 席は 2 頁（`nextToken` で続く）。GetTimeline は、線の端の人の席（h1）を点に持ち、線は 4 本（1 本は片方の端が席に無い）。
+/// SWE の席（w1）は、期間の 7 日前より前（11-20）に登録され、停止と再入の出来事を持つ（点に入るので、GetTimeline は出来事を全部返す）。
 fn castlist() -> Router {
     common::castlist_routes()
         .route(
@@ -42,7 +43,7 @@ fn castlist() -> Router {
                     })
                 } else {
                     let mut w1 = row("w1", "ai-47-swe.1", json!({"tpm.key": "AI-47", "tpm.role": "software-engineer"}), false);
-                    w1["receivedAt"] = json!("2026-11-30T00:00:00Z");
+                    w1["receivedAt"] = json!("2026-11-20T00:00:00Z");
                     json!({
                         "asOf": "2026-12-03T12:00:00Z",
                         "actors": [
@@ -56,8 +57,9 @@ fn castlist() -> Router {
             }),
         )
         .route(
-            "/api/graph",
+            "/api/timeline",
             route_get(|| async {
+                let ev = |actor: &str, ty: &str, at: &str| json!({"actorId": actor, "type": ty, "receivedAt": at, "inferred": false});
                 let edge = |id: &str, ty: &str, from: &str, to: &str| {
                     json!({"id": id, "type": ty, "from": from, "to": to,
                            "sentAt": "2026-12-03T00:00:00Z", "receivedAt": "2026-12-03T00:00:00Z", "clockSkew": false})
@@ -75,6 +77,16 @@ fn castlist() -> Router {
                         edge("l3", "launched", "t1", "gone"),
                         edge("l4", "launched", "h1", "t1"),
                     ],
+                    "events": [
+                        ev("t1", "entered", "2026-12-03T01:00:00Z"),
+                        ev("w1", "entered", "2026-12-03T01:00:00Z"),
+                        ev("w1", "compacted", "2026-12-03T01:10:00Z"),
+                        ev("w1", "cleared", "2026-12-03T01:20:00Z"),
+                        ev("w1", "reentered", "2026-12-03T01:40:00Z"),
+                        ev("w1", "exited", "2026-12-03T02:00:00Z"),
+                        ev("s1", "entered", "2026-12-03T01:00:00Z"),
+                    ],
+                    "settings": [],
                 });
                 common::json(StatusCode::OK, &body.to_string())
             }),
@@ -140,6 +152,36 @@ async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は
         ])
     );
 
+    // 筋の席ごとの帯: w1 は停止（cleared）と再入で 2 本（窓の始めより前に登録された席でも、答えに在る出来事はみな使う）。s1 は稼働中で今まで（窓の終わりで切る）。軸の席は帯を持たない。
+    let spans = |id: &str| {
+        answer["actors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["id"] == id)
+            .unwrap()["spans"]
+            .clone()
+    };
+    let ms = |t: &str| {
+        time::OffsetDateTime::parse(t, &time::format_description::well_known::Rfc3339)
+            .unwrap()
+            .unix_timestamp()
+            * 1000
+    };
+    assert_eq!(
+        spans("w1"),
+        json!([
+            {"start": ms("2026-12-03T01:00:00Z"), "end": ms("2026-12-03T01:20:00Z"), "open": false, "inferred": false},
+            {"start": ms("2026-12-03T01:40:00Z"), "end": ms("2026-12-03T02:00:00Z"), "open": false, "inferred": false},
+        ])
+    );
+    let s1 = spans("s1");
+    assert_eq!(s1.as_array().unwrap().len(), 1, "{s1}");
+    assert_eq!(s1[0]["start"], ms("2026-12-03T01:00:00Z"));
+    assert_eq!(s1[0]["open"], true);
+    assert_eq!(spans("t1"), json!([]));
+    assert_eq!(spans("h1"), json!([]));
+
     // castlist に聞いた引数: 席は稼働の窓・1000 ずつ・登場の順・ラベル。2 頁目は nextToken。
     let seen = app.castlist.seen();
     let actors: Vec<_> = seen
@@ -158,15 +200,15 @@ async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は
         assert!(actors[0].uri.contains(want), "{want}: {}", actors[0].uri);
     }
     assert!(actors[1].uri.contains("nextToken=p2"), "{}", actors[1].uri);
-    // 線は、筋の席の最も古い登録（w1 の 11-30）から期間の終わりまで。
+    // 線と出来事は、期間の 7 日前（11-26）から期間の終わりまで（筋の席の最も古い登録 w1 の 11-20 は、上限より前）。
     let graph: Vec<_> = seen
         .iter()
-        .filter(|s| s.uri.starts_with("/api/graph"))
+        .filter(|s| s.uri.starts_with("/api/timeline"))
         .collect();
     assert_eq!(graph.len(), 1, "{seen:?}");
     for want in [
         "label=tpm.project%3Aai",
-        "from=2026-11-30T00%3A00%3A00Z",
+        "from=2026-11-26T00%3A00%3A00Z",
         "to=2026-12-04T00%3A00%3A00Z",
     ] {
         assert!(graph[0].uri.contains(want), "{want}: {}", graph[0].uri);
@@ -185,7 +227,7 @@ async fn 人の席は_期間に稼働した席と線で結ばれた時だけ足�
                 }),
             )
             .route(
-                "/api/graph",
+                "/api/timeline",
                 route_get(|| async {
                     let body = json!({
                         "asOf": "2026-12-03T12:00:00Z",
@@ -196,6 +238,8 @@ async fn 人の席は_期間に稼働した席と線で結ばれた時だけ足�
                         }],
                         "edges": [{"id": "l4", "type": "launched", "from": "h1", "to": "t1",
                                    "sentAt": "2026-12-03T00:00:00Z", "receivedAt": "2026-12-03T00:00:00Z", "clockSkew": false}],
+                        "events": [],
+                        "settings": [],
                     });
                     common::json(StatusCode::OK, &body.to_string())
                 }),

@@ -7,7 +7,8 @@
 // TPM 担当の tpm.1。名の決まりで役割 tpm）。線は 4 本（起動した 3・引き継いだ 1）。
 import { expect, test, type Page } from '@playwright/test';
 
-type Actor = { id: string; name: string; kind: string; lane: string | null; axis: boolean; present: boolean };
+type Span = { start: number; end: number; open: boolean; inferred: boolean };
+type Actor = { id: string; name: string; kind: string; lane: string | null; axis: boolean; present: boolean; spans: Span[] };
 type Lanes = {
   lanes: { key: string; live: boolean; actors: string[] }[];
   actors: Actor[];
@@ -122,6 +123,56 @@ test('筋は課題の数、席はアクターの数、線は線の数だけ描�
   await expect(page.locator('#network-status')).toContainText('2 の課題・5 のアクター・4 の線');
   // カメラの釦が出る。
   await expect(page.locator('#network-views button')).toHaveText(['横から', '正面から', '動いている課題へ']);
+});
+
+test('筋の席ごとに、稼働した間を帯に描く。停止と再入で 2 本に切れ、推しの幕引きで終わった帯は印を持つ。軸の席は帯を持たない', async ({ page }) => {
+  const answer = await lanes(page);
+  for (const a of answer.actors) {
+    if (a.axis) expect(a.spans, a.name).toEqual([]);
+    else expect(a.spans.length, a.name).toBeGreaterThan(0);
+  }
+  // other.1: 登場 → 退場 → 再入 → 推しの幕引き（seed.setup.ts）。
+  const other = byName(answer, 'other.1');
+  expect(other.spans).toHaveLength(2);
+  expect(other.spans.map((s) => [s.open, s.inferred])).toEqual([[false, false], [false, true]]);
+  expect(other.spans[0].end).toBeLessThanOrEqual(other.spans[1].start);
+  // se.2 は稼働中で、帯は今まで開いている。
+  expect(byName(answer, 'se.2').spans.map((s) => s.open)).toEqual([true]);
+  await open(page);
+  // 開いた帯の終わりは「今」なので、画面が聞き直した答えとは少しずれる。開いた帯は終わりを比べない。
+  const shape = (b: Span & { id: string }) => ({ id: b.id, start: b.start, end: b.open ? 'now' : b.end, open: b.open, inferred: b.inferred });
+  const drawn = await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.bands());
+  expect(drawn.every((b: { visible: boolean }) => b.visible)).toBe(true);
+  expect(drawn.map(shape)).toEqual(answer.actors.flatMap((a) => a.spans.map((s) => shape({ id: a.id, ...s }))));
+});
+
+test('帯に重ねると、名と、帯の初めと終わりの日本時間を出す。稼働中の帯は「稼働中」、推しで終わった帯は「停止（推し）」', async ({ page }) => {
+  const se2 = byName(await lanes(page), 'se.2');
+  // 見本の出来事は数秒の間に並ぶので、se.2 の登場の少し前から今の少し先までに期間を狭め、se.2 の帯（今まで開いている）を長くする。
+  const from = new Date(se2.spans[0].start - 1000).toISOString();
+  const to = new Date(Date.now() + 60_000).toISOString();
+  const query = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+  const answer = await lanes(page, `?${query}`);
+  const other = byName(answer, 'other.1');
+  await open(page, `/graph/network?${query}`);
+  const local = (ms: number) =>
+    new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(ms));
+  await page.locator('#network').scrollIntoViewIfNeeded();
+  const at = await page.evaluate((id) => {
+    const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+    const p = net.bandScreen(id, 0);
+    const box = document.getElementById('network')!.getBoundingClientRect();
+    return { x: box.left + p.x, y: box.top + p.y };
+  }, se2.id);
+  await page.mouse.move(at.x - 2, at.y - 2);
+  await page.mouse.move(at.x, at.y);
+  const tip = page.locator('#network-tip');
+  await expect(tip).toBeVisible();
+  await expect(page.locator('#network')).toHaveClass(/pointing/);
+  await expect(tip.locator('div')).toHaveText(['se.2', `${local(se2.spans[0].start)} から（稼働中）`]);
+  // 推しの幕引きで終わった帯の字（other.1 の 2 本目。見本では短すぎて重ねにくいので、説明を組む所を直に見る）。
+  const lines = await page.evaluate((id) => (window as unknown as { callboardNetwork: any }).callboardNetwork.describeBand(id, 1), other.id);
+  expect(lines).toEqual(['other.1', `${local(other.spans[1].start)} から ${local(other.spans[1].end)} まで`, '停止（推し）']);
 });
 
 test('絵は空でない（WebGL で描けている）。横から・24 時間の写しを報告に付ける', async ({ page }, info) => {
