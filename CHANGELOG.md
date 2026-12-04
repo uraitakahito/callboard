@@ -2,10 +2,12 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
-## Unreleased
+## 4.0.0
+
+タイムラインの画面を消し、相関図の筋の上に席ごとの帯を足す版（AI-47）。画面と道（`/graph/timeline`）を外したので、版の頭を上げる（前の道は相関図へ 308 で送る）。呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定）は 3.2.1 と同じ（image を `ghcr.io/uraitakahito/callboard:v4.0.0` にして起こし直す）。
 
 - **相関図の筋の上に、席ごとの帯を足した**（AI-47。Product Manager の言葉: 「タイムラインを消します。また、席ごとの帯も足します。」）: 筋の席ごとに、稼働した間を細い管で描く（停止の後にまた登場すれば切れる。色は最新の model、動いている帯は緑、推しの幕引きで終わった帯は薄い）。課題の筋は細い案内の線にした。同じ筋の席は、役割の位置から少しずつ外へずらし、4 段を超えたら内へ折り返して畳む。帯に重ねると、名前と、帯の初めと終わりの時刻（日本時間・秒まで）を出し、押すとプロフィールへ。
-  - 材料の道 `/api/network/lanes` は、線を引く castlist の操作を `GetGraph` から `GetTimeline` に替え（同じ点と線に、点の出来事が付く）、筋の席に `spans`（`start`・`end`・`open`・`inferred`）を足した。線と出来事を引く窓の始めは、期間の始めの 7 日前より前にしない（GetTimeline の点に無い筋の席は、最初の登場から最後の退場までの 1 本の帯）。帯の決め方（出来事の振り分けと帯の作り方）は、タイムラインの物を `crates/server/src/ui/presence.rs` に移し、両方で使う。
+  - 材料の道 `/api/network/lanes` は、線を引く castlist の操作を `GetGraph` から `GetTimeline` に替え（同じ点と線に、点の出来事が付く）、筋の席に `spans`（`start`・`end`・`open`・`inferred`）を足した。線と出来事を引く窓の始めは、期間の始めの 7 日前より前にしない（GetTimeline の点に無い筋の席は、最初の登場から最後の退場までの 1 本の帯）。帯の決め方（出来事の振り分けと帯の作り方）は、タイムラインの物を書き直さずに `crates/server/src/ui/presence.rs` に移した。
   - 呼ぶ先の要る版と、動かし方は変わらない（`GetTimeline` は castlist 1.1.0 から在る）。
 - **タイムラインの画面を消した**（AI-47。Product Manager の言葉: 「タイムラインを消します。」）: `GET /graph/timeline` の画面と、頭の帯・入口・アクターの一覧・相関図の見出しの link を外した（版の頭を上げる訳: 画面と道を外した）。席ごとの稼働した間は相関図の帯（上）に移した。model の替わり目と出来事の印と秒までの時刻は、プロフィールの表で読む。
   - 前の道 `/graph/timeline`（引数つきも）は、相関図 `/graph/network` へ 308 で送る（`label`・`from`・`to` はそのまま渡し、ほかの引数は落とす）。期間の意味は「登録した期間」から「稼働した期間」に替わる（同じ期間でも、出る席の組は少し違う）。この道の名は、別の物に使い直さない。
