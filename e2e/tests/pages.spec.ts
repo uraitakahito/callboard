@@ -3,7 +3,7 @@
 // HTML の字は crates/server/tests/pages.rs（Rust）が見る。
 // 待ちの数（返事待ち・レビュー待ち・上げた）は置き場の全部を数えるので、待ちにしたページは、試験の終わりまでに答えたにする。
 import { expect, test } from '@playwright/test';
-import { SHELF, PNG, choice, collectProblems, fileRows, fresh, openLive, pageRow, pageRows, placeFile, placePage, reply, reviewMarks, uploadBox, viewer, waitingCount } from './helpers';
+import { SHELF, PNG, bandBottom, choice, collectProblems, fileRows, fresh, openLive, pageRow, pageRows, placeFile, placePage, reply, reviewMarks, scrollListDown, uploadBox, viewer, waitingCount } from './helpers';
 
 const html = (title: string, body = '<p>本文</p>') => `<!doctype html><title>${title}</title><h1>${title}</h1>${body}`;
 
@@ -88,6 +88,40 @@ test('新着の知らせ: 置かれると押さずに頭に入り、tab の題�
   await pageRow(page, second).locator(':scope > a').click();
   await expect(viewer(page).locator('iframe')).toHaveAttribute('src', `${SHELF}${second}`);
   await expect(pageRow(page, second)).not.toHaveClass(/unread/);
+  expect(problems).toEqual([]);
+});
+
+// メッセージの一覧（messages.spec.ts）と同じ形。ページの一覧の操作の帯は、探す form・並び・待ちの釦が在って高い（AI-67）。
+test('新着の知らせ: 下へ送って見ている時は、頭に入った数を印に出し、押すと頭へ戻る（広い幅と狭い幅）', async ({ page, request }) => {
+  const problems = collectProblems(page);
+  for (const [width, project] of [
+    [1280, 'pg-down-wide'],
+    [800, 'pg-down-narrow'],
+    [375, 'pg-down-phone'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 600 });
+    const placed: string[] = [];
+    for (let i = 0; i < 40; i += 1) placed.push(await placePage(request, project, 'K-1', 'plan', html(`計画 ${i}`)));
+    await openLive(page, `/pages/?project=${project}`);
+    await expect(pageRows(page)).toHaveCount(40);
+    await scrollListDown(page, 600);
+    // 見えている所の頭（操作の帯の下の端）から、見ていた行の頭までの距離。
+    const seen = pageRow(page, placed[20]);
+    const gap = async () => (await seen.boundingBox())!.y - (await bandBottom(page));
+    const before = await gap();
+    await placePage(request, project, 'K-1', 'plan', html('新しい 1'));
+    const newest = await placePage(request, project, 'K-1', 'plan', html('新しい 2'));
+    await expect(fresh(page)).toHaveText('● 新着 2 件（上へ）');
+    await expect(pageRows(page)).toHaveCount(42);
+    // 見ていた行は、見えている所の頭から同じ所にある。印は、下へ送ったままで見えている（帯が画面の頭に留まる）。
+    expect(Math.abs((await gap()) - before)).toBeLessThanOrEqual(2);
+    await expect(fresh(page)).toBeInViewport();
+    await fresh(page).click();
+    await expect(fresh(page)).toBeHidden();
+    // 頭へ戻した一覧の頭の行は、操作の帯の下に出る（帯に隠れない）。
+    await expect(pageRow(page, newest)).toBeInViewport();
+    expect((await pageRow(page, newest).boundingBox())!.y).toBeGreaterThanOrEqual((await bandBottom(page)) - 1);
+  }
   expect(problems).toEqual([]);
 });
 
