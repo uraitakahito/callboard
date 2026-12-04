@@ -17,7 +17,7 @@
   --warn-bg: #fff4dc;
   --bad: #b3261e;
   --bad-bg: #fde8e7;
-  /* タイムラインの model の色（帯は薄く塗り、縁を濃く）。 */
+  /* model の色（相関図の席と帯・使用量の図の線）。 */
   --m-opus: #2a78d6;
   --m-sonnet: #eb6834;
   --m-haiku: #1baf7a;
@@ -225,55 +225,17 @@ tr.past td { color: var(--muted); }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; }
 
-/* 図の凡例（タイムライン・相関図）と、タイムラインの SVG の枠。 */
+/* 図の凡例（相関図・使用量・課題の筋など）。 */
 .legend { color: var(--muted); font-size: 0.85rem; }
 .legend .key { display: inline-block; width: 28px; height: 0; margin-right: 4px; vertical-align: middle; border-top: 2px solid var(--muted); }
 .legend .key.continued { border-top-style: dashed; }
-.graph-wrap {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-/* タイムライン（/graph/timeline の SVG）。色は SVG の属性でなく、ここで決める（明るい色と暗い色）。 */
 .legend .keys { margin: 4px 0 8px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .legend .keys li { display: flex; align-items: center; gap: 4px; }
 .legend .swatch { display: inline-block; width: 18px; height: 10px; border-radius: 2px; border: 1.5px solid var(--m-none); background: var(--card); }
-.legend .tick-key { display: inline-block; width: 3px; height: 14px; background: var(--fg); }
-.legend .inferred-key { display: inline-block; width: 18px; height: 10px; border-radius: 2px; border: 1.5px dashed var(--m-none); }
 .legend .open-key { display: inline-block; width: 0; height: 0; border-top: 6px solid transparent; border-bottom: 6px solid transparent; border-left: 8px solid var(--muted); }
-.legend .swatch.m-opus { border-color: var(--m-opus); background: color-mix(in srgb, var(--m-opus) 30%, var(--card)); }
-.legend .swatch.m-sonnet { border-color: var(--m-sonnet); background: color-mix(in srgb, var(--m-sonnet) 30%, var(--card)); }
-.legend .swatch.m-haiku { border-color: var(--m-haiku); background: color-mix(in srgb, var(--m-haiku) 30%, var(--card)); }
-.legend .swatch.m-other { border-color: var(--m-other); background: color-mix(in srgb, var(--m-other) 30%, var(--card)); }
-.legend .tick-key.reported_in { background: var(--on); }
-.legend .tick-key.model_unreadable { background: var(--bad); }
-svg.timeline { display: block; font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; }
-.timeline text { fill: var(--fg); }
-.timeline .tick { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
-.timeline .grid { stroke: var(--line); stroke-width: 1; }
-.timeline .now { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 3; }
-.timeline .row-bg { fill: var(--row-alt); }
-.timeline .name { font-size: 13px; font-weight: 700; fill: var(--accent); }
-.timeline .sub { font-size: 11px; fill: var(--muted); }
-.timeline .seg { stroke-width: 1.5; fill-opacity: 0.3; }
-.timeline .seg.m-opus { fill: var(--m-opus); stroke: var(--m-opus); }
-.timeline .seg.m-sonnet { fill: var(--m-sonnet); stroke: var(--m-sonnet); }
-.timeline .seg.m-haiku { fill: var(--m-haiku); stroke: var(--m-haiku); }
-.timeline .seg.m-other { fill: var(--m-other); stroke: var(--m-other); }
-.timeline .seg.m-none { fill: var(--m-none); stroke: var(--m-none); fill-opacity: 0.15; }
-.timeline .seg-label { font-size: 11px; fill: var(--fg); pointer-events: none; paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-opacity: 0.85; stroke-linejoin: round; }
-.timeline .open-end, .timeline .open-start { fill: var(--muted); }
-.timeline .seg.inferred { fill-opacity: 0.08; stroke-dasharray: 4 3; }
-.timeline .mark { stroke: var(--fg); stroke-width: 3; }
-.timeline .mark.reported_in { stroke: var(--on); }
-.timeline .mark.model_unreadable { stroke: var(--bad); }
-.timeline .link { fill: none; stroke: var(--muted); stroke-width: 1.25; }
-.timeline .link.continued { stroke-dasharray: 5 4; }
-.timeline .arrow { fill: var(--muted); }
 
 /* 使用量の図（プロフィールの文脈の長さの線。サーバーが座標を出した SVG）。色はここで決める（明るい色と暗い色）。
-   線の色は、タイムラインの model の色を借りる（暗い色の時は、その暗い色の値になる）。 */
+   線の色は、model の色を借りる（暗い色の時は、その暗い色の値になる）。 */
 :root { --chart-main: var(--m-opus); }
 svg.chart { display: block; max-width: none; font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; }
 .chart text { fill: var(--fg); }

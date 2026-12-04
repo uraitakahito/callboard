@@ -144,36 +144,37 @@ async fn 相関図の_v_の_href_は_束ねた_library_と_css_と_network_js_�
 }
 
 #[tokio::test]
-async fn 相関図から_一覧とタイムラインへ行け_3d_を描けない_browser_に_同じ期間のタイムラインを勧める()
- {
+async fn 相関図から一覧へ行け_3d_を描けない_browser_に_同じ期間に稼働したアクターの一覧を勧める() {
     let app = start().await;
     let body = app
         .html("/graph/network?label=tpm.key:t-23zs&from=2026-11-22T13:00&to=2026-11-22T15:00")
         .await;
     assert_eq!(link_to(&body, "一覧へ"), "/actors/");
-    assert_eq!(link_to(&body, "タイムラインへ"), "/graph/timeline");
+    // タイムライン（AI-47 で消した）への link は無い。
+    assert!(!body.contains("/graph/timeline"), "{body}");
+    assert!(!body.contains("toTimeline"), "{body}");
     let at = body.find("<noscript>").expect("noscript");
     let noscript = &body[at..at + body[at..].find("</noscript>").unwrap()];
     assert!(
         noscript.contains("この画面は JavaScript と WebGL で 3D に描きます"),
         "{noscript}"
     );
-    // 同じ絞りのタイムライン（タイムラインは登録の窓で絞るので、効いている期間を明示して付ける。日本時間の RFC 3339）。
-    let want = "/graph/timeline?label=tpm.key:t-23zs&from=2026-11-22T13:00:00%2B09:00&to=2026-11-22T15:00:00%2B09:00";
-    assert_eq!(link_to(noscript, "タイムライン"), want);
+    // 同じラベルと、同じ「稼働した期間」で絞ったアクターの一覧（効いている期間を明示して付ける。日本時間の RFC 3339）。
+    let want = "/actors/?label=tpm.key:t-23zs&active_from=2026-11-22T13:00:00%2B09:00&active_to=2026-11-22T15:00:00%2B09:00";
+    assert_eq!(link_to(noscript, "アクターの一覧"), want);
     // WebGL が無い時の文（script が出す。初めは隠してある）にも、同じ link。
     let at = body
         .find("<p id=\"network-nowebgl\" class=\"note\" hidden>")
         .expect("nowebgl");
     let nowebgl = &body[at..at + body[at..].find("</p>").unwrap()];
     assert!(nowebgl.contains("WebGL が使えません"), "{nowebgl}");
-    assert_eq!(link_to(nowebgl, "タイムライン"), want);
+    assert_eq!(link_to(nowebgl, "アクターの一覧"), want);
     // 期間を書かなければ、既定の直近 24 時間を明示して付ける。
     let body = app.html("/graph/network").await;
     let at = body.find("<noscript>").unwrap();
-    let link = link_to(&body[at..], "タイムライン");
+    let link = link_to(&body[at..], "アクターの一覧");
     assert!(
-        link.starts_with("/graph/timeline?from=") && link.contains("&to="),
+        link.starts_with("/actors/?active_from=") && link.contains("&active_to="),
         "{link}"
     );
     // 絞り込みの form は、callboard の相関図へ送る。
@@ -395,4 +396,25 @@ async fn 束ねた_3d_の_library_と_その_css_を_callboard_が配る() {
     let script = include_str!("../../../static/vendor/network3d.min.js");
     assert!(script.contains("CallboardNetwork3D"));
     assert!(!script.contains("createElement(\"style\")"));
+}
+
+#[tokio::test]
+async fn 前のタイムラインの道は_相関図へ_308_で送り_ラベルと期間だけを運ぶ() {
+    let app = start().await;
+    for (from, to) in [
+        ("/graph/timeline", "/graph/network"),
+        (
+            "/graph/timeline?label=tpm.key:t-23zs&from=2026-11-22T13:00&to=2026-11-22T15:00",
+            "/graph/network?label=tpm.key:t-23zs&from=2026-11-22T13:00&to=2026-11-22T15:00",
+        ),
+        // ほかの引数は落とす。
+        (
+            "/graph/timeline?kind=ai&label=project:x",
+            "/graph/network?label=project:x",
+        ),
+    ] {
+        let (status, headers, _) = app.send(get(from)).await;
+        assert_eq!(status, StatusCode::PERMANENT_REDIRECT, "{from}");
+        assert_eq!(headers.get(header::LOCATION).unwrap(), to, "{from}");
+    }
 }

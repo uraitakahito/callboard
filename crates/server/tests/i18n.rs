@@ -121,7 +121,6 @@ async fn 画面に書いた鍵は_みな訳にあり_字は訳の字と同じで
     for path in [
         "/",
         "/actors/",
-        "/graph/timeline",
         "/graph/network",
         "/usage/",
         "/messages",

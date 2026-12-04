@@ -6,16 +6,16 @@ import { CASTLIST, collectProblems, openLive, placePage, putMessage, reply, revi
 /** 頭の帯の画面の link の字（出た順）。 */
 const navTexts = (page: Page) => page.locator('header.bar nav.screens a').allTextContents();
 
-const JA_NAV = ['アクター', 'タイムライン', '相関図', '使用量', 'Four Keys', 'ページ', 'メッセージ'];
-const EN_NAV = ['Actors', 'Timeline', 'Network', 'Usage', 'Four Keys', 'Pages', 'Messages'];
+const JA_NAV = ['アクター', '相関図', '使用量', 'Four Keys', 'ページ', 'メッセージ'];
+const EN_NAV = ['Actors', 'Network', 'Usage', 'Four Keys', 'Pages', 'Messages'];
 
-/** 鍵を見る画面: 7 つの画面と、プロフィール（seed のアクター se.1）。 */
+/** 鍵を見る画面: 6 つの画面と、プロフィール（seed のアクター se.1）。 */
 async function screens(request: APIRequestContext): Promise<string[]> {
   const response = await request.get(`${CASTLIST}/api/graph`);
   expect(response.ok()).toBeTruthy();
   const se1 = (await response.json()).nodes.find((n: { name: string }) => n.name === 'se.1');
   expect(se1, 'se.1 が無い').toBeTruthy();
-  return ['/', '/actors/', '/graph/timeline', '/graph/network', '/usage/', '/messages', '/pages/', `/actors/${se1.id}`];
+  return ['/', '/actors/', '/graph/network', '/usage/', '/messages', '/pages/', `/actors/${se1.id}`];
 }
 
 /** ブラウザーの言語を決めた新しい画面。 */
@@ -76,7 +76,7 @@ test('帯の切り替えは cookie に残り、読み直しても、ほかの画
 
 test('JavaScript を切ると、英語のブラウザーでも日本語で読め、切り替えは出さない', async ({ browser }) => {
   const { context, page } = await open(browser, 'en-US', false);
-  await page.goto('/graph/timeline');
+  await page.goto('/actors/');
   expect(await navTexts(page)).toEqual(JA_NAV);
   await expect(page.locator('#lang-switch')).toBeHidden();
   await expect(page.locator('body')).toBeVisible();

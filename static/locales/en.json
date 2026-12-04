@@ -2,7 +2,6 @@
   "nav": {
     "label": "Screens",
     "actors": "Actors",
-    "timeline": "Timeline",
     "network": "Network",
     "usage": "Usage",
     "fourKeys": "Four Keys",
@@ -39,7 +38,6 @@
     "next": "Next page",
     "asOf": "Shown at:",
     "toActors": "Actor list",
-    "toTimeline": "Timeline",
     "toNetwork": "Network",
     "noRecord": "No record",
     "turns": "Responses",
@@ -97,8 +95,6 @@
     "to": "(to)",
     "submit": "Apply",
     "clear": "Clear filters",
-    "registeredFrom": "Registered period (from)",
-    "registeredTo": "Registered period (to)",
     "period": "Period",
     "recipient": "Recipient",
     "sender": "Sender",
@@ -248,12 +244,12 @@
     },
     "noscript": {
       "before": "This screen is drawn in 3D with JavaScript and WebGL. With JavaScript turned off, use the ",
-      "link": "timeline",
-      "after": " filtered by the same period of registration (it does not use JavaScript)."
+      "link": "actor list",
+      "after": " filtered by the same active period (it does not use JavaScript)."
     },
     "nowebgl": {
       "before": "This browser cannot draw the 3D view (WebGL is not available). Use the ",
-      "after": " filtered by the same period of registration."
+      "after": " filtered by the same active period."
     },
     "controls": {
       "legend": "Choose nodes to show"
@@ -289,43 +285,6 @@
     "errors": {
       "notAfter": "Make \"Active period (to)\" later than \"Active period (from)\".",
       "range": "The period is outside the supported range (up to the year 9999). Change the period."
-    }
-  },
-  "timeline": {
-    "title": "Timeline · callboard",
-    "heading": "Timeline",
-    "legend": "The horizontal axis is the time castlist received (Japan time). Each row is an actor: humans first, then the rest by first entry. Bars are running periods, split where model or effort changed. Hover over a bar to see its values and times. Click a name to open the profile. Actors: {{n}}.",
-    "keys": {
-      "launched": "Solid line: launched (from the launch time to the start of the launched actor's bar)",
-      "continued": "Dotted line: continued (from the end of the previous bar to the start of the next)",
-      "compacted": "Compaction",
-      "reportedIn": "Reported in",
-      "modelUnreadable": "Unknown model",
-      "open": "Pointed right end: still running (or continues past the shown period)",
-      "inferred": "Dotted bar: closed after roster inferred a crash when heartbeats stopped (up to the inferred exit)"
-    },
-    "now": "Now (time shown)",
-    "empty": {
-      "before": "No actors match the filters. Remove some filters, or ",
-      "link": "clear them",
-      "after": "."
-    },
-    "errors": {
-      "render": "Cannot show the timeline"
-    },
-    "lost": {
-      "workspaceGone": "the workspace was gone",
-      "superseded": "another session took the workspace",
-      "inferred": "roster inferred it went down"
-    },
-    "seg": {
-      "setting": "{{label}} ({{source}})",
-      "settingMismatch": "{{label}} ({{source}}, differs from requested)",
-      "noSetting": "no model and effort record",
-      "openInferred": "continues (inferred close after the shown period: {{why}})",
-      "open": "continues",
-      "endInferred": "{{end}} (inferred: {{why}})",
-      "title": "{{name}} · {{what}} · {{start}} to {{until}}"
     }
   },
   "pages": {

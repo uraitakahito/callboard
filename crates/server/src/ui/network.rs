@@ -43,8 +43,8 @@ struct NetworkPage<'a> {
     quick: Vec<(Text, String)>,
     /// network.js が材料を引く URL（同じ絞りの [`LANES_PATH`]）。
     data_src: String,
-    /// 3D を描けない browser（script を切った・WebGL が無い）に勧める、同じ期間で「登録した期間」で絞ったタイムライン。
-    timeline: String,
+    /// 3D を描けない browser（script を切った・WebGL が無い）に勧める、同じラベルと同じ「稼働した期間」で絞ったアクターの一覧。
+    actors: String,
 }
 
 /// `GET /graph/network?label=…&from=…&to=…`: 相関図（空の値は付けなかったのと同じ）。
@@ -72,7 +72,7 @@ fn network_page(
     }
     let now = OffsetDateTime::now_utc();
     let names = PERIOD.map(|(name, _)| name);
-    // すぐ選ぶ期間: 相関図だけ、頭に「直近 24 時間」（既定の期間）を足す（ほかの 4 つは一覧・タイムライン・使用量と同じ）。
+    // すぐ選ぶ期間: 相関図だけ、頭に「直近 24 時間」（既定の期間）を足す（ほかの 4 つは一覧・使用量と同じ）。
     let mut quick = vec![params::recent_link(
         "/graph/network",
         &pairs,
@@ -86,20 +86,21 @@ fn network_page(
         q if q.is_empty() => q,
         q => format!("?{q}"),
     };
-    // タイムラインは登録の窓で絞るので、効いている期間（書かなければ既定の 24 時間）を明示して付ける。
+    // 描けない時の行き先のアクターの一覧も稼働の窓で絞るので、相関図と同じ組の席が出る。効いている期間（書かなければ既定の
+    // 24 時間）を明示して付ける。
     let at = |name: &str| {
         p.one(name)
             .and_then(|v| OffsetDateTime::parse(v, &Rfc3339).ok())
     };
     let (from, to) = lanes_window(at("from"), at("to"), now)?;
     let iso = |t: OffsetDateTime| t.format(&Rfc3339).unwrap_or_default();
-    let mut timeline: Pairs = pairs
+    let mut actors: Pairs = pairs
         .iter()
         .filter(|(n, _)| n == "label")
         .cloned()
         .collect();
-    timeline.push(("from".to_owned(), iso(from)));
-    timeline.push(("to".to_owned(), iso(to)));
+    actors.push(("active_from".to_owned(), iso(from)));
+    actors.push(("active_to".to_owned(), iso(to)));
     Ok(NetworkPage {
         css: &CSS_HREF,
         nav,
@@ -107,10 +108,28 @@ fn network_page(
         network3d_css: &NETWORK3D_CSS_HREF,
         script: &NETWORK_JS_HREF,
         data_src: format!("{LANES_PATH}{}", with(&pairs)),
-        timeline: format!("{}{}", nav.timeline, with(&timeline)),
+        actors: format!("{}{}", nav.actors, with(&actors)),
         form: GraphForm::new(&pairs),
         quick,
     })
+}
+
+/// `GET /graph/timeline`（前のタイムライン。AI-47 で消した）: 相関図へ 308 で送る。`label`・`from`・`to` はそのまま渡し、ほかの引数は
+/// 落とす（台帳・ページ・前の記録に残る link が、相関図で開くように）。期間の意味は「登録した期間」から「稼働した期間」に替わる。
+/// 308 は browser が覚えるので、この道の名は別の物に使い直さない。
+pub async fn old_timeline(q: Result<Query<Pairs>, QueryRejection>) -> Response {
+    // 読めない引数は落とす（送り先の相関図が、残りを確かめる）。
+    let kept: Pairs = q
+        .map(|Query(pairs)| pairs)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(n, _)| matches!(n.as_str(), "label" | "from" | "to"))
+        .collect();
+    let to = match params::query(&kept) {
+        q if q.is_empty() => "/graph/network".to_owned(),
+        q => format!("/graph/network?{q}"),
+    };
+    axum::response::Redirect::permanent(&to).into_response()
 }
 
 // --- 期間の筋（AI-47） ---

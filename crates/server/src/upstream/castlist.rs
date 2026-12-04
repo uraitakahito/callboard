@@ -189,41 +189,6 @@ impl Castlist {
             })
     }
 
-    /// タイムラインを描く元の値（GetTimeline。castlist 1.1.0 から）。`label` は `鍵:値`、`from`・`to` は UTC の RFC 3339 の字
-    /// （画面が確かめた物）。castlist が引数を断れば [`Failure::Rejected`]。
-    pub async fn timeline(
-        &self,
-        label: Option<&str>,
-        from: Option<&str>,
-        to: Option<&str>,
-    ) -> Result<GetTimelineOutput, Failure> {
-        let time = |value: Option<&str>| {
-            value.and_then(|v| {
-                aws_smithy_types::DateTime::from_str(
-                    v,
-                    aws_smithy_types::date_time::Format::DateTime,
-                )
-                .ok()
-            })
-        };
-        self.client
-            .get_timeline()
-            .set_label(label.map(str::to_owned))
-            .set_from(time(from))
-            .set_to(time(to))
-            .customize()
-            .mutate_request(ask())
-            .send()
-            .await
-            .map_err(|e| match e.as_service_error() {
-                // castlist が引数を断った。画面が確かめた物なので、ふつうは起きない（castlist が確かめを足した版に向けた時）。
-                Some(e) if e.is_validation_error() => {
-                    Failure::Rejected(e.meta().message().unwrap_or_default().to_owned())
-                }
-                _ => Failure::Unavailable(reason(NAME, &self.api, &e)),
-            })
-    }
-
     /// 窓の内の、トークンの使用量の行（ListUsage。castlist 2.1.0 から）。次の頁の印で、行をみな引く（[`USAGE_MAX_PAGES`] 頁まで）。
     /// 待つのは、全部の頁で [`TIMEOUT`]（頁ごとではない。callboard 自身の時間切れより先に、訳を書いた画面を返すため）。
     /// castlist が引数を断れば [`Failure::Rejected`]。

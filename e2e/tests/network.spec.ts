@@ -390,15 +390,14 @@ test('材料は callboard の道から引き、browser は castlist に直には
   expect(asked.filter((u) => u.includes('/api/'))).toEqual([`${origin}/api/network/lanes?label=tpm.key:t-99`]);
 });
 
-test('相関図から、頭の link と一覧へ・タイムラインへの link で行き来できる', async ({ page }) => {
+test('相関図から、頭の link と一覧への link で行き来できる。前のタイムラインの道は相関図へ送る', async ({ page }) => {
   await open(page);
   // 頭の link: castlist の 4 つの画面は、みな callboard の中。
   const nav = page.locator('header nav');
   await expect(nav.getByRole('link', { name: '相関図' })).toHaveAttribute('href', '/graph/network');
   await expect(nav.getByRole('link', { name: 'アクター' })).toHaveAttribute('href', '/actors/');
-  await page.getByRole('link', { name: 'タイムラインへ' }).click();
-  await expect(page).toHaveURL('/graph/timeline');
-  await expect(page.locator('svg.timeline')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'タイムラインへ' })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'タイムライン' })).toHaveCount(0);
   await page.getByRole('link', { name: '一覧へ' }).click();
   await expect(page).toHaveURL('/actors/');
   await page.locator('table.actors').getByRole('link', { name: 'se.2' }).click();
@@ -408,6 +407,11 @@ test('相関図から、頭の link と一覧へ・タイムラインへの link
   await expect(page.locator('#castlist')).toContainText('つながっています');
   await page.locator('#castlist').getByRole('link', { name: '相関図' }).click();
   await expect(page).toHaveURL('/graph/network');
+  // 前のタイムラインの道（台帳や前の記録に残る link）は、ラベルと期間のまま相関図で開く。
+  await page.goto('/graph/timeline?label=tpm.key:t-99&kind=ai');
+  await expect(page).toHaveURL('/graph/network?label=tpm.key:t-99');
+  await expect(page.locator('#network')).toHaveAttribute('data-state', 'ready');
+  expect((await counts(page)).actors).toBeGreaterThan(0);
 });
 
 test('見張りは、CSP の違反を本当に当てる', async ({ page }) => {
@@ -426,13 +430,13 @@ test('見張りは、CSP の違反を本当に当てる', async ({ page }) => {
 test.describe('JavaScript を切った browser', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('同じ期間を登録した期間で絞ったタイムラインを使うよう書き、絞りの欄は出さない', async ({ page }) => {
+  test('同じ期間に稼働したアクターの一覧を使うよう書き、絞りの欄は出さない', async ({ page }) => {
     await page.goto('/graph/network?label=tpm.key:t-23zs&from=2026-11-22T13:00&to=2026-11-22T15:00');
     const note = page.locator('.noscript');
     await expect(note).toBeVisible();
     await expect(note).toContainText('JavaScript と WebGL');
     await expect(
-      note.locator('a[href="/graph/timeline?label=tpm.key:t-23zs&from=2026-11-22T13:00:00%2B09:00&to=2026-11-22T15:00:00%2B09:00"]'),
+      note.locator('a[href="/actors/?label=tpm.key:t-23zs&active_from=2026-11-22T13:00:00%2B09:00&active_to=2026-11-22T15:00:00%2B09:00"]'),
     ).toBeVisible();
     await expect(page.locator('#network-controls')).toBeHidden();
     await expect(page.locator('#network-views')).toBeHidden();
@@ -440,7 +444,7 @@ test.describe('JavaScript を切った browser', () => {
 });
 
 test.describe('WebGL の無い browser', () => {
-  test('3D を描かず、WebGL が使えないことと、タイムラインへの link を書く', async ({ page }) => {
+  test('3D を描かず、WebGL が使えないことと、アクターの一覧への link を書く', async ({ page }) => {
     // WebGL の無い browser に見せる（canvas が WebGL の文脈を返さない。launch の旗は describe の中で替えられないので、page の前に替える）。
     await page.addInitScript(() => {
       const original = HTMLCanvasElement.prototype.getContext;
@@ -452,7 +456,7 @@ test.describe('WebGL の無い browser', () => {
     const note = page.locator('#network-nowebgl');
     await expect(note).toBeVisible();
     await expect(note).toContainText('WebGL が使えません');
-    await expect(note.locator('a[href^="/graph/timeline?label=tpm.key:t-23zs&from="]')).toBeVisible();
+    await expect(note.locator('a[href^="/actors/?label=tpm.key:t-23zs&active_from="]')).toBeVisible();
     await expect(page.locator('#network')).toBeHidden();
     await expect(page.locator('#network-controls')).toBeHidden();
   });

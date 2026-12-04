@@ -24,8 +24,8 @@ use castlist_client::types::Usage;
 
 use super::i18n::{Text, filters};
 use super::params::{self, LABEL_SHAPE, PageError, Pairs, Params, bad_request};
+use super::ticks;
 use super::time::{OFFSET, Time, local, stamp, time};
-use super::timeline_layout;
 use super::usage_chart::{self as chart, Axis};
 use super::usage_labels::{self as labels, Choice, Choices, Picked};
 use super::usage_summary::{self as summary, BUCKET_WIDTH, HEAT, Matrix, OVER_BUCKET, Summary};
@@ -676,7 +676,7 @@ pub(super) fn line_chart(rows: &[summary::Row], marks: &[(i64, Text)]) -> Option
         axis,
         token_tick,
     );
-    view.x_ticks = timeline_layout::ticks(
+    view.x_ticks = ticks::ticks(
         start * 1000,
         end * 1000,
         chart::LEFT,

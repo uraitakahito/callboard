@@ -1,4 +1,4 @@
-// 一覧（/actors/）とタイムライン（/graph/timeline）を、本物の castlist を相手に見る。見本の記録は seed.setup.ts が castlist に置く。
+// 一覧（/actors/）を、本物の castlist を相手に見る（タイムライン /graph/timeline は AI-47 で消した）。見本の記録は seed.setup.ts が castlist に置く。
 // castlist の画面と中身を比べていた試験（新旧の比べ）は、castlist が画面を外した 2.0.0 で、比べる相手が無くなったので外した。
 // ここは、その試験が一緒に見ていた「見本がそのとおりに出ること」を引き継ぐ。
 import { expect, test, type APIRequestContext } from '@playwright/test';
@@ -45,27 +45,12 @@ test('一覧の次のページを辿ると、穴も重なりも無く終わる',
   expect([...seen].sort()).toEqual(['other.1', 'pm.1', 'se.1', 'se.2', 'tpm.1']);
 });
 
-test('タイムラインは、見本のアクターを 1 行ずつ描き、推しの幕引きの帯を出す', async ({ request }) => {
-  const all = await main(request, '/graph/timeline');
-  expect(all.match(/<g class="lane /g)).toHaveLength(5);
-  expect(all.match(/<g class="lane human">/g)).toHaveLength(1);
-  // 線: 起動した 3 本・引き継いだ 1 本。
-  expect(all.match(/<path class="link launched"/g)).toHaveLength(3);
-  expect(all.match(/<path class="link continued"/g)).toHaveLength(1);
-  // 推しの幕引きで終わった other.1 の、推しの帯。
-  expect(all).toContain('（推し: 居場所が消えた）');
-  const one = await main(request, '/graph/timeline?label=tpm.key:t-99');
-  // other.1 と、線の向こうの端の tpm.1。
-  expect(one.match(/<g class="lane /g)).toHaveLength(2);
-  expect(await main(request, '/graph/timeline?from=2000-01-01T00:00&to=2000-01-02T00:00')).toContain('条件に合うアクターはいません。');
-});
-
 test('引数の誤りは、引数の名を書いた 400 の画面', async ({ request }) => {
   for (const [path, word] of [
     ['/actors/?nope=1', '知らない引数: nope'],
     ['/actors/?label=nocolon', 'label は「鍵:値」の形（nocolon）'],
     ['/actors/?active_from=yesterday', '「稼働した期間（から）」の日時を読めません。'],
-    ['/graph/timeline?kind=ai', '知らない引数: kind（使えるのは label・from・to）'],
+    ['/graph/network?kind=ai', '知らない引数: kind（使えるのは label・from・to）'],
     ['/graph/network?label=x', 'label は「鍵:値」の形（x）'],
   ]) {
     const page = await request.get(path);
@@ -103,7 +88,7 @@ test('どの画面の頭の帯にも、hexascope と authzdesk を新しい tab 
   for (const locale of ['ja-JP', 'en-US']) {
     const context = await browser.newContext({ locale, baseURL });
     const page = await context.newPage();
-    for (const path of ['/', '/actors/', '/graph/timeline', '/usage/', '/pages/', '/messages']) {
+    for (const path of ['/', '/actors/', '/graph/network', '/usage/', '/pages/', '/messages']) {
       await page.goto(path);
       const apps = page.locator('header.bar nav.apps a');
       await expect(apps, `${locale} ${path}`).toHaveText(['hexascope', 'authzdesk']);

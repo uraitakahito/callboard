@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="{{ network3d_css }}">
 {%- endblock %}
 {% block main %}
-<h1><span data-i18n="network.heading">{{ "network.heading"|t }}</span> <span class="kind"><a href="{{ nav.actors }}" data-i18n="common.toActors">{{ "common.toActors"|t }}</a> ・ <a href="{{ nav.timeline }}" data-i18n="common.toTimeline">{{ "common.toTimeline"|t }}</a></span></h1>
+<h1><span data-i18n="network.heading">{{ "network.heading"|t }}</span> <span class="kind"><a href="{{ nav.actors }}" data-i18n="common.toActors">{{ "common.toActors"|t }}</a></span></h1>
 <form class="filters" method="get" action="/graph/network">
 <fieldset>
 <legend data-i18n="filters.legend">{{ "filters.legend"|t }}</legend>
@@ -19,8 +19,8 @@
 <div class="actions"><button type="submit" data-i18n="filters.submit">{{ "filters.submit"|t }}</button> <a href="/graph/network" data-i18n="filters.clear">{{ "filters.clear"|t }}</a></div>
 </fieldset>
 </form>
-<noscript><p class="noscript note"><span data-i18n="network.noscript.before">{{ "network.noscript.before"|t }}</span><a href="{{ timeline }}" data-i18n="network.noscript.link">{{ "network.noscript.link"|t }}</a><span data-i18n="network.noscript.after">{{ "network.noscript.after"|t }}</span></p></noscript>
-<p id="network-nowebgl" class="note" hidden><span data-i18n="network.nowebgl.before">{{ "network.nowebgl.before"|t }}</span><a href="{{ timeline }}" data-i18n="network.noscript.link">{{ "network.noscript.link"|t }}</a><span data-i18n="network.nowebgl.after">{{ "network.nowebgl.after"|t }}</span></p>
+<noscript><p class="noscript note"><span data-i18n="network.noscript.before">{{ "network.noscript.before"|t }}</span><a href="{{ actors }}" data-i18n="network.noscript.link">{{ "network.noscript.link"|t }}</a><span data-i18n="network.noscript.after">{{ "network.noscript.after"|t }}</span></p></noscript>
+<p id="network-nowebgl" class="note" hidden><span data-i18n="network.nowebgl.before">{{ "network.nowebgl.before"|t }}</span><a href="{{ actors }}" data-i18n="network.noscript.link">{{ "network.noscript.link"|t }}</a><span data-i18n="network.nowebgl.after">{{ "network.nowebgl.after"|t }}</span></p>
 <div id="network-controls" class="filters" hidden>
 <fieldset>
 <legend data-i18n="network.controls.legend">{{ "network.controls.legend"|t }}</legend>

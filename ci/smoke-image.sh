@@ -203,8 +203,8 @@ test "$(curl -s -D "$tmp/lanes-head.txt" -o "$tmp/lanes.json" -w '%{http_code}' 
 tr -d '\r' <"$tmp/lanes-head.txt" | grep -qix 'x-amzn-errortype: ValidationException'
 jq -e '.code == "params.pair"' "$tmp/lanes.json" >/dev/null
 test "$(code "$url/api/castlist/graph")" = 404
-# 一覧とタイムライン: 同じ CSP が付き、inline の script と style が無く、本物の castlist（空の台帳）に聞いた答えを出す。
-for path in actors/ graph/timeline; do
+# 一覧: 同じ CSP が付き、inline の script と style が無く、本物の castlist（空の台帳）に聞いた答えを出す。
+for path in actors/; do
   curl -fsS -D "$tmp/page-head.txt" -o "$tmp/page.html" "$url/$path"
   tr -d '\r' <"$tmp/page-head.txt" | grep -qixF "content-security-policy: $csp"
   if grep -qiE '<style|style=' "$tmp/page.html"; then
@@ -215,6 +215,8 @@ for path in actors/ graph/timeline; do
   grep -qF '条件に合うアクターはいません' "$tmp/page.html"
 done
 test "$(code "$url/actors/?nope=1")" = 400
+# 前のタイムライン（AI-47 で消した）は、相関図へ 308 で送る。
+test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$url/graph/timeline?label=tpm.key:x")" = "308 $url/graph/network?label=tpm.key:x"
 # 使用量: 同じ CSP が付き、inline の script と style が無く、本物の castlist（2.1.0 からの ListUsage。空の台帳）に聞いた答えを出す。
 curl -fsS -D "$tmp/page-head.txt" -o "$tmp/page.html" "$url/usage/"
 tr -d '\r' <"$tmp/page-head.txt" | grep -qixF "content-security-policy: $csp"

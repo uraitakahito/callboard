@@ -2,6 +2,16 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+- **相関図の筋の上に、席ごとの帯を足した**（AI-47。Product Manager の言葉: 「タイムラインを消します。また、席ごとの帯も足します。」）: 筋の席ごとに、稼働した間を細い管で描く（停止の後にまた登場すれば切れる。色は最新の model、動いている帯は緑、推しの幕引きで終わった帯は薄い）。課題の筋は細い案内の線にした。同じ筋の席は、役割の位置から少しずつ外へずらし、4 段を超えたら内へ折り返して畳む。帯に重ねると、名前と、帯の初めと終わりの時刻（日本時間・秒まで）を出し、押すとプロフィールへ。
+  - 材料の道 `/api/network/lanes` は、線を引く castlist の操作を `GetGraph` から `GetTimeline` に替え（同じ点と線に、点の出来事が付く）、筋の席に `spans`（`start`・`end`・`open`・`inferred`）を足した。線と出来事を引く窓の始めは、期間の始めの 7 日前より前にしない（GetTimeline の点に無い筋の席は、最初の登場から最後の退場までの 1 本の帯）。帯の決め方（出来事の振り分けと帯の作り方）は、タイムラインの物を `crates/server/src/ui/presence.rs` に移し、両方で使う。
+  - 呼ぶ先の要る版と、動かし方は変わらない（`GetTimeline` は castlist 1.1.0 から在る）。
+- **タイムラインの画面を消した**（AI-47。Product Manager の言葉: 「タイムラインを消します。」）: `GET /graph/timeline` の画面と、頭の帯・入口・アクターの一覧・相関図の見出しの link を外した（版の頭を上げる訳: 画面と道を外した）。席ごとの稼働した間は相関図の帯（上）に移した。model の替わり目と出来事の印と秒までの時刻は、プロフィールの表で読む。
+  - 前の道 `/graph/timeline`（引数つきも）は、相関図 `/graph/network` へ 308 で送る（`label`・`from`・`to` はそのまま渡し、ほかの引数は落とす）。期間の意味は「登録した期間」から「稼働した期間」に替わる（同じ期間でも、出る席の組は少し違う）。この道の名は、別の物に使い直さない。
+  - 相関図を描けない browser（JavaScript を切った・WebGL が無い）に勧める先を、タイムラインから、同じラベルと同じ稼働した期間で絞ったアクターの一覧にした。
+  - 中: `ui/timeline.rs`・`ui/timeline_layout.rs`・`templates/timeline.html`・CSS のタイムラインの決まり・訳の鍵（`timeline.*`・`nav.timeline`・`common.toTimeline`・`filters.registeredFrom`・`filters.registeredTo`）・castlist の client の `timeline` を外した。時刻の目盛りを選ぶ `ticks` は、プロフィールの使用量の図が使うので `ui/ticks.rs` に試験ごと移した。
+
 ## 3.2.1
 
 Four Keys の頁の直し（t-9gxu）と、トレイの画面の狭い幅の直し（AI-67）の版。呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定）は 3.2.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v3.2.1` にして起こし直す）。
@@ -11,9 +21,6 @@ Four Keys の頁の直し（t-9gxu）と、トレイの画面の狭い幅の直�
 - **Four Keys の頁の試験が、月曜 0 時（UTC）の直前に落ちうるのを根から直した**（t-9gxu）: 窓を決める「今」を試験が `Config::now` で固め、偽の four-keys と castlist の使用量は問いの from・to から答えを作る（時計を読まない）。月曜 0 時の直前と直後で試す。
 - **初めの週のリードタイムが少なめに出るのを直した**（t-9gxu）: `ListChanges` の from だけを窓の 4 週前に広げ、窓の前に merge して初めの週にデプロイした変更も、その週の中央に入れる。リードタイム・復元の字を、1 時間未満は「29 分」（0 分は「1 分未満」）・48 時間未満は「1.5 時間」・その先は「3.6 日」にした（英語は min・h・d）。
 - 入口の説明の文に four-keys を足した。呼ぶ先の要る版と、動かし方は 3.2.0 と同じ。
-- **相関図の筋の上に、席ごとの帯を足した**（AI-47。Product Manager の言葉: 「タイムラインを消します。また、席ごとの帯も足します。」）: 筋の席ごとに、稼働した間を細い管で描く（停止の後にまた登場すれば切れる。色は最新の model、動いている帯は緑、推しの幕引きで終わった帯は薄い）。課題の筋は細い案内の線にした。同じ筋の席は、役割の位置から少しずつ外へずらし、4 段を超えたら内へ折り返して畳む。帯に重ねると、名前と、帯の初めと終わりの時刻（日本時間・秒まで）を出し、押すとプロフィールへ。
-  - 材料の道 `/api/network/lanes` は、線を引く castlist の操作を `GetGraph` から `GetTimeline` に替え（同じ点と線に、点の出来事が付く）、筋の席に `spans`（`start`・`end`・`open`・`inferred`）を足した。線と出来事を引く窓の始めは、期間の始めの 7 日前より前にしない（GetTimeline の点に無い筋の席は、最初の登場から最後の退場までの 1 本の帯）。帯の決め方（出来事の振り分けと帯の作り方）は、タイムラインの物を `crates/server/src/ui/presence.rs` に移し、両方で使う。
-  - 呼ぶ先の要る版と、動かし方は変わらない（`GetTimeline` は castlist 1.1.0 から在る）。
 
 ## 3.2.0
 
