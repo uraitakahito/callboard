@@ -117,7 +117,8 @@ async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は
     // 筋は課題 AI-47 の 1 本（SWE と、親の課題を subject に持つ Staff）。TPM と人は軸。se.1 は筋に乗らない。
     assert_eq!(answer["lanes"].as_array().unwrap().len(), 1, "{answer}");
     assert_eq!(answer["lanes"][0]["key"], "AI-47");
-    assert_eq!(answer["lanes"][0]["live"], true);
+    // 窓（12-03 の 24 時間）は過去なので、稼働中の席（s1）が在っても光らない（2026-12-04 までは光っていた。今に依らないように過去の窓で見る）。
+    assert_eq!(answer["lanes"][0]["live"], false);
     assert_eq!(answer["lanes"][0]["actors"], json!(["w1", "s1"]));
     assert_eq!(answer["unplaced"], 1);
     let ids: Vec<_> = answer["actors"]
