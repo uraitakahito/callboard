@@ -3,7 +3,8 @@
 //!
 //! - 時刻は UNIX の時からのミリ秒（castlist が受けた時刻）。横が時刻で、左から右へ進む。
 //! - 行は 1 つのアクターに 1 本。人を先に、ほかは並べる順の鍵（初めの登場の時刻）の順に上から。
-//! - 帯は、居る出来事（[`Presence::In`]）から居ない出来事（[`Presence::Out`]）まで。退いた後にまた来れば、帯は別になる。
+//! - 帯は、居る出来事（[`Presence::In`]）から居ない出来事（[`Presence::Out`]）まで（決め方は [`super::presence`]。相関図の席ごとの帯と同じ）。
+//!   退いた後にまた来れば、帯は別になる。
 //!   居るままなら、窓の右の端（窓が無ければ今）まで描き、端を開いた形にする。
 //! - 帯は、model と effort の替わり目（与えた順 = seq の順）で区切る。同じ値が続く物は区切らない。
 //! - 帯の字は、帯の幅に収まる時だけ書く（はみ出さない）。矢印の線が帯を通る所は避け、線の横の空いた所に書く
@@ -33,16 +34,8 @@ pub const MIN_SPAN_MS: i64 = 60_000;
 /// 目盛りの間の狭さの下限（px。字が重ならないように）。
 pub const MIN_TICK_PX: u32 = 100;
 
-/// 居る・居ないを替える出来事。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Presence {
-    /// 登場・再登場・分身。
-    In,
-    /// 交代・退場・幕引き。
-    Out,
-    /// 推しの幕引き: 送り手（roster）が、落ちたと推して後から送った幕引き。
-    Lost,
-}
+pub use super::presence::Presence;
+use super::presence::stays;
 
 /// model と effort の替わり目: 受けた時刻と、帯に書く字（同じ字が続けば区切らない）。
 #[derive(Clone, Debug)]
@@ -411,26 +404,6 @@ fn span_of(lanes: &[Lane], links: &[Link], w: Window) -> (i64, i64) {
     } else {
         (start, end)
     }
-}
-
-/// 稼働した期間（初め・終わり・推しの幕引きで終わったか。居るままなら終わりは None）。居る間の登場と、居ない間の退場は、何もしない。
-fn stays(presence: &[(i64, Presence)]) -> Vec<(i64, Option<i64>, bool)> {
-    let mut out = Vec::new();
-    let mut open: Option<i64> = None;
-    for &(t, p) in presence {
-        match (p, open) {
-            (Presence::In, None) => open = Some(t),
-            (Presence::Out | Presence::Lost, Some(s)) => {
-                out.push((s, Some(t.max(s)), p == Presence::Lost));
-                open = None;
-            }
-            _ => {}
-        }
-    }
-    if let Some(s) = open {
-        out.push((s, None, false));
-    }
-    out
 }
 
 /// 稼働した期間 [start, end) の、最後の便りの時刻: その行の居る・居ないの出来事と、出来事の印と、model と effort の替わり目の最新

@@ -17,6 +17,7 @@ use time::format_description::well_known::Rfc3339;
 
 use super::i18n::{Text, english_width_text, filters};
 use super::params::{self, GRAPH_PERIOD, GraphForm, PageError, Pairs};
+use super::presence;
 use super::profile::{event_name, source_name};
 use super::time::{OFFSET, Time, stamp, time};
 use super::timeline_layout::{self as timeline, END_ROOM, MARGIN, Presence, ROW_H, text_width};
@@ -364,14 +365,14 @@ fn timeline_svg(data: &graph::Timeline, window: timeline::Window) -> Option<Time
         let (Some(&i), Some(t)) = (index.get(e.actor_id.as_str()), millis(&e.received_at)) else {
             continue;
         };
-        match e.kind.as_str() {
-            "entered" | "reentered" | "forked" => lanes[i].presence.push((t, Presence::In)),
-            "closed" if e.inferred => {
-                lanes[i].presence.push((t, Presence::Lost));
-                lost[i].push((t, e.reason.as_deref()));
+        match (presence::of_event(&e.kind, e.inferred), e.kind.as_str()) {
+            (Some(p), _) => {
+                lanes[i].presence.push((t, p));
+                if p == Presence::Lost {
+                    lost[i].push((t, e.reason.as_deref()));
+                }
             }
-            "cleared" | "exited" | "closed" => lanes[i].presence.push((t, Presence::Out)),
-            kind if MARK_EVENTS.contains(&kind) => {
+            (None, kind) if MARK_EVENTS.contains(&kind) => {
                 lanes[i].marks.push(t);
                 marks[i].push((kind, &e.received_at));
             }

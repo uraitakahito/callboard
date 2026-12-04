@@ -16,6 +16,7 @@ use time::format_description::well_known::Rfc3339;
 use super::i18n::{Text, filters};
 use super::network_lanes::{self, Line, Seat};
 use super::params::{self, GraphForm, PageError, Pairs, bad_request};
+use super::presence::{self, Presence};
 use super::{
     CSS_HREF, NETWORK_JS_HREF, NETWORK3D_CSS_HREF, NETWORK3D_JS_HREF, Nav, error_page, render,
 };
@@ -242,25 +243,49 @@ async fn lanes_answer(
             received: smithy_millis(&row.received_at),
             entered: row.first_entered_at.as_ref().map(smithy_millis),
             exited: row.last_exited_at.as_ref().map(smithy_millis),
+            presence: Vec::new(),
         })
         .collect();
-    // 線は GetGraph の「登録の窓」で引く。窓の始めは、筋に置く席の最も古い登録（期間より前に登録され、期間の中も動いた席の線も拾う）。
-    // 軸の席（長く動く TPM 担当など）と人は数えない（窓が延びすぎないように。軸の席と筋の席の線は、筋の席が窓に入るので拾える）。
-    let lines_from = seats
-        .iter()
-        .filter(|s| matches!(network_lanes::place(s), network_lanes::Place::Lane(_)))
-        .map(|s| s.received)
-        .min()
-        .map_or(from, |ms| {
-            OffsetDateTime::from_unix_timestamp_nanos(i128::from(ms) * 1_000_000)
-                .map_or(from, |t| t.min(from))
-        });
+    // 線と出来事は GetTimeline の「登録の窓」で引く。窓の始めは、筋に置く席の最も古い登録（期間より前に登録され、期間の中も動いた
+    // 席の線と出来事も拾う）。ただし期間の始めの 7 日前より前にしない（GetTimeline は頁を分けないので、引く量が延びないように。
+    // それより前に登録された席は、出来事を引かず、帯は最初の登場から最後の退場までの 1 本）。軸の席（長く動く TPM 担当など）と
+    // 人は数えない（軸の席と筋の席の線は、筋の席が窓に入るので拾える）。
+    let lines_from = network_lanes::events_from(
+        seats
+            .iter()
+            .filter(|s| matches!(network_lanes::place(s), network_lanes::Place::Lane(_)))
+            .map(|s| s.received)
+            .min(),
+        millis(from),
+    );
     let lines = app
         .castlist
-        .graph_of(label.as_deref(), smithy(lines_from), smithy(to))
+        .timeline_of(
+            label.as_deref(),
+            aws_smithy_types::DateTime::from_millis(lines_from),
+            smithy(to),
+        )
         .await
         .map_err(|e| params::failed("castlist", e))?;
-    // 人の席は、登場の出来事を持たないと稼働の窓に入らない（castlist の決まり）。線の端として GetGraph が返す点から足す
+    // 席ごとの帯の出来事（受けた順）。窓の始めより前に登録された席には付けない（その席の出来事は窓の外にもあり、欠けるので）。
+    let mut events: std::collections::HashMap<&str, Vec<(i64, Presence)>> =
+        std::collections::HashMap::new();
+    for e in &lines.events {
+        if let Some(p) = presence::of_event(&e.r#type, e.inferred) {
+            events
+                .entry(e.actor_id.as_str())
+                .or_default()
+                .push((smithy_millis(&e.received_at), p));
+        }
+    }
+    for seat in &mut seats {
+        if seat.received >= lines_from
+            && let Some(p) = events.remove(seat.id.as_str())
+        {
+            seat.presence = p;
+        }
+    }
+    // 人の席は、登場の出来事を持たないと稼働の窓に入らない（castlist の決まり）。線の端として GetTimeline が返す点から足す
     // （期間に稼働した席と線で結ばれた人だけを残すのは、[`network_lanes::build`]）。
     let known: std::collections::HashSet<String> = seats.iter().map(|s| s.id.clone()).collect();
     for node in &lines.nodes {
@@ -277,6 +302,7 @@ async fn lanes_answer(
                 received: smithy_millis(&node.received_at),
                 entered: node.state.entered_at.as_ref().map(smithy_millis),
                 exited: node.state.exited_at.as_ref().map(smithy_millis),
+                presence: Vec::new(),
             });
         }
     }

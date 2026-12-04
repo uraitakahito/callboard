@@ -3,20 +3,25 @@
 //!
 //! - 時刻は UNIX の時からのミリ秒（castlist が受けた時刻）。
 //! - 席は、castlist の `ListActors` を稼働した期間の窓で引いた物（最初の登場から最後の退場まで、退場が無ければ今まで、が窓に掛かる席）と、
-//!   人の席（登場の出来事を持たないことがあり、稼働の窓に入らないので、GetGraph が線の端として返す点から足す。期間に稼働した席と線で
+//!   人の席（登場の出来事を持たないことがあり、稼働の窓に入らないので、GetTimeline が線の端として返す点から足す。期間に稼働した席と線で
 //!   結ばれていない人は入らない）。稼働した間（稼働中なら今まで）が窓に掛からない席は落とす（castlist は稼働中の席を先の窓にも入れる）。
 //! - 置き場（[`Place`]）: 人と、課題をまたぐ席（役割が `tpm`・`auditor`・`devops-engineer`）は真ん中の軸。ほかの席は、課題の Key
 //!   （ラベル `tpm.subject`、無ければ `tpm.key`）の筋。役割はラベル `tpm.role`。ラベルの無い席（前の版の roster が起こした席など）
 //!   だけ、名の決まり `<Key>-<役>.<番号>` を控えに使う。Key も役割も取れない席は、筋に乗せず数だけを返す。
 //! - 筋は Key の大小をそろえて 1 つにまとめる（`AI-47` と、名の決まりから取った `ai-47`）。見せる字は、ラベルから取った物を先に使う。
 //!   `tpm.subject` の無い前の版の席の `tpm.key`（`t-m4pw.staff` のような名簿の Key）は、`.` の前（親の課題）を取る。
-//! - 筋の始めと終わりは、その課題の席の最初の登場と最後の退場（稼働中の席があれば今）。終わりは窓の終わりで切る。間の停止と再入は描かない（一続き）。
+//! - 筋の始めと終わりは、その課題の席の最初の登場と最後の退場（稼働中の席があれば今）。終わりは窓の終わりで切る。
+//! - 筋の席ごとの帯（`spans`）は、席の出来事から、タイムラインと同じ決め方（[`super::presence`]）で作る。停止の後にまた来れば帯は別、
+//!   稼働中なら今まで（`open`）、推しの幕引きで終わった帯は `inferred`。窓の外は切る。出来事を与えない席（窓の始めの上限
+//!   [`events_from`] より前に登録された席など）は、最初の登場から最後の退場までの 1 本。軸の席は帯を持たない（空）。
 //! - 「動いている」（`live`）は、窓が今まで届いていて（窓の終わりが今かそれより後）、席が今稼働中の時だけ。過去の窓では光らない。
 //! - 線は、両端が席に在る物だけ（種類 `launched`・`continued` を残す）。
 //! - 同じ入力からは、いつも同じ答え（筋は始めの順、同じなら Key の字の順。席は、与えた順（castlist の最初の登場の順））。
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde_json::{Value, json};
+
+use super::presence::{Presence, stays};
 
 /// 役割の鍵・課題の鍵・名簿の Key の鍵（roster が席に付けるラベル）。
 pub const ROLE: &str = "tpm.role";
@@ -46,6 +51,10 @@ const JST: i64 = 9 * HOUR;
 /// 期間を引数で書かなかった時の長さ（直近 24 時間）。
 pub const DEFAULT_SPAN_MS: i64 = DAY;
 
+/// 線と出来事を引く窓の始めを、期間の始めより前に延ばす上限（7 日）。castlist の GetTimeline は頁を分けないので、何週も前に登録され、
+/// まだ動いている席が 1 つ在っても、引く量が延びないように。
+pub const EVENTS_LOOKBACK_MS: i64 = 7 * DAY;
+
 /// 席 1 つ（`ListActors` の行から、要る欄だけ）。
 #[derive(Clone, Debug, Default)]
 pub struct Seat {
@@ -62,9 +71,11 @@ pub struct Seat {
     /// 最初の登場・最後の退場を受けた時刻。
     pub entered: Option<i64>,
     pub exited: Option<i64>,
+    /// 居る・居ないを替える出来事（受けた順）。与えなければ、帯は最初の登場から最後の退場までの 1 本。
+    pub presence: Vec<(i64, Presence)>,
 }
 
-/// 線 1 つ（`GetGraph` の線から）。
+/// 線 1 つ（`GetTimeline` の線から）。
 #[derive(Clone, Debug)]
 pub struct Line {
     pub id: String,
@@ -182,6 +193,41 @@ fn span(seat: &Seat, now: i64, to: i64) -> (i64, i64) {
     (start, end.min(to).max(start.min(to)))
 }
 
+/// 線と出来事を引く窓の始め: 筋の席の最も古い登録（無ければ期間の始め）。ただし期間の始めの [`EVENTS_LOOKBACK_MS`] 前より前にしない。
+pub fn events_from(oldest_lane_seat: Option<i64>, from: i64) -> i64 {
+    oldest_lane_seat
+        .map_or(from, |t| t.min(from))
+        .max(from.saturating_sub(EVENTS_LOOKBACK_MS))
+}
+
+/// 筋の席ごとの帯（窓 [`from`, `to`] で切る。窓の外の帯は落とす）。出来事が無ければ、稼働した間の 1 本。
+fn spans(seat: &Seat, now: i64, (from, to): (i64, i64)) -> Vec<Value> {
+    let (lived_from, lived_to) = lived(seat, now);
+    let raw: Vec<(i64, i64, bool, bool)> = if seat.presence.is_empty() {
+        vec![(
+            lived_from,
+            lived_to,
+            seat.present,
+            seat.inferred && !seat.present,
+        )]
+    } else {
+        stays(&seat.presence)
+            .into_iter()
+            .map(|(s, e, lost)| match e {
+                Some(e) => (s, e, false, lost),
+                // 居るままの帯は、今まで（席が今は止まっていれば、最後の退場まで）。
+                None => (s, lived_to.max(s), seat.present, false),
+            })
+            .collect()
+    };
+    raw.into_iter()
+        .filter(|&(s, e, _, _)| e >= from && s <= to)
+        .map(|(s, e, open, inferred)| {
+            json!({"start": s.max(from), "end": e.min(to), "open": open, "inferred": inferred})
+        })
+        .collect()
+}
+
 /// 席の稼働した間（窓で切る前）。
 fn lived(seat: &Seat, now: i64) -> (i64, i64) {
     let start = seat.entered.unwrap_or(seat.received);
@@ -296,6 +342,7 @@ pub fn build(
             "inferred": seat.inferred,
             "start": start,
             "end": end,
+            "spans": if matches!(where_, Place::Lane(_)) { spans(seat, now, (from, to)) } else { Vec::new() },
         }));
     }
     // 席の筋の字を、まとめた筋の見せる Key にする。
@@ -706,5 +753,100 @@ mod tests {
             false,
         );
         assert_eq!(answer["actors"], json!([]), "{answer}");
+    }
+
+    #[test]
+    fn 筋の席の帯は停止と再入で_2_本_稼働中の帯は今まで() {
+        use Presence::{In, Out};
+        let now = T0 + 10 * HOUR;
+        let mut s = seat("a", "ai-47-swe.1", &[(KEY, "AI-47")]);
+        s.present = true;
+        s.exited = Some(T0 + 2 * HOUR);
+        s.presence = vec![(T0, In), (T0 + 2 * HOUR, Out), (T0 + 5 * HOUR, In)];
+        let answer = build(&[s], &[], (T0 - HOUR, now), now, now, false);
+        assert_eq!(
+            answer["actors"][0]["spans"],
+            json!([
+                {"start": T0, "end": T0 + 2 * HOUR, "open": false, "inferred": false},
+                {"start": T0 + 5 * HOUR, "end": now, "open": true, "inferred": false},
+            ])
+        );
+    }
+
+    #[test]
+    fn 推しの幕引きで終わった帯は_inferred() {
+        use Presence::{In, Lost};
+        let now = T0 + 10 * HOUR;
+        let mut s = seat("a", "ai-47-swe.1", &[(KEY, "AI-47")]);
+        s.inferred = true;
+        s.presence = vec![(T0, In), (T0 + HOUR, Lost)];
+        let answer = build(&[s], &[], (T0 - HOUR, now), now, now, false);
+        assert_eq!(
+            answer["actors"][0]["spans"],
+            json!([{"start": T0, "end": T0 + HOUR, "open": false, "inferred": true}])
+        );
+    }
+
+    #[test]
+    fn 帯は窓で切り_窓の外の帯は落とす() {
+        use Presence::{In, Out};
+        let now = T0 + DAY;
+        let mut s = seat("a", "ai-47-swe.1", &[(KEY, "AI-47")]);
+        s.exited = Some(T0 + 6 * HOUR);
+        s.presence = vec![
+            (T0, In),
+            (T0 + HOUR, Out),
+            (T0 + 2 * HOUR, In),
+            (T0 + 4 * HOUR, Out),
+            (T0 + 5 * HOUR, In),
+            (T0 + 6 * HOUR, Out),
+        ];
+        let answer = build(
+            &[s],
+            &[],
+            (T0 + 3 * HOUR, T0 + 5 * HOUR + 30 * MINUTE),
+            now,
+            now,
+            false,
+        );
+        assert_eq!(
+            answer["actors"][0]["spans"],
+            json!([
+                {"start": T0 + 3 * HOUR, "end": T0 + 4 * HOUR, "open": false, "inferred": false},
+                {"start": T0 + 5 * HOUR, "end": T0 + 5 * HOUR + 30 * MINUTE, "open": false, "inferred": false},
+            ])
+        );
+    }
+
+    #[test]
+    fn 出来事の無い筋の席は最初の登場から最後の退場までの_1_本_軸の席は帯を持たない() {
+        let now = T0 + DAY;
+        let old = seat("a", "ai-47-swe.1", &[(KEY, "AI-47")]);
+        let mut running = seat("b", "ai-47-staff.1", &[(KEY, "AI-47")]);
+        running.present = true;
+        let mut tpm = seat("t", "ai-tpm.13", &[(ROLE, "tpm")]);
+        tpm.presence = vec![(T0, Presence::In)];
+        let answer = build(&[old, running, tpm], &[], (T0 - HOUR, now), now, now, false);
+        assert_eq!(
+            answer["actors"][0]["spans"],
+            json!([{"start": T0, "end": T0 + HOUR, "open": false, "inferred": false}])
+        );
+        assert_eq!(
+            answer["actors"][1]["spans"],
+            json!([{"start": T0, "end": now, "open": true, "inferred": false}])
+        );
+        assert_eq!(answer["actors"][2]["axis"], true);
+        assert_eq!(answer["actors"][2]["spans"], json!([]));
+    }
+
+    #[test]
+    fn 線と出来事を引く窓の始めは_最も古い筋の席の登録_ただし期間の_7_日前まで() {
+        // 筋の席が無ければ期間の始め。期間の中の登録なら期間の始め（後ろへは延ばさない）。
+        assert_eq!(events_from(None, T0), T0);
+        assert_eq!(events_from(Some(T0 + HOUR), T0), T0);
+        // 期間より前の登録なら、その時刻から。ただし 7 日前より前にしない。
+        assert_eq!(events_from(Some(T0 - 3 * DAY), T0), T0 - 3 * DAY);
+        assert_eq!(events_from(Some(T0 - 30 * DAY), T0), T0 - 7 * DAY);
+        assert_eq!(events_from(Some(i64::MIN), i64::MIN + 1), i64::MIN);
     }
 }
