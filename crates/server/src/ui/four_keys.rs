@@ -216,7 +216,7 @@ fn failure_rate(rate: Option<f64>, inferred_failed: i64) -> Option<Text> {
 }
 
 /// 長さ（時間）の字。丸めた後の値で単位を決める: 1 時間未満は分（「29 分」。0 分なら「1 分未満」）、48 時間未満は時間
-/// （「1.5 時間」。小数 1 桁）、その先は日（「3.6 日」。小数 1 桁）。hexascope も同じ決まり（docs/src/ui.md）。
+/// （「1.5 時間」。小数 1 桁）、その先は日（「3.6 日」。小数 1 桁）。hexascope も同じ決まりに揃える（hexascope の側の直しは別の PR。docs/src/ui.md）。
 fn duration(hours: f64) -> Text {
     // 丸めた分・時間の 10 分の 1・日の 10 分の 1（`as` は f64 の大きな値を飽和させる）。
     let round = |x: f64| x.max(0.0).round() as i64;
