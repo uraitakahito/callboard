@@ -6,7 +6,7 @@
 
 Four Keys の頁の直し（t-9gxu）と、トレイの画面の狭い幅の直し（AI-67）の版。呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定）は 3.2.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v3.2.1` にして起こし直す）。
 
-- **狭い幅でも、トレイの画面（メッセージ・ページの一覧）の操作の帯を画面の頭に留める**（AI-67 の #72）: 帯が折り返して伸びても、見ていた行を帯の下に隠さない。下へ送ったままでも新着の印が見える。
+- **狭い幅でも、メッセージの一覧とページの一覧の操作の帯を画面の頭に留める**（AI-67 の #72）: 幅が 900px 以下の時は、帯が画面と一緒に上へ流れ、下へ送っている間に出た新着の印（「● 新着 n 件（上へ）」）が見えなかった（見るために上へ送ると、一覧の頭が見えた所で印が消えるので、押せなかった）。帯を画面の頭に留め、帯の下に隠れた行は「見ていない」と数え、印を押すと一覧の頭の行を帯の下に出す。新着で帯が伸びても（印や待ちの数の釦が出て段が増える）、見ていた行は帯の下の端から同じ所に置く。課題の一覧と課題の筋の帯も、同じく留まる。
 
 - **Four Keys の頁の試験が、月曜 0 時（UTC）の直前に落ちうるのを根から直した**（t-9gxu）: 窓を決める「今」を試験が `Config::now` で固め、偽の four-keys と castlist の使用量は問いの from・to から答えを作る（時計を読まない）。月曜 0 時の直前と直後で試す。
 - **初めの週のリードタイムが少なめに出るのを直した**（t-9gxu）: `ListChanges` の from だけを窓の 4 週前に広げ、窓の前に merge して初めの週にデプロイした変更も、その週の中央に入れる。リードタイム・復元の字を、1 時間未満は「29 分」（0 分は「1 分未満」）・48 時間未満は「1.5 時間」・その先は「3.6 日」にした（英語は min・h・d）。
@@ -16,7 +16,6 @@ Four Keys の頁の直し（t-9gxu）と、トレイの画面の狭い幅の直�
 
 開発の 4 つの数（four-keys）を出す版（t-9gxu）と、相関図の「動いている課題へ」の直し（AI-47）。呼ぶ先の castlist・artifact-shelf・pagetray の要る版は 3.1.0 と同じ。four-keys は 0.1.1 から（任意）。動かし方: image を `ghcr.io/uraitakahito/callboard:v3.2.0` にして起こし直す。four-keys の数を出す所では `-e CALLBOARD_FOUR_KEYS_URL=http://four-keys.box:8080` を足す（書かなくても起き、入口の four-keys の節に「設定がありません」と出る）。
 
-- **狭い幅でも、メッセージの一覧とページの一覧の操作の帯を画面の頭に留める**（AI-67）: 幅が 900px 以下の時は、帯が画面と一緒に上へ流れ、下へ送っている間に出た新着の印（「● 新着 n 件（上へ）」）が見えなかった（見るために上へ送ると、一覧の頭が見えた所で印が消えるので、押せなかった）。帯を画面の頭に留め、帯の下に隠れた行は「見ていない」と数え、印を押すと一覧の頭の行を帯の下に出す。新着で帯が伸びても（印や待ちの数の釦が出て段が増える）、見ていた行は帯の下の端から同じ所に置く。課題の一覧と課題の筋の帯も、同じく留まる。
 - **入口に four-keys の節を足した**（t-9gxu の C1）: four-keys（開発の 4 つの数を数える server）が生きているかと版。聞く先 `CALLBOARD_FOUR_KEYS_URL` は**任意**（書かなくても起きる。書かなければ節に「設定がありません」）。起きた行の終わりに `four-keys=<聞く先か ->` を足した。four-keys の定義（v0.1.1）から呼ぶ側の crate（`crates/four-keys-client/`）を作った。
 - **Four Keys の頁（`/four-keys/`）を足した**（t-9gxu の C2）: 頭の帯の「使用量」と「ページ」の間に「Four Keys」。入口の four-keys の節からも link する。今の週を含む直近 4 週（UTC の月曜 0 時から）の、週ごとのデプロイの棒（記したデプロイの上に推し量りのデプロイを黄で積み、「（推 n）」と字でも書く）と、週の表（デプロイ・変更障害率・リードタイムの中央・額）・repo ごとの表（デプロイ・リードタイム・変更障害率・復元と、それぞれの段）・今の状態（開いた障害・記し忘れの候補・取り込みの時刻）・hexascope への link。数は four-keys の API（GetMetrics を既定と `recordedOnly=true` の 2 度・ListChanges・ListIncidents・ListGaps・ListRepos と repo ごとの GetSyncState）を、週の額は castlist の使用量を、開くたびに並べて読む（どれにも同じ窓の from・to を渡す）。`?recorded=true` で記した物だけ。上流が落ちても頁は 200 で、落ちた所にだけ訳を書く。`CALLBOARD_FOUR_KEYS_URL` が無ければ「設定がありません」と設定の名を書く。CSS に推し量りの色の変数（`--inferred`・`--inferred-bg`。明るい画面と暗い画面）を足した。要る four-keys は 0.1.1 から（`/api/metrics`・`/api/changes`・`/api/gaps`・`/api/repos/{owner}/{name}/sync-state`）。
 - browser の試験（e2e）と image の試験（smoke）に、出した版の four-keys-server（0.1.1。`ci/upstream.env` の `FOUR_KEYS_IMAGE`・`FOUR_KEYS_VERSION`、`ci/four-keys-binary.sh`）を足した。smoke は、入口の「つながっています」が 4 つ・four-keys の版・`/four-keys/` が CSP どおりに出ることを見る。
