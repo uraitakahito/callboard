@@ -2,7 +2,11 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
-## Unreleased
+## 3.2.1
+
+Four Keys の頁の直し（t-9gxu）と、トレイの画面の狭い幅の直し（AI-67）の版。呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定）は 3.2.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v3.2.1` にして起こし直す）。
+
+- **狭い幅でも、トレイの画面（メッセージ・ページの一覧）の操作の帯を画面の頭に留める**（AI-67 の #72）: 帯が折り返して伸びても、見ていた行を帯の下に隠さない。下へ送ったままでも新着の印が見える。
 
 - **Four Keys の頁の試験が、月曜 0 時（UTC）の直前に落ちうるのを根から直した**（t-9gxu）: 窓を決める「今」を試験が `Config::now` で固め、偽の four-keys と castlist の使用量は問いの from・to から答えを作る（時計を読まない）。月曜 0 時の直前と直後で試す。
 - **初めの週のリードタイムが少なめに出るのを直した**（t-9gxu）: `ListChanges` の from だけを窓の 4 週前に広げ、窓の前に merge して初めの週にデプロイした変更も、その週の中央に入れる。リードタイム・復元の字を、1 時間未満は「29 分」（0 分は「1 分未満」）・48 時間未満は「1.5 時間」・その先は「3.6 日」にした（英語は min・h・d）。
