@@ -432,12 +432,12 @@ async fn 条件に合うアクターがいなければ_そう書き_表を出さ
 }
 
 #[tokio::test]
-async fn 一覧から_タイムラインと相関図へ行け_期間をすぐ選ぶ_link_は一覧を指す() {
+async fn 一覧から_相関図へ行け_期間をすぐ選ぶ_link_は一覧を指す() {
     let app = start(rows()).await;
     let body = app.html("/actors/?label=project:x").await;
     assert!(
         body.contains(
-            "<a href=\"/graph/timeline\" data-i18n=\"nav.timeline\">タイムライン</a> ・ <a href=\"/graph/network\" data-i18n=\"nav.network\">相関図</a>"
+            "<span class=\"kind\"><a href=\"/graph/network\" data-i18n=\"nav.network\">相関図</a></span>"
         ),
         "{body}"
     );

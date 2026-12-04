@@ -2,7 +2,6 @@
   "nav": {
     "label": "画面",
     "actors": "アクター",
-    "timeline": "タイムライン",
     "network": "相関図",
     "usage": "使用量",
     "fourKeys": "Four Keys",
@@ -39,7 +38,6 @@
     "next": "次のページ",
     "asOf": "表示した時刻:",
     "toActors": "一覧へ",
-    "toTimeline": "タイムラインへ",
     "toNetwork": "相関図へ",
     "noRecord": "記録なし",
     "turns": "回",
@@ -97,8 +95,6 @@
     "to": "（まで）",
     "submit": "絞り込む",
     "clear": "条件を消す",
-    "registeredFrom": "登録した期間（から）",
-    "registeredTo": "登録した期間（まで）",
     "period": "期間",
     "recipient": "受け手",
     "sender": "送り手",
@@ -247,12 +243,12 @@
       "day": "直近 24 時間"
     },
     "noscript": {
-      "before": "この画面は JavaScript と WebGL で 3D に描きます。JavaScript を切っている時は、同じ期間を登録した期間で絞った",
-      "link": "タイムライン",
+      "before": "この画面は JavaScript と WebGL で 3D に描きます。JavaScript を切っている時は、同じ期間に稼働した",
+      "link": "アクターの一覧",
       "after": "をお使いください（JavaScript を使いません）。"
     },
     "nowebgl": {
-      "before": "この browser では 3D の図を描けません（WebGL が使えません）。同じ期間を登録した期間で絞った",
+      "before": "この browser では 3D の図を描けません（WebGL が使えません）。同じ期間に稼働した",
       "after": "をお使いください。"
     },
     "controls": {
@@ -289,43 +285,6 @@
     "errors": {
       "notAfter": "「稼働した期間（まで）」は、「稼働した期間（から）」より後にしてください。",
       "range": "期間が、扱える時刻（9999 年まで）の外です。期間を替えてください。"
-    }
-  },
-  "timeline": {
-    "title": "タイムライン ・ callboard",
-    "heading": "タイムライン",
-    "legend": "横は castlist が受け取った時刻（日本時間）です。行は 1 つのアクターで、人を上に、ほかは最初の登場の順に並べます。帯は稼働していた期間で、model と effort が替わった所で区切ります。帯にマウスを重ねると、値と時刻を表示します。名前を押すとプロフィールを表示します。{{n}} のアクター。",
-    "keys": {
-      "launched": "実線: 起動した（起動した時刻から、起動されたアクターの帯の始まりへ）",
-      "continued": "点線: 引き継いだ（引き継ぎ元の帯の終わりから、引き継ぎ先の帯の始まりへ）",
-      "compacted": "要約",
-      "reportedIn": "名乗り",
-      "modelUnreadable": "model 不明",
-      "open": "右端が尖った帯: まだ稼働中（か、表示する期間の外へ続く）",
-      "inferred": "点線の帯: 便りが途絶えた後、roster が落ちたと推して閉じた（推しの幕引きまで）"
-    },
-    "now": "今（表示した時刻）",
-    "empty": {
-      "before": "条件に合うアクターはいません。条件を減らすか、",
-      "link": "条件を消して",
-      "after": "ください。"
-    },
-    "errors": {
-      "render": "タイムラインを表示できません"
-    },
-    "lost": {
-      "workspaceGone": "居場所が消えた",
-      "superseded": "居場所に別の session が入った",
-      "inferred": "roster が落ちたと推した"
-    },
-    "seg": {
-      "setting": "{{label}}（{{source}}）",
-      "settingMismatch": "{{label}}（{{source}}・指定と違う）",
-      "noSetting": "model と effort の記録なし",
-      "openInferred": "続く（表示する期間の後に推しの幕引き: {{why}}）",
-      "open": "続く",
-      "endInferred": "{{end}}（推し: {{why}}）",
-      "title": "{{name}} · {{what}} · {{start}} から {{until}}"
     }
   },
   "pages": {

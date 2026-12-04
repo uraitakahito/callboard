@@ -1,5 +1,5 @@
-//! 画面: 入口（`/`）・アクターの一覧（`/actors/`）・プロフィール（`/actors/{id}`）・タイムライン（`/graph/timeline`）・
-//! 相関図（`/graph/network`）・使用量（`/usage/`）・Four Keys（`/four-keys/`）・メッセージの一覧（`/messages`）・課題の一覧（`/messages/tasks`）・課題の筋（`/messages/tasks/{key}`）・
+//! 画面: 入口（`/`）・アクターの一覧（`/actors/`）・プロフィール（`/actors/{id}`）・
+//! 相関図（`/graph/network`。前のタイムライン `/graph/timeline` は、ここへ送る）・使用量（`/usage/`）・Four Keys（`/four-keys/`）・メッセージの一覧（`/messages`）・課題の一覧（`/messages/tasks`）・課題の筋（`/messages/tasks/{key}`）・
 //! ページの一覧（`/pages/`）と、それが読む CSS（`/static/site.css`）と script（`/static/network.js` と束ねた network3d、
 //! `/static/messages.js`、`/static/tasks.js`、`/static/pages.js`、取り込んだ i18next）。
 //!
@@ -22,9 +22,8 @@ mod presence;
 mod profile;
 mod tasks;
 mod thread;
+mod ticks;
 mod time;
-mod timeline;
-mod timeline_layout;
 mod usage;
 mod usage_chart;
 mod usage_labels;
@@ -219,7 +218,6 @@ fn kind_name(kind: &str) -> Option<Text> {
 /// どの画面の頭にも出す、画面の間の link。castlist と pagetray の画面は、みな callboard に移した。
 pub struct Nav {
     actors: String,
-    timeline: String,
     network: String,
     usage: String,
     /// Four Keys（開発の 4 つの数。four-keys の API から。t-9gxu）。
@@ -236,8 +234,6 @@ impl Nav {
         Self {
             // castlist の 4 つの画面は、みな callboard に移した。
             actors: list::PATH.to_owned(),
-            // タイムラインも callboard に移した。
-            timeline: "/graph/timeline".to_owned(),
             // 相関図は callboard に移した。
             network: "/graph/network".to_owned(),
             // 使用量（トークンの数と額。castlist 2.1.0 の ListUsage から）。
@@ -360,7 +356,7 @@ pub fn routes(app: Arc<App>) -> Router {
         .route("/", get(home))
         .route(list::PATH, get(list::list))
         .route("/actors/{id}", get(profile::profile))
-        .route("/graph/timeline", get(timeline::timeline))
+        .route("/graph/timeline", get(network::old_timeline))
         .route("/graph/network", get(network::network))
         .route(network::LANES_PATH, get(network::lanes))
         .route(usage::PATH, get(usage::usage))
@@ -414,7 +410,6 @@ async fn home(State(app): State<Arc<App>>) -> Response {
             castlist,
             vec![
                 ("home.castlist.actors", &nav.actors),
-                ("nav.timeline", &nav.timeline),
                 ("nav.network", &nav.network),
                 ("nav.usage", &nav.usage),
             ],

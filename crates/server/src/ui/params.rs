@@ -189,40 +189,15 @@ pub fn pair(name: &str, v: &str, shape: &'static str) -> Result<(), PageError> {
     }
 }
 
-// --- 図 ---
-
-/// 図の画面（`GET /graph/network`）の引数の名。どれも 1 つだけ。
-pub const GRAPH_PARAMS: &[&str] = &["label", "from", "to"];
-
-/// 図の引数を確かめ、castlist の図の API（GetGraph）に渡す引数にする（期間は UTC の字。API の時刻は時差の付いた字を受けないので）。
-pub fn graph_query(pairs: &Pairs) -> Result<Pairs, PageError> {
-    let p = Params::new(pairs.clone(), GRAPH_PARAMS, &[])?;
-    let mut out = Pairs::new();
-    for (name, value) in pairs {
-        let value = match name.as_str() {
-            "label" => {
-                pair("label", value, LABEL_SHAPE)?;
-                value.clone()
-            }
-            _ => p.time(name)?.unwrap_or_default(),
-        };
-        out.push((name.clone(), value));
-    }
-    Ok(out)
-}
-
 // --- 期間の欄 ---
 
-/// 一覧の期間の欄（稼働した期間）と、図の期間の欄（登録した期間）の名。
+/// 一覧の期間の欄（稼働した期間）の名。
 pub const LIST_PERIOD: [&str; 2] = ["active_from", "active_to"];
-pub const GRAPH_PERIOD: [&str; 2] = ["from", "to"];
 
 /// 期間の欄の引数の名と、画面の見出しの字の鍵（読めない値の 400 の画面に書く）。
-const PERIOD_LABELS: [(&str, &str); 4] = [
+const PERIOD_LABELS: [(&str, &str); 2] = [
     ("active_from", "list.filters.activeFrom"),
     ("active_to", "list.filters.activeTo"),
-    ("from", "filters.registeredFrom"),
-    ("to", "filters.registeredTo"),
 ];
 
 /// 期間の欄の値を RFC 3339 にする。browser の日時の欄（`datetime-local`）が送る
@@ -429,6 +404,9 @@ fn encode(s: &str) -> String {
 mod tests {
     use super::*;
 
+    /// 相関図の期間の欄の名（[`super::period`] と [`super::quick_links`] の試験に使う）。
+    const GRAPH_PERIOD: [&str; 2] = ["from", "to"];
+
     fn at(iso: &str) -> OffsetDateTime {
         OffsetDateTime::parse(iso, &Rfc3339).unwrap()
     }
@@ -585,41 +563,6 @@ mod tests {
             links[2].1,
             "/graph/network?from=2026-11-22T00:00:00%2B09:00&to=2026-11-23T00:00:00%2B09:00"
         );
-    }
-
-    #[test]
-    fn 図の引数は_確かめてから_期間を_utc_の字にして渡す() {
-        let api = graph_query(&pairs(&[
-            ("to", "2026-11-22T14:00:00+09:00"),
-            ("label", "tpm.key:t-23zs"),
-            ("from", "2026-11-22T04:00:00.5Z"),
-        ]));
-        assert_eq!(
-            api.ok().unwrap(),
-            pairs(&[
-                ("to", "2026-11-22T05:00:00.000Z"),
-                ("label", "tpm.key:t-23zs"),
-                ("from", "2026-11-22T04:00:00.500Z"),
-            ])
-        );
-        for (bad, word) in [
-            (pairs(&[("kind", "ai")]), "知らない引数: kind"),
-            (
-                pairs(&[("from", "a"), ("from", "b")]),
-                "from は 1 つだけ付ける",
-            ),
-            (pairs(&[("label", "x")]), "label は「鍵:値」の形（x）"),
-            (pairs(&[("label", ":x")]), "label は「鍵:値」の形"),
-            (
-                pairs(&[("to", "2026-11-22T14:00")]),
-                "to は RFC 3339 の時刻",
-            ),
-        ] {
-            let PageError(status, message) = graph_query(&bad).err().unwrap();
-            assert_eq!(status, StatusCode::BAD_REQUEST);
-            let message = message.to_string();
-            assert!(message.contains(word), "{message}");
-        }
     }
 
     #[test]

@@ -173,11 +173,12 @@ fn options_map(values: &[(&str, Arg)]) -> Value {
     Value::Object(sorted.into_iter().collect())
 }
 
-/// 英語の字の表。字を組むためには使わない（サーバーは日本語だけを組む）。タイムラインの行の種類の字の幅を、英語の時にも
-/// 収まるように見積もる（[`english_width_text`]）ためだけに引く。
+/// 英語の字の表（試験で、英語の字を見るためだけに引く。字を組むためには使わない。サーバーは日本語だけを組む）。
+#[cfg(test)]
 static EN: LazyLock<BTreeMap<String, String>> = LazyLock::new(|| table(EN_JSON));
 
-/// 値の無い鍵の英語の字。字の幅を見積もるためだけに使う（画面の英語の字は、ブラウザーが組む）。
+/// 鍵の英語の字（試験で使う。前はタイムラインの行の字の幅の見積もりにも使ったが、4.0.0 でタイムラインを消した）。
+#[cfg(test)]
 pub(crate) fn english_width_text(key: &str) -> &str {
     EN.get(key).map_or(key, String::as_str)
 }

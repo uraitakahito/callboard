@@ -85,7 +85,6 @@ async fn 入口と頭の_link_は_どの画面も_callboard_の道で指す() {
     let castlist = section(&body, "castlist");
     for (name, path, key) in [
         ("アクターの一覧", "/actors/", "home.castlist.actors"),
-        ("タイムライン", "/graph/timeline", "nav.timeline"),
         ("相関図", "/graph/network", "nav.network"),
         ("使用量", "/usage/", "nav.usage"),
     ] {
@@ -107,7 +106,6 @@ async fn 入口と頭の_link_は_どの画面も_callboard_の道で指す() {
         let nav = &page[page.find("<nav").unwrap()..page.find("</nav>").unwrap()];
         for link in [
             "<a href=\"/actors/\" data-i18n=\"nav.actors\">アクター</a>",
-            "<a href=\"/graph/timeline\" data-i18n=\"nav.timeline\">タイムライン</a>",
             "<a href=\"/graph/network\" data-i18n=\"nav.network\">相関図</a>",
             "<a href=\"/usage/\" data-i18n=\"nav.usage\">使用量</a>",
             "<a href=\"/pages/\" data-i18n=\"nav.pages\">ページ</a>",
@@ -117,6 +115,9 @@ async fn 入口と頭の_link_は_どの画面も_callboard_の道で指す() {
         }
         assert!(page.contains("<a class=\"home\" href=\"/\">callboard</a>"));
     }
+    // タイムライン（AI-47 で消した）は、入口にも頭の帯にも出さない。
+    assert!(!body.contains("/graph/timeline"), "{body}");
+    assert!(!body.contains("nav.timeline"), "{body}");
     // 聞く先（container の中の名）は、画面に出さない。
     for fake in [&app.castlist, &app.pagetray] {
         assert!(!body.contains(&fake.url()), "{body}");
