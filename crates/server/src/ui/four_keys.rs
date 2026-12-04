@@ -2,7 +2,8 @@
 //! 週ごとの棒・repo ごとの表・今の状態で出す（t-9gxu）。数は four-keys の API を、週の額は castlist の使用量を、開くたびに読む
 //! （callboard は覚えない）。script は使わない。
 //!
-//! - 窓は [`summary::window`]（今の週を含む直近 4 週。月曜 0 時 UTC から）を 1 度決め、下の問いのみなに同じ from・to を渡す。
+//! - 窓は [`summary::window`]（今の週を含む直近 4 週。月曜 0 時 UTC から）を 1 度決め、下の問いのみなに同じ from・to を渡す
+//!   （ListChanges だけは from を [`summary::changes_from`] に広げる）。「今」は [`crate::Config::now`] で固められる（試験）。
 //! - 並べて読む（どれも 1 度に [`crate::upstream::TIMEOUT`]）: four-keys の GetMetrics（既定）・GetMetrics（`recordedOnly=true`）・
 //!   ListChanges・ListIncidents（`open=true`）・ListGaps・ListRepos と repo ごとの GetSyncState（ListRepos の後に並べて。
 //!   2 つを合わせて [`crate::upstream::TIMEOUT`] まで。[`FourKeys::sync_states`]）と、castlist の使用量（ListUsage）。
@@ -217,7 +218,20 @@ fn failure_rate(rate: Option<f64>, inferred_failed: i64) -> Option<Text> {
 /// 長さ（時間）の字。丸めた後の値で単位を決める: 1 時間未満は分（「29 分」。0 分なら「1 分未満」）、48 時間未満は時間
 /// （「1.5 時間」。小数 1 桁）、その先は日（「3.6 日」。小数 1 桁）。hexascope も同じ決まり（docs/src/ui.md）。
 fn duration(hours: f64) -> Text {
-    Text::new("fourKeys.hours").with("hours", format!("{hours:.1}"))
+    // 丸めた分・時間の 10 分の 1・日の 10 分の 1（`as` は f64 の大きな値を飽和させる）。
+    let round = |x: f64| x.max(0.0).round() as i64;
+    let tenths = |n: i64| format!("{}.{}", n / 10, n % 10);
+    let minutes = round(hours * 60.0);
+    let hour_tenths = round(hours * 10.0);
+    if minutes == 0 {
+        Text::new("fourKeys.duration.underMinute")
+    } else if minutes < 60 {
+        Text::new("fourKeys.duration.minutes").with("n", minutes)
+    } else if hour_tenths < 480 {
+        Text::new("fourKeys.duration.hours").with("n", tenths(hour_tenths))
+    } else {
+        Text::new("fourKeys.duration.days").with("n", tenths(round(hours / 24.0 * 10.0)))
+    }
 }
 
 /// 長さ（時間）があれば、その字（[`duration`]）。

@@ -101,7 +101,7 @@ impl App {
 
     /// 画面が窓を決める「今」（固めてあればその時刻、無ければ時計の今）。
     fn now(&self) -> time::OffsetDateTime {
-        time::OffsetDateTime::now_utc()
+        self.now.unwrap_or_else(time::OffsetDateTime::now_utc)
     }
 }
 
