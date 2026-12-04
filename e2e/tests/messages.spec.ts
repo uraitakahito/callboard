@@ -3,7 +3,7 @@
 // 動かないこと・新着の知らせの中継）と、人が押してたどる道を見る。
 // 「まだ届いていない n 件」は置き場の全部を数えるので、まだ届いていないにした記録は、試験の終わりまでに届いたにする。
 import { expect, test } from '@playwright/test';
-import { choice, collectProblems, fresh, messageRow, messageRows, openLive, placePage, putMessage, undelivered, type Message } from './helpers';
+import { bandBottom, choice, collectProblems, fresh, messageRow, messageRows, openLive, placePage, putMessage, scrollListDown, undelivered, type Message } from './helpers';
 
 const message = (change: Partial<Message> = {}): Message => ({
   heading: 'request',
@@ -129,9 +129,11 @@ test('新着の知らせ: 置かれると押さずに頭に入り、書き足さ
 });
 
 test('新着の知らせ: 下へ送って見ている時は、頭に入った数を印に出し、押すと頭へ戻る（広い幅と狭い幅）', async ({ page, request }) => {
+  // 375px は、印が出て操作の帯が 1 段伸びる幅（伸びても、見ていた行は帯に隠れない）。
   for (const [width, project] of [
     [1280, 'msg-down-wide'],
     [800, 'msg-down-narrow'],
+    [375, 'msg-down-phone'],
   ] as const) {
     await page.setViewportSize({ width, height: 600 });
     for (let i = 0; i < 30; i += 1) {
@@ -139,24 +141,25 @@ test('新着の知らせ: 下へ送って見ている時は、頭に入った数
     }
     await openLive(page, `/messages?project=${project}`);
     await expect(messageRows(page)).toHaveCount(30);
-    // 一覧の列を下へ送る（広い幅では一覧の列の枠、狭い幅では画面全体）。
-    await page.evaluate(() => {
-      const list = document.getElementById('list')!;
-      const box = list.parentElement!;
-      if (box.scrollHeight > box.clientHeight) box.scrollTop = 600;
-      else window.scrollTo(0, list.getBoundingClientRect().top + window.scrollY + 600);
-    });
+    await scrollListDown(page, 600);
     const seen = messageRow(page, project, 'm-20');
-    const before = (await seen.boundingBox())!.y;
+    // 見えている所の頭（操作の帯の下の端）から、見ていた行の頭までの距離。
+    const gap = async () => (await seen.boundingBox())!.y - (await bandBottom(page));
+    const before = await gap();
     await putMessage(request, project, 'new-1', message({ sentAt: '2026-11-20T00:00:00Z', text: '新しい 1' }));
     await putMessage(request, project, 'new-2', message({ sentAt: '2026-11-21T00:00:00Z', text: '新しい 2' }));
     await expect(fresh(page)).toHaveText('● 新着 2 件（上へ）');
     await expect(messageRows(page)).toHaveCount(32);
-    // 見ていた行は、同じ所にある。
-    expect(Math.abs((await seen.boundingBox())!.y - before)).toBeLessThanOrEqual(2);
+    // 見ていた行は、見えている所の頭から同じ所にある（帯が伸びても、帯に隠れない）。
+    expect(Math.abs((await gap()) - before)).toBeLessThanOrEqual(2);
+    // 下へ送ったままで、印は見えている（狭い幅でも、操作の帯は画面の頭に留まる。AI-67）。印を見るために上へ送ると、
+    // 一覧の頭が見えて印が消えるので、見えていなければ押せない。
+    await expect(fresh(page)).toBeInViewport();
     await fresh(page).click();
     await expect(fresh(page)).toBeHidden();
     await expect(messageRow(page, project, 'new-2')).toBeInViewport();
+    // 頭へ戻した一覧の頭の行は、操作の帯の下に出る（帯に隠れない）。
+    expect((await messageRow(page, project, 'new-2').boundingBox())!.y).toBeGreaterThanOrEqual((await bandBottom(page)) - 1);
     await expect(page).toHaveURL(new RegExp(`project=${project}$`));
   }
 });
