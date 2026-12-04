@@ -2,7 +2,8 @@
 //! 週ごとの棒・repo ごとの表・今の状態で出す（t-9gxu）。数は four-keys の API を、週の額は castlist の使用量を、開くたびに読む
 //! （callboard は覚えない）。script は使わない。
 //!
-//! - 窓は [`summary::window`]（今の週を含む直近 4 週。月曜 0 時 UTC から）を 1 度決め、下の問いのみなに同じ from・to を渡す。
+//! - 窓は [`summary::window`]（今の週を含む直近 4 週。月曜 0 時 UTC から）を 1 度決め、下の問いのみなに同じ from・to を渡す
+//!   （ListChanges だけは from を [`summary::changes_from`] に広げる）。「今」は [`crate::Config::now`] で固められる（試験）。
 //! - 並べて読む（どれも 1 度に [`crate::upstream::TIMEOUT`]）: four-keys の GetMetrics（既定）・GetMetrics（`recordedOnly=true`）・
 //!   ListChanges・ListIncidents（`open=true`）・ListGaps・ListRepos と repo ごとの GetSyncState（ListRepos の後に並べて。
 //!   2 つを合わせて [`crate::upstream::TIMEOUT`] まで。[`FourKeys::sync_states`]）と、castlist の使用量（ListUsage）。
@@ -214,9 +215,28 @@ fn failure_rate(rate: Option<f64>, inferred_failed: i64) -> Option<Text> {
     })
 }
 
-/// 時間（「1.0 時間」。小数 1 桁）。
+/// 長さ（時間）の字。丸めた後の値で単位を決める: 1 時間未満は分（「29 分」。0 分なら「1 分未満」）、48 時間未満は時間
+/// （「1.5 時間」。小数 1 桁）、その先は日（「3.6 日」。小数 1 桁）。hexascope も同じ決まりに揃える（hexascope の側の直しは別の PR。docs/src/ui.md）。
+fn duration(hours: f64) -> Text {
+    // 丸めた分・時間の 10 分の 1・日の 10 分の 1（`as` は f64 の大きな値を飽和させる）。
+    let round = |x: f64| x.max(0.0).round() as i64;
+    let tenths = |n: i64| format!("{}.{}", n / 10, n % 10);
+    let minutes = round(hours * 60.0);
+    let hour_tenths = round(hours * 10.0);
+    if minutes == 0 {
+        Text::new("fourKeys.duration.underMinute")
+    } else if minutes < 60 {
+        Text::new("fourKeys.duration.minutes").with("n", minutes)
+    } else if hour_tenths < 480 {
+        Text::new("fourKeys.duration.hours").with("n", tenths(hour_tenths))
+    } else {
+        Text::new("fourKeys.duration.days").with("n", tenths(round(hours / 24.0 * 10.0)))
+    }
+}
+
+/// 長さ（時間）があれば、その字（[`duration`]）。
 fn hours(h: Option<f64>) -> Option<Text> {
-    h.map(|h| Text::new("fourKeys.hours").with("hours", format!("{h:.1}")))
+    h.map(duration)
 }
 
 /// 段の字（four-keys の答えの字。知らない字はそのまま）。
@@ -402,7 +422,7 @@ async fn page(
 ) -> Result<Response, PageError> {
     let p = Params::new(params::pairs(q)?, PARAMS, &[])?;
     let recorded = p.only_true("recorded")?;
-    let now = OffsetDateTime::now_utc().unix_timestamp();
+    let now = app.now().unix_timestamp();
     let window = summary::window(now);
     let body = match &app.four_keys {
         Some(four_keys) => Some(read(&app, four_keys, window, now, recorded).await),
@@ -438,7 +458,7 @@ async fn read(app: &App, four_keys: &FourKeys, window: Window, now: i64, recorde
     let (default, recorded_only, changes, incidents, gaps, synced, usage) = tokio::join!(
         four_keys.metrics(from, to, false),
         four_keys.metrics(from, to, true),
-        four_keys.changes(from, to),
+        four_keys.changes(DateTime::from_secs(summary::changes_from(window)), to),
         four_keys.open_incidents(),
         four_keys.gaps(),
         sync_states(four_keys),
@@ -703,9 +723,45 @@ mod tests {
             hours(Some(5.94)).map(|t| t.to_string()).as_deref(),
             Some("5.9 時間")
         );
+        assert_eq!(
+            hours(Some(0.476)).map(|t| t.to_string()).as_deref(),
+            Some("29 分")
+        );
         assert!(hours(None).is_none());
         assert_eq!(level(Some("elite")).unwrap(), "エリート");
         assert_eq!(level(Some("odd")).unwrap(), "odd");
         assert_eq!(short_name("uraitakahito/callboard"), "callboard");
+    }
+
+    /// 長さの字（日本語と英語）。
+    fn both(hours: f64) -> (String, String) {
+        let t = duration(hours);
+        (t.to_string(), t.english())
+    }
+
+    #[test]
+    fn 長さの字は_1_時間未満は分_48_時間未満は時間_その先は日で_境は丸めた後の値で決める() {
+        let minute = 1.0 / 60.0;
+        for (h, ja, en) in [
+            // 1 分未満（丸めて 0 分）。
+            (0.0, "1 分未満", "under 1 min"),
+            (0.49 * minute, "1 分未満", "under 1 min"),
+            // 分に四捨五入。
+            (0.5 * minute, "1 分", "1 min"),
+            (0.476, "29 分", "29 min"),
+            (59.4 * minute, "59 分", "59 min"),
+            // 丸めて 60 分なら時間。
+            (59.6 * minute, "1.0 時間", "1.0 h"),
+            (1.0, "1.0 時間", "1.0 h"),
+            (1.5, "1.5 時間", "1.5 h"),
+            (47.94, "47.9 時間", "47.9 h"),
+            // 丸めて 48.0 時間なら日。
+            (47.95, "2.0 日", "2.0 d"),
+            (48.0, "2.0 日", "2.0 d"),
+            (86.4, "3.6 日", "3.6 d"),
+            (1000.0, "41.7 日", "41.7 d"),
+        ] {
+            assert_eq!(both(h), (ja.to_owned(), en.to_owned()), "{h}");
+        }
     }
 }

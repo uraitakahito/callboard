@@ -56,6 +56,8 @@ pub struct Config {
     pub events_wait: Duration,
     /// 止める合図を受けた印（binary が付ける）。付いたら、新着の知らせの流れを閉じる。
     pub closing: Closing,
+    /// 画面が窓を決める「今」（既定は無く、時計の今。試験は時刻を固めて、週の境の前後でも同じ答えを見る）。
+    pub now: Option<time::OffsetDateTime>,
 }
 
 impl Default for Config {
@@ -64,6 +66,7 @@ impl Default for Config {
             timeout: REQUEST_TIMEOUT,
             events_wait: upstream::TIMEOUT,
             closing: Closing::new(),
+            now: None,
         }
     }
 }
@@ -86,12 +89,19 @@ struct App {
     exchanges_since: Option<i64>,
     /// 止める合図を受けた印。
     closing: Closing,
+    /// 固めた「今」（[`Config::now`]）。
+    now: Option<time::OffsetDateTime>,
 }
 
 impl App {
     /// 新着の知らせを聞く先（メッセージの記録の pagetray と、ページと file の artifact-shelf）。
     fn event_sources(&self) -> [&Feed; 2] {
         [self.pagetray.feed(), self.shelf.feed()]
+    }
+
+    /// 画面が窓を決める「今」（固めてあればその時刻、無ければ時計の今）。
+    fn now(&self) -> time::OffsetDateTime {
+        self.now.unwrap_or_else(time::OffsetDateTime::now_utc)
     }
 }
 
@@ -117,6 +127,7 @@ pub fn app_with(settings: &Settings, config: Config) -> Router {
         events_wait: config.events_wait,
         exchanges_since: settings.exchanges_since,
         closing: config.closing,
+        now: config.now,
     });
     ui::routes(app)
         .route("/healthz", get(healthz))

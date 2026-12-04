@@ -3,13 +3,29 @@ mod common;
 
 use axum::Router;
 use axum::http::{StatusCode, header};
-use common::four_keys::{self as fk, window_now};
+use common::four_keys as fk;
 use common::{Fake, get};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-/// 偽の castlist（`castlist`）と pagetray と、偽の four-keys（`four_keys`。無ければ設定しない）で起こす。
+/// 試験が固める「今」（木曜。窓は W46〜W49 で、W49 が途中）。
+const NOW: &str = "2026-12-03T12:00:00Z";
+
+fn at(iso: &str) -> OffsetDateTime {
+    OffsetDateTime::parse(iso, &Rfc3339).unwrap()
+}
+
+/// 偽の castlist（`castlist`）と pagetray と、偽の four-keys（`four_keys`。無ければ設定しない）で、今を [`NOW`] に固めて起こす。
 async fn start(castlist: Router, four_keys: Option<Router>) -> (Router, Fake, Option<Fake>) {
+    start_at(castlist, four_keys, at(NOW)).await
+}
+
+/// [`start`] と同じだが、今を `now` に固める。
+async fn start_at(
+    castlist: Router,
+    four_keys: Option<Router>,
+    now: OffsetDateTime,
+) -> (Router, Fake, Option<Fake>) {
     let castlist = Fake::start(castlist).await;
     let pagetray = Fake::start(common::pagetray_routes()).await;
     let four_keys = match four_keys {
@@ -20,16 +36,22 @@ async fn start(castlist: Router, four_keys: Option<Router>) -> (Router, Fake, Op
         four_keys: four_keys.as_ref().map(Fake::url),
         ..common::settings(&castlist.url(), &pagetray.url())
     };
-    (callboard::app(&settings), castlist, four_keys)
+    let config = callboard::Config {
+        now: Some(now),
+        ..callboard::Config::default()
+    };
+    (callboard::app_with(&settings, config), castlist, four_keys)
 }
 
-/// 生きている偽の castlist（使用量の答えつき）と four-keys。
+/// 生きている偽の castlist（使用量の答えつき）と four-keys（今は [`NOW`]）。
 async fn live() -> (Router, Fake, Fake) {
-    let (router, castlist, four_keys) = start(
-        common::castlist::usage_routes(vec![fk::usage_page()]),
-        Some(fk::routes()),
-    )
-    .await;
+    live_at(at(NOW)).await
+}
+
+/// [`live`] と同じだが、今を `now` に固める。
+async fn live_at(now: OffsetDateTime) -> (Router, Fake, Fake) {
+    let (router, castlist, four_keys) =
+        start_at(fk::castlist_routes(), Some(fk::routes()), now).await;
     (router, castlist, four_keys.unwrap())
 }
 
@@ -87,12 +109,11 @@ async fn four_keys_の頁は_週の棒と_repo_の表と_今の状態を出す()
             .count(),
         0
     );
-    // 週の表: W0 は 13（推し量り 2）・障害率 8%（推 1）・リードタイム 2.0 時間・$1.00。W1 は 24・8%・中央 5.0 時間（bot を除く）・$2.50。
-    let (from, _) = window_now();
-    let (year, w0, _) = from.to_iso_week_date();
-    let _ = year;
-    let r0 = row(weeks, &format!(">W{w0:02}</span>"));
-    for cell in ["13（推し量り 2）", "8%（推 1）", "2.0 時間", "$1.00"] {
+    // 週の表（窓は W46〜W49）: W46 は 13（推し量り 2）・障害率 8%（推 1）・リードタイム 37.0 時間（2.0 と、窓の前に merge
+    // して W46 にデプロイした 72.0 の中央）・$1.00。W47 は 24・8%・中央 5.0 時間（bot を除く）・$2.50。今の W49 は途中。
+    let r0 = row(weeks, ">W46</span>");
+    assert!(weeks.contains(">W49 途中</span>"), "{weeks}");
+    for cell in ["13（推し量り 2）", "8%（推 1）", "37.0 時間", "$1.00"] {
         assert!(r0.contains(cell), "{cell}: {r0}");
     }
     // 推し量りを含む数は黄の地（class）。含まない数には付けない。
@@ -126,6 +147,8 @@ async fn four_keys_の頁は_週の棒と_repo_の表と_今の状態を出す()
     }
     let roster = row(repos, "<td>roster</td>");
     assert!(roster.contains(">65<"), "{roster}");
+    // 1 時間未満のリードタイム（0.1 時間）は分で書く。
+    assert!(roster.contains(">6 分<"), "{roster}");
     assert!(roster.contains("<span class=\"none\">-</span>"), "{roster}");
     // 今の状態: 開いた障害 1（題は HTML として逃がす）・記し忘れの候補 1・取り込みはいちばん古い pagetray の時刻（日本時間）。
     let now = section(&body, "now");
@@ -151,38 +174,32 @@ async fn 問いはみな_同じ窓の_from_と_to_を_host_127_0_0_1_で送る()
     let (router, castlist, four_keys) = live().await;
     page(&router, "/four-keys/").await;
     let seen = four_keys.seen();
-    let windowed: Vec<&common::Seen> = seen
+    let metrics: Vec<&common::Seen> = seen
         .iter()
-        .filter(|s| s.uri.starts_with("/api/metrics") || s.uri.starts_with("/api/changes"))
+        .filter(|s| s.uri.starts_with("/api/metrics"))
         .collect();
-    assert_eq!(windowed.len(), 3, "{seen:?}");
+    assert_eq!(metrics.len(), 2, "{seen:?}");
     let usage: Vec<common::Seen> = castlist
         .seen()
         .into_iter()
         .filter(|s| s.uri.starts_with("/api/usage"))
         .collect();
     assert_eq!(usage.len(), 1);
-    let from = arg(&windowed[0].uri, "from").unwrap();
-    let to = arg(&windowed[0].uri, "to").unwrap();
-    for s in windowed.iter().copied().chain(usage.iter()) {
-        assert_eq!(
-            arg(&s.uri, "from").as_deref(),
-            Some(from.as_str()),
-            "{}",
-            s.uri
-        );
-        assert_eq!(arg(&s.uri, "to").as_deref(), Some(to.as_str()), "{}", s.uri);
+    // 窓は、固めた今（木曜）の週を含む 4 週（月曜 0 時 UTC から次の月曜 0 時まで）。GetMetrics の 2 度と使用量は同じ窓。
+    let time_arg = |s: &common::Seen, name: &str| at(&arg(&s.uri, name).unwrap());
+    let (from, to) = (at("2026-11-09T00:00:00Z"), at("2026-12-07T00:00:00Z"));
+    for s in metrics.iter().copied().chain(usage.iter()) {
+        assert_eq!(time_arg(s, "from"), from, "{}", s.uri);
+        assert_eq!(time_arg(s, "to"), to, "{}", s.uri);
     }
-    // 窓は、今の週を含む 4 週（月曜 0 時 UTC から次の月曜 0 時まで）。
-    let (from, to) = (
-        OffsetDateTime::parse(&from, &Rfc3339).unwrap(),
-        OffsetDateTime::parse(&to, &Rfc3339).unwrap(),
-    );
-    assert_eq!(from.weekday(), time::Weekday::Monday);
-    assert_eq!((from.hour(), from.minute(), from.second()), (0, 0, 0));
-    assert_eq!(to - from, time::Duration::days(28));
-    let now = OffsetDateTime::now_utc();
-    assert!(from <= now && now < to, "{from} {to}");
+    // ListChanges は、窓の前に merge して初めの週にデプロイした変更も読むため、from だけを 4 週前に広げる。
+    let changes: Vec<&common::Seen> = seen
+        .iter()
+        .filter(|s| s.uri.starts_with("/api/changes"))
+        .collect();
+    assert_eq!(changes.len(), 1, "{seen:?}");
+    assert_eq!(time_arg(changes[0], "from"), at("2026-10-12T00:00:00Z"));
+    assert_eq!(time_arg(changes[0], "to"), to);
     // GetMetrics は、既定（引数なし）と recordedOnly=true の 2 度。開いた障害は open=true。repo ごとの取り込みの今。
     let recorded: Vec<Option<String>> = seen
         .iter()
@@ -216,6 +233,57 @@ async fn 問いはみな_同じ窓の_from_と_to_を_host_127_0_0_1_で送る()
     for s in &seen {
         assert_eq!(s.header("host"), Some("127.0.0.1"), "{}", s.uri);
         assert_eq!(s.header("origin"), None, "{}", s.uri);
+    }
+}
+
+#[tokio::test]
+async fn 窓は_固めた今から決め_月曜_0_時_utc_の直前と直後でも_数と額とリードタイムは同じ週に入る() {
+    // 月曜 0 時ちょうど（窓は W47〜W50）と、その直前の日曜の終わり（窓は W46〜W49）。
+    for (now, first, second, current, from) in [
+        (
+            "2026-12-07T00:00:00Z",
+            "W47",
+            "W48",
+            "W50",
+            "2026-11-16T00:00:00Z",
+        ),
+        (
+            "2026-12-06T23:59:59Z",
+            "W46",
+            "W47",
+            "W49",
+            "2026-11-09T00:00:00Z",
+        ),
+    ] {
+        let (router, castlist, four_keys) = live_at(at(now)).await;
+        let body = page(&router, "/four-keys/").await;
+        let weeks = section(&body, "weeks");
+        let r0 = row(weeks, &format!(">{first}</span>"));
+        for cell in ["13（推し量り 2）", "8%（推 1）", "37.0 時間", "$1.00"] {
+            assert!(r0.contains(cell), "{now} {cell}: {r0}");
+        }
+        let r1 = row(weeks, &format!(">{second}</span>"));
+        for cell in [">24<", "5.0 時間", "$2.50"] {
+            assert!(r1.contains(cell), "{now} {cell}: {r1}");
+        }
+        assert!(
+            weeks.contains(&format!(">{current} 途中</span>")),
+            "{now}: {weeks}"
+        );
+        let usage = castlist.seen();
+        let metrics = four_keys.seen();
+        for s in usage
+            .iter()
+            .filter(|s| s.uri.starts_with("/api/usage"))
+            .chain(metrics.iter().filter(|s| s.uri.starts_with("/api/metrics")))
+        {
+            assert_eq!(
+                arg(&s.uri, "from").map(|v| at(&v)),
+                Some(at(from)),
+                "{now} {}",
+                s.uri
+            );
+        }
     }
 }
 
@@ -268,7 +336,7 @@ async fn recorded_は_true_だけを受け_知らない引数は_400() {
 
 #[tokio::test]
 async fn four_keys_が止まっていても_頁は_200_で_four_keys_の所に訳を書く() {
-    let castlist = Fake::start(common::castlist::usage_routes(vec![fk::usage_page()])).await;
+    let castlist = Fake::start(fk::castlist_routes()).await;
     let pagetray = Fake::start(common::pagetray_routes()).await;
     let down = common::nowhere().await;
     let settings = callboard::config::Settings {
@@ -313,8 +381,7 @@ async fn castlist_だけが止まった時は_額の所だけに訳を書き_数
 
 #[tokio::test]
 async fn four_keys_の聞く先が無ければ_頁は_200_で設定が無いことと設定の名を書き_どこにも聞かない() {
-    let (router, castlist, _) =
-        start(common::castlist::usage_routes(vec![fk::usage_page()]), None).await;
+    let (router, castlist, _) = start(fk::castlist_routes(), None).await;
     let body = page(&router, "/four-keys/").await;
     let unset = section(&body, "unset");
     assert!(unset.contains("設定がありません"), "{unset}");
@@ -333,11 +400,8 @@ async fn four_keys_の聞く先が無ければ_頁は_200_で設定が無いこ�
 
 #[tokio::test]
 async fn four_keys_が引数を断った_400_は_断った訳をそのまま書く() {
-    let (router, _castlist, _four_keys) = start(
-        common::castlist::usage_routes(vec![fk::usage_page()]),
-        Some(fk::routes_rejecting_metrics()),
-    )
-    .await;
+    let (router, _castlist, _four_keys) =
+        start(fk::castlist_routes(), Some(fk::routes_rejecting_metrics())).await;
     let body = page(&router, "/four-keys/").await;
     let weeks = section(&body, "weeks");
     assert!(

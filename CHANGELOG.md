@@ -2,6 +2,12 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+- **Four Keys の頁の試験が、月曜 0 時（UTC）の直前に落ちうるのを根から直した**（t-9gxu）: 窓を決める「今」を試験が `Config::now` で固め、偽の four-keys と castlist の使用量は問いの from・to から答えを作る（時計を読まない）。月曜 0 時の直前と直後で試す。
+- **初めの週のリードタイムが少なめに出るのを直した**（t-9gxu）: `ListChanges` の from だけを窓の 4 週前に広げ、窓の前に merge して初めの週にデプロイした変更も、その週の中央に入れる。リードタイム・復元の字を、1 時間未満は「29 分」（0 分は「1 分未満」）・48 時間未満は「1.5 時間」・その先は「3.6 日」にした（英語は min・h・d）。
+- 入口の説明の文に four-keys を足した。呼ぶ先の要る版と、動かし方は 3.2.0 と同じ。
+
 ## 3.2.0
 
 開発の 4 つの数（four-keys）を出す版（t-9gxu）と、相関図の「動いている課題へ」の直し（AI-47）。呼ぶ先の castlist・artifact-shelf・pagetray の要る版は 3.1.0 と同じ。four-keys は 0.1.1 から（任意）。動かし方: image を `ghcr.io/uraitakahito/callboard:v3.2.0` にして起こし直す。four-keys の数を出す所では `-e CALLBOARD_FOUR_KEYS_URL=http://four-keys.box:8080` を足す（書かなくても起き、入口の four-keys の節に「設定がありません」と出る）。

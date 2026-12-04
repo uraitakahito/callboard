@@ -68,7 +68,7 @@
   },
   "home": {
     "title": "入口 ・ callboard",
-    "legend": "アクターの台帳（castlist）、ページの置き場（artifact-shelf）、メッセージの記録（pagetray）の画面の入口です。",
+    "legend": "アクターの台帳（castlist）、ページの置き場（artifact-shelf）、メッセージの記録（pagetray）、開発の 4 つの数（four-keys）の画面の入口です。",
     "connected": "つながっています",
     "version": "版",
     "unreachable": "届きません",
@@ -640,7 +640,12 @@
       "done": "{{week}}",
       "current": "{{week}} 途中"
     },
-    "hours": "{{hours}} 時間",
+    "duration": {
+      "underMinute": "1 分未満",
+      "minutes": "{{n}} 分",
+      "hours": "{{n}} 時間",
+      "days": "{{n}} 日"
+    },
     "level": {
       "elite": "エリート",
       "high": "高",

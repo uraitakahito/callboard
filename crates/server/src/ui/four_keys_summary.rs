@@ -2,8 +2,8 @@
 //! 時刻は UNIX の時からの秒（UTC）。
 //!
 //! - **窓**（[`window`]）: 今の時刻から 1 度だけ決める。今の週（ISO の週・UTC。月曜 0 時から）を含む直近 [`WEEKS`] 週で、
-//!   from は 3 週前の月曜 0 時、to は次の月曜 0 時（28 日）。four-keys の 2 度の GetMetrics・ListChanges と castlist の使用量に、
-//!   同じ from・to を渡す（読みの間に月曜 0 時をまたいでも、窓がずれない）。
+//!   from は 3 週前の月曜 0 時、to は次の月曜 0 時（28 日）。four-keys の 2 度の GetMetrics と castlist の使用量に、
+//!   同じ from・to を渡す（読みの間に月曜 0 時をまたいでも、窓がずれない）。ListChanges は from だけを [`changes_from`] に広げる。
 //! - **週の数**（[`weeks`]）は、repo の和。デプロイ・障害・推し量りの障害は足す。変更障害率は、足した障害 ÷ 足したデプロイで出し直す。
 //!   リードタイムは repo をまたいで中央を足せないので、その週に起こした変更（`deployedAt` がその週）の `leadTimeHours` の中央を取る
 //!   （bot の変更と、まだデプロイに入っていない変更は除く）。復元時間は週の数に出さない（repo ごとの表だけ）。
@@ -36,6 +36,15 @@ pub fn window(now: i64) -> Window {
         from: monday - (WEEKS - 1) * WEEK,
         to: monday + WEEK,
     }
+}
+
+/// `ListChanges` の from を、窓の初めより前に広げる長さ。`ListChanges` は merge の時で切るので、窓の前に merge して
+/// 初めの週にデプロイした変更も読むため（週に入れるのは、`deployedAt` が窓の内の変更だけのまま）。
+pub const CHANGES_BEFORE: i64 = 4 * WEEK;
+
+/// `ListChanges` に渡す from（窓の初めの [`CHANGES_BEFORE`] 前）。to は窓の to のまま。
+pub fn changes_from(window: Window) -> i64 {
+    window.from - CHANGES_BEFORE
 }
 
 /// 月曜 0 時の、ISO の週の名（`2026-W49`）と、four-keys の答えの週の初めの字（`2026-11-30`）。
@@ -409,6 +418,13 @@ mod tests {
             window(at("2026-11-30T08:59:59+09:00")).to,
             at("2026-11-30T00:00:00Z")
         );
+    }
+
+    #[test]
+    fn list_changes_の_from_は_窓の初めの_4_週前で_to_は窓のまま() {
+        let w = window(at(NOW));
+        assert_eq!(changes_from(w), at("2026-10-12T00:00:00Z"));
+        assert_eq!(w.from - changes_from(w), 4 * WEEK);
     }
 
     #[test]

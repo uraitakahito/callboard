@@ -68,7 +68,7 @@
   },
   "home": {
     "title": "Home · callboard",
-    "legend": "The entry to the screens of the actor ledger (castlist), the page store (artifact-shelf) and the message log (pagetray).",
+    "legend": "The entry to the screens of the actor ledger (castlist), the page store (artifact-shelf), the message log (pagetray) and the four development metrics (four-keys).",
     "connected": "Connected",
     "version": "Version",
     "unreachable": "Unreachable",
@@ -643,7 +643,12 @@
       "done": "{{week}}",
       "current": "{{week}} (in progress)"
     },
-    "hours": "{{hours}} h",
+    "duration": {
+      "underMinute": "under 1 min",
+      "minutes": "{{n}} min",
+      "hours": "{{n}} h",
+      "days": "{{n}} d"
+    },
     "level": {
       "elite": "Elite",
       "high": "High",
