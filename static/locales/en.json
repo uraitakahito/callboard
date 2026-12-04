@@ -277,6 +277,7 @@
       "noModel": "no model record",
       "span": "{{start}} to {{end}}",
       "spanOpen": "from {{start}} (running)",
+      "spanOpenPast": "from {{start}} (still running after {{end}})",
       "total": "Issues: {{lanes}}, actors: {{actors}}, edges: {{edges}} (as of {{at}})",
       "shown": "{{total}}. Showing issues: {{lanes}}, actors: {{actors}}, edges: {{edges}}",
       "unplaced": ". {{count}} actors are not on any issue (not drawn)",

@@ -91,9 +91,12 @@
 
   /** 帯に重ねた時の説明（名前・初めと終わりの日本時間。稼働中の帯は「稼働中」、推しの幕引きで終わった帯は「停止（推し）」）。 */
   function describeSpan(actor, span) {
+    // 稼働中の帯: 窓が今まで届いていれば「（稼働中）」、過去の窓なら、窓の終わりで切っただけで、その後も稼働していると書く。
     const when = span.open && actor.live
       ? T('network.js.spanOpen', { start: local(span.start) })
-      : T('network.js.span', { start: local(span.start), end: local(span.end) });
+      : span.open
+        ? T('network.js.spanOpenPast', { start: local(span.start), end: local(span.end) })
+        : T('network.js.span', { start: local(span.start), end: local(span.end) });
     const lines = [actor.name, when];
     if (span.inferred) lines.push(T('common.state.stoppedInferred'));
     return lines;
@@ -149,9 +152,10 @@
     });
     const byKey = new Map(lanes.map((l) => [l.key, l]));
     // 筋の上の席は、役割で半径を少しずらす（担当は筋の上、レビューの席は外、ほかは内）。同じ筋・同じ役割の位置の席は、そこから
-    // 1 段ずつ外へずらし、4 段（0〜3）を超えたら内へ折り返す（0, 1, 2, 3, 2, 1, 0, …）。
+    // 1 段ずつ外へずらし、4 段（0〜3）を超えたら内へ折り返す（0, 1, 2, 3, 2, 1, 0, …）。段の幅の合計（3 × 3 = 9）は役割の位置の
+    // 間（14）より狭くし、隣の役割の席の帯（幅 3.6）と重ならないようにする。
     const shift = (role) => (role === 'staff-engineer' ? 14 : role === 'software-engineer' || role === null ? 0 : -14);
-    const STEP = 4;
+    const STEP = 3;
     const fold = (k) => {
       const m = k % 6;
       return (m <= 3 ? m : 6 - m) * STEP;
@@ -401,16 +405,26 @@
       const hit = raycaster.intersectObjects(bands.filter((b) => b.visible), false)[0];
       return hit ? hit.object : null;
     };
+    /** 今の pointer の下の帯を見て、説明と pointing を替える（点に重ねている間は、library に任せる）。 */
+    const hoverBand = () => {
+      overBand = bandAt(pointer.x, pointer.y);
+      container.classList.toggle('pointing', Boolean(overBand));
+      if (overBand) show(describeSpan(overBand.userData.actor, overBand.userData.span));
+      else tip.hidden = true;
+    };
     container.addEventListener('pointermove', (e) => {
       const box = container.getBoundingClientRect();
       pointer = { x: e.clientX - box.left, y: e.clientY - box.top };
-      if (!overNode) {
-        overBand = bandAt(pointer.x, pointer.y);
-        container.classList.toggle('pointing', Boolean(overBand));
-        if (overBand) show(describeSpan(overBand.userData.actor, overBand.userData.span));
-        else tip.hidden = true;
-      }
+      if (!overNode) hoverBand();
       if (!tip.hidden) place();
+    });
+    // 容れ物の外へ出たら、帯の重ねを消す（速く出ると、外で pointermove が来ないので）。
+    container.addEventListener('pointerleave', () => {
+      overBand = null;
+      if (!overNode) {
+        container.classList.remove('pointing');
+        tip.hidden = true;
+      }
     });
     const place = () => {
       tip.style.left = `${pointer.x + 14}px`;
@@ -419,8 +433,13 @@
     graph.onNodeHover((n) => {
       overNode = n;
       overBand = null;
-      container.classList.toggle('pointing', Boolean(n));
-      if (!n || n.kind_ === 'lane') {
+      // 点から外れた時は、同じ所に帯があれば、その帯の説明に替える（library の知らせは、pointer が止まった後に来ることがある）。
+      if (!n) {
+        hoverBand();
+        return;
+      }
+      container.classList.add('pointing');
+      if (n.kind_ === 'lane') {
         tip.hidden = true;
         return;
       }

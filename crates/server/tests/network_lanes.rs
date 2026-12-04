@@ -26,7 +26,7 @@ fn row(id: &str, name: &str, labels: Value, present: bool) -> Value {
 }
 
 /// 偽の castlist: 席は 2 頁（`nextToken` で続く）。GetTimeline は、線の端の人の席（h1）を点に持ち、線は 4 本（1 本は片方の端が席に無い）。
-/// SWE の席（w1）は、期間より前（11-30）に登録され、停止と再入の出来事を持つ。
+/// SWE の席（w1）は、期間の 7 日前より前（11-20）に登録され、停止と再入の出来事を持つ（点に入るので、GetTimeline は出来事を全部返す）。
 fn castlist() -> Router {
     common::castlist_routes()
         .route(
@@ -43,7 +43,7 @@ fn castlist() -> Router {
                     })
                 } else {
                     let mut w1 = row("w1", "ai-47-swe.1", json!({"tpm.key": "AI-47", "tpm.role": "software-engineer"}), false);
-                    w1["receivedAt"] = json!("2026-11-30T00:00:00Z");
+                    w1["receivedAt"] = json!("2026-11-20T00:00:00Z");
                     json!({
                         "asOf": "2026-12-03T12:00:00Z",
                         "actors": [
@@ -152,7 +152,7 @@ async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は
         ])
     );
 
-    // 筋の席ごとの帯: w1 は停止（cleared）と再入で 2 本。s1 は稼働中で今まで（窓の終わりで切る）。軸の席は帯を持たない。
+    // 筋の席ごとの帯: w1 は停止（cleared）と再入で 2 本（窓の始めより前に登録された席でも、答えに在る出来事はみな使う）。s1 は稼働中で今まで（窓の終わりで切る）。軸の席は帯を持たない。
     let spans = |id: &str| {
         answer["actors"]
             .as_array()
@@ -200,7 +200,7 @@ async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は
         assert!(actors[0].uri.contains(want), "{want}: {}", actors[0].uri);
     }
     assert!(actors[1].uri.contains("nextToken=p2"), "{}", actors[1].uri);
-    // 線と出来事は、筋の席の最も古い登録（w1 の 11-30。期間の 7 日前より後）から期間の終わりまで。
+    // 線と出来事は、期間の 7 日前（11-26）から期間の終わりまで（筋の席の最も古い登録 w1 の 11-20 は、上限より前）。
     let graph: Vec<_> = seen
         .iter()
         .filter(|s| s.uri.starts_with("/api/timeline"))
@@ -208,7 +208,7 @@ async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は
     assert_eq!(graph.len(), 1, "{seen:?}");
     for want in [
         "label=tpm.project%3Aai",
-        "from=2026-11-30T00%3A00%3A00Z",
+        "from=2026-11-26T00%3A00%3A00Z",
         "to=2026-12-04T00%3A00%3A00Z",
     ] {
         assert!(graph[0].uri.contains(want), "{want}: {}", graph[0].uri);

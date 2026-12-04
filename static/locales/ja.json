@@ -277,6 +277,7 @@
       "noModel": "model の記録なし",
       "span": "{{start}} から {{end}} まで",
       "spanOpen": "{{start}} から（稼働中）",
+      "spanOpenPast": "{{start}} から（{{end}} の後も稼働）",
       "total": "{{lanes}} の課題・{{actors}} のアクター・{{edges}} の線（{{at}} の時点）",
       "shown": "{{total}}。見えているのは {{lanes}} の課題・{{actors}} のアクター・{{edges}} の線",
       "unplaced": "。課題に乗らないアクターが {{count}}（図には出していません）",

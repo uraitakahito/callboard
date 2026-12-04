@@ -247,9 +247,9 @@ async fn lanes_answer(
         })
         .collect();
     // 線と出来事は GetTimeline の「登録の窓」で引く。窓の始めは、筋に置く席の最も古い登録（期間より前に登録され、期間の中も動いた
-    // 席の線と出来事も拾う）。ただし期間の始めの 7 日前より前にしない（GetTimeline は頁を分けないので、引く量が延びないように。
-    // それより前に登録された席は、出来事を引かず、帯は最初の登場から最後の退場までの 1 本）。軸の席（長く動く TPM 担当など）と
-    // 人は数えない（軸の席と筋の席の線は、筋の席が窓に入るので拾える）。
+    // 席の線と出来事も拾う）。ただし期間の始めの 7 日前より前にしない（GetTimeline は頁を分けないので、窓に登録される組が延びない
+    // ように。答えの大きさは、点のアクターの出来事の全部でも決まるので、長く動く軸の席が点に入れば、その歴史の分は延びる）。
+    // 軸の席（長く動く TPM 担当など）と人は数えない（軸の席と筋の席の線は、筋の席が窓に入るので拾える）。
     let lines_from = network_lanes::events_from(
         seats
             .iter()
@@ -267,7 +267,9 @@ async fn lanes_answer(
         )
         .await
         .map_err(|e| params::failed("castlist", e))?;
-    // 席ごとの帯の出来事（受けた順）。窓の始めより前に登録された席には付けない（その席の出来事は窓の外にもあり、欠けるので）。
+    // 席ごとの帯の出来事（受けた順）。GetTimeline の出来事は、点のアクター（窓に登録された組と、組に触れる線の向こうの端）の
+    // 出来事の全部（窓で切られない）なので、点に在る席には、みな与える。点に無い席（窓の始めより前に登録され、窓の中の席と線で
+    // 結ばれない席）は出来事が無く、帯は最初の登場から最後の退場までの 1 本。
     let mut events: std::collections::HashMap<&str, Vec<(i64, Presence)>> =
         std::collections::HashMap::new();
     for e in &lines.events {
@@ -279,9 +281,7 @@ async fn lanes_answer(
         }
     }
     for seat in &mut seats {
-        if seat.received >= lines_from
-            && let Some(p) = events.remove(seat.id.as_str())
-        {
+        if let Some(p) = events.remove(seat.id.as_str()) {
             seat.presence = p;
         }
     }
