@@ -1,5 +1,5 @@
 // 試験の道具。
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Frame, type Page, type Request, type Response } from '@playwright/test';
 
 /** 試験の castlist（playwright.config.ts が起こす）。見本の記録を置く時と、古い画面・API と比べる時に、直に聞く。 */
 export const CASTLIST = `http://127.0.0.1:${process.env.CALLBOARD_E2E_CASTLIST_PORT}`;
@@ -79,14 +79,33 @@ export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAA
 /**
  * 一覧（メッセージの一覧か、ページの一覧）を開き、新着の知らせ（callboard が流す道）につながり、つながった時の読み直しが
  * 済むまで待つ。つながる前に置いた記録の知らせは届かない。
+ * 待つのは、開いた画面が出した要求だけ。前に開いていた一覧も、画面が替わるまでは知らせにつながっていて、置かれるたびに
+ * 同じ path を読み直す。その読み直しを開いた画面の物と取り違えると、画面が替わる時に断ち切られた答えの終わりを待ち続ける
+ * （AI-71。pages.spec の狭い幅の回が 30 秒で落ちた）。画面が替わる（main frame が移る）より前に出た要求は、前の画面の物とみなす。
  */
 export async function openLive(page: Page, url: string): Promise<void> {
   const path = new URL(url, 'http://x').pathname;
-  const live = page.waitForResponse((r) => r.url().endsWith('/api/events') && r.status() === 200);
-  const pulled = page.waitForResponse((r) => new URL(r.url()).pathname === path && r.request().resourceType() === 'fetch');
-  await page.goto(url);
-  await live;
-  await (await pulled).finished();
+  const earlier = new Set<Request>();
+  let moved = false;
+  const onRequest = (request: Request) => {
+    if (!moved) earlier.add(request);
+  };
+  const onNavigated = (frame: Frame) => {
+    if (frame === page.mainFrame()) moved = true;
+  };
+  page.on('request', onRequest);
+  page.on('framenavigated', onNavigated);
+  const ours = (r: Response) => !earlier.has(r.request());
+  const live = page.waitForResponse((r) => ours(r) && r.url().endsWith('/api/events') && r.status() === 200);
+  const pulled = page.waitForResponse((r) => ours(r) && new URL(r.url()).pathname === path && r.request().resourceType() === 'fetch');
+  try {
+    await page.goto(url);
+    await live;
+    await (await pulled).finished();
+  } finally {
+    page.off('request', onRequest);
+    page.off('framenavigated', onNavigated);
+  }
 }
 
 /** console の誤り・script の例外・CSP の違反を集める。 */
