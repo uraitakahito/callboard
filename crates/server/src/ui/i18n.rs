@@ -326,6 +326,17 @@ impl Text {
     }
 }
 
+/// 試験で、英語の字を見る（ブラウザーが同じ鍵と値で組む字。値は字か数のまま入れる）。
+#[cfg(test)]
+impl Text {
+    pub(crate) fn english(&self) -> String {
+        match self.as_plain() {
+            Some(plain) => plain,
+            None => fill(english_width_text(self.key), &self.pairs()),
+        }
+    }
+}
+
 /// 試験で、日本語の字と比べる（`assert_eq!(text, "字")`）。
 #[cfg(test)]
 impl PartialEq<&str> for Text {

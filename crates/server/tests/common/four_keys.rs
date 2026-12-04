@@ -1,5 +1,7 @@
 //! 偽の four-keys の答え（4 つの数・変更・開いた障害・記し忘れの候補・repo と取り込みの今）。形は four-keys の API（restJson1。
-//! 欄は camelCase）の答えと同じ。GetMetrics の週は、問いの `from` から 4 週を作る（窓は、今の時刻から callboard が決めるので）。
+//! 欄は camelCase）の答えと同じ。窓は、今の時刻から callboard が決めるので、偽の server は時計を読まず、問いの引数から窓を知る:
+//! GetMetrics の週と castlist の使用量の行は問いの `from` から、ListChanges は問いの `to` の 4 週前から作る（ListChanges の
+//! `from` は窓より前に広げてあるので）。試験の期待も、試験が固めた「今」（[`callboard::Config::now`]）から出す。
 //!
 //! 見本（repo 2 つ。週は窓の初めから W0〜W3）:
 //!
@@ -24,15 +26,8 @@ pub const PAGETRAY: &str = "uraitakahito/pagetray";
 /// 1 週（秒）。
 const WEEK: i64 = 7 * 86_400;
 
-/// 今の窓（callboard と同じ決め方: 今の週の月曜 0 時 UTC から 3 週前〜次の月曜 0 時）。
-pub fn window_now() -> (OffsetDateTime, OffsetDateTime) {
-    let now = OffsetDateTime::now_utc().unix_timestamp();
-    let monday = (now - 4 * 86_400).div_euclid(WEEK) * WEEK + 4 * 86_400;
-    (
-        OffsetDateTime::from_unix_timestamp(monday - 3 * WEEK).unwrap(),
-        OffsetDateTime::from_unix_timestamp(monday + WEEK).unwrap(),
-    )
-}
+/// 窓の週の数。
+const WEEKS: i64 = 4;
 
 /// RFC 3339 の字（秒まで）。
 pub fn iso(t: OffsetDateTime) -> String {
@@ -127,10 +122,16 @@ pub fn metrics(from: OffsetDateTime, to: OffsetDateTime, recorded: bool) -> Valu
     })
 }
 
-fn change(number: i64, deployed: Option<OffsetDateTime>, hours: Option<f64>, bot: bool) -> Value {
+fn change(
+    number: i64,
+    merged: OffsetDateTime,
+    deployed: Option<OffsetDateTime>,
+    hours: Option<f64>,
+    bot: bool,
+) -> Value {
     let mut c = json!({
         "repo": ROSTER, "number": number, "title": format!("変更 {number}"), "author": "a", "isBot": bot,
-        "createdAt": "2026-11-01T00:00:00Z", "mergedAt": "2026-11-01T00:00:00Z",
+        "createdAt": iso(merged), "mergedAt": iso(merged),
         "mergeSha": "0123456789abcdef0123456789abcdef01234567",
     });
     if let Some(at) = deployed {
@@ -142,17 +143,27 @@ fn change(number: i64, deployed: Option<OffsetDateTime>, hours: Option<f64>, bot
     c
 }
 
-/// ListChanges の答え: W0 に 2.0 時間、W1 に 4.0 と 6.0 時間（中央 5.0）と bot の 100 時間、デプロイ前の変更。
-pub fn changes(from: OffsetDateTime) -> Value {
-    let at =
-        |week: i64, hours: i64| Some(from + time::Duration::seconds(week * WEEK + hours * 3600));
-    json!({"changes": [
-        change(1, at(0, 1), Some(2.0), false),
-        change(2, at(1, 1), Some(4.0), false),
-        change(3, at(1, 2), Some(6.0), false),
-        change(4, at(1, 3), Some(100.0), true),
-        change(5, None, None, false),
-    ]})
+/// ListChanges の答え（窓は `to` の 4 週前から。窓の初めを W0 とする）: W0 に 2.0 時間と、窓の前（W0 の 70 時間前）に merge
+/// して W0 にデプロイした 72.0 時間（W0 の中央 37.0）、W1 に 4.0 と 6.0 時間（中央 5.0）と bot の 100 時間、デプロイ前の変更。
+/// four-keys と同じく、merge の時が問いの `from`〜`to` に入る変更だけを返す。
+pub fn changes(from: OffsetDateTime, to: OffsetDateTime) -> Value {
+    let start = to - time::Duration::seconds(WEEKS * WEEK);
+    let at = |week: i64, hours: i64| start + time::Duration::seconds(week * WEEK + hours * 3600);
+    let all = [
+        change(1, at(0, 1), Some(at(0, 3)), Some(2.0), false),
+        change(6, at(0, -70), Some(at(0, 2)), Some(72.0), false),
+        change(2, at(1, 1), Some(at(1, 5)), Some(4.0), false),
+        change(3, at(1, 2), Some(at(1, 8)), Some(6.0), false),
+        change(4, at(1, 3), Some(at(1, 103)), Some(100.0), true),
+        change(5, at(3, 1), None, None, false),
+    ];
+    let merged =
+        |c: &Value| OffsetDateTime::parse(c["mergedAt"].as_str().unwrap(), &Rfc3339).unwrap();
+    let changes: Vec<Value> = all
+        .into_iter()
+        .filter(|c| (from..to).contains(&merged(c)))
+        .collect();
+    json!({ "changes": changes })
 }
 
 /// 開いた障害 1 つ（題に HTML の字）。
@@ -217,7 +228,10 @@ fn others() -> Router {
             "/api/changes",
             get(|RawQuery(raw): RawQuery| async move {
                 let q = query(raw.as_deref());
-                answer(StatusCode::OK, &changes(time_of(&q, "from")).to_string())
+                answer(
+                    StatusCode::OK,
+                    &changes(time_of(&q, "from"), time_of(&q, "to")).to_string(),
+                )
             }),
         )
         .route(
@@ -262,9 +276,8 @@ pub fn routes_rejecting_metrics() -> Router {
     )
 }
 
-/// 窓の W0 と W1 に額のある、castlist の使用量の答え（W0 に $1.00、W1 に $2.50）。
-pub fn usage_page() -> Value {
-    let (from, _) = window_now();
+/// 窓（問いの `from` から）の W0 と W1 に額のある、castlist の使用量の答え（W0 に $1.00、W1 に $2.50）。
+pub fn usage_page(from: OffsetDateTime) -> Value {
     let at = |week: i64| iso(from + time::Duration::seconds(week * WEEK + 3600));
     super::castlist::usage_page(
         vec![
@@ -292,5 +305,16 @@ pub fn usage_page() -> Value {
         ],
         vec![super::castlist::usage_actor("a-1", "se.1", json!({}))],
         None,
+    )
+}
+
+/// 生きている偽の castlist に、[`usage_page`] を問いの `from` から作って返す ListUsage の道を足した物（頁は 1 つ）。
+pub fn castlist_routes() -> Router {
+    super::castlist_routes().route(
+        "/api/usage",
+        get(|RawQuery(raw): RawQuery| async move {
+            let q = query(raw.as_deref());
+            answer(StatusCode::OK, &usage_page(time_of(&q, "from")).to_string())
+        }),
     )
 }

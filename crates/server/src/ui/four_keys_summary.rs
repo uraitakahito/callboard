@@ -38,6 +38,15 @@ pub fn window(now: i64) -> Window {
     }
 }
 
+/// `ListChanges` の from を、窓の初めより前に広げる長さ。`ListChanges` は merge の時で切るので、窓の前に merge して
+/// 初めの週にデプロイした変更も読むため（週に入れるのは、`deployedAt` が窓の内の変更だけのまま）。
+pub const CHANGES_BEFORE: i64 = 4 * WEEK;
+
+/// `ListChanges` に渡す from（窓の初めの [`CHANGES_BEFORE`] 前）。to は窓の to のまま。
+pub fn changes_from(window: Window) -> i64 {
+    window.from
+}
+
 /// 月曜 0 時の、ISO の週の名（`2026-W49`）と、four-keys の答えの週の初めの字（`2026-11-30`）。
 pub fn week_names(monday: i64) -> (String, String) {
     let date = OffsetDateTime::from_unix_timestamp(monday)
@@ -409,6 +418,13 @@ mod tests {
             window(at("2026-11-30T08:59:59+09:00")).to,
             at("2026-11-30T00:00:00Z")
         );
+    }
+
+    #[test]
+    fn list_changes_の_from_は_窓の初めの_4_週前で_to_は窓のまま() {
+        let w = window(at(NOW));
+        assert_eq!(changes_from(w), at("2026-10-12T00:00:00Z"));
+        assert_eq!(w.from - changes_from(w), 4 * WEEK);
     }
 
     #[test]

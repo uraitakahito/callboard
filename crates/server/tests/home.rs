@@ -32,6 +32,23 @@ async fn 入口は_castlist_と_pagetray_がつながっていることと版を
 }
 
 #[tokio::test]
+async fn 入口の説明の文は_four_keys_も挙げる() {
+    let app = App::start().await;
+    let body = app.html("/").await;
+    let legend = body
+        .split("<p class=\"legend\" data-i18n=\"home.legend\">")
+        .nth(1)
+        .and_then(|rest| rest.split("</p>").next())
+        .unwrap_or_else(|| panic!("説明の文が無い: {body}"));
+    assert!(legend.contains("開発の 4 つの数（four-keys）"), "{legend}");
+    // 英語の訳も同じく挙げる。
+    let en: serde_json::Value =
+        serde_json::from_str(include_str!("../../../static/locales/en.json")).unwrap();
+    let en = en["home"]["legend"].as_str().unwrap();
+    assert!(en.contains("(four-keys)"), "{en}");
+}
+
+#[tokio::test]
 async fn 呼ぶ先には_host_127_0_0_1_で聞き_browser_の_header_を渡さない() {
     let app = App::start_split(
         common::castlist_routes(),
