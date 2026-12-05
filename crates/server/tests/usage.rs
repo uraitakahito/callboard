@@ -256,7 +256,7 @@ async fn 使用量は_全体の数を出し_main_と_subagent_を分ける() {
     );
     // 「API リクエスト」が何の数かの説明 1 行（t-jyst の B2）。
     assert!(
-        section(&body, "total").contains("<p class=\"legend\" data-i18n=\"usage.total.turnsNote\">API リクエスト: Claude Code が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です。"),
+        section(&body, "total").contains("<p class=\"legend\" data-i18n=\"usage.total.requestsNote\">API リクエスト: Claude Code が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です。"),
         "{body}"
     );
 }
@@ -318,7 +318,7 @@ async fn 役割ごとの表は_main_のリクエストの数と額と_段から�
     }
     assert!(
         roles.contains(
-            "<th class=\"num\" data-i18n=\"usage.col.mainPerTurn\">1 リクエストあたり（main）</th>"
+            "<th class=\"num\" data-i18n=\"usage.col.mainPerRequest\">1 リクエストあたり（main）</th>"
         ),
         "{roles}"
     );
@@ -331,7 +331,7 @@ async fn 役割ごとの表は_main_のリクエストの数と額と_段から�
     // 200k の段（8 段目）から数えるので、見出しは「以上」（review-9 の #4）。数と割合を別の列に並べる（t-jyst の A3）。
     assert!(
         contexts.contains(
-            "<th class=\"num\" data-i18n=\"usage.col.overTurns\">200k 以上のリクエスト</th><th class=\"num\" aria-label=\"200k 以上のリクエストの割合\" data-i18n-attr=\"aria-label:usage.col.overTurnsShareLabel\" data-i18n=\"usage.col.overShare\">その割合</th><th class=\"num\" data-i18n=\"usage.col.overCost\">200k 以上のリクエストの額</th><th class=\"num\" aria-label=\"200k 以上のリクエストの額の割合\" data-i18n-attr=\"aria-label:usage.col.overCostShareLabel\" data-i18n=\"usage.col.overShare\">その割合</th>"
+            "<th class=\"num\" data-i18n=\"usage.col.overRequests\">200k 以上のリクエスト</th><th class=\"num\" aria-label=\"200k 以上のリクエストの割合\" data-i18n-attr=\"aria-label:usage.col.overRequestsShareLabel\" data-i18n=\"usage.col.overShare\">その割合</th><th class=\"num\" data-i18n=\"usage.col.overCost\">200k 以上のリクエストの額</th><th class=\"num\" aria-label=\"200k 以上のリクエストの額の割合\" data-i18n-attr=\"aria-label:usage.col.overCostShareLabel\" data-i18n=\"usage.col.overShare\">その割合</th>"
         ),
         "{contexts}"
     );
@@ -1205,7 +1205,7 @@ async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_
     // 升にマウスを重ねると 1 リクエストあたり（英語にも替わるよう、鍵と値を付ける）。
     assert!(
         models.contains(
-            "title=\"1 リクエストあたり $0.400\" data-i18n-attr=\"title:usage.models.perTurn\""
+            "title=\"1 リクエストあたり $0.400\" data-i18n-attr=\"title:usage.models.perRequest\""
         ),
         "{models}"
     );

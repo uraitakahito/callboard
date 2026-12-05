@@ -207,7 +207,7 @@ fn row(item: &ActorRow, seats: &BTreeMap<String, Seat>) -> Row {
         last_exited: item.last_exited_at.as_ref().map(time),
         skewed: item.skewed.unwrap_or(false),
         cost: seat.map(|s| usage::dollars(s.cost)),
-        context: seat.and_then(|s| usage::longest(s.max_context)),
+        context: seat.and_then(|s| usage::longest(s.peak_total_input_tokens)),
     }
 }
 

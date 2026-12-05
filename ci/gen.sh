@@ -39,13 +39,13 @@ sha_for() {
 # 下の castlist の版の common.smithy が合わない時は、smithy build が落ちる（その時は、castlist と 2 つの版を揃えて上げる）。
 # AI-59 で、ページと file は artifact-shelf に、メッセージの記録は pagetray 3.0.0 に分かれた。
 # 並びは「置く folder:file:digest」。
-CASTLIST_TAG=v2.2.1
+CASTLIST_TAG=v2.5.0
 ARTIFACT_SHELF_TAG=v1.0.0
 PAGETRAY_TAG=v3.0.0
 # four-keys の定義は ai.common を使わない（castlist の版と揃える要は無い）。t-9gxu で足した。
 FOURKEYS_TAG=v0.1.1
 PINS="castlist:common.smithy:6425614b79d58d7149f17396cebc3eb30e0e6c511516957d82004eb329fb66d0
-castlist:castlist.smithy:f54ca9bec27404382b3f696d08cd5fecac5fff09056bd9824dd2ec2250c20539
+castlist:castlist.smithy:8db04a8be5bb4021f05b66b33cdb10c651c63de591728cfdbf3b40ac0954f78d
 artifact-shelf:artifact-shelf.smithy:db1b5bcd2c00e6ddeba5a6e072fab4ae8213b756e67d863e0115bc6b1dbe8da9
 pagetray:pagetray.smithy:15404d41c1b4b6f5f0430c105c92ac2cd8e5077ceec8b1b3ba26f80676905e7f"
 # four-keys の行は、名の「keys」で gitleaks が digest を鍵と見違えるので、行の終わりに断りを書けるよう別に足す（t-9gxu）。

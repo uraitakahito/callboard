@@ -121,9 +121,9 @@ struct UsageView {
     cost: String,
     main_cost: String,
     helper_cost: String,
-    turns: String,
-    helper_turns: String,
-    max_context: Option<Text>,
+    api_request_count: String,
+    helper_requests: String,
+    peak_total_input_tokens: Option<Text>,
     /// 行が多すぎて、途中で止めた。
     truncated: bool,
     /// main の API リクエストが無ければ無い。
@@ -163,9 +163,9 @@ fn usage_section(
     let truncated = usage::cut(&answer);
     let rows = usage::rows_of(answer.rows);
     let total = summary::summarize(&rows, &[]).total;
-    let max_context = summary::by_seat(&rows)
+    let peak_total_input_tokens = summary::by_seat(&rows)
         .values()
-        .map(|s| s.max_context)
+        .map(|s| s.peak_total_input_tokens)
         .max()
         .unwrap_or(0);
     let (from, to) = (window.0.unix_timestamp(), window.1.unix_timestamp());
@@ -182,9 +182,9 @@ fn usage_section(
         cost: usage::dollars(total.cost),
         main_cost: usage::dollars(total.cost - total.helper_cost),
         helper_cost: usage::dollars(total.helper_cost),
-        turns: usage::count(total.turns),
-        helper_turns: usage::count(total.helper_turns),
-        max_context: usage::longest(max_context),
+        api_request_count: usage::count(total.api_request_count),
+        helper_requests: usage::count(total.helper_requests),
+        peak_total_input_tokens: usage::longest(peak_total_input_tokens),
         truncated,
         chart: usage::line_chart(&rows, &marks),
     });

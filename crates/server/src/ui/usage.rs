@@ -197,12 +197,12 @@ pub(super) fn dollars(micro: i64) -> String {
 }
 
 /// 1 リクエストあたりの額を、ドルの小数 3 桁にする（`$0.093`。四捨五入）。リクエストが無ければ無い。
-fn per_turn(micro: i64, turns: i64) -> Option<String> {
-    if turns <= 0 {
+fn per_request(micro: i64, api_request_count: i64) -> Option<String> {
+    if api_request_count <= 0 {
         return None;
     }
-    let turns = i128::from(turns);
-    let mills = (i128::from(micro.max(0)) + turns * 500) / (turns * 1_000);
+    let api_request_count = i128::from(api_request_count);
+    let mills = (i128::from(micro.max(0)) + api_request_count * 500) / (api_request_count * 1_000);
     let mills = i64::try_from(mills).unwrap_or(i64::MAX);
     Some(format!("${}.{:03}", count(mills / 1_000), mills % 1_000))
 }
@@ -238,11 +238,11 @@ pub(super) fn longest(tokens: i64) -> Option<Text> {
 /// 全体の数。
 struct TotalView {
     seats: String,
-    turns: String,
+    api_request_count: String,
     cost: String,
     /// 1 リクエストあたりの額（main と subagent の額 ÷ リクエストの数。リクエストが無ければ無い）。
-    per_turn: Option<String>,
-    helper_turns: String,
+    per_request: Option<String>,
+    helper_requests: String,
     helper_cost: String,
     /// subagent の額の、全体の額に対する比。
     helper_share: Option<String>,
@@ -256,18 +256,18 @@ struct RoleView {
     described: bool,
     name: Option<String>,
     seats: String,
-    turns: String,
+    api_request_count: String,
     cost: String,
     /// main の額の、全体の額に対する比。
     share: Option<String>,
     /// 1 リクエストあたりの額（main の額 ÷ main の API リクエスト。main の API リクエストが無ければ無い）。
-    per_turn: Option<String>,
+    per_request: Option<String>,
     median: Option<Text>,
     p90: Option<Text>,
-    max_context: Option<Text>,
+    peak_total_input_tokens: Option<Text>,
     /// 200k 以上の段のリクエストの数と額、と、その割合（分母は段を持つ main の API リクエストと額）。段を持つ main の API リクエストが無ければ、みな無い。
-    over_turns: Option<String>,
-    over_turns_share: Option<String>,
+    over_requests: Option<String>,
+    over_requests_share: Option<String>,
     over_cost: Option<String>,
     over_cost_share: Option<String>,
     helper_cost: String,
@@ -277,22 +277,22 @@ struct RoleView {
 struct SubjectView {
     name: Option<String>,
     seats: String,
-    turns: String,
+    api_request_count: String,
     cost: String,
     /// 1 リクエストあたりの額（main と subagent の額 ÷ リクエストの数）。
-    per_turn: Option<String>,
-    max_context: Option<Text>,
+    per_request: Option<String>,
+    peak_total_input_tokens: Option<Text>,
 }
 
 /// 行列の升 1 つ。
 struct CellView {
     cost: String,
     /// 「5 リクエスト」。
-    turns: Text,
+    api_request_count: Text,
     /// 地の色の class（`heat-1`〜`heat-3`。額が 0 なら空）。
     heat: &'static str,
     /// マウスを重ねた時の 1 リクエストあたりの額。
-    per_turn: Text,
+    per_request: Text,
 }
 
 /// 役割の名（castlist の席のラベル `tpm.role`）と、その説明の鍵（t-3jkq）。役割を足したら、ここと訳の file（ja・en）に足す。
@@ -352,7 +352,7 @@ struct MatrixRowView {
 struct FootView {
     costs: Vec<String>,
     shares: Vec<Option<String>>,
-    per_turns: Vec<Option<String>>,
+    per_requests: Vec<Option<String>>,
 }
 
 /// model と役割ごとの行列。
@@ -382,18 +382,18 @@ fn matrix(matrix: Matrix, efforts: &Efforts) -> MatrixView {
     let whole = matrix.total.cost;
     let cell = |c: summary::Cell| CellView {
         cost: dollars(c.cost),
-        turns: Text::new("usage.models.turns")
-            .with("turns", count(c.turns))
-            .with_num("count", c.turns),
+        api_request_count: Text::new("usage.models.apiRequestCount")
+            .with("apiRequestCount", count(c.api_request_count))
+            .with_num("count", c.api_request_count),
         heat: match summary::heat(c.cost, whole) {
             Some(3) => "heat-3",
             Some(2) => "heat-2",
             Some(_) => "heat-1",
             None => "",
         },
-        per_turn: Text::new("usage.models.perTurn").with(
+        per_request: Text::new("usage.models.perRequest").with(
             "cost",
-            per_turn(c.cost, c.turns).unwrap_or_else(|| "—".to_owned()),
+            per_request(c.cost, c.api_request_count).unwrap_or_else(|| "—".to_owned()),
         ),
     };
     let row = |r: summary::MatrixRow, helper: bool| MatrixRowView {
@@ -431,7 +431,10 @@ fn matrix(matrix: Matrix, efforts: &Efforts) -> MatrixView {
         foot: FootView {
             costs: columns.iter().map(|c| dollars(c.cost)).collect(),
             shares: columns.iter().map(|c| percent(c.cost, whole)).collect(),
-            per_turns: columns.iter().map(|c| per_turn(c.cost, c.turns)).collect(),
+            per_requests: columns
+                .iter()
+                .map(|c| per_request(c.cost, c.api_request_count))
+                .collect(),
         },
         models: matrix.models.into_iter().map(|(m, _)| m).collect(),
         rows: matrix
@@ -483,10 +486,10 @@ fn tables(summary: Summary, matrix: MatrixView) -> Tables {
     Tables {
         total: TotalView {
             seats: seats(summary.total.seats),
-            turns: count(summary.total.turns),
+            api_request_count: count(summary.total.api_request_count),
             cost: dollars(whole),
-            per_turn: per_turn(whole, summary.total.turns),
-            helper_turns: count(summary.total.helper_turns),
+            per_request: per_request(whole, summary.total.api_request_count),
+            helper_requests: count(summary.total.helper_requests),
             helper_cost: dollars(summary.total.helper_cost),
             helper_share: percent(summary.total.helper_cost, whole),
         },
@@ -496,16 +499,16 @@ fn tables(summary: Summary, matrix: MatrixView) -> Tables {
             .into_iter()
             .map(|r| RoleView {
                 seats: seats(r.seats),
-                turns: count(r.turns),
+                api_request_count: count(r.api_request_count),
                 cost: dollars(r.cost),
                 share: percent(r.cost, whole),
-                per_turn: per_turn(r.cost, r.turns),
+                per_request: per_request(r.cost, r.api_request_count),
                 median: r.median.map(from_kilo),
                 p90: r.p90.map(from_kilo),
-                max_context: longest(r.max_context),
-                over_turns: (r.bucket_turns > 0).then(|| count(r.over_turns)),
-                over_turns_share: percent(r.over_turns, r.bucket_turns),
-                over_cost: (r.bucket_turns > 0).then(|| dollars(r.over_cost)),
+                peak_total_input_tokens: longest(r.peak_total_input_tokens),
+                over_requests: (r.bucket_requests > 0).then(|| count(r.over_requests)),
+                over_requests_share: percent(r.over_requests, r.bucket_requests),
+                over_cost: (r.bucket_requests > 0).then(|| dollars(r.over_cost)),
                 over_cost_share: percent(r.over_cost, r.bucket_cost),
                 helper_cost: dollars(r.helper_cost),
                 about: r.name.as_deref().map(|name| about(name, false)),
@@ -518,17 +521,18 @@ fn tables(summary: Summary, matrix: MatrixView) -> Tables {
             .into_iter()
             .map(|s| SubjectView {
                 seats: seats(s.seats),
-                turns: count(s.turns),
+                api_request_count: count(s.api_request_count),
                 cost: dollars(s.cost),
-                per_turn: per_turn(s.cost, s.turns),
-                max_context: longest(s.max_context),
+                per_request: per_request(s.cost, s.api_request_count),
+                peak_total_input_tokens: longest(s.peak_total_input_tokens),
                 name: s.name,
             })
             .collect(),
     }
 }
 
-/// castlist の行を、まとめる計算に渡す形にする。
+/// castlist の行を、まとめる計算に渡す形にする。新しい名（castlist 2.5.0 から）を読み、無い答え（2.5.0 より前の castlist）は
+/// 前の名（`turns`・`maxContext`・段の `turns`）で読む。前の名の道は、castlist 3.0.0 で前の名を外す時に外す（t-m4kv の段 5）。
 pub(super) fn rows_of(usage: Vec<Usage>) -> Vec<summary::Row> {
     usage
         .into_iter()
@@ -538,15 +542,15 @@ pub(super) fn rows_of(usage: Vec<Usage>) -> Vec<summary::Row> {
             actor_id: u.actor_id,
             model: u.model,
             agent: u.agent,
-            turns: u.turns,
+            api_request_count: u.api_request_count.unwrap_or(u.turns),
             cost: u.cost_micro_usd,
-            max_context: u.max_context,
+            peak_total_input_tokens: u.peak_total_input_tokens.unwrap_or(u.max_context),
             buckets: u
                 .buckets
                 .into_iter()
                 .map(|b| summary::Bucket {
                     bucket: b.bucket,
-                    turns: b.turns,
+                    api_request_count: b.api_request_count.unwrap_or(b.turns),
                     cost: b.cost_micro_usd,
                 })
                 .collect(),
