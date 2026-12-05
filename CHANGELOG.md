@@ -2,9 +2,9 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
-## Unreleased
+## 4.1.0
 
-castlist の使用量の欄の名替え（t-m4kv。castlist 2.5.0 で足した新しい名）に合わせる版。画面の字は替えない。
+castlist の使用量の欄の名替え（t-m4kv。castlist 2.5.0 で足した新しい名）に合わせる版。画面の字は替えない。呼ぶ先の要る版と、動かし方（設定）は 4.0.2 と同じ（image を `ghcr.io/uraitakahito/callboard:v4.1.0` にして起こし直す）。
 
 - **呼ぶ先の castlist**: castlist 2.5.0 の定義（`ci/gen.sh` の `CASTLIST_TAG`・`ci/upstream.env`）で client を作り直した（2.2.1 から。間の 2.3.0〜2.5.0 は足すだけの変わり）。答えの新しい名（`apiRequestCount`・`peakTotalInputTokens`・段の `apiRequestCount`）を読み、無い答え（2.5.0 より前の castlist）は前の名（`turns`・`maxContext`）で読む（前の名の道は、castlist 3.0.0 で前の名を外す時に外す）。要る castlist の版は今までどおり。
 - **コードの名と訳の鍵**: `turns`・`max_context` を `api_request_count`・`peak_total_input_tokens` に、`helper_turns` などを `helper_requests` などに、訳の鍵 `common.turns`・`usage.models.turns`（`{{turns}}`）・`usage.total.turnsNote`・`…Turns`・`…PerTurn` を `common.apiRequestCount`・`usage.models.apiRequestCount`（`{{apiRequestCount}}`）・`usage.total.requestsNote`・`…Requests`・`…PerRequest` に替えた（4.0.2 の節の「替えていない」の続き）。訳の字と URL は替えていない。
