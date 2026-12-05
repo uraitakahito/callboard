@@ -561,7 +561,7 @@ mod tests {
         );
         assert_eq!(
             deep.to_string(),
-            "額といちばん長い文脈を読めません（castlist に聞けません（つながりません））。一覧は、そのまま出しています。"
+            "額と最大の total input tokens を読めません（castlist に聞けません（つながりません））。一覧は、そのまま出しています。"
         );
         assert_eq!(
             deep.values()["why"]["values"]["why"],

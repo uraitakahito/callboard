@@ -1,5 +1,5 @@
 //! 使用量（`GET /usage/`）。castlist の API（ListUsage。偽の castlist）の行を、全体・役割ごと・課題ごとにまとめて出す所を見る。
-//! まとめる計算の細かい決まり（中央・上から 1 割・200k 以上の回）は、単体の試験（`src/ui/usage_summary.rs`）が見る。
+//! まとめる計算の細かい決まり（中央・上から 1 割・200k 以上のリクエスト）は、単体の試験（`src/ui/usage_summary.rs`）が見る。
 //! ここは、引数を API にどう渡すか（時の境に揃えた期間・頁をまたいで引くこと）・答えをどう出すか・誤りの画面を見る。
 mod common;
 
@@ -39,9 +39,9 @@ fn counts(turns: i64, cost: i64, max_context: i64, buckets: &[(i32, i64, i64)]) 
 }
 
 /// 見本の行。額の計は $7.26。
-/// - se.1 の本体: 同じ時・同じ種類の行が 2 つ（足す。いちばん長い文脈は大きい方の 230k）。
-/// - se.1 の手伝い（Explore）: 4 回・$0.25。
-/// - se.2 の本体・tpm.1 の本体（975k〜の段に 1 回）・pm.1 の本体。
+/// - se.1 の本体: 同じ時・同じ種類の行が 2 つ（足す。最大の total input tokens は大きい方の 230k）。
+/// - se.1 の手伝い（Explore）: 4 リクエスト・$0.25。
+/// - se.2 の本体・tpm.1 の本体（975k〜の段に 1 リクエスト）・pm.1 の本体。
 fn rows() -> Vec<Value> {
     let hour = "2026-11-22T01:40:00Z";
     vec![
@@ -237,33 +237,36 @@ async fn 使用量は_全体の数を出し_本体と手伝いを分ける() {
         "{body}"
     );
     assert_eq!(fact(&body, "席（アクター）"), "4");
-    // 回の数は、同じ時の 2 行（3 回と 2 回）も足す: 3 + 2 + 4 + 5 + 1 + 1。
-    assert_eq!(fact(&body, "回"), "16");
+    // リクエストの数は、同じ時の 2 行（3 リクエストと 2 リクエスト）も足す: 3 + 2 + 4 + 5 + 1 + 1。
+    assert_eq!(fact(&body, "API リクエスト"), "16");
     assert_eq!(fact(&body, "額"), "$7.26");
-    // 1 回あたりは、本体と手伝いの額 ÷ 回（$7.26 ÷ 16 = $0.45375）。
-    assert_eq!(fact(&body, "1 回あたりの額（本体と手伝い）"), "$0.454");
-    // 手伝いの回は 4 回・$0.25（全体の 3.4%）。
+    // 1 リクエストあたりは、本体と手伝いの額 ÷ リクエストの数（$7.26 ÷ 16 = $0.45375）。
     assert_eq!(
-        fact(&body, "手伝い（subagent）の回"),
+        fact(&body, "1 リクエストあたりの額（本体と手伝い）"),
+        "$0.454"
+    );
+    // 手伝いのリクエストは 4 リクエスト・$0.25（全体の 3.4%）。
+    assert_eq!(
+        fact(&body, "手伝い（subagent）のリクエスト"),
         r#"4<span data-i18n="usage.total.helperCostShare" data-i18n-options="{&#34;cost&#34;:&#34;$0.25&#34;,&#34;share&#34;:&#34;3.4%&#34;}">（額 $0.25。全体の額の 3.4%）</span>"#
     );
     assert!(
         body.contains("<span data-i18n=\"common.asOf\">表示した時刻:</span> <time datetime=\"2026-11-22T06:00:00.000Z\""),
         "{body}"
     );
-    // 「回」が何の数かの説明 1 行（t-jyst の B2）。
+    // 「API リクエスト」が何の数かの説明 1 行（t-jyst の B2）。
     assert!(
-        section(&body, "total").contains("<p class=\"legend\" data-i18n=\"usage.total.turnsNote\">回: AI（model）が返事を 1 つ返した数です。"),
+        section(&body, "total").contains("<p class=\"legend\" data-i18n=\"usage.total.turnsNote\">API リクエスト: 席が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です。"),
         "{body}"
     );
 }
 
 #[tokio::test]
-async fn 役割ごとの表は_本体の回の数と額と_段から出した文脈の長さを_額の大きい順に出す() {
+async fn 役割ごとの表は_本体のリクエストの数と額と_段から出した数を_額の大きい順に出す() {
     let app = sample().await;
     let body = app.html(WINDOW).await;
     common::check_i18n("usage.rs:223", &body);
-    // 役割は 2 つの表に分ける（t-jyst の W3）: 額と回の表（#roles）と、文脈の長さの表（#role-contexts）。
+    // 役割は 2 つの表に分ける（t-jyst の W3）: 額とリクエストの表（#roles）と、total input tokens の表（#role-contexts）。
     let roles = section(&body, "roles");
     let contexts = section(&body, "role-contexts");
     for table in [roles, contexts] {
@@ -272,8 +275,8 @@ async fn 役割ごとの表は_本体の回の数と額と_段から出した文
             ["software-engineer", "technical-program-manager", "（無し）"]
         );
     }
-    // 上の表: 席・回（本体）・額（本体）・全体の額に対する比・1 回あたり（本体）・手伝いの額。
-    // se.1 の同じ時の 2 行を足す（回は 3 + 2 + 5 = 10、額は $4.00。1 回あたりは $0.400）。
+    // 上の表: 席・リクエスト（本体）・額（本体）・全体の額に対する比・1 リクエストあたり（本体）・手伝いの額。
+    // se.1 の同じ時の 2 行を足す（リクエストは 3 + 2 + 5 = 10、額は $4.00。1 リクエストあたりは $0.400）。
     assert_eq!(
         cells(roles, "software-engineer"),
         ["2", "10", "$4.00", "55.1%", "$0.400", "$0.25"]
@@ -286,9 +289,9 @@ async fn 役割ごとの表は_本体の回の数と額と_段から出した文
         cells(roles, "（無し）"),
         ["1", "1", "$0.01", "0.1%", "$0.010", "$0.00"]
     );
-    // 下の表: 中央・上から 1 割・いちばん長い文脈・200k 以上の回・その割合・200k 以上の回の額・その割合。
+    // 下の表: 中央・上から 1 割・最大の total input tokens・200k 以上のリクエスト・その割合・200k 以上のリクエストの額・その割合。
     // 段: 0 に 1・1 に 1・2 に 2・4 に 4・9 に 2。5 番目は段 4（100k〜）、9 番目は段 9（225k〜）。手伝いの段は混ぜない。
-    // 200k 以上（段 8 から）は、段 9 の 2 回（10 回の 20.0%）と、その額 $0.50（$4.00 の 12.5%）。
+    // 200k 以上（段 8 から）は、段 9 の 2 リクエスト（10 リクエストの 20.0%）と、その額 $0.50（$4.00 の 12.5%）。
     assert_eq!(
         cells(contexts, "software-engineer"),
         ["100k〜", "225k〜", "230k", "2", "20.0%", "$0.50", "12.5%"]
@@ -315,20 +318,20 @@ async fn 役割ごとの表は_本体の回の数と額と_段から出した文
     }
     assert!(
         roles.contains(
-            "<th class=\"num\" data-i18n=\"usage.col.mainPerTurn\">1 回あたり（本体）</th>"
+            "<th class=\"num\" data-i18n=\"usage.col.mainPerTurn\">1 リクエストあたり（本体）</th>"
         ),
         "{roles}"
     );
     assert!(
         contexts.contains(
-            "<h2 data-i18n=\"usage.roleContexts.heading\">役割ごとの文脈の長さ（本体の回）</h2>"
+            "<h2 data-i18n=\"usage.roleContexts.heading\">役割ごとの total input tokens（本体）</h2>"
         ),
         "{contexts}"
     );
     // 200k の段（8 段目）から数えるので、見出しは「以上」（review-9 の #4）。数と割合を別の列に並べる（t-jyst の A3）。
     assert!(
         contexts.contains(
-            "<th class=\"num\" data-i18n=\"usage.col.overTurns\">200k 以上の回</th><th class=\"num\" aria-label=\"200k 以上の回の割合\" data-i18n-attr=\"aria-label:usage.col.overTurnsShareLabel\" data-i18n=\"usage.col.overShare\">その割合</th><th class=\"num\" data-i18n=\"usage.col.overCost\">200k 以上の回の額</th><th class=\"num\" aria-label=\"200k 以上の回の額の割合\" data-i18n-attr=\"aria-label:usage.col.overCostShareLabel\" data-i18n=\"usage.col.overShare\">その割合</th>"
+            "<th class=\"num\" data-i18n=\"usage.col.overTurns\">200k 以上のリクエスト</th><th class=\"num\" aria-label=\"200k 以上のリクエストの割合\" data-i18n-attr=\"aria-label:usage.col.overTurnsShareLabel\" data-i18n=\"usage.col.overShare\">その割合</th><th class=\"num\" data-i18n=\"usage.col.overCost\">200k 以上のリクエストの額</th><th class=\"num\" aria-label=\"200k 以上のリクエストの額の割合\" data-i18n-attr=\"aria-label:usage.col.overCostShareLabel\" data-i18n=\"usage.col.overShare\">その割合</th>"
         ),
         "{contexts}"
     );
@@ -340,7 +343,7 @@ async fn 課題ごとの表は_tpm_subject_を先に見て_本体と手伝いの
     let body = app.html(WINDOW).await;
     let subjects = section(&body, "subjects");
     assert_eq!(names(subjects), ["（無し）", "t-j4pp", "t-23zs"]);
-    // 席・回（本体と手伝いの計）・額（計）・1 回あたり（計 ÷ 回）・いちばん長い文脈（本体）。
+    // 席・リクエスト（本体と手伝いの計）・額（計）・1 リクエストあたり（計 ÷ リクエストの数）・最大の total input tokens（本体）。
     assert_eq!(
         cells(subjects, "t-j4pp"),
         ["1", "9", "$2.25", "$0.250", "230k"]
@@ -363,7 +366,7 @@ async fn 課題ごとの表は_tpm_subject_を先に見て_本体と手伝いの
 }
 
 #[tokio::test]
-async fn 手伝いの回だけの役割は_文脈の長さの欄を出さない() {
+async fn 手伝いのリクエストだけの役割は_total_input_tokens_の欄を出さない() {
     let app = start(vec![usage_page(
         vec![usage_row(
             "u-1",
@@ -378,7 +381,7 @@ async fn 手伝いの回だけの役割は_文脈の長さの欄を出さない(
     .await;
     let body = app.html(WINDOW).await;
     let none = "<span class=\"none\">—</span>";
-    // 本体の回が無いので、1 回あたり（本体）も、文脈の長さの表の数も「—」。
+    // 本体の API リクエストが無いので、1 リクエストあたり（本体）も、total input tokens の表の数も「—」。
     assert_eq!(
         cells(section(&body, "roles"), "software-engineer"),
         ["1", "0", "$0.00", "0.0%", none, "$0.25"]
@@ -387,7 +390,7 @@ async fn 手伝いの回だけの役割は_文脈の長さの欄を出さない(
         cells(section(&body, "role-contexts"), "software-engineer"),
         [none, none, none, none, none, none, none]
     );
-    // 課題ごとは手伝いも数えるので、1 回あたりは $0.25 ÷ 4 = $0.0625（四捨五入で $0.063）。
+    // 課題ごとは手伝いも数えるので、1 リクエストあたりは $0.25 ÷ 4 = $0.0625（四捨五入で $0.063）。
     assert_eq!(
         cells(section(&body, "subjects"), "t-j4pp"),
         ["1", "4", "$0.25", "$0.063", none]
@@ -509,7 +512,7 @@ async fn 行は_次の頁の印で_みな引き_アクターは頁をまたい�
     }
     // 1 頁で受けた時と同じ数。
     assert_eq!(fact(&body, "席（アクター）"), "4");
-    assert_eq!(fact(&body, "回"), "16");
+    assert_eq!(fact(&body, "API リクエスト"), "16");
     assert_eq!(fact(&body, "額"), "$7.26");
     assert_eq!(
         cells(section(&body, "roles"), "software-engineer")[..3],
@@ -549,7 +552,7 @@ async fn 頁が多すぎれば_50_頁で止め_誤りにせず_期間を狭め�
     );
     assert!(body.contains("期間を狭めてください"), "{body}");
     // 読めた分（50 行）は出す。
-    assert_eq!(fact(&body, "回"), "50");
+    assert_eq!(fact(&body, "API リクエスト"), "50");
     assert_eq!(fact(&body, "額"), "$50.00");
 }
 
@@ -746,14 +749,14 @@ async fn 途中の頁で時間切れになっても_読めた分を出し_時間
         "{body}"
     );
     assert!(body.contains("期間を狭めてください"), "{body}");
-    // 読めた分（初めの頁）だけを数える（見本の 1 頁は 16 回）。
-    assert_eq!(fact(&body, "回"), "16");
+    // 読めた分（初めの頁）だけを数える（見本の 1 頁は 16 リクエスト）。
+    assert_eq!(fact(&body, "API リクエスト"), "16");
 }
 
-// --- 消した図（t-kd82。文脈の長さの段ごとの額・日ごとの額と、その幅の欄） ---
+// --- 消した図（t-kd82。total input tokens の段ごとの額・日ごとの額と、その幅の欄） ---
 
 #[tokio::test]
-async fn 使用量の画面は_文脈の長さの段ごとの額と日ごとの額の図も_幅の欄も出さない() {
+async fn 使用量の画面は_total_input_tokens_の段ごとの額と日ごとの額の図も_幅の欄も出さない() {
     let app = sample().await;
     let body = app.html(WINDOW).await;
     common::check_i18n("usage.rs:消した図", &body);
@@ -1161,27 +1164,27 @@ async fn model_と役割ごとの行列は_役割と手伝いの種類を行に_
         [
             vec![
                 "software-engineer high（1 席）・medium（1 席）",
-                "$2.00 5 回",
-                "$2.00 5 回",
+                "$2.00 5 リクエスト",
+                "$2.00 5 リクエスト",
                 "$4.00"
             ],
             vec![
                 "technical-program-manager medium",
-                "$3.00 1 回",
+                "$3.00 1 リクエスト",
                 "—",
                 "$3.00"
             ],
-            vec!["（無し）", "$0.01 1 回", "—", "$0.01"],
-            vec!["手伝い: Explore", "$0.25 4 回", "—", "$0.25"],
+            vec!["（無し）", "$0.01 1 リクエスト", "—", "$0.01"],
+            vec!["手伝い: Explore", "$0.25 4 リクエスト", "—", "$0.25"],
         ]
     );
-    // 下の行: model ごとの計・全体の額に対する比・1 回あたり（小数 3 桁）。
+    // 下の行: model ごとの計・全体の額に対する比・1 リクエストあたり（小数 3 桁）。
     assert_eq!(
         grid(models, "tfoot"),
         [
             ["計", "$5.26", "$2.00", "$7.26"],
             ["全体の額に対する比", "72.5%", "27.5%", "100.0%"],
-            ["1 回あたり", "$0.478", "$0.400", "$0.454"],
+            ["1 リクエストあたり", "$0.478", "$0.400", "$0.454"],
         ]
     );
     // 地の色: 全体の額 $7.26 に対して、10% 以上は 3・1% 以上は 2・それより下は 1。升の無い所は無し。
@@ -1194,10 +1197,11 @@ async fn model_と役割ごとの行列は_役割と手伝いの種類を行に_
             vec!["heat-2", "", ""],
         ]
     );
-    // 升にマウスを重ねると 1 回あたり（英語にも替わるよう、鍵と値を付ける）。
+    // 升にマウスを重ねると 1 リクエストあたり（英語にも替わるよう、鍵と値を付ける）。
     assert!(
-        models
-            .contains("title=\"1 回あたり $0.400\" data-i18n-attr=\"title:usage.models.perTurn\""),
+        models.contains(
+            "title=\"1 リクエストあたり $0.400\" data-i18n-attr=\"title:usage.models.perTurn\""
+        ),
         "{models}"
     );
     // 役割と手伝いの名にマウスを重ねると、何をする物かの説明（t-3jkq）。英語にも替わるよう、鍵を付ける。
@@ -1217,7 +1221,7 @@ async fn model_と役割ごとの行列は_役割と手伝いの種類を行に_
     );
     assert!(
         models.contains(
-            " title=\"file や字を探して、在り処と抜き書きを返す、読むだけの手伝い。探しを何度も繰り返すので、回が多くなりやすい。\" data-i18n-attr=\"title:usage.about.helper.explore\">手伝い: Explore</span>"
+            " title=\"file や字を探して、在り処と抜き書きを返す、読むだけの手伝い。探しを何度も繰り返すので、リクエストが多くなりやすい。\" data-i18n-attr=\"title:usage.about.helper.explore\">手伝い: Explore</span>"
         ),
         "{models}"
     );
@@ -1279,7 +1283,12 @@ async fn effort_を引けなければ_effort_を出さず注を書き_ほかの�
     let models = section(&body, "models");
     assert_eq!(
         grid(models, "tbody")[0],
-        ["software-engineer", "$2.00 5 回", "$2.00 5 回", "$4.00"]
+        [
+            "software-engineer",
+            "$2.00 5 リクエスト",
+            "$2.00 5 リクエスト",
+            "$4.00"
+        ]
     );
     assert!(models.contains("effort を引けませんでした"), "{models}");
 }

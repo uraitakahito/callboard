@@ -30,6 +30,7 @@ expect_hit "$here/testdata/bad-wording.md" 3
 expect_hit "$here/testdata/bad-label.md" 2
 expect_hit "$here/testdata/bad-words.md" 3
 expect_hit "$here/testdata/bad-usage.md" 3
+expect_hit "$here/testdata/bad-context.md" 3
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -57,7 +58,7 @@ fresh_repo() {
   cp "$here/check-wording.sh" "$repo/ci/"
   printf '# 試し\n\nmacOS でも動く。\n' >"$repo/README.md"
   # CHANGELOG.md の前の節には「費え」が残ってよい。
-  printf '# 変わったこと\n\n費え の画面を足した。\n' >"$repo/CHANGELOG.md"
+  printf '# 変わったこと\n\n費え の画面を足した。いちばん長い文脈の列を足した。\n' >"$repo/CHANGELOG.md"
   printf '# 本\n\nラベルで絞り込む。\n' >"$repo/docs/src/index.md"
   printf '<p>稼働中</p>\n' >"$repo/templates/index.html"
   printf '{"state": "稼働中"}\n' >"$repo/static/locales/ja.json"
@@ -75,6 +76,12 @@ expect_hit "$repo/crates/server/src/main.rs" 2 "$repo/ci/check-wording.sh"
 fresh_repo "$repo"
 printf 'const a = "費え";\n' >"$repo/static/app.js"
 expect_hit "$repo/static/app.js" 1 "$repo/ci/check-wording.sh"
+fresh_repo "$repo"
+printf '{"median": "文脈の長さの中央"}\n' >"$repo/static/locales/ja.json"
+expect_hit "$repo/static/locales/ja.json" 1 "$repo/ci/check-wording.sh"
+fresh_repo "$repo"
+printf 'fn main() {\n    // いちばん長い文脈\n}\n' >"$repo/crates/server/src/main.rs"
+expect_hit "$repo/crates/server/src/main.rs" 2 "$repo/ci/check-wording.sh"
 fresh_repo "$repo"
 printf '{"limit": "20 万"}\n' >"$repo/static/locales/ja.json"
 expect_hit "$repo/static/locales/ja.json" 1 "$repo/ci/check-wording.sh"

@@ -176,7 +176,7 @@ pub fn routes(actor: Value, lineage: Value) -> Router {
 
 // --- トークンの使用量（ListUsage。castlist 2.1.0 から） ---
 
-/// 数の 1 行（Usage）。`agent` が在れば手伝い（subagent）の回。`to_at` は区間の終わりの時刻。`counts` は、既定の値に
+/// 数の 1 行（Usage）。`agent` が在れば手伝い（subagent）のリクエスト。`to_at` は区間の終わりの時刻。`counts` は、既定の値に
 /// 重ねる欄（`turns`・`costMicroUsd`・`maxContext`・`buckets` など）。
 pub fn usage_row(id: &str, actor: &str, agent: Option<&str>, to_at: &str, counts: Value) -> Value {
     let mut row = json!({
@@ -196,7 +196,7 @@ pub fn usage_row(id: &str, actor: &str, agent: Option<&str>, to_at: &str, counts
     row
 }
 
-/// 段の並び（`(番号, 回の数, 額)`）。
+/// 段の並び（`(番号, リクエストの数, 額)`）。
 pub fn usage_buckets(buckets: &[(i32, i64, i64)]) -> Value {
     buckets
         .iter()

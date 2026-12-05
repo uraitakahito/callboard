@@ -183,7 +183,7 @@ struct Row {
     first_entered: Option<Time>,
     last_exited: Option<Time>,
     skewed: bool,
-    /// 一覧の期間の、席の額（本体と手伝いの計）と、いちばん長い文脈（本体）。数が無ければ無い（「—」）。
+    /// 一覧の期間の、席の額（本体と手伝いの計）と、最大の total input tokens（本体）。数が無ければ無い（「—」）。
     cost: Option<String>,
     context: Option<Text>,
 }
