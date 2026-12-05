@@ -516,8 +516,8 @@ async fn castlist_に聞けなければ_503_の画面で_訳を書き_聞く先�
 
 use common::castlist::{usage_actor, usage_buckets, usage_page, usage_row, with_usage};
 
-/// se.1 の数の行: 01 時（UTC）に本体が 2 行（$1.50 と $0.50。文脈は 61k と 230k）と手伝い（$0.25。文脈 900k は数えない）、
-/// 02 時は無し、03 時に本体（$1.00。文脈 120k）。
+/// se.1 の数の行: 01 時（UTC）に本体が 2 行（$1.50 と $0.50。total input tokens は 61k と 230k）と手伝い（$0.25。total input tokens 900k は数えない）、
+/// 02 時は無し、03 時に本体（$1.00。total input tokens 120k）。
 fn usage() -> serde_json::Value {
     let counts = |turns: i64, cost: i64, max_context: i64| json!({"turns": turns, "costMicroUsd": cost, "maxContext": max_context, "buckets": usage_buckets(&[(0, turns, cost)])});
     usage_page(

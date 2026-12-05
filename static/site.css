@@ -234,7 +234,7 @@ tr.past td { color: var(--muted); }
 .legend .swatch { display: inline-block; width: 18px; height: 10px; border-radius: 2px; border: 1.5px solid var(--m-none); background: var(--card); }
 .legend .open-key { display: inline-block; width: 0; height: 0; border-top: 6px solid transparent; border-bottom: 6px solid transparent; border-left: 8px solid var(--muted); }
 
-/* 使用量の図（プロフィールの文脈の長さの線。サーバーが座標を出した SVG）。色はここで決める（明るい色と暗い色）。
+/* 使用量の図（プロフィールの total input tokens の段々の線。サーバーが座標を出した SVG）。色はここで決める（明るい色と暗い色）。
    線の色は、model の色を借りる（暗い色の時は、その暗い色の値になる）。 */
 :root { --chart-main: var(--m-opus); }
 svg.chart { display: block; max-width: none; font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; }
