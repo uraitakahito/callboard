@@ -177,14 +177,14 @@ pub fn routes(actor: Value, lineage: Value) -> Router {
 // --- トークンの使用量（ListUsage。castlist 2.1.0 から） ---
 
 /// 数の 1 行（Usage）。`agent` が在れば subagent のリクエスト。`to_at` は区間の終わりの時刻。`counts` は、既定の値に
-/// 重ねる欄（`turns`・`costMicroUsd`・`maxContext`・`buckets` など）。
+/// 重ねる欄（`apiRequestCount`・`costMicroUsd`・`peakTotalInputTokens`・`buckets` など）。
 pub fn usage_row(id: &str, actor: &str, agent: Option<&str>, to_at: &str, counts: Value) -> Value {
     let mut row = json!({
         "id": id, "actorId": actor, "model": "claude-opus-5-5", "speed": "standard", "serviceTier": "standard",
-        "fromAt": to_at, "toAt": to_at, "turns": 1,
+        "fromAt": to_at, "toAt": to_at, "apiRequestCount": 1,
         "inputTokens": 10, "outputTokens": 20, "cacheReadTokens": 30, "cacheWrite5mTokens": 0, "cacheWrite1hTokens": 40,
-        "webSearchRequests": 0, "webFetchRequests": 0, "costMicroUsd": 0, "maxContext": 0,
-        "buckets": [{"bucket": 0, "turns": 1, "costMicroUsd": 0}],
+        "webSearchRequests": 0, "webFetchRequests": 0, "costMicroUsd": 0, "peakTotalInputTokens": 0,
+        "buckets": [{"bucket": 0, "apiRequestCount": 1, "costMicroUsd": 0}],
         "sentAt": to_at, "receivedAt": to_at, "clockSkew": false,
     });
     if let Some(agent) = agent {
@@ -201,7 +201,7 @@ pub fn usage_buckets(buckets: &[(i32, i64, i64)]) -> Value {
     buckets
         .iter()
         .map(
-            |(bucket, turns, cost)| json!({"bucket": bucket, "turns": turns, "costMicroUsd": cost}),
+            |(bucket, turns, cost)| json!({"bucket": bucket, "apiRequestCount": turns, "costMicroUsd": cost}),
         )
         .collect()
 }

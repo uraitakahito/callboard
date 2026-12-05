@@ -519,7 +519,7 @@ use common::castlist::{usage_actor, usage_buckets, usage_page, usage_row, with_u
 /// se.1 の数の行: 01 時（UTC）に main が 2 行（$1.50 と $0.50。total input tokens は 61k と 230k）と subagent（$0.25。total input tokens 900k は数えない）、
 /// 02 時は無し、03 時に main（$1.00。total input tokens 120k）。
 fn usage() -> serde_json::Value {
-    let counts = |turns: i64, cost: i64, max_context: i64| json!({"turns": turns, "costMicroUsd": cost, "maxContext": max_context, "buckets": usage_buckets(&[(0, turns, cost)])});
+    let counts = |turns: i64, cost: i64, max_context: i64| json!({"apiRequestCount": turns, "costMicroUsd": cost, "peakTotalInputTokens": max_context, "buckets": usage_buckets(&[(0, turns, cost)])});
     usage_page(
         vec![
             usage_row(
@@ -713,7 +713,7 @@ fn usage_answer_only_main() -> serde_json::Value {
             SE1,
             None,
             "2026-11-22T03:20:00Z",
-            json!({"turns": 1, "costMicroUsd": 1_000_000, "maxContext": 120_000, "buckets": usage_buckets(&[(4, 1, 1_000_000)])}),
+            json!({"apiRequestCount": 1, "costMicroUsd": 1_000_000, "peakTotalInputTokens": 120_000, "buckets": usage_buckets(&[(4, 1, 1_000_000)])}),
         )],
         vec![usage_actor(SE1, "se.1", json!({}))],
         None,

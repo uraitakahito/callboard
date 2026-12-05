@@ -35,7 +35,7 @@ fn actors() -> Vec<Value> {
 }
 
 fn counts(turns: i64, cost: i64, max_context: i64, buckets: &[(i32, i64, i64)]) -> Value {
-    json!({"turns": turns, "costMicroUsd": cost, "maxContext": max_context, "buckets": usage_buckets(buckets)})
+    json!({"apiRequestCount": turns, "costMicroUsd": cost, "peakTotalInputTokens": max_context, "buckets": usage_buckets(buckets)})
 }
 
 /// 見本の行。額の計は $7.26。

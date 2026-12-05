@@ -515,7 +515,7 @@ use common::castlist::{SE2, usage_actor, usage_buckets, usage_page, usage_row, w
 /// se.1 の数の行: main が同じ時に 2 行（$1.00 と $0.50。total input tokens は 61k と 230k）と、subagent（$0.25。total input tokens 900k は数えない）。
 /// 一覧に居ない se.2 の行も在る（一覧には出ない）。pm.1 には行が無い。
 fn usage() -> Value {
-    let counts = |turns: i64, cost: i64, max_context: i64| json!({"turns": turns, "costMicroUsd": cost, "maxContext": max_context, "buckets": usage_buckets(&[(0, turns, cost)])});
+    let counts = |turns: i64, cost: i64, max_context: i64| json!({"apiRequestCount": turns, "costMicroUsd": cost, "peakTotalInputTokens": max_context, "buckets": usage_buckets(&[(0, turns, cost)])});
     usage_page(
         vec![
             usage_row(
