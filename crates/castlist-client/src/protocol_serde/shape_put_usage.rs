@@ -202,6 +202,15 @@ pub(crate) fn de_put_usage(
                             .transpose()?,
                         );
                     }
+                    "apiRequestCount" => {
+                        builder = builder.set_api_request_count(
+                            ::aws_smithy_json::deserialize::token::expect_number_or_null(
+                                tokens.next(),
+                            )?
+                            .map(i64::try_from)
+                            .transpose()?,
+                        );
+                    }
                     "buckets" => {
                         builder = builder.set_buckets(
                             crate::protocol_serde::shape_usage_buckets::de_usage_buckets(
@@ -209,6 +218,15 @@ pub(crate) fn de_put_usage(
                                 _value,
                                 depth + 1,
                             )?,
+                        );
+                    }
+                    "cacheReadCostMicroUsd" => {
+                        builder = builder.set_cache_read_cost_micro_usd(
+                            ::aws_smithy_json::deserialize::token::expect_number_or_null(
+                                tokens.next(),
+                            )?
+                            .map(i64::try_from)
+                            .transpose()?,
                         );
                     }
                     "cacheReadTokens" => {
@@ -220,8 +238,26 @@ pub(crate) fn de_put_usage(
                             .transpose()?,
                         );
                     }
+                    "cacheWrite1hCostMicroUsd" => {
+                        builder = builder.set_cache_write1h_cost_micro_usd(
+                            ::aws_smithy_json::deserialize::token::expect_number_or_null(
+                                tokens.next(),
+                            )?
+                            .map(i64::try_from)
+                            .transpose()?,
+                        );
+                    }
                     "cacheWrite1hTokens" => {
                         builder = builder.set_cache_write1h_tokens(
+                            ::aws_smithy_json::deserialize::token::expect_number_or_null(
+                                tokens.next(),
+                            )?
+                            .map(i64::try_from)
+                            .transpose()?,
+                        );
+                    }
+                    "cacheWrite5mCostMicroUsd" => {
+                        builder = builder.set_cache_write5m_cost_micro_usd(
                             ::aws_smithy_json::deserialize::token::expect_number_or_null(
                                 tokens.next(),
                             )?
@@ -271,6 +307,15 @@ pub(crate) fn de_put_usage(
                             .transpose()?,
                         );
                     }
+                    "inputCostMicroUsd" => {
+                        builder = builder.set_input_cost_micro_usd(
+                            ::aws_smithy_json::deserialize::token::expect_number_or_null(
+                                tokens.next(),
+                            )?
+                            .map(i64::try_from)
+                            .transpose()?,
+                        );
+                    }
                     "inputTokens" => {
                         builder = builder.set_input_tokens(
                             ::aws_smithy_json::deserialize::token::expect_number_or_null(
@@ -298,8 +343,26 @@ pub(crate) fn de_put_usage(
                             .transpose()?,
                         );
                     }
+                    "outputCostMicroUsd" => {
+                        builder = builder.set_output_cost_micro_usd(
+                            ::aws_smithy_json::deserialize::token::expect_number_or_null(
+                                tokens.next(),
+                            )?
+                            .map(i64::try_from)
+                            .transpose()?,
+                        );
+                    }
                     "outputTokens" => {
                         builder = builder.set_output_tokens(
+                            ::aws_smithy_json::deserialize::token::expect_number_or_null(
+                                tokens.next(),
+                            )?
+                            .map(i64::try_from)
+                            .transpose()?,
+                        );
+                    }
+                    "peakTotalInputTokens" => {
+                        builder = builder.set_peak_total_input_tokens(
                             ::aws_smithy_json::deserialize::token::expect_number_or_null(
                                 tokens.next(),
                             )?
@@ -347,6 +410,15 @@ pub(crate) fn de_put_usage(
                                 tokens.next(),
                                 ::aws_smithy_types::date_time::Format::DateTimeWithOffset,
                             )?,
+                        );
+                    }
+                    "totalInputTokens" => {
+                        builder = builder.set_total_input_tokens(
+                            ::aws_smithy_json::deserialize::token::expect_number_or_null(
+                                tokens.next(),
+                            )?
+                            .map(i64::try_from)
+                            .transpose()?,
                         );
                     }
                     "turns" => {

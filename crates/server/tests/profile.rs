@@ -599,7 +599,7 @@ async fn 使用量の節は_直近_31_日の_そのアクターの額とリク�
     );
     assert_eq!(
         fact(usage, "API リクエスト"),
-        r#"10<span data-i18n="profile.usage.helperTurns" data-i18n-options="{&#34;n&#34;:&#34;4&#34;}">（subagent 4）</span>"#
+        r#"10<span data-i18n="profile.usage.helperRequests" data-i18n-options="{&#34;n&#34;:&#34;4&#34;}">（subagent 4）</span>"#
     );
     assert_eq!(
         fact(usage, "最大の total input tokens"),

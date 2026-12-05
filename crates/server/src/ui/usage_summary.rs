@@ -25,7 +25,7 @@ pub const OVER_BUCKET: i32 = 8;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Bucket {
     pub bucket: i32,
-    pub turns: i64,
+    pub api_request_count: i64,
     pub cost: i64,
 }
 
@@ -41,11 +41,11 @@ pub struct Row {
     pub model: String,
     /// agent type の名（castlist の行の `agent`）。main の API リクエストなら無い。subagent かは [`Row::helper`] で見る。
     pub agent: Option<String>,
-    pub turns: i64,
+    pub api_request_count: i64,
     /// 額（100 万分の 1 ドル）。
     pub cost: i64,
     /// 最大の total input tokens（トークン）。
-    pub max_context: i64,
+    pub peak_total_input_tokens: i64,
     pub buckets: Vec<Bucket>,
 }
 
@@ -79,9 +79,9 @@ pub struct Total {
     /// 行のあるアクターの数。
     pub seats: usize,
     /// リクエストの数と額（main と subagent の計）。
-    pub turns: i64,
+    pub api_request_count: i64,
     pub cost: i64,
-    pub helper_turns: i64,
+    pub helper_requests: i64,
     pub helper_cost: i64,
 }
 
@@ -92,17 +92,17 @@ pub struct Role {
     pub name: Option<String>,
     pub seats: usize,
     /// main の API リクエストの数と額。
-    pub turns: i64,
+    pub api_request_count: i64,
     pub cost: i64,
     /// total input tokens の中央と、上から 1 割（そのリクエストが入る段の下の端。トークン）。main の API リクエストが無ければ無い。
     pub median: Option<i64>,
     pub p90: Option<i64>,
     /// main の API リクエストの、最大の total input tokens。
-    pub max_context: i64,
+    pub peak_total_input_tokens: i64,
     /// main の API リクエストの、段のリクエストの数と額の計と、そのうち 200k 以上の段（[`OVER_BUCKET`] から）の分。
-    pub bucket_turns: i64,
+    pub bucket_requests: i64,
     pub bucket_cost: i64,
-    pub over_turns: i64,
+    pub over_requests: i64,
     pub over_cost: i64,
     /// subagent のリクエストの額。
     pub helper_cost: i64,
@@ -115,10 +115,10 @@ pub struct Subject {
     pub name: Option<String>,
     pub seats: usize,
     /// リクエストの数と額（main と subagent の計）。
-    pub turns: i64,
+    pub api_request_count: i64,
     pub cost: i64,
     /// main の API リクエストの、最大の total input tokens。
-    pub max_context: i64,
+    pub peak_total_input_tokens: i64,
 }
 
 /// 段ごとのリクエストの数と額（段の番号の順）。
@@ -128,9 +128,9 @@ type Buckets = BTreeMap<i32, (i64, i64)>;
 #[derive(Default)]
 struct RoleSum<'a> {
     seats: BTreeSet<&'a str>,
-    turns: i64,
+    api_request_count: i64,
     cost: i64,
-    max_context: i64,
+    peak_total_input_tokens: i64,
     helper_cost: i64,
     /// main の API リクエストの段。
     buckets: Buckets,
@@ -140,23 +140,23 @@ struct RoleSum<'a> {
 #[derive(Default)]
 struct SubjectSum<'a> {
     seats: BTreeSet<&'a str>,
-    turns: i64,
+    api_request_count: i64,
     cost: i64,
-    max_context: i64,
+    peak_total_input_tokens: i64,
 }
 
 /// リクエストを total input tokens の小さい順に並べた時の、下から `num / den` の所のリクエスト（順位は切り上げ）が入る段の、下の端（トークン）。リクエストが 0 なら無い。
 fn quantile(buckets: &Buckets, num: i64, den: i64) -> Option<i64> {
-    let total = buckets
-        .values()
-        .fold(0i64, |sum, (turns, _)| sum.saturating_add(*turns));
+    let total = buckets.values().fold(0i64, |sum, (api_request_count, _)| {
+        sum.saturating_add(*api_request_count)
+    });
     if total <= 0 {
         return None;
     }
     let rank = (total.saturating_mul(num).saturating_add(den - 1) / den).max(1);
     let mut seen = 0i64;
-    for (bucket, (turns, _)) in buckets {
-        seen = seen.saturating_add(*turns);
+    for (bucket, (api_request_count, _)) in buckets {
+        seen = seen.saturating_add(*api_request_count);
         if seen >= rank {
             return Some(i64::from(*bucket) * BUCKET_WIDTH);
         }
@@ -185,7 +185,9 @@ pub fn summarize(rows: &[Row], actors: &[Actor]) -> Summary {
         let id = row.actor_id.as_str();
         let label = |key: &str| labels.get(id).and_then(|l| l.get(key)).map(String::as_str);
         seats.insert(id);
-        total.turns = total.turns.saturating_add(row.turns);
+        total.api_request_count = total
+            .api_request_count
+            .saturating_add(row.api_request_count);
         total.cost = total.cost.saturating_add(row.cost);
 
         let role = roles.entry(label(ROLE)).or_default();
@@ -194,27 +196,33 @@ pub fn summarize(rows: &[Row], actors: &[Actor]) -> Summary {
             .entry(label(SUBJECT).or_else(|| label(KEY)))
             .or_default();
         subject.seats.insert(id);
-        subject.turns = subject.turns.saturating_add(row.turns);
+        subject.api_request_count = subject
+            .api_request_count
+            .saturating_add(row.api_request_count);
         subject.cost = subject.cost.saturating_add(row.cost);
 
         if row.helper() {
-            total.helper_turns = total.helper_turns.saturating_add(row.turns);
+            total.helper_requests = total.helper_requests.saturating_add(row.api_request_count);
             total.helper_cost = total.helper_cost.saturating_add(row.cost);
             role.helper_cost = role.helper_cost.saturating_add(row.cost);
             continue;
         }
         // total input tokens の数は、main の API リクエストだけ。
-        role.turns = role.turns.saturating_add(row.turns);
+        role.api_request_count = role.api_request_count.saturating_add(row.api_request_count);
         role.cost = role.cost.saturating_add(row.cost);
-        role.max_context = role.max_context.max(row.max_context);
-        subject.max_context = subject.max_context.max(row.max_context);
+        role.peak_total_input_tokens = role
+            .peak_total_input_tokens
+            .max(row.peak_total_input_tokens);
+        subject.peak_total_input_tokens = subject
+            .peak_total_input_tokens
+            .max(row.peak_total_input_tokens);
         for b in row
             .buckets
             .iter()
             .filter(|b| (0..=LAST_BUCKET).contains(&b.bucket))
         {
             let sum = role.buckets.entry(b.bucket).or_default();
-            sum.0 = sum.0.saturating_add(b.turns);
+            sum.0 = sum.0.saturating_add(b.api_request_count);
             sum.1 = sum.1.saturating_add(b.cost);
         }
     }
@@ -226,23 +234,26 @@ pub fn summarize(rows: &[Row], actors: &[Actor]) -> Summary {
             let add = |from: i32| {
                 sum.buckets
                     .range(from..)
-                    .fold((0i64, 0i64), |(turns, cost), (_, b)| {
-                        (turns.saturating_add(b.0), cost.saturating_add(b.1))
+                    .fold((0i64, 0i64), |(api_request_count, cost), (_, b)| {
+                        (
+                            api_request_count.saturating_add(b.0),
+                            cost.saturating_add(b.1),
+                        )
                     })
             };
-            let (bucket_turns, bucket_cost) = add(0);
-            let (over_turns, over_cost) = add(OVER_BUCKET);
+            let (bucket_requests, bucket_cost) = add(0);
+            let (over_requests, over_cost) = add(OVER_BUCKET);
             Role {
                 name: name.map(str::to_owned),
                 seats: sum.seats.len(),
-                turns: sum.turns,
+                api_request_count: sum.api_request_count,
                 cost: sum.cost,
                 median: quantile(&sum.buckets, 1, 2),
                 p90: quantile(&sum.buckets, 9, 10),
-                max_context: sum.max_context,
-                bucket_turns,
+                peak_total_input_tokens: sum.peak_total_input_tokens,
+                bucket_requests,
                 bucket_cost,
-                over_turns,
+                over_requests,
                 over_cost,
                 helper_cost: sum.helper_cost,
             }
@@ -254,9 +265,9 @@ pub fn summarize(rows: &[Row], actors: &[Actor]) -> Summary {
         .map(|(name, sum)| Subject {
             name: name.map(str::to_owned),
             seats: sum.seats.len(),
-            turns: sum.turns,
+            api_request_count: sum.api_request_count,
             cost: sum.cost,
-            max_context: sum.max_context,
+            peak_total_input_tokens: sum.peak_total_input_tokens,
         })
         .collect();
     by_cost(&mut subjects, |s| s.cost, |s| &s.name);
@@ -273,7 +284,7 @@ pub struct Seat {
     /// 額（main と subagent の計）。
     pub cost: i64,
     /// main の API リクエストの、最大の total input tokens（main の API リクエストが無ければ 0）。
-    pub max_context: i64,
+    pub peak_total_input_tokens: i64,
 }
 
 /// 席ごとの、額（main と subagent の計）と最大の total input tokens（main の API リクエストだけ）。
@@ -283,7 +294,9 @@ pub fn by_seat(rows: &[Row]) -> BTreeMap<String, Seat> {
         let seat = out.entry(row.actor_id.clone()).or_default();
         seat.cost = seat.cost.saturating_add(row.cost);
         if !row.helper() {
-            seat.max_context = seat.max_context.max(row.max_context);
+            seat.peak_total_input_tokens = seat
+                .peak_total_input_tokens
+                .max(row.peak_total_input_tokens);
         }
     }
     out
@@ -295,7 +308,7 @@ pub fn context_by_hour(rows: &[Row]) -> Vec<(i64, i64)> {
     for row in rows.iter().filter(|r| !r.helper()) {
         let hour = row.to_at - row.to_at.rem_euclid(3600);
         let max = hours.entry(hour).or_default();
-        *max = (*max).max(row.max_context);
+        *max = (*max).max(row.peak_total_input_tokens);
     }
     hours.into_iter().collect()
 }
@@ -306,7 +319,7 @@ pub const HEAT: [i64; 2] = [10, 1];
 /// 行列の升 1 つ（リクエストの数と額。額は 100 万分の 1 ドル）。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Cell {
-    pub turns: i64,
+    pub api_request_count: i64,
     pub cost: i64,
 }
 
@@ -420,7 +433,7 @@ pub fn by_model(rows: &[Row], actors: &[Actor], efforts: &HashMap<String, String
 
 impl Cell {
     fn add(&mut self, row: &Row) {
-        self.turns = self.turns.saturating_add(row.turns);
+        self.api_request_count = self.api_request_count.saturating_add(row.api_request_count);
         self.cost = self.cost.saturating_add(row.cost);
     }
 }
@@ -468,31 +481,31 @@ mod tests {
     }
 
     /// main の API リクエストの行。額は、段の額の計。
-    fn main(actor_id: &str, max_context: i64, buckets: &[(i32, i64, i64)]) -> Row {
+    fn main(actor_id: &str, peak_total_input_tokens: i64, buckets: &[(i32, i64, i64)]) -> Row {
         Row {
             actor_id: actor_id.to_owned(),
             from_at: 0,
             to_at: 0,
             model: "claude-opus-5-5".to_owned(),
             agent: None,
-            turns: buckets.iter().map(|b| b.1).sum(),
+            api_request_count: buckets.iter().map(|b| b.1).sum(),
             cost: buckets.iter().map(|b| b.2).sum(),
-            max_context,
+            peak_total_input_tokens,
             buckets: buckets
                 .iter()
-                .map(|&(bucket, turns, cost)| Bucket {
+                .map(|&(bucket, api_request_count, cost)| Bucket {
                     bucket,
-                    turns,
+                    api_request_count,
                     cost,
                 })
                 .collect(),
         }
     }
 
-    fn helper(actor_id: &str, max_context: i64, buckets: &[(i32, i64, i64)]) -> Row {
+    fn helper(actor_id: &str, peak_total_input_tokens: i64, buckets: &[(i32, i64, i64)]) -> Row {
         Row {
             agent: Some("Explore".to_owned()),
-            ..main(actor_id, max_context, buckets)
+            ..main(actor_id, peak_total_input_tokens, buckets)
         }
     }
 
@@ -539,15 +552,18 @@ mod tests {
         ];
         let summary = summarize(&rows, &actors);
         assert_eq!(summary.total.seats, 1);
-        assert_eq!(summary.total.turns, 7);
+        assert_eq!(summary.total.api_request_count, 7);
         assert_eq!(summary.total.cost, 2_600);
         let role = &summary.roles[0];
-        assert_eq!((role.seats, role.turns, role.cost), (1, 7, 2_600));
-        assert_eq!(role.max_context, 230_000);
+        assert_eq!(
+            (role.seats, role.api_request_count, role.cost),
+            (1, 7, 2_600)
+        );
+        assert_eq!(role.peak_total_input_tokens, 230_000);
         // 段 1 に 2・段 2 に 3・段 9 に 2。4 番目は段 2、7 番目は段 9。
         assert_eq!(role.median, Some(50_000));
         assert_eq!(role.p90, Some(225_000));
-        assert_eq!(summary.subjects[0].max_context, 230_000);
+        assert_eq!(summary.subjects[0].peak_total_input_tokens, 230_000);
     }
 
     #[test]
@@ -560,7 +576,7 @@ mod tests {
             &[(0, 5, 50), (7, 2, 200), (8, 1, 300), (39, 2, 450)],
         )];
         let role = &summarize(&rows, &actors).roles[0];
-        assert_eq!((role.bucket_turns, role.over_turns), (10, 3));
+        assert_eq!((role.bucket_requests, role.over_requests), (10, 3));
         assert_eq!((role.bucket_cost, role.over_cost), (1_000, 750));
         // 0〜40 の外の段は数えない。
         let role = &summarize(
@@ -568,7 +584,7 @@ mod tests {
             &actors,
         )
         .roles[0];
-        assert_eq!((role.bucket_turns, role.over_turns), (1, 0));
+        assert_eq!((role.bucket_requests, role.over_requests), (1, 0));
         assert_eq!(role.median, Some(0));
     }
 
@@ -585,28 +601,34 @@ mod tests {
             summary.total,
             Total {
                 seats: 1,
-                turns: 11,
+                api_request_count: 11,
                 cost: 3_000,
-                helper_turns: 9,
+                helper_requests: 9,
                 helper_cost: 1_000,
             }
         );
         let role = &summary.roles[0];
-        assert_eq!((role.turns, role.cost, role.helper_cost), (2, 2_000, 1_000));
+        assert_eq!(
+            (role.api_request_count, role.cost, role.helper_cost),
+            (2, 2_000, 1_000)
+        );
         assert_eq!(role.median, Some(100_000));
         assert_eq!(role.p90, Some(100_000));
-        assert_eq!(role.max_context, 120_000);
-        assert_eq!((role.bucket_turns, role.over_turns), (2, 0));
+        assert_eq!(role.peak_total_input_tokens, 120_000);
+        assert_eq!((role.bucket_requests, role.over_requests), (2, 0));
         // 課題ごとのリクエストの数と額は計。最大の total input tokens は main だけ。
         let subject = &summary.subjects[0];
-        assert_eq!((subject.turns, subject.cost), (11, 3_000));
-        assert_eq!(subject.max_context, 120_000);
+        assert_eq!((subject.api_request_count, subject.cost), (11, 3_000));
+        assert_eq!(subject.peak_total_input_tokens, 120_000);
 
         // subagent のリクエストだけの役割は、total input tokens の数が無い。
         let summary = summarize(&[helper("a", 30_000, &[(1, 4, 400)])], &actors);
         let role = &summary.roles[0];
-        assert_eq!((role.seats, role.turns, role.cost), (1, 0, 0));
-        assert_eq!((role.median, role.p90, role.max_context), (None, None, 0));
+        assert_eq!((role.seats, role.api_request_count, role.cost), (1, 0, 0));
+        assert_eq!(
+            (role.median, role.p90, role.peak_total_input_tokens),
+            (None, None, 0)
+        );
         assert_eq!(role.helper_cost, 400);
     }
 
@@ -701,7 +723,7 @@ mod tests {
             seats["a"],
             Seat {
                 cost: 35,
-                max_context: 230_000
+                peak_total_input_tokens: 230_000
             }
         );
         // subagent のリクエストだけの席は、最大の total input tokens が無い（0）。
@@ -709,7 +731,7 @@ mod tests {
             seats["b"],
             Seat {
                 cost: 7,
-                max_context: 0
+                peak_total_input_tokens: 0
             }
         );
         assert!(by_seat(&[]).is_empty());
@@ -733,16 +755,25 @@ mod tests {
     // --- model と役割ごとの行列 ---
 
     /// model と agent type を決めた 1 行（段は 0 に、リクエストの数と額をみな入れる）。
-    fn of(actor_id: &str, model: &str, agent: Option<&str>, turns: i64, cost: i64) -> Row {
+    fn of(
+        actor_id: &str,
+        model: &str,
+        agent: Option<&str>,
+        api_request_count: i64,
+        cost: i64,
+    ) -> Row {
         Row {
             model: model.to_owned(),
             agent: agent.map(str::to_owned),
-            ..main(actor_id, 0, &[(0, turns, cost)])
+            ..main(actor_id, 0, &[(0, api_request_count, cost)])
         }
     }
 
-    fn cell(turns: i64, cost: i64) -> Option<Cell> {
-        Some(Cell { turns, cost })
+    fn cell(api_request_count: i64, cost: i64) -> Option<Cell> {
+        Some(Cell {
+            api_request_count,
+            cost,
+        })
     }
 
     fn no_efforts() -> HashMap<String, String> {
@@ -784,21 +815,21 @@ mod tests {
                 (
                     OPUS.to_owned(),
                     Cell {
-                        turns: 9,
+                        api_request_count: 9,
                         cost: 850
                     }
                 ),
                 (
                     FABLE.to_owned(),
                     Cell {
-                        turns: 2,
+                        api_request_count: 2,
                         cost: 400
                     }
                 ),
                 (
                     HAIKU.to_owned(),
                     Cell {
-                        turns: 6,
+                        api_request_count: 6,
                         cost: 105
                     }
                 ),
@@ -817,7 +848,7 @@ mod tests {
                     Some("se"),
                     vec![cell(3, 300), cell(2, 400), None],
                     Cell {
-                        turns: 5,
+                        api_request_count: 5,
                         cost: 700
                     }
                 ),
@@ -825,7 +856,7 @@ mod tests {
                     Some("tpm"),
                     vec![cell(1, 500), None, None],
                     Cell {
-                        turns: 1,
+                        api_request_count: 1,
                         cost: 500
                     }
                 ),
@@ -833,7 +864,7 @@ mod tests {
                     None,
                     vec![None, None, cell(1, 100)],
                     Cell {
-                        turns: 1,
+                        api_request_count: 1,
                         cost: 100
                     }
                 ),
@@ -851,13 +882,19 @@ mod tests {
                 (
                     Some("general-purpose"),
                     vec![cell(5, 50), None, None],
-                    Cell { turns: 5, cost: 50 },
+                    Cell {
+                        api_request_count: 5,
+                        cost: 50
+                    },
                     0
                 ),
                 (
                     Some("Explore"),
                     vec![None, None, cell(5, 5)],
-                    Cell { turns: 5, cost: 5 },
+                    Cell {
+                        api_request_count: 5,
+                        cost: 5
+                    },
                     0
                 ),
             ]
@@ -865,7 +902,7 @@ mod tests {
         assert_eq!(
             matrix.total,
             Cell {
-                turns: 17,
+                api_request_count: 17,
                 cost: 1_355
             }
         );
@@ -899,7 +936,7 @@ mod tests {
             vec![(
                 "m".to_owned(),
                 Cell {
-                    turns: 5,
+                    api_request_count: 5,
                     cost: 500
                 }
             )]
@@ -979,6 +1016,12 @@ mod tests {
         let actors = [actor("a", &[("tpm.role", "se")])];
         let matrix = by_model(&[of("a", "m", None, 2, 0)], &actors, &no_efforts());
         assert_eq!(matrix.roles[0].cells, vec![cell(2, 0)]);
-        assert_eq!(matrix.total, Cell { turns: 2, cost: 0 });
+        assert_eq!(
+            matrix.total,
+            Cell {
+                api_request_count: 2,
+                cost: 0
+            }
+        );
     }
 }

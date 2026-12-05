@@ -26,8 +26,8 @@
 {% else if let Some(u) = usage.view %}
 <dl class="facts">
 <dt data-i18n="list.col.cost">{{ "list.col.cost"|t }}</dt><dd>{{ u.cost }}<span data-i18n="profile.usage.costSplit" data-i18n-options="{{ "main"|opts2(u.main_cost, "helper", u.helper_cost) }}">{{ "profile.usage.costSplit"|t2("main", u.main_cost, "helper", u.helper_cost) }}</span></dd>
-<dt data-i18n="common.turns">{{ "common.turns"|t }}</dt><dd>{{ u.turns }}<span data-i18n="profile.usage.helperTurns" data-i18n-options="{{ "n"|opts1(u.helper_turns) }}">{{ "profile.usage.helperTurns"|t1("n", u.helper_turns) }}</span></dd>
-<dt data-i18n="list.col.context">{{ "list.col.context"|t }}</dt><dd>{% call m::maybe_text(u.max_context) %}{% endcall %}</dd>
+<dt data-i18n="common.apiRequestCount">{{ "common.apiRequestCount"|t }}</dt><dd>{{ u.api_request_count }}<span data-i18n="profile.usage.helperRequests" data-i18n-options="{{ "n"|opts1(u.helper_requests) }}">{{ "profile.usage.helperRequests"|t1("n", u.helper_requests) }}</span></dd>
+<dt data-i18n="list.col.context">{{ "list.col.context"|t }}</dt><dd>{% call m::maybe_text(u.peak_total_input_tokens) %}{% endcall %}</dd>
 </dl>
 {% if u.truncated %}<p class="error" data-i18n="profile.usage.truncated">{{ "profile.usage.truncated"|t }}</p>{% endif %}
 {% if let Some(c) = u.chart %}
