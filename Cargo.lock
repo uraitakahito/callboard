@@ -416,7 +416,7 @@ dependencies = [
 
 [[package]]
 name = "callboard"
-version = "4.0.1"
+version = "4.0.2"
 dependencies = [
  "artifact_shelf_client",
  "askama",

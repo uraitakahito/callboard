@@ -2,9 +2,9 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
-## Unreleased
+## 4.0.2
 
-画面の subagent の名を、Claude Code の名に揃える（t-6j58）。呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定）は 4.0.1 と同じ。
+画面の subagent の名を、Claude Code の名に揃える版（t-6j58）。呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定）は 4.0.1 と同じ（image を `ghcr.io/uraitakahito/callboard:v4.0.2` にして起こし直す）。
 
 - **「手伝い」「手伝いの種類」を「subagent」「agent type」に、「本体」を「main」に替えた**（t-6j58。Product Manager の言葉: 「手伝いの種類を英語も日本語もagent typeに変更する計画を立ててください。」）: Claude Code の subagent の種類を、Claude Code の名（hooks の `agent_type`・写しの `agentType`）のまま、日本語の画面でも訳さずに agent type と書く。使用量の画面とプロフィールと一覧の「本体と手伝い」は「main と subagent」、行列の行の見出し「役割・手伝い」は「役割・agent type」、行の名「手伝い: Explore」は「subagent: Explore」にした。英語の画面の helper(s) も subagent(s)、"Role / helper" は "Role / agent type" にした。
   - 訳の鍵・コードの名・API の欄の名（`helper`・`helperTurns`・`agent` など）は替えていない。
