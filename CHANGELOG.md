@@ -8,6 +8,8 @@
 
 - **呼ぶ先の castlist**: castlist 3.0.0 の定義（`ci/gen.sh`・`ci/upstream.env`）で client を作り直し、答えの前の名（`turns`・`maxContext`）を読む道を外した（新しい名 `apiRequestCount`・`peakTotalInputTokens` だけを読む）。**castlist 2.5.0 から要る**（2.4.0 までの castlist の答えには新しい名が無く、この版は 0 で読む）。
 
+## 4.1.0
+
 
 castlist の使用量の欄の名替え（t-m4kv。castlist 2.5.0 で足した新しい名）に合わせる版。画面の字は替えない。呼ぶ先の要る版と、動かし方（設定）は 4.0.2 と同じ（image を `ghcr.io/uraitakahito/callboard:v4.1.0` にして起こし直す）。
 
