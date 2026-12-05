@@ -312,13 +312,13 @@ test('入れ子の字・名の並び・トークンの数は、callboardT が選
   const want = {
     en: {
       retry: 'Cannot reach castlist (returned 404). Wait a moment and reload.',
-      deep: 'Cannot read cost and longest context (Cannot reach pagetray (cannot connect)). The list is shown as is.',
+      deep: 'Cannot read cost and max total input tokens (Cannot reach pagetray (cannot connect)). The list is shown as is.',
       join: 'kind must be one of ai, human',
       range: '25k (1 seat)',
     },
     ja: {
       retry: 'castlist に聞けません（404 が返りました）。少し待ってから開き直してください。',
-      deep: '額といちばん長い文脈を読めません（pagetray に聞けません（つながりません））。一覧は、そのまま出しています。',
+      deep: '額と最大の total input tokens を読めません（pagetray に聞けません（つながりません））。一覧は、そのまま出しています。',
       join: 'kind は ai・human のどれか',
       range: '25k（1 席）',
     },
@@ -341,7 +341,7 @@ test('英語のブラウザーでは、使用量の画面のトークンの数�
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   // 段の幅（入れ子のトークンの数）。図は外した（t-kd82）ので、表の下の注で見る。
   await expect(page.locator('main')).toContainText('approximations from bands of 25k');
-  // 役割ごとの文脈の長さの表の、段の下の端（入れ子のトークンの数。「25k–」の形）。
+  // 役割ごとの total input tokens の表の、段の下の端（入れ子のトークンの数。「25k–」の形）。
   const contexts = page.locator('#role-contexts tbody tr').first().locator('td.num');
   await expect(contexts.nth(0)).toHaveText('25k–');
   await expect(contexts.nth(1)).toHaveText('225k–');

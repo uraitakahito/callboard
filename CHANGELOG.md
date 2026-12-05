@@ -2,6 +2,15 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## 4.0.1
+
+画面の量の名を、castlist の用語集の名に揃える版（t-by27）。呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定）は 4.0.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v4.0.1` にして起こし直す）。
+
+- **「文脈の長さ」を「total input tokens」に替えた**（t-by27。t-mhus の計画の字の決まり。Product Manager の言葉: 「「total input tokens」に修正する計画を立ててください。ただし、日本語でも「total input tokens」を使う計画としてください。」）: 1 つの API リクエストで送ったトークンの数（入力 ＋ cache 読み ＋ cache 書き）を、Anthropic の呼び名のまま、日本語の画面でも訳さずに書く（業界の context length は model の上限を指すので取り違えるため）。一覧の列「いちばん長い文脈」は「最大の total input tokens」（英語は Max total input tokens）、使用量の画面の「文脈の長さの中央」は「total input tokens の中央」、表「役割ごとの文脈の長さ（本体の回）」は「役割ごとの total input tokens（本体）」、プロフィールの線は「total input tokens の段々の線」にした。要約の印の「前と後の文脈の長さ」は、Claude Code が付けた別の数なので「要約の前と後のトークン」にした。
+- **「回」を「API リクエスト」に替えた**（t-by27。castlist の用語集の名）: 使用量の画面とプロフィールの数の名「回」を「API リクエスト」に、表の見出しでは略して「リクエスト」（「リクエスト（本体）」「1 リクエストあたり」「200k 以上のリクエスト」）にした。英語の画面の "Responses" も "API requests"・"Requests" にした。
+  - API の欄の名・コードの名・URL の鍵・訳の鍵（`maxContext`・`turns`・`list.col.context` など）は替えていない（castlist の API の名替えの課題で替える）。ふつうの言葉の「文脈」は残した。
+  - 字の見張り（`ci/check-wording.sh`）が、公開する字と画面の字（CHANGELOG.md の前の節を除く）の「文脈の長さ」「いちばん長い文脈」と、使わないと決めた字「入力トークンの合計」「入力の合計」を落とすようにした（t-mhus の計画の 1 章）。
+
 ## 4.0.0
 
 タイムラインの画面を消し、相関図の筋の上に席ごとの帯を足す版（AI-47）。画面と道（`/graph/timeline`）を外したので、版の頭を上げる（前の道は相関図へ 308 で送る）。呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定）は 3.2.1 と同じ（image を `ghcr.io/uraitakahito/callboard:v4.0.0` にして起こし直す）。

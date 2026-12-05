@@ -508,11 +508,11 @@ async fn castlist_に聞けなければ_503_の画面で_訳を書き_聞く先�
     assert!(!body.contains("開き直して"), "{body}");
 }
 
-// --- 行の額と、いちばん長い文脈（castlist の ListUsage） ---
+// --- 行の額と、最大の total input tokens（castlist の ListUsage） ---
 
 use common::castlist::{SE2, usage_actor, usage_buckets, usage_page, usage_row, with_usage};
 
-/// se.1 の数の行: 本体が同じ時に 2 行（$1.00 と $0.50。文脈は 61k と 230k）と、手伝い（$0.25。文脈 900k は数えない）。
+/// se.1 の数の行: 本体が同じ時に 2 行（$1.00 と $0.50。total input tokens は 61k と 230k）と、手伝い（$0.25。total input tokens 900k は数えない）。
 /// 一覧に居ない se.2 の行も在る（一覧には出ない）。pm.1 には行が無い。
 fn usage() -> Value {
     let counts = |turns: i64, cost: i64, max_context: i64| json!({"turns": turns, "costMicroUsd": cost, "maxContext": max_context, "buckets": usage_buckets(&[(0, turns, cost)])});
@@ -577,16 +577,16 @@ fn nums(tr: &str) -> Vec<&str> {
 const NONE: &str = "<span class=\"none\">—</span>";
 
 #[tokio::test]
-async fn 一覧の行に_一覧の期間の_席の額と_いちばん長い文脈を出す() {
+async fn 一覧の行に_一覧の期間の_席の額と_最大の_total_input_tokens_を出す() {
     let app = start_with_usage(rows(), usage()).await;
     let body = app
         .html("/actors/?label=project:x&active_from=2026-11-22T10:30&active_to=2026-11-22T12:10")
         .await;
     assert!(
-        body.contains("<th class=\"num\" data-i18n=\"list.col.cost\">額</th><th class=\"num\" data-i18n=\"list.col.context\">いちばん長い文脈</th>"),
+        body.contains("<th class=\"num\" data-i18n=\"list.col.cost\">額</th><th class=\"num\" data-i18n=\"list.col.context\">最大の total input tokens</th>"),
         "{body}"
     );
-    // se.1: 額は本体と手伝いの計（$1.75）、いちばん長い文脈は本体の回の大きい方（230k。手伝いの 900k は数えない）。
+    // se.1: 額は本体と手伝いの計（$1.75）、最大の total input tokens は本体の API リクエストの大きい方（230k。手伝いの 900k は数えない）。
     assert_eq!(nums(tr(&body, SE1)), ["$1.75", "230k"]);
     assert!(tr(&body, SE1).contains(&common::tokens("230")), "{body}");
     // 数の無い席は「—」。
@@ -646,7 +646,7 @@ async fn 一覧の期間が_31_日を越えれば_数を聞かずに_列を空�
     assert!(usage_asked(&app).is_none());
     assert_eq!(nums(tr(&body, SE1)), [NONE, NONE]);
     assert!(
-        body.contains("一覧の期間が 31 日を越えるので、額といちばん長い文脈は出しません"),
+        body.contains("一覧の期間が 31 日を越えるので、額と最大の total input tokens は出しません"),
         "{body}"
     );
 }
@@ -660,7 +660,7 @@ async fn 数を聞けなくても_一覧は_200_で出し_列を空けて訳を�
     assert_eq!(nums(tr(&body, SE1)), [NONE, NONE]);
     assert_eq!(nums(tr(&body, PM)), [NONE, NONE]);
     assert!(
-        body.contains("額といちばん長い文脈を読めません（404 が返りました）"),
+        body.contains("額と最大の total input tokens を読めません（404 が返りました）"),
         "{body}"
     );
     assert!(usage_asked(&app).is_some());
@@ -684,7 +684,7 @@ async fn 数を聞けなくても_一覧は_200_で出し_列を空けて訳を�
     let (status, _, body) = app.send(get("/actors/?label=project:x")).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert!(
-        body.contains("額といちばん長い文脈を読めません（503 が返りました）"),
+        body.contains("額と最大の total input tokens を読めません（503 が返りました）"),
         "{body}"
     );
     assert!(!body.contains("秘密の訳"), "{body}");
@@ -716,7 +716,7 @@ async fn 数の口が遅くても_一覧は_長く待たずに出し_列を空�
     assert_eq!(nums(tr(&body, SE1)), [NONE, NONE]);
     assert!(
         body.contains(
-            "額といちばん長い文脈を、時間内に読めませんでした。一覧は、そのまま出しています。"
+            "額と最大の total input tokens を、時間内に読めませんでした。一覧は、そのまま出しています。"
         ),
         "{body}"
     );

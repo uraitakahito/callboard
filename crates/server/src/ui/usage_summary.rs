@@ -1,10 +1,10 @@
 //! 使用量（トークンの数と額）の行を、全体・役割ごと・課題ごとにまとめる計算。外に触らない純な計算（DB も HTTP も触らない）。
 //!
-//! - 行は、castlist の `ListUsage` の行（アクター 1 人の、同じ種類の回のまとめ。区間は UTC の時の内で、長さは送り手が決める:
-//!   roster は UTC の 10 分の枠ごと。前の行は 1 時間の枠ごと）。同じアクター・同じ枠・同じ種類の行は 2 つ以上在りうるので、数は足し、いちばん長い文脈は大きい方を取り、段は番号ごとに足す。
-//! - 本体の回（`agent` が無い）と、手伝い（subagent）の回（`agent` が手伝いの種類）を分ける。文脈の長さの数（中央・上から 1 割・いちばん長い文脈・
-//!   200k 以上の回）は、本体の回だけで出す（手伝いは自分の短い文脈で動くので、混ぜると中央が下がる）。
-//! - 中央と上から 1 割は、段（25k 刻み）から出す近い値: 回を文脈の短い順に並べた時の、その順位の回が入る段の下の端。
+//! - 行は、castlist の `ListUsage` の行（アクター 1 人の、同じ種類の API リクエストのまとめ。区間は UTC の時の内で、長さは送り手が決める:
+//!   roster は UTC の 10 分の枠ごと。前の行は 1 時間の枠ごと）。同じアクター・同じ枠・同じ種類の行は 2 つ以上在りうるので、数は足し、最大の total input tokens は大きい方を取り、段は番号ごとに足す。
+//! - 本体の API リクエスト（`agent` が無い）と、手伝い（subagent）のリクエスト（`agent` が手伝いの種類）を分ける。total input tokens の数（中央・上から 1 割・最大の total input tokens・
+//!   200k 以上のリクエスト）は、本体の API リクエストだけで出す（手伝いは自分の短い文脈で動くので、混ぜると中央が下がる）。
+//! - 中央と上から 1 割は、段（25k 刻み）から出す近い値: リクエストを total input tokens の小さい順に並べた時の、その順位のリクエストが入る段の下の端。
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// 役割と課題を読むラベルの鍵。課題は `tpm.subject` を先に見て、無ければ `tpm.key`。
@@ -12,16 +12,16 @@ pub(super) const ROLE: &str = "tpm.role";
 const SUBJECT: &str = "tpm.subject";
 const KEY: &str = "tpm.key";
 
-/// 段の幅（トークン）。段 n は、文脈の長さが n×25,000 以上 (n+1)×25,000 未満（40 は 1,000,000 以上）。
+/// 段の幅（トークン）。段 n は、total input tokens が n×25,000 以上 (n+1)×25,000 未満（40 は 1,000,000 以上）。
 pub const BUCKET_WIDTH: i64 = 25_000;
 
 /// 最後の段（1,000,000 以上）。
 pub const LAST_BUCKET: i32 = 40;
 
-/// 200k 以上の回の、初めの段（8×25,000 = 200,000）。
+/// 200k 以上のリクエストの、初めの段（8×25,000 = 200,000）。
 pub const OVER_BUCKET: i32 = 8;
 
-/// 文脈の長さの段 1 つの、回の数と額（100 万分の 1 ドル）。
+/// total input tokens の段 1 つの、リクエストの数と額（100 万分の 1 ドル）。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Bucket {
     pub bucket: i32,
@@ -33,24 +33,24 @@ pub struct Bucket {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
     pub actor_id: String,
-    /// 区間の始めの時刻（castlist の `fromAt`。行にまとめた回の、初めの回の時刻。UNIX の時からの秒。秒より下は切り捨て）。
+    /// 区間の始めの時刻（castlist の `fromAt`。行にまとめたリクエストの、初めのリクエストの時刻。UNIX の時からの秒。秒より下は切り捨て）。
     pub from_at: i64,
-    /// 区間の終わりの時刻（castlist の `toAt`。行にまとめた回の、終わりの回の時刻。UNIX の時からの秒。秒より下は切り捨て）。
+    /// 区間の終わりの時刻（castlist の `toAt`。行にまとめたリクエストの、終わりのリクエストの時刻。UNIX の時からの秒。秒より下は切り捨て）。
     pub to_at: i64,
     /// model の名（castlist の行の `model`）。
     pub model: String,
-    /// 手伝い（subagent）の種類の名（castlist の行の `agent`）。本体の回なら無い。手伝いかは [`Row::helper`] で見る。
+    /// 手伝い（subagent）の種類の名（castlist の行の `agent`）。本体の API リクエストなら無い。手伝いかは [`Row::helper`] で見る。
     pub agent: Option<String>,
     pub turns: i64,
     /// 額（100 万分の 1 ドル）。
     pub cost: i64,
-    /// いちばん長い文脈（トークン）。
+    /// 最大の total input tokens（トークン）。
     pub max_context: i64,
     pub buckets: Vec<Bucket>,
 }
 
 impl Row {
-    /// 手伝い（subagent）の回か（castlist の行に `agent` が在る）。
+    /// 手伝い（subagent）のリクエストか（castlist の行に `agent` が在る）。
     pub fn helper(&self) -> bool {
         self.agent.is_some()
     }
@@ -78,7 +78,7 @@ pub struct Summary {
 pub struct Total {
     /// 行のあるアクターの数。
     pub seats: usize,
-    /// 回の数と額（本体と手伝いの計）。
+    /// リクエストの数と額（本体と手伝いの計）。
     pub turns: i64,
     pub cost: i64,
     pub helper_turns: i64,
@@ -91,20 +91,20 @@ pub struct Role {
     /// 役割の名。ラベルが無ければ無い。
     pub name: Option<String>,
     pub seats: usize,
-    /// 本体の回の数と額。
+    /// 本体の API リクエストの数と額。
     pub turns: i64,
     pub cost: i64,
-    /// 文脈の長さの中央と、上から 1 割（その回が入る段の下の端。トークン）。本体の回が無ければ無い。
+    /// total input tokens の中央と、上から 1 割（そのリクエストが入る段の下の端。トークン）。本体の API リクエストが無ければ無い。
     pub median: Option<i64>,
     pub p90: Option<i64>,
-    /// 本体の回の、いちばん長い文脈。
+    /// 本体の API リクエストの、最大の total input tokens。
     pub max_context: i64,
-    /// 本体の回の、段の回の数と額の計と、そのうち 200k 以上の段（[`OVER_BUCKET`] から）の分。
+    /// 本体の API リクエストの、段のリクエストの数と額の計と、そのうち 200k 以上の段（[`OVER_BUCKET`] から）の分。
     pub bucket_turns: i64,
     pub bucket_cost: i64,
     pub over_turns: i64,
     pub over_cost: i64,
-    /// 手伝いの回の額。
+    /// 手伝いのリクエストの額。
     pub helper_cost: i64,
 }
 
@@ -114,14 +114,14 @@ pub struct Subject {
     /// 課題の名。どちらのラベルも無ければ無い。
     pub name: Option<String>,
     pub seats: usize,
-    /// 回の数と額（本体と手伝いの計）。
+    /// リクエストの数と額（本体と手伝いの計）。
     pub turns: i64,
     pub cost: i64,
-    /// 本体の回の、いちばん長い文脈。
+    /// 本体の API リクエストの、最大の total input tokens。
     pub max_context: i64,
 }
 
-/// 段ごとの回の数と額（段の番号の順）。
+/// 段ごとのリクエストの数と額（段の番号の順）。
 type Buckets = BTreeMap<i32, (i64, i64)>;
 
 /// 役割ごとに足していく物。
@@ -132,7 +132,7 @@ struct RoleSum<'a> {
     cost: i64,
     max_context: i64,
     helper_cost: i64,
-    /// 本体の回の段。
+    /// 本体の API リクエストの段。
     buckets: Buckets,
 }
 
@@ -145,7 +145,7 @@ struct SubjectSum<'a> {
     max_context: i64,
 }
 
-/// 回を文脈の短い順に並べた時の、下から `num / den` の所の回（順位は切り上げ）が入る段の、下の端（トークン）。回が 0 なら無い。
+/// リクエストを total input tokens の小さい順に並べた時の、下から `num / den` の所のリクエスト（順位は切り上げ）が入る段の、下の端（トークン）。リクエストが 0 なら無い。
 fn quantile(buckets: &Buckets, num: i64, den: i64) -> Option<i64> {
     let total = buckets
         .values()
@@ -203,7 +203,7 @@ pub fn summarize(rows: &[Row], actors: &[Actor]) -> Summary {
             role.helper_cost = role.helper_cost.saturating_add(row.cost);
             continue;
         }
-        // 文脈の長さの数は、本体の回だけ。
+        // total input tokens の数は、本体の API リクエストだけ。
         role.turns = role.turns.saturating_add(row.turns);
         role.cost = role.cost.saturating_add(row.cost);
         role.max_context = role.max_context.max(row.max_context);
@@ -272,11 +272,11 @@ pub fn summarize(rows: &[Row], actors: &[Actor]) -> Summary {
 pub struct Seat {
     /// 額（本体と手伝いの計）。
     pub cost: i64,
-    /// 本体の回の、いちばん長い文脈（本体の回が無ければ 0）。
+    /// 本体の API リクエストの、最大の total input tokens（本体の API リクエストが無ければ 0）。
     pub max_context: i64,
 }
 
-/// 席ごとの、額（本体と手伝いの計）といちばん長い文脈（本体の回だけ）。
+/// 席ごとの、額（本体と手伝いの計）と最大の total input tokens（本体の API リクエストだけ）。
 pub fn by_seat(rows: &[Row]) -> BTreeMap<String, Seat> {
     let mut out: BTreeMap<String, Seat> = BTreeMap::new();
     for row in rows {
@@ -289,7 +289,7 @@ pub fn by_seat(rows: &[Row]) -> BTreeMap<String, Seat> {
     out
 }
 
-/// 時（`to_at` を時の初めに切り下げた時刻。秒）ごとの、本体の回のいちばん長い文脈（時の順）。本体の回の無い時は入れない。
+/// 時（`to_at` を時の初めに切り下げた時刻。秒）ごとの、本体の API リクエストの最大の total input tokens（時の順）。本体の API リクエストの無い時は入れない。
 pub fn context_by_hour(rows: &[Row]) -> Vec<(i64, i64)> {
     let mut hours: BTreeMap<i64, i64> = BTreeMap::new();
     for row in rows.iter().filter(|r| !r.helper()) {
@@ -303,7 +303,7 @@ pub fn context_by_hour(rows: &[Row]) -> Vec<(i64, i64)> {
 /// 行列の地の色の段の境（升の額の、全体の額に対する比の %。下の端）。[0] 以上は段 3、[1] 以上は段 2、0 より大きければ段 1。
 pub const HEAT: [i64; 2] = [10, 1];
 
-/// 行列の升 1 つ（回の数と額。額は 100 万分の 1 ドル）。
+/// 行列の升 1 つ（リクエストの数と額。額は 100 万分の 1 ドル）。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Cell {
     pub turns: i64,
@@ -319,9 +319,9 @@ pub struct MatrixRow {
     pub cells: Vec<Option<Cell>>,
     /// 行の計。
     pub total: Cell,
-    /// 上の組だけ: その行の本体の回を持つ席の、最新の effort ごとの席の数（席の多い順、同じなら名の順）。effort の分からない席は数えない。
+    /// 上の組だけ: その行の本体の API リクエストを持つ席の、最新の effort ごとの席の数（席の多い順、同じなら名の順）。effort の分からない席は数えない。
     pub efforts: Vec<(String, usize)>,
-    /// 上の組だけ: その行の本体の回を持つ席の数（effort の分からない席も入れる）。下の組は 0。
+    /// 上の組だけ: その行の本体の API リクエストを持つ席の数（effort の分からない席も入れる）。下の組は 0。
     pub seats: usize,
 }
 
@@ -330,9 +330,9 @@ pub struct MatrixRow {
 pub struct Matrix {
     /// 列: model の名と、その列の計（本体と手伝い）。列の額の大きい順、同じなら名の順。
     pub models: Vec<(String, Cell)>,
-    /// 上の組: 本体の回を、役割ごとに（役割ごとの表と同じ並び: 本体の額の大きい順・同じなら名の順・「無し」は後ろ）。
+    /// 上の組: 本体の API リクエストを、役割ごとに（役割ごとの表と同じ並び: 本体の額の大きい順・同じなら名の順・「無し」は後ろ）。
     pub roles: Vec<MatrixRow>,
-    /// 下の組: 手伝いの回を、手伝いの種類ごとに（役割では分けない。額の大きい順・同じなら名の順）。
+    /// 下の組: 手伝いのリクエストを、手伝いの種類ごとに（役割では分けない。額の大きい順・同じなら名の順）。
     pub helpers: Vec<MatrixRow>,
     /// 全体の計。
     pub total: Cell,
@@ -431,7 +431,7 @@ struct LineSum<'a> {
     /// model ごとの升。
     cells: BTreeMap<&'a str, Cell>,
     total: Cell,
-    /// 行の回を持つ席（上の組だけ使う）。
+    /// 行のリクエストを持つ席（上の組だけ使う）。
     seats: BTreeSet<&'a str>,
 }
 
@@ -467,7 +467,7 @@ mod tests {
         }
     }
 
-    /// 本体の回の行。額は、段の額の計。
+    /// 本体の API リクエストの行。額は、段の額の計。
     fn main(actor_id: &str, max_context: i64, buckets: &[(i32, i64, i64)]) -> Row {
         Row {
             actor_id: actor_id.to_owned(),
@@ -505,9 +505,9 @@ mod tests {
     }
 
     #[test]
-    fn 中央と上から_1_割は_その順位の回が入る段の下の端() {
+    fn 中央と上から_1_割は_その順位のリクエストが入る段の下の端() {
         let actors = [actor("a", &[("tpm.role", "se")])];
-        // 10 回: 段 0 に 1・段 1 に 1・段 2 に 2・段 4 に 4・段 9 に 2。5 番目は段 4、9 番目は段 9。
+        // 10 リクエスト: 段 0 に 1・段 1 に 1・段 2 に 2・段 4 に 4・段 9 に 2。5 番目は段 4、9 番目は段 9。
         let rows = [
             main("a", 60_000, &[(0, 1, 10), (1, 1, 10), (2, 2, 20)]),
             main("a", 230_000, &[(4, 4, 40), (9, 2, 20)]),
@@ -515,11 +515,11 @@ mod tests {
         let role = &summarize(&rows, &actors).roles[0];
         assert_eq!(role.median, Some(100_000));
         assert_eq!(role.p90, Some(225_000));
-        // 1 回だけなら、どちらもその回の段。段 40（1,000k 以上）の下の端は 1,000k。
+        // 1 リクエストだけなら、どちらもそのリクエストの段。段 40（1,000k 以上）の下の端は 1,000k。
         let role = &summarize(&[main("a", 1_200_000, &[(40, 1, 5)])], &actors).roles[0];
         assert_eq!(role.median, Some(1_000_000));
         assert_eq!(role.p90, Some(1_000_000));
-        // 2 回なら、中央は下の回（1 番目）、上から 1 割は上の回（2 番目）。
+        // 2 リクエストなら、中央は下のリクエスト（1 番目）、上から 1 割は上のリクエスト（2 番目）。
         let role = &summarize(&[main("a", 60_000, &[(0, 1, 5), (2, 1, 5)])], &actors).roles[0];
         assert_eq!(role.median, Some(0));
         assert_eq!(role.p90, Some(50_000));
@@ -530,7 +530,7 @@ mod tests {
     }
 
     #[test]
-    fn 同じ時の行は_数を足し_いちばん長い文脈は大きい方_段は番号ごとに足す() {
+    fn 同じ時の行は_数を足し_最大の_total_input_tokens_は大きい方_段は番号ごとに足す() {
         let actors = [actor("a", &[("tpm.role", "se"), ("tpm.key", "t-1")])];
         let rows = [
             main("a", 61_000, &[(1, 1, 500), (2, 2, 1_000)]),
@@ -551,7 +551,7 @@ mod tests {
     }
 
     #[test]
-    fn 二十万を越えた回は_段_8_からの回の数と額() {
+    fn 二十万を越えたリクエストは_段_8_からのリクエストの数と額() {
         let actors = [actor("a", &[("tpm.role", "se")])];
         // 段 7（175k〜200k）は越えていない。段 8（200k〜）から。
         let rows = [main(
@@ -573,11 +573,11 @@ mod tests {
     }
 
     #[test]
-    fn 本体と手伝いを分け_文脈の長さの数は本体だけで出す() {
+    fn 本体と手伝いを分け_total_input_tokens_の数は本体だけで出す() {
         let actors = [actor("a", &[("tpm.role", "se"), ("tpm.key", "t-1")])];
         let rows = [
             main("a", 120_000, &[(4, 2, 2_000)]),
-            // 手伝いは短い文脈で多く回る。混ぜると、中央は段 0 になる。
+            // 手伝いは短い文脈で多くリクエストを送る。混ぜると、中央は段 0 になる。
             helper("a", 900_000, &[(0, 8, 800), (36, 1, 200)]),
         ];
         let summary = summarize(&rows, &actors);
@@ -597,12 +597,12 @@ mod tests {
         assert_eq!(role.p90, Some(100_000));
         assert_eq!(role.max_context, 120_000);
         assert_eq!((role.bucket_turns, role.over_turns), (2, 0));
-        // 課題ごとの回の数と額は計。いちばん長い文脈は本体だけ。
+        // 課題ごとのリクエストの数と額は計。最大の total input tokens は本体だけ。
         let subject = &summary.subjects[0];
         assert_eq!((subject.turns, subject.cost), (11, 3_000));
         assert_eq!(subject.max_context, 120_000);
 
-        // 手伝いの回だけの役割は、文脈の長さの数が無い。
+        // 手伝いのリクエストだけの役割は、total input tokens の数が無い。
         let summary = summarize(&[helper("a", 30_000, &[(1, 4, 400)])], &actors);
         let role = &summary.roles[0];
         assert_eq!((role.seats, role.turns, role.cost), (1, 0, 0));
@@ -688,7 +688,7 @@ mod tests {
     }
 
     #[test]
-    fn 席ごとの数は_額が本体と手伝いの計_いちばん長い文脈は本体だけ() {
+    fn 席ごとの数は_額が本体と手伝いの計_最大の_total_input_tokens_は本体だけ() {
         let rows = [
             main("a", 120_000, &[(4, 2, 10)]),
             main("a", 230_000, &[(9, 1, 20)]),
@@ -704,7 +704,7 @@ mod tests {
                 max_context: 230_000
             }
         );
-        // 手伝いの回だけの席は、いちばん長い文脈が無い（0）。
+        // 手伝いのリクエストだけの席は、最大の total input tokens が無い（0）。
         assert_eq!(
             seats["b"],
             Seat {
@@ -716,13 +716,13 @@ mod tests {
     }
 
     #[test]
-    fn 時ごとのいちばん長い文脈は_本体の回の大きい方を時の順に() {
+    fn 時ごとの最大の_total_input_tokens_は_本体のリクエストの大きい方を時の順に() {
         const H: i64 = 3600;
         let rows = [
             at(main("a", 120_000, &[(4, 1, 1)]), 3 * H + 1),
             at(main("a", 61_000, &[(2, 1, 1)]), H + 10),
             at(main("a", 230_000, &[(9, 1, 1)]), H + 2_000),
-            // 手伝いの回は数えない（その時に本体の回が無ければ、その時は入れない）。
+            // 手伝いのリクエストは数えない（その時に本体の API リクエストが無ければ、その時は入れない）。
             at(helper("a", 900_000, &[(36, 1, 1)]), H + 5),
             at(helper("a", 900_000, &[(36, 1, 1)]), 2 * H + 5),
         ];
@@ -732,7 +732,7 @@ mod tests {
 
     // --- model と役割ごとの行列 ---
 
-    /// model と手伝いの種類を決めた 1 行（段は 0 に、回の数と額をみな入れる）。
+    /// model と手伝いの種類を決めた 1 行（段は 0 に、リクエストの数と額をみな入れる）。
     fn of(actor_id: &str, model: &str, agent: Option<&str>, turns: i64, cost: i64) -> Row {
         Row {
             model: model.to_owned(),
@@ -915,14 +915,14 @@ mod tests {
         assert_eq!(heat(1, 10_000), Some(1));
         assert_eq!(heat(0, 10_000), None);
         assert_eq!(heat(10_000, 10_000), Some(3));
-        // 全体の額が 0（額 0 で回だけ在る期間）なら、どの升も段なし。
+        // 全体の額が 0（額 0 でリクエストだけ在る期間）なら、どの升も段なし。
         assert_eq!(heat(0, 0), None);
         // 大きな額でも溢れない。
         assert_eq!(heat(i64::MAX / 2, i64::MAX), Some(3));
     }
 
     #[test]
-    fn effort_は_行の本体の回を持つ席を_effort_ごとに数え_多い順_同じなら名の順() {
+    fn effort_は_行の本体のリクエストを持つ席を_effort_ごとに数え_多い順_同じなら名の順() {
         let actors = [
             actor("a", &[("tpm.role", "se")]),
             actor("b", &[("tpm.role", "se")]),
@@ -938,7 +938,7 @@ mod tests {
             of("c", "m", None, 1, 1),
             // effort の分からない席（d）は数えない。
             of("d", "m", None, 1, 1),
-            // 手伝いの回だけの席（e）は、上の組の行を持たない。
+            // 手伝いのリクエストだけの席（e）は、上の組の行を持たない。
             of("e", "m", Some("Explore"), 1, 1),
         ];
         let efforts: HashMap<String, String> = [
@@ -975,7 +975,7 @@ mod tests {
     }
 
     #[test]
-    fn 額が_0_でも_回の在る升は出す() {
+    fn 額が_0_でも_リクエストの在る升は出す() {
         let actors = [actor("a", &[("tpm.role", "se")])];
         let matrix = by_model(&[of("a", "m", None, 2, 0)], &actors, &no_efforts());
         assert_eq!(matrix.roles[0].cells, vec![cell(2, 0)]);

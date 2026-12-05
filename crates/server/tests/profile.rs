@@ -516,8 +516,8 @@ async fn castlist_に聞けなければ_503_の画面で_訳を書き_聞く先�
 
 use common::castlist::{usage_actor, usage_buckets, usage_page, usage_row, with_usage};
 
-/// se.1 の数の行: 01 時（UTC）に本体が 2 行（$1.50 と $0.50。文脈は 61k と 230k）と手伝い（$0.25。文脈 900k は数えない）、
-/// 02 時は無し、03 時に本体（$1.00。文脈 120k）。
+/// se.1 の数の行: 01 時（UTC）に本体が 2 行（$1.50 と $0.50。total input tokens は 61k と 230k）と手伝い（$0.25。total input tokens 900k は数えない）、
+/// 02 時は無し、03 時に本体（$1.00。total input tokens 120k）。
 fn usage() -> serde_json::Value {
     let counts = |turns: i64, cost: i64, max_context: i64| json!({"turns": turns, "costMicroUsd": cost, "maxContext": max_context, "buckets": usage_buckets(&[(0, turns, cost)])});
     usage_page(
@@ -556,7 +556,7 @@ fn usage() -> serde_json::Value {
     )
 }
 
-/// 要約の出来事（03:00）の detail に、前と後の文脈の長さを足した se.1。
+/// 要約の出来事（03:00）の detail に、要約の前と後のトークンを足した se.1。
 fn compacted_actor() -> serde_json::Value {
     let mut actor = se1_actor();
     actor["events"][1]["detail"]["preTokens"] = json!(180_000);
@@ -584,7 +584,7 @@ fn fact<'a>(section: &'a str, name: &str) -> &'a str {
 }
 
 #[tokio::test]
-async fn 使用量の節は_直近_31_日の_そのアクターの額と回と_いちばん長い文脈を出す() {
+async fn 使用量の節は_直近_31_日の_そのアクターの額とリクエストと_最大を出す() {
     let app = start_with_usage(compacted_actor(), usage()).await;
     let body = app.html(&format!("/actors/{SE1}")).await;
     common::check_i18n("profile.rs:580", &body);
@@ -598,10 +598,13 @@ async fn 使用量の節は_直近_31_日の_そのアクターの額と回と_�
         r#"$3.25<span data-i18n="profile.usage.costSplit" data-i18n-options="{&#34;helper&#34;:&#34;$0.25&#34;,&#34;main&#34;:&#34;$3.00&#34;}">（本体 $3.00・手伝い $0.25）</span>"#
     );
     assert_eq!(
-        fact(usage, "回"),
+        fact(usage, "API リクエスト"),
         r#"10<span data-i18n="profile.usage.helperTurns" data-i18n-options="{&#34;n&#34;:&#34;4&#34;}">（手伝い 4）</span>"#
     );
-    assert_eq!(fact(usage, "いちばん長い文脈"), common::tokens("230"));
+    assert_eq!(
+        fact(usage, "最大の total input tokens"),
+        common::tokens("230")
+    );
     // castlist には、そのアクターの行を、今を時の境に切り上げた時刻までの 31 日で聞く。
     let seen = app.castlist.seen();
     let usage_uri = seen
@@ -645,7 +648,7 @@ async fn 使用量の節は_直近_31_日の_そのアクターの額と回と_�
 }
 
 #[tokio::test]
-async fn 使用量の節の線は_時ごとの本体のいちばん長い文脈の段々で_圧縮の印を立てる() {
+async fn 使用量の節の線は_時ごとの本体の最大の_total_input_tokens_の段々で_圧縮の印を立てる() {
     let app = start_with_usage(compacted_actor(), usage()).await;
     let body = app.html(&format!("/actors/{SE1}")).await;
     common::check_i18n("profile.rs:640", &body);
@@ -663,7 +666,7 @@ async fn 使用量の節の線は_時ごとの本体のいちばん長い文脈�
     assert!(svg.contains("height=\"220\""), "{svg}");
     assert!(
         svg.contains(
-            "aria-label=\"文脈の長さの段々の線（1 時間ごとの、本体の回のいちばん長い文脈）。"
+            "aria-label=\"total input tokens の段々の線（1 時間ごとの、本体の API リクエストの最大の total input tokens）。"
         ),
         "{svg}"
     );
@@ -682,7 +685,7 @@ async fn 使用量の節の線は_時ごとの本体のいちばん長い文脈�
     );
     // 200k の点線（横）。
     assert_eq!(svg.matches("<line class=\"limit\"").count(), 1, "{svg}");
-    // 圧縮（要約）の印は 1 つ。detail の前と後の文脈の長さを出す。
+    // 圧縮（要約）の印は 1 つ。detail の要約の前と後のトークンを出す。
     assert_eq!(svg.matches("<line class=\"compact\"").count(), 1, "{svg}");
     assert!(
         svg.contains(r#"<title data-i18n="profile.compaction.tokens" data-i18n-options="{&#34;at&#34;:&#34;2026-11-22 12:00:00&#34;,&#34;name&#34;:{&#34;$t&#34;:&#34;events.compacted&#34;},&#34;post&#34;:{&#34;$t&#34;:&#34;common.tokens&#34;,&#34;values&#34;:{&#34;k&#34;:&#34;30&#34;}},&#34;pre&#34;:{&#34;$t&#34;:&#34;common.tokens&#34;,&#34;values&#34;:{&#34;k&#34;:&#34;180&#34;}}}">要約 · 2026-11-22 12:00:00（180k → 30k）</title>"#),

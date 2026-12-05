@@ -126,7 +126,7 @@ struct UsageView {
     max_context: Option<Text>,
     /// 行が多すぎて、途中で止めた。
     truncated: bool,
-    /// 本体の回が無ければ無い。
+    /// 本体の API リクエストが無ければ無い。
     chart: Option<ChartView>,
 }
 
@@ -191,7 +191,7 @@ fn usage_section(
     section
 }
 
-/// 圧縮の印の字: 出来事の名と時刻と、detail に前と後の文脈の長さ（`preTokens`・`postTokens`）が在れば、それも。
+/// 圧縮の印の字: 出来事の名と時刻と、detail に要約の前と後のトークン（`preTokens`・`postTokens`）が在れば、それも。
 fn compaction_title(event: &castlist_client::types::Event) -> Text {
     let detail = json(&event.detail);
     let tokens = |key: &str| detail.get(key).and_then(Value::as_i64);

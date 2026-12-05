@@ -5,9 +5,9 @@
 // 点は 5 つ、線は 4 本（起動した 3・引き継いだ 1）。
 // 時刻ずれ（送り手の時刻が 10 分前。castlist は 5 分より離れた行に印を立てる）は、出どころごとに別のアクターに 1 つずつ:
 //   pm.1 は登録・tpm.1 は出来事（登場）・other.1 は model と effort（実際の値）。se.1 と se.2 には無い。
-// トークンの使用量の行（castlist 2.1.0 から。使用量の画面 /usage/ が読む）は 4 つ: se.1 の本体（Opus。3 回・$1.50）と
-// 手伝い 2 つ（どちらも Opus。Explore 1 回・$0.10 と general-purpose 1 回・$0.15。計は 2 回・$0.25）、other.1 の本体
-// （Haiku。1 回・$0.01）。どれも同じ 1 つの時（UTC）の行。model と手伝いの種類は model と役割ごとの行列（t-dues）のため。
+// トークンの使用量の行（castlist 2.1.0 から。使用量の画面 /usage/ が読む）は 4 つ: se.1 の本体（Opus。3 リクエスト・$1.50）と
+// 手伝い 2 つ（どちらも Opus。Explore 1 リクエスト・$0.10 と general-purpose 1 リクエスト・$0.15。計は 2 リクエスト・$0.25）、other.1 の本体
+// （Haiku。1 リクエスト・$0.01）。どれも同じ 1 つの時（UTC）の行。model と手伝いの種類は model と役割ごとの行列（t-dues）のため。
 // se.1 には要約（compacted。180k → 30k）の出来事を 1 つ置く（プロフィールの図の縦の印。usage.spec.ts）。印の時刻は castlist が
 // 受けた時刻で、図の横は数の行の在る時だけなので、数の行の時は、この出来事を castlist が受けた時刻から決める（手元の時計の
 // 今で別々に決めると、間に UTC の時が替わった回だけ、印が図の外に出る。AI-67）。
@@ -44,7 +44,7 @@ const line = (type: string, from: string, to: string) => ({ issuer: 'tpm', type,
 /** `at`（ISO 8601）の時（UTC）の初め。 */
 const hourOf = (at: string) => new Date(Math.floor(Date.parse(at) / 3_600_000) * 3_600_000).toISOString();
 
-/** 数の 1 行（PutUsage の本文）。区間は `hour`（時の初め）。`buckets` は `[段, 回の数, 額]`（和は、行の回の数と額に合わせる）。 */
+/** 数の 1 行（PutUsage の本文）。区間は `hour`（時の初め）。`buckets` は `[段, リクエストの数, 額]`（和は、行のリクエストの数と額に合わせる）。 */
 function usage(by: string, hour: string, model: string, agent: string | undefined, maxContext: number, buckets: [number, number, number][]): Record<string, unknown> {
   return {
     issuer: 'tpm',

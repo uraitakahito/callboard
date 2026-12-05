@@ -1,11 +1,11 @@
 // 使用量（/usage/）を、本物の castlist（2.1.0 から）を相手に、本物の browser で見る。数の行は seed.setup.ts が castlist の API
-// （PutUsage）で置く: se.1 の本体（Opus。3 回・$1.50。段 1 に 1 回・段 9 に 2 回）と手伝い（Opus。Explore 1 回・$0.10 と
-// general-purpose 1 回・$0.15）、other.1 の本体（Haiku。1 回・$0.01）。席の最新の effort は se.1 が high・other.1 が low。
+// （PutUsage）で置く: se.1 の本体（Opus。3 リクエスト・$1.50。段 1 に 1 リクエスト・段 9 に 2 リクエスト）と手伝い（Opus。Explore 1 リクエスト・$0.10 と
+// general-purpose 1 リクエスト・$0.15）、other.1 の本体（Haiku。1 リクエスト・$0.01）。席の最新の effort は se.1 が high・other.1 が low。
 // 見本のアクターに役割のラベル（tpm.role）は無いので、役割は「（無し）」の 1 行。課題は tpm.key（t-23zs・t-99）。
 import { expect, test, type Page } from '@playwright/test';
 import { collectProblems } from './helpers';
 
-/** 表（役割ごと `roles`・役割ごとの文脈の長さ `role-contexts`・課題ごと `subjects`）の、名の行の、数の欄。 */
+/** 表（役割ごと `roles`・役割ごとの total input tokens `role-contexts`・課題ごと `subjects`）の、名の行の、数の欄。 */
 const cells = (page: Page, section: string, name: string) =>
   page
     .locator(`#${section} tbody tr`)
@@ -20,17 +20,17 @@ test('使用量は、見本の数の行を、全体・役割ごと・課題ご�
   await expect(page).toHaveURL(/\/usage\/$/);
   await expect(page).toHaveTitle('使用量 ・ callboard');
   await expect(page.locator('#window')).toContainText('期間が無いので、直近 7 日');
-  // 全体: 席・回・額・1 回あたりの額（$1.76 ÷ 6）・手伝いの回。下に「回」の説明 1 行（t-jyst の B2）。
+  // 全体: 席・リクエスト・額・1 リクエストあたりの額（$1.76 ÷ 6）・手伝いのリクエスト。下に「API リクエスト」の説明 1 行（t-jyst の B2）。
   await expect(page.locator('#total dd')).toHaveText(['2', '6', '$1.76', '$0.293', '2（額 $0.25。全体の額の 14.2%）']);
-  await expect(page.locator('#total p.legend')).toContainText('回: AI（model）が返事を 1 つ返した数です。');
-  // 役割ごとは 2 つの表（t-jyst の W3）。上: 席・回（本体）・額（本体）・比・1 回あたり（本体。$1.51 ÷ 4）・手伝いの額。
+  await expect(page.locator('#total p.legend')).toContainText('API リクエスト: 席が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です。');
+  // 役割ごとは 2 つの表（t-jyst の W3）。上: 席・リクエスト（本体）・額（本体）・比・1 リクエストあたり（本体。$1.51 ÷ 4）・手伝いの額。
   await expect(page.locator('#roles tbody tr')).toHaveCount(1);
   await expect(cells(page, 'roles', '（無し）')).toHaveText(['2', '4', '$1.51', '85.8%', '$0.378', '$0.25']);
-  // 下: 中央・上から 1 割・いちばん長い文脈・200k 以上の回・その割合・200k 以上の回の額・その割合。
-  // 本体の段は 0 に 1 回・1 に 1 回・9 に 2 回（手伝いの段は混ぜない）。2 番目は段 1、4 番目は段 9。200k 以上は段 9 の 2 回・$1.00。
+  // 下: 中央・上から 1 割・最大の total input tokens・200k 以上のリクエスト・その割合・200k 以上のリクエストの額・その割合。
+  // 本体の段は 0 に 1 リクエスト・1 に 1 リクエスト・9 に 2 リクエスト（手伝いの段は混ぜない）。2 番目は段 1、4 番目は段 9。200k 以上は段 9 の 2 リクエスト・$1.00。
   await expect(page.locator('#role-contexts tbody tr')).toHaveCount(1);
   await expect(cells(page, 'role-contexts', '（無し）')).toHaveText(['25k〜', '225k〜', '230k', '2', '50.0%', '$1.00', '66.2%']);
-  // 課題ごと（額の大きい順）: 席・回（本体と手伝い）・額・1 回あたり・いちばん長い文脈。
+  // 課題ごと（額の大きい順）: 席・リクエスト（本体と手伝い）・額・1 リクエストあたり・最大の total input tokens。
   await expect(page.locator('#subjects tbody tr td:first-child')).toHaveText(['t-23zs', 't-99']);
   await expect(cells(page, 'subjects', 't-23zs')).toHaveText(['1', '5', '$1.75', '$0.350', '230k']);
   await expect(cells(page, 'subjects', 't-99')).toHaveText(['1', '1', '$0.01', '$0.010', '10k']);
@@ -56,7 +56,7 @@ test('使用量は、見本の数の行を、全体・役割ごと・課題ご�
 
 test('使用量の画面に図と幅の欄は無く、一覧の額の列と、プロフィールの使用量の節を出す（script は使わない）', async ({ page }) => {
   const problems = collectProblems(page);
-  // 使用量の画面の「文脈の長さの段ごとの額」と「日ごとの額」の図と、幅の欄は外した（t-kd82）。
+  // 使用量の画面の「total input tokens の段ごとの額」と「日ごとの額」の図と、幅の欄は外した（t-kd82）。
   await page.goto('/usage/');
   await expect(page.locator('#total')).toBeVisible();
   await expect(page.locator('svg.chart')).toHaveCount(0);
@@ -64,13 +64,13 @@ test('使用量の画面に図と幅の欄は無く、一覧の額の列と、�
   await expect(page.locator('select[name="step"]')).toHaveCount(0);
   expect(await page.locator('body script').count()).toBe(0);
 
-  // 一覧の行の、額といちばん長い文脈。数の無い席は「—」。
+  // 一覧の行の、額と最大の total input tokens。数の無い席は「—」。
   await page.goto('/actors/?label=tpm.key:t-23zs');
   const row = (name: string) => page.locator('table.actors tbody tr').filter({ has: page.locator('a.name', { hasText: new RegExp(`^${name.replace('.', '\\.')}$`) }) });
   await expect(row('se.1').locator('td.num')).toHaveText(['$1.75', '230k']);
   await expect(row('se.2').locator('td.num')).toHaveText(['—', '—']);
 
-  // プロフィールの使用量の節。要約の出来事（前と後の文脈の長さ付き）は seed.setup.ts が置く。印の時刻は castlist が受けた時刻で、
+  // プロフィールの使用量の節。要約の出来事（要約の前と後のトークン付き）は seed.setup.ts が置く。印の時刻は castlist が受けた時刻で、
   // 図の横は数の行の在る時だけなので、試験の中で置くと、seed との間に UTC の時が替わった回だけ印が図の外に出る（AI-67）。
   await row('se.1').locator('a.name').click();
   await expect(page).toHaveTitle('se.1 ・ callboard');
@@ -78,7 +78,7 @@ test('使用量の画面に図と幅の欄は無く、一覧の額の列と、�
   await expect(usage.locator('h2')).toHaveText('使用量（直近 31 日）');
   await expect(usage.locator('dd').first()).toHaveText('$1.75（本体 $1.50・手伝い $0.25）');
   const line = usage.locator('svg.chart');
-  await expect(line).toHaveAttribute('aria-label', /^文脈の長さの段々の線/);
+  await expect(line).toHaveAttribute('aria-label', /^total input tokens の段々の線/);
   await expect(line.locator('path.context')).toHaveCount(1);
   await expect(line.locator('line.compact')).toHaveCount(1);
   await expect(line.locator('line.compact title')).toContainText('（180k → 30k）');
@@ -162,28 +162,28 @@ test('model と役割ごとの行列は、役割と手伝いの種類を行に�
   await expect(page.locator('#models h2')).toHaveText('model と役割ごと');
   expect(await grid(page, 'thead')).toEqual([['役割・手伝い', 'claude-opus-5-5', 'claude-haiku-5-5', '計']]);
   expect(await grid(page, 'tbody')).toEqual([
-    ['（無し） high（1 席）・low（1 席）', '$1.50 3 回', '$0.01 1 回', '$1.51'],
-    ['手伝い: general-purpose', '$0.15 1 回', '—', '$0.15'],
-    ['手伝い: Explore', '$0.10 1 回', '—', '$0.10'],
+    ['（無し） high（1 席）・low（1 席）', '$1.50 3 リクエスト', '$0.01 1 リクエスト', '$1.51'],
+    ['手伝い: general-purpose', '$0.15 1 リクエスト', '—', '$0.15'],
+    ['手伝い: Explore', '$0.10 1 リクエスト', '—', '$0.10'],
   ]);
   expect(await grid(page, 'tfoot')).toEqual([
     ['計', '$1.75', '$0.01', '$1.76'],
     ['全体の額に対する比', '99.4%', '0.6%', '100.0%'],
-    ['1 回あたり', '$0.350', '$0.010', '$0.293'],
+    ['1 リクエストあたり', '$0.350', '$0.010', '$0.293'],
   ]);
   await expect(page.locator('#models tbody td.heat-3')).toHaveCount(1);
   await expect(page.locator('#models tbody td.heat-2')).toHaveCount(2);
   await expect(page.locator('#models tbody td.heat-1')).toHaveCount(1);
-  await expect(page.locator('#models tbody td.heat-3')).toHaveAttribute('title', '1 回あたり $0.500');
+  await expect(page.locator('#models tbody td.heat-3')).toHaveAttribute('title', '1 リクエストあたり $0.500');
   // 手伝いの名にマウスを重ねると、何をする物かの説明（t-3jkq）。説明のある名には点線の下線。
   const explore = page.locator('#models tbody .helper', { hasText: 'Explore' });
-  await expect(explore).toHaveAttribute('title', 'file や字を探して、在り処と抜き書きを返す、読むだけの手伝い。探しを何度も繰り返すので、回が多くなりやすい。');
+  await expect(explore).toHaveAttribute('title', 'file や字を探して、在り処と抜き書きを返す、読むだけの手伝い。探しを何度も繰り返すので、リクエストが多くなりやすい。');
   expect(await explore.evaluate((el) => getComputedStyle(el).textDecorationStyle)).toBe('dotted');
   // 名の無い行には説明を付けない。
   await expect(page.locator('#models tbody td:first-child [title]')).toHaveCount(2);
   // 絞ると、行列も同じ行から作る（other.1 の本体だけ）。
   await page.goto('/usage/?label=tpm.key:t-99');
-  expect(await grid(page, 'tbody')).toEqual([['（無し） low', '$0.01 1 回', '$0.01']]);
+  expect(await grid(page, 'tbody')).toEqual([['（無し） low', '$0.01 1 リクエスト', '$0.01']]);
   expect(await page.locator('body script').count()).toBe(0);
   expect(problems).toEqual([]);
 });
@@ -221,16 +221,16 @@ test('英語の画面では、行列の見出しと行の名と下の行と effo
   await expect(page.locator('#models h2')).toHaveText('By model and role');
   await expect.poll(() => grid(page, 'thead')).toEqual([['Role / helper', 'claude-opus-5-5', 'claude-haiku-5-5', 'Total']]);
   await expect.poll(() => grid(page, 'tbody')).toEqual([
-    ['(none) high (1 seat), low (1 seat)', '$1.50 3 responses', '$0.01 1 response', '$1.51'],
-    ['Helper: general-purpose', '$0.15 1 response', '—', '$0.15'],
-    ['Helper: Explore', '$0.10 1 response', '—', '$0.10'],
+    ['(none) high (1 seat), low (1 seat)', '$1.50 3 requests', '$0.01 1 request', '$1.51'],
+    ['Helper: general-purpose', '$0.15 1 request', '—', '$0.15'],
+    ['Helper: Explore', '$0.10 1 request', '—', '$0.10'],
   ]);
   await expect.poll(() => grid(page, 'tfoot')).toEqual([
     ['Total', '$1.75', '$0.01', '$1.76'],
     ['Share of total cost', '99.4%', '0.6%', '100.0%'],
-    ['Per response', '$0.350', '$0.010', '$0.293'],
+    ['Per request', '$0.350', '$0.010', '$0.293'],
   ]);
-  await expect(page.locator('#models tbody td.heat-3')).toHaveAttribute('title', '$0.500 per response');
+  await expect(page.locator('#models tbody td.heat-3')).toHaveAttribute('title', '$0.500 per request');
   await expect(page.locator('#models tbody .helper', { hasText: 'general-purpose' })).toHaveAttribute(
     'title',
     'A catch-all helper the main seat hands research or multi-step work to. The bigger the task handed over, the bigger the cost.',

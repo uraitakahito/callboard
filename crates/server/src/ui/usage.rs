@@ -1,7 +1,7 @@
 //! 使用量（`GET /usage/`）: 席（アクター）ごとのトークンの数と額を、全体・model と役割ごと・役割ごと・課題ごとの表で出す。
-//! 一覧の額の列とアクターの頁の節「使用量」（文脈の長さの段々の線の図。座標は [`super::usage_chart`]）も、ここの決め方（期間・数の字）を使う。
+//! 一覧の額の列とアクターの頁の節「使用量」（total input tokens の段々の線の図。座標は [`super::usage_chart`]）も、ここの決め方（期間・数の字）を使う。
 //!
-//! castlist の API の `ListUsage`（castlist 2.1.0 から。アクター 1 人の、同じ種類の回のまとめの行。区間は UTC の時の内で、長さは送り手が
+//! castlist の API の `ListUsage`（castlist 2.1.0 から。アクター 1 人の、同じ種類の API リクエストのまとめの行。区間は UTC の時の内で、長さは送り手が
 //! 決める: roster は UTC の 10 分の枠ごと。roster の PR #302 より前の行は 1 時間の枠ごと）を、
 //! 期間の内でみな引き、まとめる計算（[`super::usage_summary`]。外に触らない純な計算）で数を出す。script は使わない。
 //!
@@ -196,7 +196,7 @@ pub(super) fn dollars(micro: i64) -> String {
     format!("${}.{:02}", count(cents / 100), cents % 100)
 }
 
-/// 1 回あたりの額を、ドルの小数 3 桁にする（`$0.093`。四捨五入）。回が無ければ無い。
+/// 1 リクエストあたりの額を、ドルの小数 3 桁にする（`$0.093`。四捨五入）。リクエストが無ければ無い。
 fn per_turn(micro: i64, turns: i64) -> Option<String> {
     if turns <= 0 {
         return None;
@@ -228,7 +228,7 @@ fn from_kilo(tokens: i64) -> Text {
     Text::new("common.tokensFrom").with_text("low", &kilo(tokens))
 }
 
-/// いちばん長い文脈。本体の回が無ければ（0 なら）無い。
+/// 最大の total input tokens。本体の API リクエストが無ければ（0 なら）無い。
 pub(super) fn longest(tokens: i64) -> Option<Text> {
     (tokens > 0).then(|| kilo(tokens))
 }
@@ -240,7 +240,7 @@ struct TotalView {
     seats: String,
     turns: String,
     cost: String,
-    /// 1 回あたりの額（本体と手伝いの額 ÷ 回。回が無ければ無い）。
+    /// 1 リクエストあたりの額（本体と手伝いの額 ÷ リクエストの数。リクエストが無ければ無い）。
     per_turn: Option<String>,
     helper_turns: String,
     helper_cost: String,
@@ -248,7 +248,7 @@ struct TotalView {
     helper_share: Option<String>,
 }
 
-/// 役割ごとの表の行。無い値（本体の回が無い時の、文脈の長さの数）は「—」。
+/// 役割ごとの表の行。無い値（本体の API リクエストが無い時の、total input tokens の数）は「—」。
 struct RoleView {
     /// 名にマウスを重ねた時の説明（名が無ければ無い）。
     about: Option<Text>,
@@ -260,12 +260,12 @@ struct RoleView {
     cost: String,
     /// 本体の額の、全体の額に対する比。
     share: Option<String>,
-    /// 1 回あたりの額（本体の額 ÷ 本体の回。本体の回が無ければ無い）。
+    /// 1 リクエストあたりの額（本体の額 ÷ 本体の API リクエスト。本体の API リクエストが無ければ無い）。
     per_turn: Option<String>,
     median: Option<Text>,
     p90: Option<Text>,
     max_context: Option<Text>,
-    /// 200k 以上の段の回の数と額、と、その割合（分母は段を持つ本体の回と額）。段を持つ本体の回が無ければ、みな無い。
+    /// 200k 以上の段のリクエストの数と額、と、その割合（分母は段を持つ本体の API リクエストと額）。段を持つ本体の API リクエストが無ければ、みな無い。
     over_turns: Option<String>,
     over_turns_share: Option<String>,
     over_cost: Option<String>,
@@ -279,7 +279,7 @@ struct SubjectView {
     seats: String,
     turns: String,
     cost: String,
-    /// 1 回あたりの額（本体と手伝いの額 ÷ 回）。
+    /// 1 リクエストあたりの額（本体と手伝いの額 ÷ リクエストの数）。
     per_turn: Option<String>,
     max_context: Option<Text>,
 }
@@ -287,11 +287,11 @@ struct SubjectView {
 /// 行列の升 1 つ。
 struct CellView {
     cost: String,
-    /// 「5 回」。
+    /// 「5 リクエスト」。
     turns: Text,
     /// 地の色の class（`heat-1`〜`heat-3`。額が 0 なら空）。
     heat: &'static str,
-    /// マウスを重ねた時の 1 回あたりの額。
+    /// マウスを重ねた時の 1 リクエストあたりの額。
     per_turn: Text,
 }
 
@@ -306,7 +306,7 @@ const ROLE_ABOUT: &[(&str, &str)] = &[
     ("auditor", "usage.about.role.auditor"),
 ];
 
-/// 手伝い（subagent）の種類の名（castlist の回の `agent`）と、その説明の鍵（t-3jkq）。
+/// 手伝い（subagent）の種類の名（castlist の行の `agent`）と、その説明の鍵（t-3jkq）。
 const HELPER_ABOUT: &[(&str, &str)] = &[
     ("general-purpose", "usage.about.helper.generalPurpose"),
     ("Explore", "usage.about.helper.explore"),
@@ -653,7 +653,7 @@ fn frame(label: Text, axis: Axis, y_label: impl Fn(i64) -> Text) -> ChartView {
     }
 }
 
-/// 縦の目盛りの文脈の長さの字（0 は単位を書かない）。
+/// 縦の目盛りの total input tokens の字（0 は単位を書かない）。
 fn token_tick(value: i64) -> Text {
     if value == 0 {
         Text::plain("0")
@@ -662,7 +662,7 @@ fn token_tick(value: i64) -> Text {
     }
 }
 
-/// 文脈の長さの段々の線（1 時間ごとの、本体の回のいちばん長い文脈）と、縦の印（時刻・字）。本体の回が無ければ無い。
+/// total input tokens の段々の線（1 時間ごとの、本体の API リクエストの最大の total input tokens）と、縦の印（時刻・字）。本体の API リクエストが無ければ無い。
 /// 横は、記録の在る初めの時から終わりの時まで（その外の印は描かない。横を印まで延ばさない）。
 pub(super) fn line_chart(rows: &[summary::Row], marks: &[(i64, Text)]) -> Option<ChartView> {
     let points = summary::context_by_hour(rows);
