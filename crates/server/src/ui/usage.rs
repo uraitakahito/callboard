@@ -531,8 +531,7 @@ fn tables(summary: Summary, matrix: MatrixView) -> Tables {
     }
 }
 
-/// castlist の行を、まとめる計算に渡す形にする。新しい名（castlist 2.5.0 から）を読み、無い答え（2.5.0 より前の castlist）は
-/// 前の名（`turns`・`maxContext`・段の `turns`）で読む。前の名の道は、castlist 3.0.0 で前の名を外す時に外す（t-m4kv の段 5）。
+/// castlist の行を、まとめる計算に渡す形にする。
 pub(super) fn rows_of(usage: Vec<Usage>) -> Vec<summary::Row> {
     usage
         .into_iter()
@@ -542,15 +541,15 @@ pub(super) fn rows_of(usage: Vec<Usage>) -> Vec<summary::Row> {
             actor_id: u.actor_id,
             model: u.model,
             agent: u.agent,
-            api_request_count: u.api_request_count.unwrap_or(u.turns),
+            api_request_count: u.api_request_count,
             cost: u.cost_micro_usd,
-            peak_total_input_tokens: u.peak_total_input_tokens.unwrap_or(u.max_context),
+            peak_total_input_tokens: u.peak_total_input_tokens,
             buckets: u
                 .buckets
                 .into_iter()
                 .map(|b| summary::Bucket {
                     bucket: b.bucket,
-                    api_request_count: b.api_request_count.unwrap_or(b.turns),
+                    api_request_count: b.api_request_count,
                     cost: b.cost_micro_usd,
                 })
                 .collect(),

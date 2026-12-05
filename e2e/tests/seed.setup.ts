@@ -55,7 +55,7 @@ function usage(by: string, hour: string, model: string, agent: string | undefine
     serviceTier: 'standard',
     fromAt: hour,
     toAt: hour,
-    turns: buckets.reduce((sum, b) => sum + b[1], 0),
+    apiRequestCount: buckets.reduce((sum, b) => sum + b[1], 0),
     inputTokens: 10,
     outputTokens: 20,
     cacheReadTokens: 30,
@@ -64,8 +64,8 @@ function usage(by: string, hour: string, model: string, agent: string | undefine
     webSearchRequests: 0,
     webFetchRequests: 0,
     costMicroUsd: buckets.reduce((sum, b) => sum + b[2], 0),
-    maxContext,
-    buckets: buckets.map(([bucket, turns, costMicroUsd]) => ({ bucket, turns, costMicroUsd })),
+    peakTotalInputTokens: maxContext,
+    buckets: buckets.map(([bucket, apiRequestCount, costMicroUsd]) => ({ bucket, apiRequestCount, costMicroUsd })),
     sentAt: now(),
   };
 }

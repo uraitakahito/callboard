@@ -2,7 +2,14 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+呼ぶ先の castlist の client を 3.0.0 の定義で作り直した（t-m4kv の段 5）。画面・設定は 4.1.0 と同じ。
+
+- **呼ぶ先の castlist**: castlist 3.0.0 の定義（`ci/gen.sh`・`ci/upstream.env`）で client を作り直し、答えの前の名（`turns`・`maxContext`）を読む道を外した（新しい名 `apiRequestCount`・`peakTotalInputTokens` だけを読む）。**castlist 2.5.0 から要る**（2.4.0 までの castlist の答えには新しい名が無く、この版は 0 で読む）。
+
 ## 4.1.0
+
 
 castlist の使用量の欄の名替え（t-m4kv。castlist 2.5.0 で足した新しい名）に合わせる版。画面の字は替えない。呼ぶ先の要る版と、動かし方（設定）は 4.0.2 と同じ（image を `ghcr.io/uraitakahito/callboard:v4.1.0` にして起こし直す）。
 
