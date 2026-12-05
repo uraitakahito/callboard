@@ -512,7 +512,7 @@ async fn castlist_に聞けなければ_503_の画面で_訳を書き_聞く先�
 
 use common::castlist::{SE2, usage_actor, usage_buckets, usage_page, usage_row, with_usage};
 
-/// se.1 の数の行: 本体が同じ時に 2 行（$1.00 と $0.50。total input tokens は 61k と 230k）と、手伝い（$0.25。total input tokens 900k は数えない）。
+/// se.1 の数の行: main が同じ時に 2 行（$1.00 と $0.50。total input tokens は 61k と 230k）と、subagent（$0.25。total input tokens 900k は数えない）。
 /// 一覧に居ない se.2 の行も在る（一覧には出ない）。pm.1 には行が無い。
 fn usage() -> Value {
     let counts = |turns: i64, cost: i64, max_context: i64| json!({"turns": turns, "costMicroUsd": cost, "maxContext": max_context, "buckets": usage_buckets(&[(0, turns, cost)])});
@@ -586,7 +586,7 @@ async fn 一覧の行に_一覧の期間の_席の額と_最大の_total_input_t
         body.contains("<th class=\"num\" data-i18n=\"list.col.cost\">額</th><th class=\"num\" data-i18n=\"list.col.context\">最大の total input tokens</th>"),
         "{body}"
     );
-    // se.1: 額は本体と手伝いの計（$1.75）、最大の total input tokens は本体の API リクエストの大きい方（230k。手伝いの 900k は数えない）。
+    // se.1: 額は main と subagent の計（$1.75）、最大の total input tokens は main の API リクエストの大きい方（230k。subagent の 900k は数えない）。
     assert_eq!(nums(tr(&body, SE1)), ["$1.75", "230k"]);
     assert!(tr(&body, SE1).contains(&common::tokens("230")), "{body}");
     // 数の無い席は「—」。

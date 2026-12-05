@@ -39,9 +39,9 @@ fn counts(turns: i64, cost: i64, max_context: i64, buckets: &[(i32, i64, i64)]) 
 }
 
 /// 見本の行。額の計は $7.26。
-/// - se.1 の本体: 同じ時・同じ種類の行が 2 つ（足す。最大の total input tokens は大きい方の 230k）。
-/// - se.1 の手伝い（Explore）: 4 リクエスト・$0.25。
-/// - se.2 の本体・tpm.1 の本体（975k〜の段に 1 リクエスト）・pm.1 の本体。
+/// - se.1 の main: 同じ時・同じ種類の行が 2 つ（足す。最大の total input tokens は大きい方の 230k）。
+/// - se.1 の subagent（Explore）: 4 リクエスト・$0.25。
+/// - se.2 の main・tpm.1 の main（975k〜の段に 1 リクエスト）・pm.1 の main。
 fn rows() -> Vec<Value> {
     let hour = "2026-11-22T01:40:00Z";
     vec![
@@ -229,7 +229,7 @@ fn fact<'a>(body: &'a str, name: &str) -> &'a str {
 }
 
 #[tokio::test]
-async fn 使用量は_全体の数を出し_本体と手伝いを分ける() {
+async fn 使用量は_全体の数を出し_main_と_subagent_を分ける() {
     let app = sample().await;
     let body = app.html(WINDOW).await;
     assert!(
@@ -240,14 +240,14 @@ async fn 使用量は_全体の数を出し_本体と手伝いを分ける() {
     // リクエストの数は、同じ時の 2 行（3 リクエストと 2 リクエスト）も足す: 3 + 2 + 4 + 5 + 1 + 1。
     assert_eq!(fact(&body, "API リクエスト"), "16");
     assert_eq!(fact(&body, "額"), "$7.26");
-    // 1 リクエストあたりは、本体と手伝いの額 ÷ リクエストの数（$7.26 ÷ 16 = $0.45375）。
+    // 1 リクエストあたりは、main と subagent の額 ÷ リクエストの数（$7.26 ÷ 16 = $0.45375）。
     assert_eq!(
-        fact(&body, "1 リクエストあたりの額（本体と手伝い）"),
+        fact(&body, "1 リクエストあたりの額（main と subagent）"),
         "$0.454"
     );
-    // 手伝いのリクエストは 4 リクエスト・$0.25（全体の 3.4%）。
+    // subagent のリクエストは 4 リクエスト・$0.25（全体の 3.4%）。
     assert_eq!(
-        fact(&body, "手伝い（subagent）のリクエスト"),
+        fact(&body, "subagent のリクエスト"),
         r#"4<span data-i18n="usage.total.helperCostShare" data-i18n-options="{&#34;cost&#34;:&#34;$0.25&#34;,&#34;share&#34;:&#34;3.4%&#34;}">（額 $0.25。全体の額の 3.4%）</span>"#
     );
     assert!(
@@ -256,13 +256,13 @@ async fn 使用量は_全体の数を出し_本体と手伝いを分ける() {
     );
     // 「API リクエスト」が何の数かの説明 1 行（t-jyst の B2）。
     assert!(
-        section(&body, "total").contains("<p class=\"legend\" data-i18n=\"usage.total.turnsNote\">API リクエスト: 席が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です。"),
+        section(&body, "total").contains("<p class=\"legend\" data-i18n=\"usage.total.turnsNote\">API リクエスト: Claude Code が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です。"),
         "{body}"
     );
 }
 
 #[tokio::test]
-async fn 役割ごとの表は_本体のリクエストの数と額と_段から出した数を_額の大きい順に出す() {
+async fn 役割ごとの表は_main_のリクエストの数と額と_段から出した数を_額の大きい順に出す() {
     let app = sample().await;
     let body = app.html(WINDOW).await;
     common::check_i18n("usage.rs:223", &body);
@@ -275,7 +275,7 @@ async fn 役割ごとの表は_本体のリクエストの数と額と_段から
             ["software-engineer", "technical-program-manager", "（無し）"]
         );
     }
-    // 上の表: 席・リクエスト（本体）・額（本体）・全体の額に対する比・1 リクエストあたり（本体）・手伝いの額。
+    // 上の表: 席・リクエスト（main）・額（main）・全体の額に対する比・1 リクエストあたり（main）・subagent の額。
     // se.1 の同じ時の 2 行を足す（リクエストは 3 + 2 + 5 = 10、額は $4.00。1 リクエストあたりは $0.400）。
     assert_eq!(
         cells(roles, "software-engineer"),
@@ -290,7 +290,7 @@ async fn 役割ごとの表は_本体のリクエストの数と額と_段から
         ["1", "1", "$0.01", "0.1%", "$0.010", "$0.00"]
     );
     // 下の表: 中央・上から 1 割・最大の total input tokens・200k 以上のリクエスト・その割合・200k 以上のリクエストの額・その割合。
-    // 段: 0 に 1・1 に 1・2 に 2・4 に 4・9 に 2。5 番目は段 4（100k〜）、9 番目は段 9（225k〜）。手伝いの段は混ぜない。
+    // 段: 0 に 1・1 に 1・2 に 2・4 に 4・9 に 2。5 番目は段 4（100k〜）、9 番目は段 9（225k〜）。subagent の段は混ぜない。
     // 200k 以上（段 8 から）は、段 9 の 2 リクエスト（10 リクエストの 20.0%）と、その額 $0.50（$4.00 の 12.5%）。
     assert_eq!(
         cells(contexts, "software-engineer"),
@@ -318,13 +318,13 @@ async fn 役割ごとの表は_本体のリクエストの数と額と_段から
     }
     assert!(
         roles.contains(
-            "<th class=\"num\" data-i18n=\"usage.col.mainPerTurn\">1 リクエストあたり（本体）</th>"
+            "<th class=\"num\" data-i18n=\"usage.col.mainPerTurn\">1 リクエストあたり（main）</th>"
         ),
         "{roles}"
     );
     assert!(
         contexts.contains(
-            "<h2 data-i18n=\"usage.roleContexts.heading\">役割ごとの total input tokens（本体）</h2>"
+            "<h2 data-i18n=\"usage.roleContexts.heading\">役割ごとの total input tokens（main）</h2>"
         ),
         "{contexts}"
     );
@@ -338,12 +338,12 @@ async fn 役割ごとの表は_本体のリクエストの数と額と_段から
 }
 
 #[tokio::test]
-async fn 課題ごとの表は_tpm_subject_を先に見て_本体と手伝いの計を_額の大きい順に出す() {
+async fn 課題ごとの表は_tpm_subject_を先に見て_main_と_subagent_の計を_額の大きい順に出す() {
     let app = sample().await;
     let body = app.html(WINDOW).await;
     let subjects = section(&body, "subjects");
     assert_eq!(names(subjects), ["（無し）", "t-j4pp", "t-23zs"]);
-    // 席・リクエスト（本体と手伝いの計）・額（計）・1 リクエストあたり（計 ÷ リクエストの数）・最大の total input tokens（本体）。
+    // 席・リクエスト（main と subagent の計）・額（計）・1 リクエストあたり（計 ÷ リクエストの数）・最大の total input tokens（main）。
     assert_eq!(
         cells(subjects, "t-j4pp"),
         ["1", "9", "$2.25", "$0.250", "230k"]
@@ -366,7 +366,7 @@ async fn 課題ごとの表は_tpm_subject_を先に見て_本体と手伝いの
 }
 
 #[tokio::test]
-async fn 手伝いのリクエストだけの役割は_total_input_tokens_の欄を出さない() {
+async fn subagent_のリクエストだけの役割は_total_input_tokens_の欄を出さない() {
     let app = start(vec![usage_page(
         vec![usage_row(
             "u-1",
@@ -381,7 +381,7 @@ async fn 手伝いのリクエストだけの役割は_total_input_tokens_の欄
     .await;
     let body = app.html(WINDOW).await;
     let none = "<span class=\"none\">—</span>";
-    // 本体の API リクエストが無いので、1 リクエストあたり（本体）も、total input tokens の表の数も「—」。
+    // main の API リクエストが無いので、1 リクエストあたり（main）も、total input tokens の表の数も「—」。
     assert_eq!(
         cells(section(&body, "roles"), "software-engineer"),
         ["1", "0", "$0.00", "0.0%", none, "$0.25"]
@@ -390,7 +390,7 @@ async fn 手伝いのリクエストだけの役割は_total_input_tokens_の欄
         cells(section(&body, "role-contexts"), "software-engineer"),
         [none, none, none, none, none, none, none]
     );
-    // 課題ごとは手伝いも数えるので、1 リクエストあたりは $0.25 ÷ 4 = $0.0625（四捨五入で $0.063）。
+    // 課題ごとは subagent も数えるので、1 リクエストあたりは $0.25 ÷ 4 = $0.0625（四捨五入で $0.063）。
     assert_eq!(
         cells(section(&body, "subjects"), "t-j4pp"),
         ["1", "4", "$0.25", "$0.063", none]
@@ -1053,7 +1053,7 @@ async fn 候補を引くのが遅くても_使用量の画面は待たせず_一
 
 // --- model と役割ごとの行列（t-dues） ---
 
-/// 行列の見本の行: [`rows`] の se.2 の本体の行だけを Fable にする（ほかは Opus）。額の計は $7.26 のまま。
+/// 行列の見本の行: [`rows`] の se.2 の main の行だけを Fable にする（ほかは Opus）。額の計は $7.26 のまま。
 fn model_rows() -> Vec<Value> {
     let mut rows = rows();
     rows[3]["model"] = json!("claude-fable-5-2");
@@ -1107,7 +1107,7 @@ fn strip(html: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// 表の本体の行ごとの、升の class（`heat-N` だけ。無ければ空の字）。
+/// 表の main の行ごとの、升の class（`heat-N` だけ。無ければ空の字）。
 fn heats(section: &str) -> Vec<Vec<String>> {
     let start = section.find("<tbody>").unwrap();
     let body = &section[start..start + section[start..].find("</tbody>").unwrap()];
@@ -1142,7 +1142,7 @@ async fn matrix_app(actors_route: fn(axum::Router, Vec<Value>) -> axum::Router) 
 }
 
 #[tokio::test]
-async fn model_と役割ごとの行列は_役割と手伝いの種類を行に_model_を額の大きい順の列に出す() {
+async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_を額の大きい順の列に出す() {
     let app = matrix_app(with_actors).await;
     let (status, _, body) = app.send(get(WINDOW)).await;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -1156,9 +1156,14 @@ async fn model_と役割ごとの行列は_役割と手伝いの種類を行に_
     assert!(models.contains(">model と役割ごと</h2>"), "{models}");
     assert_eq!(
         grid(models, "thead"),
-        [["役割・手伝い", "claude-opus-5-5", "claude-fable-5-2", "計"]]
+        [[
+            "役割・agent type",
+            "claude-opus-5-5",
+            "claude-fable-5-2",
+            "計"
+        ]]
     );
-    // 上の組は役割ごとの表と同じ並び、effort は席の数の多い順（同じなら名の順）。下の組は手伝いの種類ごと。
+    // 上の組は役割ごとの表と同じ並び、effort は席の数の多い順（同じなら名の順）。下の組は agent type ごと。
     assert_eq!(
         grid(models, "tbody"),
         [
@@ -1175,7 +1180,7 @@ async fn model_と役割ごとの行列は_役割と手伝いの種類を行に_
                 "$3.00"
             ],
             vec!["（無し）", "$0.01 1 リクエスト", "—", "$0.01"],
-            vec!["手伝い: Explore", "$0.25 4 リクエスト", "—", "$0.25"],
+            vec!["subagent: Explore", "$0.25 4 リクエスト", "—", "$0.25"],
         ]
     );
     // 下の行: model ごとの計・全体の額に対する比・1 リクエストあたり（小数 3 桁）。
@@ -1204,7 +1209,7 @@ async fn model_と役割ごとの行列は_役割と手伝いの種類を行に_
         ),
         "{models}"
     );
-    // 役割と手伝いの名にマウスを重ねると、何をする物かの説明（t-3jkq）。英語にも替わるよう、鍵を付ける。
+    // 役割と agent type の名にマウスを重ねると、何をする物かの説明（t-3jkq）。英語にも替わるよう、鍵を付ける。
     // 説明を書いた名だけに点線の下線（class の about）。書いていない名は「説明はまだありません」だけで、下線は無い。
     // 名の無い行には付けない。
     assert!(
@@ -1221,7 +1226,7 @@ async fn model_と役割ごとの行列は_役割と手伝いの種類を行に_
     );
     assert!(
         models.contains(
-            " title=\"file や字を探して、在り処と抜き書きを返す、読むだけの手伝い。探しを何度も繰り返すので、リクエストが多くなりやすい。\" data-i18n-attr=\"title:usage.about.helper.explore\">手伝い: Explore</span>"
+            " title=\"file や字を探して、在り処と抜き書きを返す、読むだけの subagent。探しを何度も繰り返すので、リクエストが多くなりやすい。\" data-i18n-attr=\"title:usage.about.helper.explore\">subagent: Explore</span>"
         ),
         "{models}"
     );
@@ -1241,7 +1246,7 @@ async fn model_と役割ごとの行列は_役割と手伝いの種類を行に_
         ),
         "{roles}"
     );
-    // 凡例は、段の境の数を値で受ける。effort と手伝いの model の注。
+    // 凡例は、段の境の数を値で受ける。effort と subagent の model の注。
     assert!(models.contains("10% 以上"), "{models}");
     // 凡例は、名にマウスを重ねると説明が出ることも言う（t-3jkq）。
     assert!(
@@ -1252,7 +1257,7 @@ async fn model_と役割ごとの行列は_役割と手伝いの種類を行に_
         models.contains("effort は、役割の行の席の今の値"),
         "{models}"
     );
-    assert!(models.contains("本体の model を受け継ぐ物"), "{models}");
+    assert!(models.contains("main の model を受け継ぐ物"), "{models}");
     assert!(!models.contains("引けませんでした"), "{models}");
     // 凡例の色見本は、濃い順に 3 つ（段の境の数を値で）。
     assert!(

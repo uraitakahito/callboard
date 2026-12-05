@@ -228,7 +228,7 @@ fn from_kilo(tokens: i64) -> Text {
     Text::new("common.tokensFrom").with_text("low", &kilo(tokens))
 }
 
-/// 最大の total input tokens。本体の API リクエストが無ければ（0 なら）無い。
+/// 最大の total input tokens。main の API リクエストが無ければ（0 なら）無い。
 pub(super) fn longest(tokens: i64) -> Option<Text> {
     (tokens > 0).then(|| kilo(tokens))
 }
@@ -240,15 +240,15 @@ struct TotalView {
     seats: String,
     turns: String,
     cost: String,
-    /// 1 リクエストあたりの額（本体と手伝いの額 ÷ リクエストの数。リクエストが無ければ無い）。
+    /// 1 リクエストあたりの額（main と subagent の額 ÷ リクエストの数。リクエストが無ければ無い）。
     per_turn: Option<String>,
     helper_turns: String,
     helper_cost: String,
-    /// 手伝いの額の、全体の額に対する比。
+    /// subagent の額の、全体の額に対する比。
     helper_share: Option<String>,
 }
 
-/// 役割ごとの表の行。無い値（本体の API リクエストが無い時の、total input tokens の数）は「—」。
+/// 役割ごとの表の行。無い値（main の API リクエストが無い時の、total input tokens の数）は「—」。
 struct RoleView {
     /// 名にマウスを重ねた時の説明（名が無ければ無い）。
     about: Option<Text>,
@@ -258,14 +258,14 @@ struct RoleView {
     seats: String,
     turns: String,
     cost: String,
-    /// 本体の額の、全体の額に対する比。
+    /// main の額の、全体の額に対する比。
     share: Option<String>,
-    /// 1 リクエストあたりの額（本体の額 ÷ 本体の API リクエスト。本体の API リクエストが無ければ無い）。
+    /// 1 リクエストあたりの額（main の額 ÷ main の API リクエスト。main の API リクエストが無ければ無い）。
     per_turn: Option<String>,
     median: Option<Text>,
     p90: Option<Text>,
     max_context: Option<Text>,
-    /// 200k 以上の段のリクエストの数と額、と、その割合（分母は段を持つ本体の API リクエストと額）。段を持つ本体の API リクエストが無ければ、みな無い。
+    /// 200k 以上の段のリクエストの数と額、と、その割合（分母は段を持つ main の API リクエストと額）。段を持つ main の API リクエストが無ければ、みな無い。
     over_turns: Option<String>,
     over_turns_share: Option<String>,
     over_cost: Option<String>,
@@ -279,7 +279,7 @@ struct SubjectView {
     seats: String,
     turns: String,
     cost: String,
-    /// 1 リクエストあたりの額（本体と手伝いの額 ÷ リクエストの数）。
+    /// 1 リクエストあたりの額（main と subagent の額 ÷ リクエストの数）。
     per_turn: Option<String>,
     max_context: Option<Text>,
 }
@@ -306,7 +306,7 @@ const ROLE_ABOUT: &[(&str, &str)] = &[
     ("auditor", "usage.about.role.auditor"),
 ];
 
-/// 手伝い（subagent）の種類の名（castlist の行の `agent`）と、その説明の鍵（t-3jkq）。
+/// agent type の名（castlist の行の `agent`）と、その説明の鍵（t-3jkq）。
 const HELPER_ABOUT: &[(&str, &str)] = &[
     ("general-purpose", "usage.about.helper.generalPurpose"),
     ("Explore", "usage.about.helper.explore"),
@@ -318,7 +318,7 @@ const HELPER_ABOUT: &[(&str, &str)] = &[
     ("figure-fixer", "usage.about.helper.figureFixer"),
 ];
 
-/// 役割（`helper` が false）か手伝いの種類（true）の名の説明。名にマウスを重ねると出す（`title`）。
+/// 役割（`helper` が false）か agent type（true）の名の説明。名にマウスを重ねると出す（`title`）。
 /// 書いていない名は「説明はまだありません」。
 fn about(name: &str, helper: bool) -> Text {
     let table = if helper { HELPER_ABOUT } else { ROLE_ABOUT };
@@ -334,7 +334,7 @@ fn described(name: &str, helper: bool) -> bool {
     about(name, helper).key() != "usage.about.none"
 }
 
-/// 行列の行。上の組は役割（`role`。ラベルが無ければ無い）、下の組は手伝い（`helper` に「手伝い: 種類」）。
+/// 行列の行。上の組は役割（`role`。ラベルが無ければ無い）、下の組は subagent（`helper` に「subagent: 種類」）。
 struct MatrixRowView {
     /// 名にマウスを重ねた時の説明（名が無ければ無い）。
     about: Option<Text>,
@@ -662,7 +662,7 @@ fn token_tick(value: i64) -> Text {
     }
 }
 
-/// total input tokens の段々の線（1 時間ごとの、本体の API リクエストの最大の total input tokens）と、縦の印（時刻・字）。本体の API リクエストが無ければ無い。
+/// total input tokens の段々の線（1 時間ごとの、main の API リクエストの最大の total input tokens）と、縦の印（時刻・字）。main の API リクエストが無ければ無い。
 /// 横は、記録の在る初めの時から終わりの時まで（その外の印は描かない。横を印まで延ばさない）。
 pub(super) fn line_chart(rows: &[summary::Row], marks: &[(i64, Text)]) -> Option<ChartView> {
     let points = summary::context_by_hour(rows);
@@ -978,7 +978,7 @@ mod tests {
         OffsetDateTime::parse(iso, &Rfc3339).unwrap()
     }
 
-    /// 説明を書く名（t-3jkq の confirm-1 の 14 名）。役割 7 つと手伝い 7 つ。
+    /// 説明を書く名（t-3jkq の confirm-1 の 14 名）。役割 7 つと agent type 7 つ。
     const ROLES_WITH_ABOUT: [&str; 7] = [
         "tpm",
         "software-engineer",
@@ -999,7 +999,7 @@ mod tests {
     ];
 
     #[test]
-    fn 役割と手伝いの説明は_名から引き_書いていない名は_説明はまだありません() {
+    fn 役割と_agent_type_の説明は_名から引き_書いていない名は_説明はまだありません() {
         assert_eq!(
             about("software-engineer", false).key(),
             "usage.about.role.softwareEngineer"
@@ -1009,7 +1009,7 @@ mod tests {
             "課題 1 つを受け持ち、調べ・提案・計画・実装・試験をする。席がいちばん多く、長い文脈で実装と試験を回すので、額が大きくなりやすい。"
         );
         assert_eq!(about("Explore", true).key(), "usage.about.helper.explore");
-        // 書いていない名・大文字と小文字の違う名・役割の名を手伝いとして引いた時は、説明が無い。
+        // 書いていない名・大文字と小文字の違う名・役割の名を agent type として引いた時は、説明が無い。
         assert_eq!(
             about("technical-program-manager", false).key(),
             "usage.about.none"

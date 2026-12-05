@@ -516,8 +516,8 @@ async fn castlist_に聞けなければ_503_の画面で_訳を書き_聞く先�
 
 use common::castlist::{usage_actor, usage_buckets, usage_page, usage_row, with_usage};
 
-/// se.1 の数の行: 01 時（UTC）に本体が 2 行（$1.50 と $0.50。total input tokens は 61k と 230k）と手伝い（$0.25。total input tokens 900k は数えない）、
-/// 02 時は無し、03 時に本体（$1.00。total input tokens 120k）。
+/// se.1 の数の行: 01 時（UTC）に main が 2 行（$1.50 と $0.50。total input tokens は 61k と 230k）と subagent（$0.25。total input tokens 900k は数えない）、
+/// 02 時は無し、03 時に main（$1.00。total input tokens 120k）。
 fn usage() -> serde_json::Value {
     let counts = |turns: i64, cost: i64, max_context: i64| json!({"turns": turns, "costMicroUsd": cost, "maxContext": max_context, "buckets": usage_buckets(&[(0, turns, cost)])});
     usage_page(
@@ -595,11 +595,11 @@ async fn 使用量の節は_直近_31_日の_そのアクターの額とリク�
     );
     assert_eq!(
         fact(usage, "額"),
-        r#"$3.25<span data-i18n="profile.usage.costSplit" data-i18n-options="{&#34;helper&#34;:&#34;$0.25&#34;,&#34;main&#34;:&#34;$3.00&#34;}">（本体 $3.00・手伝い $0.25）</span>"#
+        r#"$3.25<span data-i18n="profile.usage.costSplit" data-i18n-options="{&#34;helper&#34;:&#34;$0.25&#34;,&#34;main&#34;:&#34;$3.00&#34;}">（main $3.00・subagent $0.25）</span>"#
     );
     assert_eq!(
         fact(usage, "API リクエスト"),
-        r#"10<span data-i18n="profile.usage.helperTurns" data-i18n-options="{&#34;n&#34;:&#34;4&#34;}">（手伝い 4）</span>"#
+        r#"10<span data-i18n="profile.usage.helperTurns" data-i18n-options="{&#34;n&#34;:&#34;4&#34;}">（subagent 4）</span>"#
     );
     assert_eq!(
         fact(usage, "最大の total input tokens"),
@@ -648,7 +648,7 @@ async fn 使用量の節は_直近_31_日の_そのアクターの額とリク�
 }
 
 #[tokio::test]
-async fn 使用量の節の線は_時ごとの本体の最大の_total_input_tokens_の段々で_圧縮の印を立てる() {
+async fn 使用量の節の線は_時ごとの_main_の最大の_total_input_tokens_の段々で_圧縮の印を立てる() {
     let app = start_with_usage(compacted_actor(), usage()).await;
     let body = app.html(&format!("/actors/{SE1}")).await;
     common::check_i18n("profile.rs:640", &body);
@@ -666,7 +666,7 @@ async fn 使用量の節の線は_時ごとの本体の最大の_total_input_tok
     assert!(svg.contains("height=\"220\""), "{svg}");
     assert!(
         svg.contains(
-            "aria-label=\"total input tokens の段々の線（1 時間ごとの、本体の API リクエストの最大の total input tokens）。"
+            "aria-label=\"total input tokens の段々の線（1 時間ごとの、main の API リクエストの最大の total input tokens）。"
         ),
         "{svg}"
     );
@@ -705,7 +705,7 @@ async fn 使用量の節の線は_時ごとの本体の最大の_total_input_tok
     );
 }
 
-/// 03 時の本体の行だけ（要約の出来事の時刻を含む）。
+/// 03 時の main の行だけ（要約の出来事の時刻を含む）。
 fn usage_answer_only_main() -> serde_json::Value {
     usage_page(
         vec![usage_row(

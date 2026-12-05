@@ -125,7 +125,7 @@
     "costs": {
       "before": "額は、額を数えた期間（時の境に揃えた ",
       "middle": " から ",
-      "after": " まで）の、席の額（本体と手伝い（subagent）の計。使った量を API の値段に直した目安で、払う額ではありません）。最大の total input tokens は、本体の API リクエストだけで出します。"
+      "after": " まで）の、席の額（main と subagent の計。使った量を API の値段に直した目安で、払う額ではありません）。最大の total input tokens は、main の API リクエストだけで出します。"
     },
     "errors": {
       "brokenAfter": "after が読めない（前の答えの next を、そのまま渡す）",
@@ -383,16 +383,16 @@
     "usage": {
       "heading": "使用量（直近 31 日）",
       "error": "数を読めません（{{why}}）。",
-      "costSplit": "（本体 {{main}}・手伝い {{helper}}）",
-      "helperTurns": "（手伝い {{n}}）",
+      "costSplit": "（main {{main}}・subagent {{helper}}）",
+      "helperTurns": "（subagent {{n}}）",
       "truncated": "記録が多すぎて、全部を読めませんでした。上の数と図は、読めた分だけの物です。",
       "keys": {
-        "context": "線: 1 時間ごとの、本体の API リクエストの最大の total input tokens（記録の無い時は切る）",
+        "context": "線: 1 時間ごとの、main の API リクエストの最大の total input tokens（記録の無い時は切る）",
         "compact": "縦の点線: 要約（圧縮）。マウスを重ねると時刻と、要約の前と後のトークン"
       },
       "empty": "この 31 日に、数の記録はありません。",
       "window": {
-        "after": " まで（時の境に揃えています）。額は、使った量を API の値段に直した目安で、払う額ではありません。最大の total input tokens と線は、本体の API リクエストだけで出します。"
+        "after": " まで（時の境に揃えています）。額は、使った量を API の値段に直した目安で、払う額ではありません。最大の total input tokens と線は、main の API リクエストだけで出します。"
       },
       "toUsage": "使用量の画面へ"
     },
@@ -470,21 +470,21 @@
     "total": {
       "heading": "全体",
       "seats": "席（アクター）",
-      "helperTurns": "手伝い（subagent）のリクエスト",
+      "helperTurns": "subagent のリクエスト",
       "helperCost": "（額 {{cost}}）",
       "helperCostShare": "（額 {{cost}}。全体の額の {{share}}）",
-      "perTurn": "1 リクエストあたりの額（本体と手伝い）",
-      "turnsNote": "API リクエスト: 席が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です。指示 1 つの間に何度もリクエストを送るので、指示の数よりずっと多くなります。手伝い（subagent）のリクエストも 1 つずつ数えます。"
+      "perTurn": "1 リクエストあたりの額（main と subagent）",
+      "turnsNote": "API リクエスト: Claude Code が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です。指示 1 つの間に何度もリクエストを送るので、指示の数よりずっと多くなります。subagent のリクエストも 1 つずつ数えます。"
     },
     "models": {
       "heading": "model と役割ごと",
-      "row": "役割・手伝い",
-      "helper": "手伝い: {{name}}",
+      "row": "役割・agent type",
+      "helper": "subagent: {{name}}",
       "turns": "{{turns}} リクエスト",
       "perTurn": "1 リクエストあたり {{cost}}",
       "perTurnRow": "1 リクエストあたり",
       "effortSeats": "{{effort}}（{{count}} 席）",
-      "legend": "地の色は、升の額の、全体の額に対する比です（濃い: {{high}}% 以上・中ほど: {{low}}% 以上 {{high}}% 未満・薄い: {{low}}% 未満）。升にマウスを重ねると、1 リクエストあたりの額を表示します。点線の下線の付いた役割・手伝いの名にマウスを重ねると、何をする物かの説明を表示します。",
+      "legend": "地の色は、升の額の、全体の額に対する比です（濃い: {{high}}% 以上・中ほど: {{low}}% 以上 {{high}}% 未満・薄い: {{low}}% 未満）。升にマウスを重ねると、1 リクエストあたりの額を表示します。点線の下線の付いた役割・agent type の名にマウスを重ねると、何をする物かの説明を表示します。",
       "effortUnread": "effort を引けませんでした（ほかの数は出しています）。",
       "effortPartial": "effort は、新しく登場した {{seats}} 席の分だけです（期間に稼働した席が、それより多い）。",
       "key": {
@@ -494,23 +494,23 @@
       }
     },
     "col": {
-      "helper": "手伝い",
+      "helper": "subagent",
       "sum": "計",
       "role": "役割",
       "seats": "席",
-      "mainTurns": "リクエスト（本体）",
-      "mainCost": "額（本体）",
+      "mainTurns": "リクエスト（main）",
+      "mainCost": "額（main）",
       "share": "全体の額に対する比",
       "median": "total input tokens の中央",
       "p90": "上から 1 割",
       "overTurns": "200k 以上のリクエスト",
       "overCost": "200k 以上のリクエストの額",
-      "helperCost": "手伝いの額",
+      "helperCost": "subagent の額",
       "subject": "課題",
-      "allTurns": "リクエスト（本体と手伝い）",
-      "allCost": "額（本体と手伝い）",
-      "mainPerTurn": "1 リクエストあたり（本体）",
-      "allPerTurn": "1 リクエストあたり（本体と手伝い）",
+      "allTurns": "リクエスト（main と subagent）",
+      "allCost": "額（main と subagent）",
+      "mainPerTurn": "1 リクエストあたり（main）",
+      "allPerTurn": "1 リクエストあたり（main と subagent）",
       "overShare": "その割合",
       "overTurnsShareLabel": "200k 以上のリクエストの割合",
       "overCostShareLabel": "200k 以上のリクエストの額の割合"
@@ -519,7 +519,7 @@
       "heading": "役割ごと"
     },
     "roleContexts": {
-      "heading": "役割ごとの total input tokens（本体）"
+      "heading": "役割ごとの total input tokens（main）"
     },
     "noName": "（無し）",
     "subjects": {
@@ -533,16 +533,16 @@
         "fallback": "（無ければ ",
         "after": "）で分けます。"
       },
-      "context": "total input tokens（中央・上から 1 割・最大・200k 以上のリクエスト）は、本体の API リクエストだけで出します（手伝い（subagent）のリクエストは、自分の短い文脈で動くので混ぜません）。",
+      "context": "total input tokens（中央・上から 1 割・最大・200k 以上のリクエスト）は、main の API リクエストだけで出します（subagent のリクエストは、自分の短い文脈で動くので混ぜません）。",
       "bands": "中央と上から 1 割は、{{width}} 刻みの段から出した近い値です（そのリクエストが入る段の下の端。「225k〜」は、225k 以上 250k 未満）。",
       "delay": "稼働中の席の数は、長くて 1 時間ほど遅れて出ます。",
-      "effort": "effort は、役割の行の席の今の値（最新）です。期間の内に effort を替えた席も、今の値で数えます。手伝い（subagent）の effort は記録にありません。",
-      "helperModel": "手伝いの model は、手伝いの種類の決まりで決まる物と、起こした本体の model を受け継ぐ物があります。どの役割の席の手伝いかは、役割で絞り込むと見られます。"
+      "effort": "effort は、役割の行の席の今の値（最新）です。期間の内に effort を替えた席も、今の値で数えます。subagent の effort は記録にありません。",
+      "helperModel": "subagent の model は、agent type の決まりで決まる物と、起こした main の model を受け継ぐ物があります。どの役割の席の subagent かは、役割で絞り込むと見られます。"
     },
     "empty": "この期間に、数の記録はありません。",
     "foot": "時刻は日本時間（UTC+9）です。時刻にマウスを重ねると ISO 8601 の形で表示します。",
     "line": {
-      "chartLabel": "total input tokens の段々の線（1 時間ごとの、本体の API リクエストの最大の total input tokens）。横は時刻（日本時間）、縦は total input tokens。200k に点線。最大の total input tokens {{max}}。",
+      "chartLabel": "total input tokens の段々の線（1 時間ごとの、main の API リクエストの最大の total input tokens）。横は時刻（日本時間）、縦は total input tokens。200k に点線。最大の total input tokens {{max}}。",
       "hit": "{{from}}〜{{to}}: {{value}}"
     },
     "errors": {
@@ -563,14 +563,14 @@
         "auditor": "担当の仕組みを証拠で調べ、Product Manager に勧告する（直さない・決めない）。Product Manager が起こした時だけ動く。"
       },
       "helper": {
-        "generalPurpose": "本体が、調べ物や数段の作業をまとめて任せる何でも屋の手伝い。任せた仕事が大きいと額も大きい。",
-        "explore": "file や字を探して、在り処と抜き書きを返す、読むだけの手伝い。探しを何度も繰り返すので、リクエストが多くなりやすい。",
-        "plan": "実装の計画を立てる、読むだけの手伝い。",
-        "webFetch": "web のページを取って読み、答えをまとめて返す手伝い。",
-        "claudeCodeGuide": "Claude Code や Claude API の使い方の問いに、docs を読んで答える手伝い。",
-        "statuslineSetup": "Claude Code の状態の行の設定をする手伝い。",
-        "auditReader": "Auditor が件の証拠を集める時（audit-evidence の skill）だけ使う、読むだけの手伝い。",
-        "figureFixer": "文書の図を書き手の下書きから描き、Archify の visual-check の写しを見て位置だけを直す手伝い（figure-fix の skill。Haiku）。"
+        "generalPurpose": "main が、調べ物や数段の作業をまとめて任せる何でも屋の subagent。任せた仕事が大きいと額も大きい。",
+        "explore": "file や字を探して、在り処と抜き書きを返す、読むだけの subagent。探しを何度も繰り返すので、リクエストが多くなりやすい。",
+        "plan": "実装の計画を立てる、読むだけの subagent。",
+        "webFetch": "web のページを取って読み、答えをまとめて返す subagent。",
+        "claudeCodeGuide": "Claude Code や Claude API の使い方の問いに、docs を読んで答える subagent。",
+        "statuslineSetup": "Claude Code の状態の行の設定をする subagent。",
+        "auditReader": "Auditor が件の証拠を集める時（audit-evidence の skill）だけ使う、読むだけの subagent。",
+        "figureFixer": "文書の図を書き手の下書きから描き、Archify の visual-check の写しを見て位置だけを直す subagent（figure-fix の skill。Haiku）。"
       }
     }
   },
