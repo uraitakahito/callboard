@@ -31,6 +31,8 @@ expect_hit "$here/testdata/bad-label.md" 2
 expect_hit "$here/testdata/bad-words.md" 3
 expect_hit "$here/testdata/bad-usage.md" 3
 expect_hit "$here/testdata/bad-context.md" 3
+expect_hit "$here/testdata/bad-agent-type.md" 3
+expect_hit "$here/testdata/bad-agent-type.md" 5
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

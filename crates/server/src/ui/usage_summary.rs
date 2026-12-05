@@ -2,8 +2,8 @@
 //!
 //! - 行は、castlist の `ListUsage` の行（アクター 1 人の、同じ種類の API リクエストのまとめ。区間は UTC の時の内で、長さは送り手が決める:
 //!   roster は UTC の 10 分の枠ごと。前の行は 1 時間の枠ごと）。同じアクター・同じ枠・同じ種類の行は 2 つ以上在りうるので、数は足し、最大の total input tokens は大きい方を取り、段は番号ごとに足す。
-//! - 本体の API リクエスト（`agent` が無い）と、手伝い（subagent）のリクエスト（`agent` が手伝いの種類）を分ける。total input tokens の数（中央・上から 1 割・最大の total input tokens・
-//!   200k 以上のリクエスト）は、本体の API リクエストだけで出す（手伝いは自分の短い文脈で動くので、混ぜると中央が下がる）。
+//! - main の API リクエスト（`agent` が無い）と、subagent のリクエスト（`agent` が agent type）を分ける。total input tokens の数（中央・上から 1 割・最大の total input tokens・
+//!   200k 以上のリクエスト）は、main の API リクエストだけで出す（subagent は自分の短い文脈で動くので、混ぜると中央が下がる）。
 //! - 中央と上から 1 割は、段（25k 刻み）から出す近い値: リクエストを total input tokens の小さい順に並べた時の、その順位のリクエストが入る段の下の端。
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -39,7 +39,7 @@ pub struct Row {
     pub to_at: i64,
     /// model の名（castlist の行の `model`）。
     pub model: String,
-    /// 手伝い（subagent）の種類の名（castlist の行の `agent`）。本体の API リクエストなら無い。手伝いかは [`Row::helper`] で見る。
+    /// agent type の名（castlist の行の `agent`）。main の API リクエストなら無い。subagent かは [`Row::helper`] で見る。
     pub agent: Option<String>,
     pub turns: i64,
     /// 額（100 万分の 1 ドル）。
@@ -50,7 +50,7 @@ pub struct Row {
 }
 
 impl Row {
-    /// 手伝い（subagent）のリクエストか（castlist の行に `agent` が在る）。
+    /// subagent のリクエストか（castlist の行に `agent` が在る）。
     pub fn helper(&self) -> bool {
         self.agent.is_some()
     }
@@ -67,7 +67,7 @@ pub struct Actor {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Summary {
     pub total: Total,
-    /// 役割ごと（本体の額の大きい順）。
+    /// 役割ごと（main の額の大きい順）。
     pub roles: Vec<Role>,
     /// 課題ごと（額の大きい順）。
     pub subjects: Vec<Subject>,
@@ -78,7 +78,7 @@ pub struct Summary {
 pub struct Total {
     /// 行のあるアクターの数。
     pub seats: usize,
-    /// リクエストの数と額（本体と手伝いの計）。
+    /// リクエストの数と額（main と subagent の計）。
     pub turns: i64,
     pub cost: i64,
     pub helper_turns: i64,
@@ -91,20 +91,20 @@ pub struct Role {
     /// 役割の名。ラベルが無ければ無い。
     pub name: Option<String>,
     pub seats: usize,
-    /// 本体の API リクエストの数と額。
+    /// main の API リクエストの数と額。
     pub turns: i64,
     pub cost: i64,
-    /// total input tokens の中央と、上から 1 割（そのリクエストが入る段の下の端。トークン）。本体の API リクエストが無ければ無い。
+    /// total input tokens の中央と、上から 1 割（そのリクエストが入る段の下の端。トークン）。main の API リクエストが無ければ無い。
     pub median: Option<i64>,
     pub p90: Option<i64>,
-    /// 本体の API リクエストの、最大の total input tokens。
+    /// main の API リクエストの、最大の total input tokens。
     pub max_context: i64,
-    /// 本体の API リクエストの、段のリクエストの数と額の計と、そのうち 200k 以上の段（[`OVER_BUCKET`] から）の分。
+    /// main の API リクエストの、段のリクエストの数と額の計と、そのうち 200k 以上の段（[`OVER_BUCKET`] から）の分。
     pub bucket_turns: i64,
     pub bucket_cost: i64,
     pub over_turns: i64,
     pub over_cost: i64,
-    /// 手伝いのリクエストの額。
+    /// subagent のリクエストの額。
     pub helper_cost: i64,
 }
 
@@ -114,10 +114,10 @@ pub struct Subject {
     /// 課題の名。どちらのラベルも無ければ無い。
     pub name: Option<String>,
     pub seats: usize,
-    /// リクエストの数と額（本体と手伝いの計）。
+    /// リクエストの数と額（main と subagent の計）。
     pub turns: i64,
     pub cost: i64,
-    /// 本体の API リクエストの、最大の total input tokens。
+    /// main の API リクエストの、最大の total input tokens。
     pub max_context: i64,
 }
 
@@ -132,7 +132,7 @@ struct RoleSum<'a> {
     cost: i64,
     max_context: i64,
     helper_cost: i64,
-    /// 本体の API リクエストの段。
+    /// main の API リクエストの段。
     buckets: Buckets,
 }
 
@@ -203,7 +203,7 @@ pub fn summarize(rows: &[Row], actors: &[Actor]) -> Summary {
             role.helper_cost = role.helper_cost.saturating_add(row.cost);
             continue;
         }
-        // total input tokens の数は、本体の API リクエストだけ。
+        // total input tokens の数は、main の API リクエストだけ。
         role.turns = role.turns.saturating_add(row.turns);
         role.cost = role.cost.saturating_add(row.cost);
         role.max_context = role.max_context.max(row.max_context);
@@ -270,13 +270,13 @@ pub fn summarize(rows: &[Row], actors: &[Actor]) -> Summary {
 /// 席（アクター）1 つの数。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Seat {
-    /// 額（本体と手伝いの計）。
+    /// 額（main と subagent の計）。
     pub cost: i64,
-    /// 本体の API リクエストの、最大の total input tokens（本体の API リクエストが無ければ 0）。
+    /// main の API リクエストの、最大の total input tokens（main の API リクエストが無ければ 0）。
     pub max_context: i64,
 }
 
-/// 席ごとの、額（本体と手伝いの計）と最大の total input tokens（本体の API リクエストだけ）。
+/// 席ごとの、額（main と subagent の計）と最大の total input tokens（main の API リクエストだけ）。
 pub fn by_seat(rows: &[Row]) -> BTreeMap<String, Seat> {
     let mut out: BTreeMap<String, Seat> = BTreeMap::new();
     for row in rows {
@@ -289,7 +289,7 @@ pub fn by_seat(rows: &[Row]) -> BTreeMap<String, Seat> {
     out
 }
 
-/// 時（`to_at` を時の初めに切り下げた時刻。秒）ごとの、本体の API リクエストの最大の total input tokens（時の順）。本体の API リクエストの無い時は入れない。
+/// 時（`to_at` を時の初めに切り下げた時刻。秒）ごとの、main の API リクエストの最大の total input tokens（時の順）。main の API リクエストの無い時は入れない。
 pub fn context_by_hour(rows: &[Row]) -> Vec<(i64, i64)> {
     let mut hours: BTreeMap<i64, i64> = BTreeMap::new();
     for row in rows.iter().filter(|r| !r.helper()) {
@@ -313,26 +313,26 @@ pub struct Cell {
 /// 行列の行。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MatrixRow {
-    /// 上の組は役割の名（ラベル `tpm.role`。無ければ無い）、下の組は手伝いの種類の名。
+    /// 上の組は役割の名（ラベル `tpm.role`。無ければ無い）、下の組は agent type の名。
     pub name: Option<String>,
     /// 列（[`Matrix::models`]）の順の升。その行に、その model の行が無ければ無い。
     pub cells: Vec<Option<Cell>>,
     /// 行の計。
     pub total: Cell,
-    /// 上の組だけ: その行の本体の API リクエストを持つ席の、最新の effort ごとの席の数（席の多い順、同じなら名の順）。effort の分からない席は数えない。
+    /// 上の組だけ: その行の main の API リクエストを持つ席の、最新の effort ごとの席の数（席の多い順、同じなら名の順）。effort の分からない席は数えない。
     pub efforts: Vec<(String, usize)>,
-    /// 上の組だけ: その行の本体の API リクエストを持つ席の数（effort の分からない席も入れる）。下の組は 0。
+    /// 上の組だけ: その行の main の API リクエストを持つ席の数（effort の分からない席も入れる）。下の組は 0。
     pub seats: usize,
 }
 
-/// 「役割（本体）と手伝いの種類」×「model」の行列。
+/// 「役割（main）と agent type」×「model」の行列。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Matrix {
-    /// 列: model の名と、その列の計（本体と手伝い）。列の額の大きい順、同じなら名の順。
+    /// 列: model の名と、その列の計（main と subagent）。列の額の大きい順、同じなら名の順。
     pub models: Vec<(String, Cell)>,
-    /// 上の組: 本体の API リクエストを、役割ごとに（役割ごとの表と同じ並び: 本体の額の大きい順・同じなら名の順・「無し」は後ろ）。
+    /// 上の組: main の API リクエストを、役割ごとに（役割ごとの表と同じ並び: main の額の大きい順・同じなら名の順・「無し」は後ろ）。
     pub roles: Vec<MatrixRow>,
-    /// 下の組: 手伝いのリクエストを、手伝いの種類ごとに（役割では分けない。額の大きい順・同じなら名の順）。
+    /// 下の組: subagent のリクエストを、agent type ごとに（役割では分けない。額の大きい順・同じなら名の順）。
     pub helpers: Vec<MatrixRow>,
     /// 全体の計。
     pub total: Cell,
@@ -467,7 +467,7 @@ mod tests {
         }
     }
 
-    /// 本体の API リクエストの行。額は、段の額の計。
+    /// main の API リクエストの行。額は、段の額の計。
     fn main(actor_id: &str, max_context: i64, buckets: &[(i32, i64, i64)]) -> Row {
         Row {
             actor_id: actor_id.to_owned(),
@@ -573,11 +573,11 @@ mod tests {
     }
 
     #[test]
-    fn 本体と手伝いを分け_total_input_tokens_の数は本体だけで出す() {
+    fn main_と_subagent_を分け_total_input_tokens_の数は_main_だけで出す() {
         let actors = [actor("a", &[("tpm.role", "se"), ("tpm.key", "t-1")])];
         let rows = [
             main("a", 120_000, &[(4, 2, 2_000)]),
-            // 手伝いは短い文脈で多くリクエストを送る。混ぜると、中央は段 0 になる。
+            // subagent は短い文脈で多くリクエストを送る。混ぜると、中央は段 0 になる。
             helper("a", 900_000, &[(0, 8, 800), (36, 1, 200)]),
         ];
         let summary = summarize(&rows, &actors);
@@ -597,12 +597,12 @@ mod tests {
         assert_eq!(role.p90, Some(100_000));
         assert_eq!(role.max_context, 120_000);
         assert_eq!((role.bucket_turns, role.over_turns), (2, 0));
-        // 課題ごとのリクエストの数と額は計。最大の total input tokens は本体だけ。
+        // 課題ごとのリクエストの数と額は計。最大の total input tokens は main だけ。
         let subject = &summary.subjects[0];
         assert_eq!((subject.turns, subject.cost), (11, 3_000));
         assert_eq!(subject.max_context, 120_000);
 
-        // 手伝いのリクエストだけの役割は、total input tokens の数が無い。
+        // subagent のリクエストだけの役割は、total input tokens の数が無い。
         let summary = summarize(&[helper("a", 30_000, &[(1, 4, 400)])], &actors);
         let role = &summary.roles[0];
         assert_eq!((role.seats, role.turns, role.cost), (1, 0, 0));
@@ -688,7 +688,7 @@ mod tests {
     }
 
     #[test]
-    fn 席ごとの数は_額が本体と手伝いの計_最大の_total_input_tokens_は本体だけ() {
+    fn 席ごとの数は_額が_main_と_subagent_の計_最大の_total_input_tokens_は_main_だけ() {
         let rows = [
             main("a", 120_000, &[(4, 2, 10)]),
             main("a", 230_000, &[(9, 1, 20)]),
@@ -704,7 +704,7 @@ mod tests {
                 max_context: 230_000
             }
         );
-        // 手伝いのリクエストだけの席は、最大の total input tokens が無い（0）。
+        // subagent のリクエストだけの席は、最大の total input tokens が無い（0）。
         assert_eq!(
             seats["b"],
             Seat {
@@ -716,13 +716,13 @@ mod tests {
     }
 
     #[test]
-    fn 時ごとの最大の_total_input_tokens_は_本体のリクエストの大きい方を時の順に() {
+    fn 時ごとの最大の_total_input_tokens_は_main_のリクエストの大きい方を時の順に() {
         const H: i64 = 3600;
         let rows = [
             at(main("a", 120_000, &[(4, 1, 1)]), 3 * H + 1),
             at(main("a", 61_000, &[(2, 1, 1)]), H + 10),
             at(main("a", 230_000, &[(9, 1, 1)]), H + 2_000),
-            // 手伝いのリクエストは数えない（その時に本体の API リクエストが無ければ、その時は入れない）。
+            // subagent のリクエストは数えない（その時に main の API リクエストが無ければ、その時は入れない）。
             at(helper("a", 900_000, &[(36, 1, 1)]), H + 5),
             at(helper("a", 900_000, &[(36, 1, 1)]), 2 * H + 5),
         ];
@@ -732,7 +732,7 @@ mod tests {
 
     // --- model と役割ごとの行列 ---
 
-    /// model と手伝いの種類を決めた 1 行（段は 0 に、リクエストの数と額をみな入れる）。
+    /// model と agent type を決めた 1 行（段は 0 に、リクエストの数と額をみな入れる）。
     fn of(actor_id: &str, model: &str, agent: Option<&str>, turns: i64, cost: i64) -> Row {
         Row {
             model: model.to_owned(),
@@ -771,7 +771,7 @@ mod tests {
             of("a", FABLE, None, 2, 400),
             of("b", OPUS, None, 1, 500),
             of("c", HAIKU, None, 1, 100),
-            // 手伝いは、種類ごとに 1 行。役割（a と b）では分けない。
+            // subagent は、種類ごとに 1 行。役割（a と b）では分けない。
             of("a", OPUS, Some("general-purpose"), 4, 40),
             of("b", OPUS, Some("general-purpose"), 1, 10),
             of("a", HAIKU, Some("Explore"), 5, 5),
@@ -804,7 +804,7 @@ mod tests {
                 ),
             ]
         );
-        // 上の組は、役割ごとの表と同じ並び（本体の額: se 700・tpm 500・無し 100）。
+        // 上の組は、役割ごとの表と同じ並び（main の額: se 700・tpm 500・無し 100）。
         let roles: Vec<_> = matrix
             .roles
             .iter()
@@ -839,7 +839,7 @@ mod tests {
                 ),
             ]
         );
-        // 下の組は、手伝いの種類ごと（額の大きい順）。
+        // 下の組は、agent type ごと（額の大きい順）。
         let helpers: Vec<_> = matrix
             .helpers
             .iter()
@@ -872,7 +872,7 @@ mod tests {
     }
 
     #[test]
-    fn 列の額が同じなら_model_の名の順_手伝いの額が同じなら種類の名の順() {
+    fn 列の額が同じなら_model_の名の順_subagent_の額が同じなら種類の名の順() {
         let actors = [actor("a", &[("tpm.role", "se")])];
         let rows = [
             of("a", "m-b", None, 1, 100),
@@ -922,7 +922,7 @@ mod tests {
     }
 
     #[test]
-    fn effort_は_行の本体のリクエストを持つ席を_effort_ごとに数え_多い順_同じなら名の順() {
+    fn effort_は_行の_main_のリクエストを持つ席を_effort_ごとに数え_多い順_同じなら名の順() {
         let actors = [
             actor("a", &[("tpm.role", "se")]),
             actor("b", &[("tpm.role", "se")]),
@@ -938,7 +938,7 @@ mod tests {
             of("c", "m", None, 1, 1),
             // effort の分からない席（d）は数えない。
             of("d", "m", None, 1, 1),
-            // 手伝いのリクエストだけの席（e）は、上の組の行を持たない。
+            // subagent のリクエストだけの席（e）は、上の組の行を持たない。
             of("e", "m", Some("Explore"), 1, 1),
         ];
         let efforts: HashMap<String, String> = [

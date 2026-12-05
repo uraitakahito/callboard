@@ -125,7 +125,7 @@
     "costs": {
       "before": "Cost is each seat's cost over the counted window (aligned to the hour, from ",
       "middle": " to ",
-      "after": "): the main session plus helpers (subagents), an estimate of usage at API prices, not an amount paid. Max total input tokens counts the main session's API requests only."
+      "after": "): the main session plus subagents, an estimate of usage at API prices, not an amount paid. Max total input tokens counts the main session's API requests only."
     },
     "errors": {
       "brokenAfter": "Cannot read after (pass the previous answer's next as is)",
@@ -383,8 +383,8 @@
     "usage": {
       "heading": "Usage (last 31 days)",
       "error": "Could not read the counts ({{why}}).",
-      "costSplit": " (main {{main}}, helpers {{helper}})",
-      "helperTurns": " (helpers {{n}})",
+      "costSplit": " (main {{main}}, subagents {{subagent}})",
+      "helperTurns": " (subagents {{n}})",
       "truncated": "There were too many records to read them all. The numbers and chart above cover only what was read.",
       "keys": {
         "context": "Line: max total input tokens of the main session's API requests per hour (broken where there are no records)",
@@ -471,23 +471,23 @@
     "total": {
       "heading": "Overall",
       "seats": "Seats (actors)",
-      "helperTurns": "Helper (subagent) requests",
+      "helperTurns": "Subagent requests",
       "helperCost": " (cost {{cost}})",
       "helperCostShare": " (cost {{cost}}; {{share}} of the total cost)",
-      "perTurn": "Cost per request (main + helpers)",
-      "turnsNote": "API requests: the number of requests a seat sent to the AI model, each getting one response back. A seat sends many requests for one instruction, so this is far more than the number of instructions. Requests from helpers (subagents) count too."
+      "perTurn": "Cost per request (main + subagents)",
+      "turnsNote": "API requests: the number of requests Claude Code sent to the AI model, each getting one response back. Claude Code sends many requests for one instruction, so this is far more than the number of instructions. Requests from subagents count too."
     },
     "models": {
       "heading": "By model and role",
-      "row": "Role / helper",
-      "helper": "Helper: {{name}}",
+      "row": "Role / agent type",
+      "helper": "Subagent: {{name}}",
       "turns_one": "{{turns}} request",
       "turns_other": "{{turns}} requests",
       "perTurn": "{{cost}} per request",
       "perTurnRow": "Per request",
       "effortSeats_one": "{{effort}} ({{count}} seat)",
       "effortSeats_other": "{{effort}} ({{count}} seats)",
-      "legend": "Cell shading shows the cell's share of the total cost (dark: {{high}}% or more; medium: {{low}}% to under {{high}}%; light: under {{low}}%). Hover over a cell to see the cost per request. Hover over a role or helper name with a dotted underline to see what it does.",
+      "legend": "Cell shading shows the cell's share of the total cost (dark: {{high}}% or more; medium: {{low}}% to under {{high}}%; light: under {{low}}%). Hover over a cell to see the cost per request. Hover over a role or subagent name with a dotted underline to see what it does.",
       "effortUnread": "Could not read effort (the other numbers are shown).",
       "effortPartial": "Effort covers only the {{seats}} most recently entered seats (more seats were active in the period).",
       "key": {
@@ -497,7 +497,7 @@
       }
     },
     "col": {
-      "helper": "Helpers",
+      "helper": "Subagents",
       "sum": "Total",
       "role": "Role",
       "seats": "Seats",
@@ -508,12 +508,12 @@
       "p90": "Top 10%",
       "overTurns": "Requests ≥ 200k",
       "overCost": "Cost of requests ≥ 200k",
-      "helperCost": "Helper cost",
+      "helperCost": "Subagent cost",
       "subject": "Issue",
-      "allTurns": "Requests (main + helpers)",
-      "allCost": "Cost (main + helpers)",
+      "allTurns": "Requests (main + subagents)",
+      "allCost": "Cost (main + subagents)",
       "mainPerTurn": "Per request (main)",
-      "allPerTurn": "Per request (main + helpers)",
+      "allPerTurn": "Per request (main + subagents)",
       "overShare": "Share",
       "overTurnsShareLabel": "Share of requests ≥ 200k",
       "overCostShareLabel": "Share of cost of requests ≥ 200k"
@@ -536,11 +536,11 @@
         "fallback": " (or ",
         "after": " if missing)."
       },
-      "context": "total input tokens (median, top 10%, max, requests ≥ 200k) count the main session's API requests only (helper (subagent) requests run in their own short contexts, so they are left out).",
+      "context": "total input tokens (median, top 10%, max, requests ≥ 200k) count the main session's API requests only (subagent requests run in their own short contexts, so they are left out).",
       "bands": "The median and top 10% are approximations from bands of {{width}} (the lower edge of the band the request falls in; \"225k–\" means at least 225k and under 250k).",
       "delay": "Numbers for running seats can lag by up to about an hour.",
-      "effort": "Effort is the current (latest) value of the seats in the role's row. Seats that changed effort during the period are counted with their current value. Helper (subagent) effort is not recorded.",
-      "helperModel": "A helper's model is set either by the helper type's own setting or inherited from the main session that started it. Filter by role to see which role's seats the helpers belong to."
+      "effort": "Effort is the current (latest) value of the seats in the role's row. Seats that changed effort during the period are counted with their current value. Subagent effort is not recorded.",
+      "helperModel": "A subagent's model is set either by the agent type's own setting or inherited from the main session that started it. Filter by role to see which role's seats the subagents belong to."
     },
     "empty": "No usage records in this period.",
     "foot": "Times are Japan time (UTC+9). Hover over a time to see it in ISO 8601.",
@@ -566,14 +566,14 @@
         "auditor": "Examines how the seats work, with evidence, and makes recommendations to the Product Manager (does not fix or decide). Runs only when the Product Manager starts it."
       },
       "helper": {
-        "generalPurpose": "A catch-all helper the main seat hands research or multi-step work to. The bigger the task handed over, the bigger the cost.",
-        "explore": "A read-only helper that searches files and text and returns where things are, with excerpts. It repeats searches many times, so its requests tend to be many.",
-        "plan": "A read-only helper that drafts implementation plans.",
-        "webFetch": "A helper that fetches and reads web pages and returns a summarized answer.",
-        "claudeCodeGuide": "A helper that answers questions about using Claude Code and the Claude API by reading the docs.",
-        "statuslineSetup": "A helper that configures Claude Code's status line.",
-        "auditReader": "A read-only helper used only when the Auditor collects evidence for a case (the audit-evidence skill).",
-        "figureFixer": "A helper that draws a document figure from the writer's draft and, looking at Archify visual-check captures, adjusts positions only (the figure-fix skill; Haiku)."
+        "generalPurpose": "A catch-all subagent the main session hands research or multi-step work to. The bigger the task handed over, the bigger the cost.",
+        "explore": "A read-only subagent that searches files and text and returns where things are, with excerpts. It repeats searches many times, so its requests tend to be many.",
+        "plan": "A read-only subagent that drafts implementation plans.",
+        "webFetch": "A subagent that fetches and reads web pages and returns a summarized answer.",
+        "claudeCodeGuide": "A subagent that answers questions about using Claude Code and the Claude API by reading the docs.",
+        "statuslineSetup": "A subagent that configures Claude Code's status line.",
+        "auditReader": "A read-only subagent used only when the Auditor collects evidence for a case (the audit-evidence skill).",
+        "figureFixer": "A subagent that draws a document figure from the writer's draft and, looking at Archify visual-check captures, adjusts positions only (the figure-fix skill; Haiku)."
       }
     }
   },

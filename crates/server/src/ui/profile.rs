@@ -126,7 +126,7 @@ struct UsageView {
     max_context: Option<Text>,
     /// 行が多すぎて、途中で止めた。
     truncated: bool,
-    /// 本体の API リクエストが無ければ無い。
+    /// main の API リクエストが無ければ無い。
     chart: Option<ChartView>,
 }
 

@@ -505,7 +505,7 @@ mod tests {
         // ラベルの無い TPM 担当・DevOps Engineer 担当も、名の決まりで軸。
         assert_eq!(place(&seat("t2", "tpm.1", &[(KEY, "t-23zs")])), Place::Axis);
         assert_eq!(place(&seat("d2", "devops-devops.29", &[])), Place::Axis);
-        // Key も役割も取れない席（ラベルの無い手伝いなど）。
+        // Key も役割も取れない席（ラベルの無い subagent など）。
         assert_eq!(place(&seat("x", "se.1", &[])), Place::Unplaced);
     }
 
