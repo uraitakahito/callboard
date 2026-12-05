@@ -219,11 +219,11 @@ test('英語の画面では、行列の見出しと行の名と下の行と effo
   await page.goto('/usage/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('#models h2')).toHaveText('By model and role');
-  await expect.poll(() => grid(page, 'thead')).toEqual([['Role / helper', 'claude-opus-5-5', 'claude-haiku-5-5', 'Total']]);
+  await expect.poll(() => grid(page, 'thead')).toEqual([['Role / agent type', 'claude-opus-5-5', 'claude-haiku-5-5', 'Total']]);
   await expect.poll(() => grid(page, 'tbody')).toEqual([
     ['(none) high (1 seat), low (1 seat)', '$1.50 3 requests', '$0.01 1 request', '$1.51'],
-    ['Helper: general-purpose', '$0.15 1 request', '—', '$0.15'],
-    ['Helper: Explore', '$0.10 1 request', '—', '$0.10'],
+    ['Subagent: general-purpose', '$0.15 1 request', '—', '$0.15'],
+    ['Subagent: Explore', '$0.10 1 request', '—', '$0.10'],
   ]);
   await expect.poll(() => grid(page, 'tfoot')).toEqual([
     ['Total', '$1.75', '$0.01', '$1.76'],
@@ -233,7 +233,7 @@ test('英語の画面では、行列の見出しと行の名と下の行と effo
   await expect(page.locator('#models tbody td.heat-3')).toHaveAttribute('title', '$0.500 per request');
   await expect(page.locator('#models tbody .helper', { hasText: 'general-purpose' })).toHaveAttribute(
     'title',
-    'A catch-all helper the main seat hands research or multi-step work to. The bigger the task handed over, the bigger the cost.',
+    'A catch-all subagent the main session hands research or multi-step work to. The bigger the task handed over, the bigger the cost.',
   );
   expect(problems).toEqual([]);
   await context.close();
