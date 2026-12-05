@@ -978,7 +978,7 @@ mod tests {
         OffsetDateTime::parse(iso, &Rfc3339).unwrap()
     }
 
-    /// 説明を書く名（t-3jkq の confirm-1 の 14 名）。役割 7 つと subagent 7 つ。
+    /// 説明を書く名（t-3jkq の confirm-1 の 14 名）。役割 7 つと agent type 7 つ。
     const ROLES_WITH_ABOUT: [&str; 7] = [
         "tpm",
         "software-engineer",
@@ -999,7 +999,7 @@ mod tests {
     ];
 
     #[test]
-    fn 役割と_subagent_の説明は_名から引き_書いていない名は_説明はまだありません() {
+    fn 役割と_agent_type_の説明は_名から引き_書いていない名は_説明はまだありません() {
         assert_eq!(
             about("software-engineer", false).key(),
             "usage.about.role.softwareEngineer"
@@ -1009,7 +1009,7 @@ mod tests {
             "課題 1 つを受け持ち、調べ・提案・計画・実装・試験をする。席がいちばん多く、長い文脈で実装と試験を回すので、額が大きくなりやすい。"
         );
         assert_eq!(about("Explore", true).key(), "usage.about.helper.explore");
-        // 書いていない名・大文字と小文字の違う名・役割の名を subagent として引いた時は、説明が無い。
+        // 書いていない名・大文字と小文字の違う名・役割の名を agent type として引いた時は、説明が無い。
         assert_eq!(
             about("technical-program-manager", false).key(),
             "usage.about.none"

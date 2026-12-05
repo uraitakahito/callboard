@@ -175,7 +175,7 @@ test('model と役割ごとの行列は、役割と agent type を行に、model
   await expect(page.locator('#models tbody td.heat-2')).toHaveCount(2);
   await expect(page.locator('#models tbody td.heat-1')).toHaveCount(1);
   await expect(page.locator('#models tbody td.heat-3')).toHaveAttribute('title', '1 リクエストあたり $0.500');
-  // subagent の名にマウスを重ねると、何をする物かの説明（t-3jkq）。説明のある名には点線の下線。
+  // agent type の名にマウスを重ねると、何をする物かの説明（t-3jkq）。説明のある名には点線の下線。
   const explore = page.locator('#models tbody .helper', { hasText: 'Explore' });
   await expect(explore).toHaveAttribute('title', 'file や字を探して、在り処と抜き書きを返す、読むだけの subagent。探しを何度も繰り返すので、リクエストが多くなりやすい。');
   expect(await explore.evaluate((el) => getComputedStyle(el).textDecorationStyle)).toBe('dotted');

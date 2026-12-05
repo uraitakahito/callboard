@@ -1156,7 +1156,12 @@ async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_
     assert!(models.contains(">model と役割ごと</h2>"), "{models}");
     assert_eq!(
         grid(models, "thead"),
-        [["役割・agent type", "claude-opus-5-5", "claude-fable-5-2", "計"]]
+        [[
+            "役割・agent type",
+            "claude-opus-5-5",
+            "claude-fable-5-2",
+            "計"
+        ]]
     );
     // 上の組は役割ごとの表と同じ並び、effort は席の数の多い順（同じなら名の順）。下の組は agent type ごと。
     assert_eq!(
@@ -1204,7 +1209,7 @@ async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_
         ),
         "{models}"
     );
-    // 役割と subagent の名にマウスを重ねると、何をする物かの説明（t-3jkq）。英語にも替わるよう、鍵を付ける。
+    // 役割と agent type の名にマウスを重ねると、何をする物かの説明（t-3jkq）。英語にも替わるよう、鍵を付ける。
     // 説明を書いた名だけに点線の下線（class の about）。書いていない名は「説明はまだありません」だけで、下線は無い。
     // 名の無い行には付けない。
     assert!(
