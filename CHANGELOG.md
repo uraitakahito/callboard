@@ -2,9 +2,9 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
-## Unreleased
+## 4.1.1
 
-呼ぶ先の castlist の client を 3.0.0 の定義で作り直した（t-m4kv の段 5）。画面・設定は 4.1.0 と同じ。
+画面と docs の呼び名「席」を「アクター」にそろえ（t-pmaz）、呼ぶ先の castlist の client を 3.0.0 の定義で作り直した（t-m4kv の段 5）版。**使用量は castlist 2.5.0 から要る**（4.1.0 までは前の名でも読めた）。artifact-shelf・pagetray・four-keys の要る版と、動かし方（設定）は 4.1.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v4.1.1` にして起こし直す）。
 
 - **呼ぶ先の castlist**: castlist 3.0.0 の定義（`ci/gen.sh`・`ci/upstream.env`）で client を作り直し、答えの前の名（`turns`・`maxContext`）を読む道を外した（新しい名 `apiRequestCount`・`peakTotalInputTokens` だけを読む）。**castlist 2.5.0 から要る**（2.4.0 までの castlist の答えには新しい名が無く、この版は 0 で読む）。
 - **「席」を「アクター」に替えた**（t-pmaz。Product Manager の言葉: 「callboardの「席」も直してください。」）: 画面の字（使用量の画面の欄の名「席（アクター）」「席」・数の「（3 席）」・相関図の説明・課題の筋の「席を閉じた」・役割の説明など）を「アクター」に、英語の画面の seat(s) を actor(s) にした（hexascope の t-65wy・castlist と同じ呼び名）。docs・試験・コードの注釈も同じ。

@@ -31,7 +31,7 @@ ci/gen.sh --lock                                                   # 生成器�
 `e2e/` の試験は、出した版の castlist・artifact-shelf・pagetray・four-keys の server を一時の DB で起こし、それぞれの API で見本の記録を置いてから、callboard の画面を開く。pagetray の画面（古い画面）と中身を比べていた試験（新旧の比べ）は、pagetray が 2.0.0 で画面を外したので、1.0.0 で外した。
 
 - CI（job `e2e`）は、`ci/castlist-binary.sh`・`ci/artifact-shelf-binary.sh`・`ci/pagetray-binary.sh`・`ci/four-keys-binary.sh` が、出した版の image（`ci/upstream.env`）から binary を取り出す（arm64 の Linux の binary なので、同じ種類の機械で流す）。
-- ほかの機械では、castlist の同じ版の tag を build した binary を、`CALLBOARD_E2E_CASTLIST` に渡す。castlist の repo を変えないように、tag を別の folder に取り出して build する: `git -C <castlist の repo> archive v2.2.1 | tar -x -C <空の folder>` の後、その folder で `cargo build --locked --bin castlist-server`（binary は `target/debug/castlist-server`）。版は `ci/upstream.env` の `CASTLIST_VERSION` に合わせる。
+- ほかの機械では、castlist の同じ版の tag を build した binary を、`CALLBOARD_E2E_CASTLIST` に渡す。castlist の repo を変えないように、tag を別の folder に取り出して build する: `git -C <castlist の repo> archive v3.0.0 | tar -x -C <空の folder>` の後、その folder で `cargo build --locked --bin castlist-server`（binary は `target/debug/castlist-server`）。版は `ci/upstream.env` の `CASTLIST_VERSION` に合わせる。
 - artifact-shelf と pagetray も同じ: 同じ版の tag を取り出して `cargo build --locked --bin artifact-shelf-server`・`cargo build --locked --bin pagetray-server` し、binary を `CALLBOARD_E2E_ARTIFACT_SHELF`・`CALLBOARD_E2E_PAGETRAY` に渡す（版は `ARTIFACT_SHELF_VERSION`・`PAGETRAY_VERSION`）。
 - four-keys も同じ: 同じ版の tag を取り出して `cargo build --locked --bin four-keys-server` し、binary を `CALLBOARD_E2E_FOUR_KEYS` に渡す（版は `FOUR_KEYS_VERSION`。3.2.0 から。t-9gxu）。
 
