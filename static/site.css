@@ -17,7 +17,7 @@
   --warn-bg: #fff4dc;
   --bad: #b3261e;
   --bad-bg: #fde8e7;
-  /* model の色（相関図の席と帯・使用量の図の線）。 */
+  /* model の色（相関図のアクターと帯・使用量の図の線）。 */
   --m-opus: #2a78d6;
   --m-sonnet: #eb6834;
   --m-haiku: #1baf7a;

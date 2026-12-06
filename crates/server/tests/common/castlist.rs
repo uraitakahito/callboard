@@ -293,7 +293,7 @@ pub fn with_usage(routes: Router, pages: Vec<Value>) -> Router {
     )
 }
 
-/// 期間に稼働した席（ListActors の行）。ラベルだけを替える。
+/// 期間に稼働したアクター（ListActors の行）。ラベルだけを替える。
 pub fn actor_row(id: &str, name: &str, labels: Value) -> Value {
     let mut row = row(id, name, "ai");
     row["labels"] = labels;
@@ -312,7 +312,7 @@ pub fn with_actors(routes: Router, actors: Vec<Value>) -> Router {
     )
 }
 
-/// [`with_actors`] と同じだが、答えに次の頁の印（`nextToken`）を付ける（期間に稼働した席が、1 頁の上限より多い castlist）。
+/// [`with_actors`] と同じだが、答えに次の頁の印（`nextToken`）を付ける（期間に稼働したアクターが、1 頁の上限より多い castlist）。
 pub fn with_actors_more(routes: Router, actors: Vec<Value>) -> Router {
     let page = json!({"asOf": "2026-11-22T06:00:00Z", "actors": actors, "nextToken": "more"});
     routes.route(

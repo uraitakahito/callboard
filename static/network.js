@@ -1,10 +1,10 @@
 // 相関図（/graph/network）を「期間の筋」の時のトンネルとして描く（AI-47）。callboard が /static/network.js で配る（CSP の script-src 'self'）。
 // - 材料は、#network の data-src（同じ絞りの /api/network/lanes。callboard が castlist から組む。connect-src 'self'）から引く。
-//   課題ごとの筋・真ん中の軸の席・目盛り・線は、callboard（crates/server/src/ui/network_lanes.rs）が決める。ここは 3D に置いて描くだけ。
+//   課題ごとの筋・真ん中の軸のアクター・目盛り・線は、callboard（crates/server/src/ui/network_lanes.rs）が決める。ここは 3D に置いて描くだけ。
 // - 奥行きは時刻: 手前（z = 0）が期間の終わり（今）、奥（z = -DEPTH）が期間の始め。奥ほど古い。
-// - 筋は周りに等しく並べ（角は筋の順）、課題の始めから終わりまでを細い案内の線にする。席は、筋の上の、最初の登場の時刻の所。
-// - 筋の席ごとに、稼働した間（callboard が返す spans。停止と再入で切れる）を細い管（帯）にする。同じ筋の席は、役割の位置から
-//   少しずつ外へずらし、4 段を超えたら内へ折り返して畳む（席の多い筋が壁にならないように）。帯に重ねると、名と初めと終わりの時刻。
+// - 筋は周りに等しく並べ（角は筋の順）、課題の始めから終わりまでを細い案内の線にする。アクターは、筋の上の、最初の登場の時刻の所。
+// - 筋のアクターごとに、稼働した間（callboard が返す spans。停止と再入で切れる）を細い管（帯）にする。同じ筋のアクターは、役割の位置から
+//   少しずつ外へずらし、4 段を超えたら内へ折り返して畳む（アクターの多い筋が壁にならないように）。帯に重ねると、名と初めと終わりの時刻。
 // - 描くのは、束ねた 3D の library（static/vendor/network3d.min.js。window.CallboardNetwork3D）。WebGL が無ければ描かず、文を出す。
 // - 色は site.css の色（--m-opus など）を読む。明るい色と暗い色が替われば、塗り直す。地はいつも暗い（光が映えるように）。
 // - 字は DOM の textContent でだけ置く（innerHTML は使わない）。点に重ねた時の説明も、library の nodeLabel（innerHTML に入る）を使わない。
@@ -30,7 +30,7 @@
   const RING = RADIUS + 60;
   /** 地の色（明るい画面でも暗い。光が映えるように）。 */
   const BACKGROUND = '#020308';
-  /** 動いている筋と席の色・粒子の色・後を継いだ線の色・止まった筋の色。 */
+  /** 動いている筋とアクターの色・粒子の色・後を継いだ線の色・止まった筋の色。 */
   const LIVE = '#6fd3a0';
   const SPARK = '#d6ffe9';
   const CONTINUED = '#9085e9';
@@ -141,7 +141,7 @@
     return Object.assign(node, { fx: x, fy: y, fz: z, x, y, z });
   }
 
-  /** 答えを、3D に置いた点（席と、筋の名の札）と線にする。 */
+  /** 答えを、3D に置いた点（アクターと、筋の名の札）と線にする。 */
   function layout(answer) {
     const { from, to } = answer.window;
     const span = Math.max(to - from, 1);
@@ -151,9 +151,9 @@
       return { ...lane, angle, x: RADIUS * Math.cos(angle), y: RADIUS * Math.sin(angle), z0: z(lane.start), z1: z(lane.end) };
     });
     const byKey = new Map(lanes.map((l) => [l.key, l]));
-    // 筋の上の席は、役割で半径を少しずらす（担当は筋の上、レビューの席は外、ほかは内）。同じ筋・同じ役割の位置の席は、そこから
+    // 筋の上のアクターは、役割で半径を少しずらす（担当は筋の上、レビューのアクターは外、ほかは内）。同じ筋・同じ役割の位置のアクターは、そこから
     // 1 段ずつ外へずらし、4 段（0〜3）を超えたら内へ折り返す（0, 1, 2, 3, 2, 1, 0, …）。段の幅の合計（3 × 3 = 9）は役割の位置の
-    // 間（14）より狭くし、隣の役割の席の帯（幅 3.6）と重ならないようにする。
+    // 間（14）より狭くし、隣の役割のアクターの帯（幅 3.6）と重ならないようにする。
     const shift = (role) => (role === 'staff-engineer' ? 14 : role === 'software-engineer' || role === null ? 0 : -14);
     const STEP = 3;
     const fold = (k) => {
@@ -167,7 +167,7 @@
       seen.set(key, k + 1);
       return shift(a.role) + fold(k);
     };
-    // 軸の席は、役割で真ん中から少しずらす（TPM 担当は真ん中、人は少し上、DevOps Engineer 担当は下、Auditor は上）。
+    // 軸のアクターは、役割で真ん中から少しずらす（TPM 担当は真ん中、人は少し上、DevOps Engineer 担当は下、Auditor は上）。
     const axisY = (actor) =>
       actor.kind === 'human' ? 60 : actor.role === 'devops-engineer' ? -60 : actor.role === 'auditor' ? 120 : 0;
     const nodes = answer.actors.map((a) => {
@@ -197,11 +197,11 @@
     const { ForceGraph3D, THREE, SpriteText, UnrealBloomPass } = lib;
     const drawn = layout(answer);
     const actors = drawn.nodes;
-    // 光らせる席: 窓が今まで届いていて、今稼働中の席（callboard が live で返す。過去の窓では光らない）。
+    // 光らせるアクター: 窓が今まで届いていて、今稼働中のアクター（callboard が live で返す。過去の窓では光らない）。
     const present = new Set(actors.filter((a) => a.live).map((a) => a.id));
     let colors = palette();
     const hidden = new Set();
-    /** 席が 1 つでも見えている筋の Key。 */
+    /** アクターが 1 つでも見えている筋の Key。 */
     const shownLanes = () => new Set(actors.filter((a) => a.lane && !hidden.has(a.id)).map((a) => a.lane));
 
     const width = () => container.clientWidth || 800;
@@ -240,7 +240,7 @@
       const group = new THREE.Group();
       const r = a.live || a.kind === 'human' ? 8 : a.axis ? 6 : 3.2;
       const color = new THREE.Color(colors[family(a.model)]);
-      // 止まった席は、古いほど暗く（奥の霧の代わり）。
+      // 止まったアクターは、古いほど暗く（奥の霧の代わり）。
       const age = (answer.window.to - Math.max(a.start, answer.window.from)) / Math.max(answer.window.to - answer.window.from, 1);
       const shade = a.live ? 1 : Math.max(0.3, 0.75 - age * 0.45);
       const geometry = a.kind === 'human' ? new THREE.OctahedronGeometry(r * 1.3) : new THREE.SphereGeometry(r, 14, 10);
@@ -257,8 +257,8 @@
       return group;
     }
 
-    // 筋の案内の線と、席ごとの帯と、目盛りの輪。案内の線は、絞りで筋の席がみな隠れたら隠す（筋の名の札も。nodeVisibility）。
-    // 帯は、絞りで隠した席の物を隠す。
+    // 筋の案内の線と、アクターごとの帯と、目盛りの輪。案内の線は、絞りで筋のアクターがみな隠れたら隠す（筋の名の札も。nodeVisibility）。
+    // 帯は、絞りで隠したアクターの物を隠す。
     const scene = graph.scene();
     /** 奥行きの間（z0 から z1）を、(x, y) を通る細い管にする。 */
     const tubeAt = (x, y, z0, z1, radius, material) => {
@@ -305,8 +305,8 @@
     const cameras = {
       side: () => [{ x: RING * 3.5, y: RING * 0.9, z: -DEPTH * 0.45 }, { x: 0, y: 0, z: -DEPTH * 0.5 }],
       front: () => [{ x: 0, y: 0, z: RING * 2 }, { x: 0, y: 0, z: -DEPTH * 0.2 }],
-      // 動いている課題へ: 寄る先は、筋の上の動いている席だけ（軸の席は真ん中に在り、入れると寄る先が真ん中へ引かれ、
-      // 筋が画面の外に出る）。筋の上に動いている席が無ければ、軸の動いている席へ。どれも無ければ横から。
+      // 動いている課題へ: 寄る先は、筋の上の動いているアクターだけ（軸のアクターは真ん中に在り、入れると寄る先が真ん中へ引かれ、
+      // 筋が画面の外に出る）。筋の上に動いているアクターが無ければ、軸の動いているアクターへ。どれも無ければ横から。
       live: () => {
         const shown = actors.filter((a) => a.live && !hidden.has(a.id));
         const on = shown.some((a) => a.lane) ? shown.filter((a) => a.lane) : shown;
@@ -319,7 +319,7 @@
         // カメラの右と上（世界の上 y を基に）。
         const right = unit(cross(dir, Math.abs(dir.y) > 0.99 ? { x: 0, y: 0, z: 1 } : { x: 0, y: 1, z: 0 }));
         const up = cross(right, dir);
-        // 遠さ: どの席も、縦と横の視野に収まる長さ（席の手前までの奥行き × tan(視野の半分) ≥ 横と縦のずれ）。名の札の分、縁を空ける。
+        // 遠さ: どのアクターも、縦と横の視野に収まる長さ（アクターの手前までの奥行き × tan(視野の半分) ≥ 横と縦のずれ）。名の札の分、縁を空ける。
         const camera = graph.camera();
         const tanV = Math.tan(((camera.fov * Math.PI) / 180) / 2) * 0.85;
         const tanH = tanV * camera.aspect;
@@ -341,7 +341,7 @@
     };
     look('side', 0);
 
-    // 数。見えている数は、絞りで隠した席を除いて数える。
+    // 数。見えている数は、絞りで隠したアクターを除いて数える。
     const lanesOf = (ids) => new Set(actors.filter((a) => ids.has(a.id) && a.lane).map((a) => a.lane)).size;
     const at = local(answer.asOf);
     const update = () => {
@@ -378,13 +378,13 @@
       button.addEventListener('click', () => look(button.dataset.view, 800));
     }
 
-    // 押した点: 席はプロフィールへ、筋の名の札は課題の筋の画面へ。
+    // 押した点: アクターはプロフィールへ、筋の名の札は課題の筋の画面へ。
     const go = (n) => {
       if (n.kind_ === 'lane') window.location.assign(`/messages/tasks/${encodeURIComponent(n.key)}`);
       else window.location.assign(`/actors/${encodeURIComponent(n.id)}`);
     };
     graph.onNodeClick(go);
-    // 帯を押すと、その席のプロフィールへ（帯は library の点でないので、地を押した時に、重ねている帯を見る）。
+    // 帯を押すと、そのアクターのプロフィールへ（帯は library の点でないので、地を押した時に、重ねている帯を見る）。
     graph.onBackgroundClick(() => {
       if (overBand) go(overBand.userData.actor);
     });
@@ -460,7 +460,7 @@
       answer,
       lanes: drawn.lanes,
       actors,
-      /** 見えている席・筋・線の数。 */
+      /** 見えているアクター・筋・線の数。 */
       counts: () => {
         const shown = new Set(actors.filter((a) => !hidden.has(a.id)).map((a) => a.id));
         return {
@@ -471,19 +471,19 @@
           visibleEdges: drawn.links.filter((l) => shown.has(l.source.id ?? l.source) && shown.has(l.target.id ?? l.target)).length,
         };
       },
-      /** 席ごとの帯（席の id と、帯の初めと終わり）。 */
+      /** アクターごとの帯（アクターの id と、帯の初めと終わり）。 */
       bands: () => bands.map((b) => ({ id: b.userData.actor.id, ...b.userData.span, visible: b.visible })),
-      /** 席の i 本目の帯の真ん中の、容れ物の中の画面の位置。 */
+      /** アクターの i 本目の帯の真ん中の、容れ物の中の画面の位置。 */
       bandScreen: (id, i) => {
         const band = bands.filter((b) => b.userData.actor.id === id)[i];
         return band ? graph.graph2ScreenCoords(band.position.x, band.position.y, band.position.z) : null;
       },
-      /** 席の i 本目の帯に重ねた時の説明の行。 */
+      /** アクターの i 本目の帯に重ねた時の説明の行。 */
       describeBand: (id, i) => {
         const band = bands.filter((b) => b.userData.actor.id === id)[i];
         return band ? describeSpan(band.userData.actor, band.userData.span) : null;
       },
-      /** 点（席の id か `lane:<Key>`）の、容れ物の中の画面の位置。 */
+      /** 点（アクターの id か `lane:<Key>`）の、容れ物の中の画面の位置。 */
       screen: (id) => {
         const n = graph.graphData().nodes.find((x) => x.id === id);
         return n ? graph.graph2ScreenCoords(n.fx, n.fy, n.fz) : null;

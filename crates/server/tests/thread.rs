@@ -202,7 +202,7 @@ fn asked_keys(app: &App) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn 課題の記録を_席の_key_ごとに完全一致で読み_往復は棒_片道は印で_時刻の順に出す() {
+async fn 課題の記録を_アクターの_key_ごとに完全一致で読み_往復は棒_片道は印で_時刻の順に出す() {
     let app = start(records(), &["K-10", "K-1.staff", "K-1"]).await;
     let page = app.html("/messages/tasks/K-1").await;
     common::check_i18n("thread", &page);
@@ -345,7 +345,7 @@ async fn 返事の無い頼みは_待ちの棒が今まで伸び_課題の様子
             .contains(r#"<rect class="bar h-seat open" x="0" y="4" width="1000" height="12"/>"#),
         "{page}"
     );
-    // 候補に無くても、課題の Key と Staff の席の Key は聞く。
+    // 候補に無くても、課題の Key と Staff のアクターの Key は聞く。
     let app = start(Vec::new(), &[]).await;
     let (status, _, body) = app.send(get("/messages/tasks/K-1")).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
@@ -469,20 +469,20 @@ async fn 返事の先の無い古い記録は_棒にせず_数を注に出す_�
 
 #[tokio::test]
 async fn 古い課題の注は_名指した_key_が候補の_100_個に入らなかった時だけ出す() {
-    // 候補がちょうど 100 個で、課題がその中に在る: 席の Key は読めているので、注は出さない。
+    // 候補がちょうど 100 個で、課題がその中に在る: アクターの Key は読めているので、注は出さない。
     let mut keys: Vec<String> = (0..99).map(|n| format!("Z-{n}")).collect();
     keys.push("K-1".to_owned());
     let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
     let app = start(records(), &refs).await;
     let page = app.html("/messages/tasks/K-1").await;
     assert!(!page.contains("thread.partial"), "{page}");
-    // 100 個に入らず、後ろに足された時（101 個）: 席の Key が漏れているかもしれないので、注を出す。
+    // 100 個に入らず、後ろに足された時（101 個）: アクターの Key が漏れているかもしれないので、注を出す。
     let mut keys: Vec<String> = (0..100).map(|n| format!("Z-{n}")).collect();
     keys.push("K-1".to_owned());
     let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
     let app = start(records(), &refs).await;
     let page = app.html("/messages/tasks/K-1").await;
-    assert!(page.contains(r#"<p class="thread-note" data-i18n="thread.partial">古い課題のため、課題の担当とレビューの席の記録だけを出しています</p>"#), "{page}");
+    assert!(page.contains(r#"<p class="thread-note" data-i18n="thread.partial">古い課題のため、課題の担当とレビューのアクターの記録だけを出しています</p>"#), "{page}");
 }
 
 #[tokio::test]

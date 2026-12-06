@@ -33,6 +33,7 @@ expect_hit "$here/testdata/bad-usage.md" 3
 expect_hit "$here/testdata/bad-context.md" 3
 expect_hit "$here/testdata/bad-agent-type.md" 3
 expect_hit "$here/testdata/bad-agent-type.md" 5
+expect_hit "$here/testdata/bad-actor.md" 3
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -59,8 +60,8 @@ fresh_repo() {
   mkdir -p "$repo/ci" "$repo/docs/src" "$repo/templates" "$repo/static/locales" "$repo/crates/server/src"
   cp "$here/check-wording.sh" "$repo/ci/"
   printf '# 試し\n\nmacOS でも動く。\n' >"$repo/README.md"
-  # CHANGELOG.md の前の節には「費え」が残ってよい。
-  printf '# 変わったこと\n\n費え の画面を足した。いちばん長い文脈の列を足した。\n' >"$repo/CHANGELOG.md"
+  # CHANGELOG.md の前の節には「費え」「席」が残ってよい。
+  printf '# 変わったこと\n\n費え の画面を足した。いちばん長い文脈の列を足した。席ごとの帯を足した。\n' >"$repo/CHANGELOG.md"
   printf '# 本\n\nラベルで絞り込む。\n' >"$repo/docs/src/index.md"
   printf '<p>稼働中</p>\n' >"$repo/templates/index.html"
   printf '{"state": "稼働中"}\n' >"$repo/static/locales/ja.json"
@@ -83,6 +84,9 @@ printf '{"median": "文脈の長さの中央"}\n' >"$repo/static/locales/ja.json
 expect_hit "$repo/static/locales/ja.json" 1 "$repo/ci/check-wording.sh"
 fresh_repo "$repo"
 printf 'fn main() {\n    // いちばん長い文脈\n}\n' >"$repo/crates/server/src/main.rs"
+expect_hit "$repo/crates/server/src/main.rs" 2 "$repo/ci/check-wording.sh"
+fresh_repo "$repo"
+printf 'fn main() {\n    // 席ごとの帯\n}\n' >"$repo/crates/server/src/main.rs"
 expect_hit "$repo/crates/server/src/main.rs" 2 "$repo/ci/check-wording.sh"
 fresh_repo "$repo"
 printf '{"limit": "20 万"}\n' >"$repo/static/locales/ja.json"

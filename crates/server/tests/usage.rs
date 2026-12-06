@@ -90,7 +90,7 @@ fn rows() -> Vec<Value> {
     ]
 }
 
-/// 期間に稼働した席（ListActors の答え。絞りの候補の元）。役割は se 2 人・tpm 1 人、課題は t-j4pp に 2 人・t-23zs に 1 人。
+/// 期間に稼働したアクター（ListActors の答え。絞りの候補の元）。役割は se 2 人・tpm 1 人、課題は t-j4pp に 2 人・t-23zs に 1 人。
 /// 起こした回の id（`tpm.launch`）は候補に出ない。
 fn active() -> Vec<Value> {
     vec![
@@ -236,7 +236,7 @@ async fn 使用量は_全体の数を出し_main_と_subagent_を分ける() {
         body.contains("<title data-i18n=\"usage.title\">使用量 ・ callboard</title>"),
         "{body}"
     );
-    assert_eq!(fact(&body, "席（アクター）"), "4");
+    assert_eq!(fact(&body, "アクター"), "4");
     // リクエストの数は、同じ時の 2 行（3 リクエストと 2 リクエスト）も足す: 3 + 2 + 4 + 5 + 1 + 1。
     assert_eq!(fact(&body, "API リクエスト"), "16");
     assert_eq!(fact(&body, "額"), "$7.26");
@@ -275,7 +275,7 @@ async fn 役割ごとの表は_main_のリクエストの数と額と_段から�
             ["software-engineer", "technical-program-manager", "（無し）"]
         );
     }
-    // 上の表: 席・リクエスト（main）・額（main）・全体の額に対する比・1 リクエストあたり（main）・subagent の額。
+    // 上の表: アクター・リクエスト（main）・額（main）・全体の額に対する比・1 リクエストあたり（main）・subagent の額。
     // se.1 の同じ時の 2 行を足す（リクエストは 3 + 2 + 5 = 10、額は $4.00。1 リクエストあたりは $0.400）。
     assert_eq!(
         cells(roles, "software-engineer"),
@@ -343,7 +343,7 @@ async fn 課題ごとの表は_tpm_subject_を先に見て_main_と_subagent_の
     let body = app.html(WINDOW).await;
     let subjects = section(&body, "subjects");
     assert_eq!(names(subjects), ["（無し）", "t-j4pp", "t-23zs"]);
-    // 席・リクエスト（main と subagent の計）・額（計）・1 リクエストあたり（計 ÷ リクエストの数）・最大の total input tokens（main）。
+    // アクター・リクエスト（main と subagent の計）・額（計）・1 リクエストあたり（計 ÷ リクエストの数）・最大の total input tokens（main）。
     assert_eq!(
         cells(subjects, "t-j4pp"),
         ["1", "9", "$2.25", "$0.250", "230k"]
@@ -511,7 +511,7 @@ async fn 行は_次の頁の印で_みな引き_アクターは頁をまたい�
         assert_eq!(all(page, "maxResults"), ["1000"]);
     }
     // 1 頁で受けた時と同じ数。
-    assert_eq!(fact(&body, "席（アクター）"), "4");
+    assert_eq!(fact(&body, "アクター"), "4");
     assert_eq!(fact(&body, "API リクエスト"), "16");
     assert_eq!(fact(&body, "額"), "$7.26");
     assert_eq!(
@@ -577,7 +577,7 @@ async fn 表の下に_額と_近い値と_遅れの注を書く() {
     for note in [
         "額は、使った量を API の値段に直した目安で、払う額ではありません。",
         "中央と上から 1 割は、25k 刻みの段から出した近い値です",
-        "稼働中の席の数は、長くて 1 時間ほど遅れて出ます。",
+        "稼働中のアクターの数は、長くて 1 時間ほど遅れて出ます。",
     ] {
         assert!(body.contains(note), "{note}: {body}");
     }
@@ -842,7 +842,7 @@ fn texts(options: &[(String, String, bool)]) -> Vec<(&str, &str)> {
 }
 
 #[tokio::test]
-async fn 役割と課題は_期間に稼働した席から_席の多い順の一覧で選び_ほかのラベルは欄の候補に出す() {
+async fn 役割と課題は_期間に稼働したアクターから_多い順の一覧で選び_ほかのラベルは欄の候補に出す() {
     let app = sample().await;
     let body = app.html(WINDOW).await;
     let roles = select(&body, "role");
@@ -850,8 +850,11 @@ async fn 役割と課題は_期間に稼働した席から_席の多い順の一
         texts(&roles),
         [
             ("", "すべて"),
-            ("tpm.role:software-engineer", "software-engineer（2 席）"),
-            ("tpm.role:tpm", "tpm（1 席）"),
+            (
+                "tpm.role:software-engineer",
+                "software-engineer（2 アクター）"
+            ),
+            ("tpm.role:tpm", "tpm（1 アクター）"),
         ]
     );
     assert_eq!(selected(&roles), None);
@@ -859,8 +862,8 @@ async fn 役割と課題は_期間に稼働した席から_席の多い順の一
         texts(&select(&body, "subject")),
         [
             ("", "すべて"),
-            ("tpm.subject:t-j4pp", "t-j4pp（2 席）"),
-            ("tpm.subject:t-23zs", "t-23zs（1 席）"),
+            ("tpm.subject:t-j4pp", "t-j4pp（2 アクター）"),
+            ("tpm.subject:t-23zs", "t-23zs（1 アクター）"),
         ]
     );
     // 一覧の名は label で、送る値は「鍵:値」（URL は欄に打った時と同じ形）。
@@ -871,15 +874,15 @@ async fn 役割と課題は_期間に稼働した席から_席の多い順の一
         [
             (
                 "tpm.key:t-23zs".to_owned(),
-                "tpm.key:t-23zs（1 席）".to_owned()
+                "tpm.key:t-23zs（1 アクター）".to_owned()
             ),
             (
                 "tpm.key:t-j4pp".to_owned(),
-                "tpm.key:t-j4pp（1 席）".to_owned()
+                "tpm.key:t-j4pp（1 アクター）".to_owned()
             ),
             (
                 "tpm.key:t-j4pp.staff".to_owned(),
-                "tpm.key:t-j4pp.staff（1 席）".to_owned()
+                "tpm.key:t-j4pp.staff（1 アクター）".to_owned()
             ),
         ]
     );
@@ -933,7 +936,7 @@ async fn 候補は_表示と同じ期間で_ラベルの絞りを付けずに_li
     assert_eq!(all(&actors[0], "activeFrom"), all(&usage[0], "from"));
     assert_eq!(all(&actors[0], "activeTo"), all(&usage[0], "to"));
     assert_eq!(all(&actors[0], "activeFrom"), ["2026-11-22T01:00:00Z"]);
-    // 絞りは付けない（絞っても候補が減らない）。新しく登場した席から 1000 まで。
+    // 絞りは付けない（絞っても候補が減らない）。新しく登場したアクターから 1000 まで。
     assert!(all(&actors[0], "label").is_empty(), "{actors:?}");
     assert_eq!(all(&actors[0], "maxResults"), ["1000"]);
     assert_eq!(all(&actors[0], "sort"), ["entered"]);
@@ -1060,7 +1063,7 @@ fn model_rows() -> Vec<Value> {
     rows
 }
 
-/// [`active`] の席に、最新の effort を付けた物（se.1 は medium・se.2 は high・tpm.1 は medium。pm.1 は無し）。
+/// [`active`] のアクターに、最新の effort を付けた物（se.1 は medium・se.2 は high・tpm.1 は medium。pm.1 は無し）。
 fn active_efforts() -> Vec<Value> {
     let mut active = active();
     for (row, effort) in active.iter_mut().zip(["medium", "high", "medium"]) {
@@ -1163,12 +1166,12 @@ async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_
             "計"
         ]]
     );
-    // 上の組は役割ごとの表と同じ並び、effort は席の数の多い順（同じなら名の順）。下の組は agent type ごと。
+    // 上の組は役割ごとの表と同じ並び、effort はアクターの数の多い順（同じなら名の順）。下の組は agent type ごと。
     assert_eq!(
         grid(models, "tbody"),
         [
             vec![
-                "software-engineer high（1 席）・medium（1 席）",
+                "software-engineer high（1 アクター）・medium（1 アクター）",
                 "$2.00 5 リクエスト",
                 "$2.00 5 リクエスト",
                 "$4.00"
@@ -1214,7 +1217,7 @@ async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_
     // 名の無い行には付けない。
     assert!(
         models.contains(
-            "<span class=\"chip role about\" title=\"課題 1 つを受け持ち、調べ・提案・計画・実装・試験をする。席がいちばん多く、長い文脈で実装と試験を回すので、額が大きくなりやすい。\" data-i18n-attr=\"title:usage.about.role.softwareEngineer\">software-engineer</span>"
+            "<span class=\"chip role about\" title=\"課題 1 つを受け持ち、調べ・提案・計画・実装・試験をする。アクターがいちばん多く、長い文脈で実装と試験を回すので、額が大きくなりやすい。\" data-i18n-attr=\"title:usage.about.role.softwareEngineer\">software-engineer</span>"
         ),
         "{models}"
     );
@@ -1242,7 +1245,7 @@ async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_
     let roles = section(&body, "roles");
     assert!(
         roles.contains(
-            "<span class=\"chip role about\" title=\"課題 1 つを受け持ち、調べ・提案・計画・実装・試験をする。席がいちばん多く、長い文脈で実装と試験を回すので、額が大きくなりやすい。\" data-i18n-attr=\"title:usage.about.role.softwareEngineer\">software-engineer</span>"
+            "<span class=\"chip role about\" title=\"課題 1 つを受け持ち、調べ・提案・計画・実装・試験をする。アクターがいちばん多く、長い文脈で実装と試験を回すので、額が大きくなりやすい。\" data-i18n-attr=\"title:usage.about.role.softwareEngineer\">software-engineer</span>"
         ),
         "{roles}"
     );
@@ -1254,7 +1257,7 @@ async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_
         "{models}"
     );
     assert!(
-        models.contains("effort は、役割の行の席の今の値"),
+        models.contains("effort は、役割の行のアクターの今の値"),
         "{models}"
     );
     assert!(models.contains("main の model を受け継ぐ物"), "{models}");
@@ -1299,7 +1302,7 @@ async fn effort_を引けなければ_effort_を出さず注を書き_ほかの�
 }
 
 #[tokio::test]
-async fn 席が_1_頁の上限を越えたら_effort_は新しく登場した席の分だけと書く() {
+async fn アクターが_1_頁の上限を越えたら_effort_は新しく登場したアクターの分だけと書く() {
     let app = matrix_app(with_actors_more).await;
     let (status, _, body) = app.send(get(WINDOW)).await;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -1310,7 +1313,7 @@ async fn 席が_1_頁の上限を越えたら_effort_は新しく登場した席
         "technical-program-manager medium"
     );
     assert!(
-        models.contains("effort は、新しく登場した 1,000 席の分だけです"),
+        models.contains("effort は、新しく登場した 1,000 アクターの分だけです"),
         "{models}"
     );
 }
@@ -1324,8 +1327,8 @@ async fn 行が無ければ_行列の節も出さない() {
 }
 
 #[tokio::test]
-async fn effort_の分からない席があれば_1_種類でも席の数を添える() {
-    // se.2 の effort を消す: software-engineer の行の 2 席のうち、分かるのは se.1（medium）だけ。
+async fn effort_の分からないアクターがあれば_1_種類でもアクターの数を添える() {
+    // se.2 の effort を消す: software-engineer の行の 2 アクターのうち、分かるのは se.1（medium）だけ。
     let mut active = active_efforts();
     active[1].as_object_mut().unwrap().remove("effort");
     let app = App::start_with(
@@ -1340,7 +1343,7 @@ async fn effort_の分からない席があれば_1_種類でも席の数を添�
     let (status, _, body) = app.send(get(WINDOW)).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let rows = grid(section(&body, "models"), "tbody");
-    assert_eq!(rows[0][0], "software-engineer medium（1 席）");
-    // 席がみな分かる行は、名だけ。
+    assert_eq!(rows[0][0], "software-engineer medium（1 アクター）");
+    // アクターがみな分かる行は、名だけ。
     assert_eq!(rows[1][0], "technical-program-manager medium");
 }

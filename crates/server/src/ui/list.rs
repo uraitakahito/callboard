@@ -183,7 +183,7 @@ struct Row {
     first_entered: Option<Time>,
     last_exited: Option<Time>,
     skewed: bool,
-    /// 一覧の期間の、席の額（main と subagent の計）と、最大の total input tokens（main）。数が無ければ無い（「—」）。
+    /// 一覧の期間の、アクターの額（main と subagent の計）と、最大の total input tokens（main）。数が無ければ無い（「—」）。
     cost: Option<String>,
     context: Option<Text>,
 }
@@ -211,7 +211,7 @@ fn row(item: &ActorRow, seats: &BTreeMap<String, Seat>) -> Row {
     }
 }
 
-/// 一覧の額の列: 数を聞いた期間（時の境に揃えた物）と、席ごとの数か、出さない訳。
+/// 一覧の額の列: 数を聞いた期間（時の境に揃えた物）と、アクターごとの数か、出さない訳。
 struct Costs {
     window: Option<(Time, Time)>,
     seats: BTreeMap<String, Seat>,
@@ -226,7 +226,7 @@ fn time_of(t: OffsetDateTime) -> Time {
     }
 }
 
-/// 一覧の期間（castlist に渡す `active_from`・`active_to`）を時の境に揃え、席ごとの額を聞く（ListUsage を 1 度。頁はみな引く）。
+/// 一覧の期間（castlist に渡す `active_from`・`active_to`）を時の境に揃え、アクターごとの額を聞く（ListUsage を 1 度。頁はみな引く）。
 /// 聞けない・期間が長すぎる時は、列を空ける（一覧は出す）。
 /// 一覧の、使用量を待つ長さ（使用量の画面とアクターの頁は、castlist の口の期限のまま）。
 const LIST_COST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1);
@@ -380,7 +380,7 @@ async fn list_page(
         // 次の頁も、同じ窓で続ける。
         effective.push(("active_from".to_owned(), from));
     }
-    // 一覧と、席ごとの額を、一緒に聞く。
+    // 一覧と、アクターごとの額を、一緒に聞く。
     let (answer, costs) = tokio::join!(app.castlist.actors(&search), costs(app, &search, now));
     // castlist が引数を断った時（callboard の確かめを通った物なので、ふつうは起きない）は、castlist の訳を、そのまま書く。
     let answer = answer.map_err(|e| params::failed("castlist", e))?;

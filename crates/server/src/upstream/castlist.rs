@@ -280,7 +280,7 @@ impl Castlist {
             })
     }
 
-    /// 図の点と線と、点の出来事（GetTimeline）を、時刻の窓で読む（相関図の期間の筋が、線と席ごとの帯を引くのに使う）。
+    /// 図の点と線と、点の出来事（GetTimeline）を、時刻の窓で読む（相関図の期間の筋が、線とアクターごとの帯を引くのに使う）。
     /// `label` は `鍵:値`（画面が確かめた物）、`from`・`to` は登録を受けた時刻の窓。castlist が引数を断れば [`Failure::Rejected`]。
     pub async fn timeline_of(
         &self,

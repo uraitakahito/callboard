@@ -1,7 +1,7 @@
 //! 相関図（`GET /graph/network`）と、その script が材料を引く道（`GET /api/network/lanes`）。AI-47 で「期間の筋」の時のトンネル（3D）にした。
 //!
 //! HTML は枠だけで、絵は `static/network.js` が、束ねた 3D の library（`static/vendor/network3d.min.js`）で描く。材料（課題ごとの筋・
-//! 真ん中の軸の席・目盛り・線）は、callboard が castlist から組んで [`LANES_PATH`] で返す（browser は castlist に直には聞かない。
+//! 真ん中の軸のアクター・目盛り・線）は、callboard が castlist から組んで [`LANES_PATH`] で返す（browser は castlist に直には聞かない。
 //! CSP の `connect-src 'self'`）。期間は「稼働した期間」（既定は直近 24 時間）。
 use std::sync::Arc;
 
@@ -86,7 +86,7 @@ fn network_page(
         q if q.is_empty() => q,
         q => format!("?{q}"),
     };
-    // 描けない時の行き先のアクターの一覧も稼働の窓で絞るので、相関図と同じ組の席が出る。効いている期間（書かなければ既定の
+    // 描けない時の行き先のアクターの一覧も稼働の窓で絞るので、相関図と同じ組のアクターが出る。効いている期間（書かなければ既定の
     // 24 時間）を明示して付ける。
     let at = |name: &str| {
         p.one(name)
@@ -140,11 +140,11 @@ pub const LANES_PATH: &str = "/api/network/lanes";
 /// 期間の筋の引数の名（どれも 1 つだけ）。期間は「稼働した期間」の窓。
 const LANES_PARAMS: &[&str] = &["label", "from", "to"];
 
-/// 席を引く 1 頁の数（castlist の上限）と、引く頁の上限。越えたら、そこで止める（答えの `truncated`）。
+/// アクターを引く 1 頁の数（castlist の上限）と、引く頁の上限。越えたら、そこで止める（答えの `truncated`）。
 const LANES_PAGE_SIZE: i32 = 1000;
 const LANES_MAX_PAGES: usize = 10;
 
-/// `GET /api/network/lanes?label=…&from=…&to=…`: 期間に稼働した席を、課題ごとの筋と真ん中の軸に分けた物（JSON。
+/// `GET /api/network/lanes?label=…&from=…&to=…`: 期間に稼働したアクターを、課題ごとの筋と真ん中の軸に分けた物（JSON。
 /// 形は [`network_lanes::build`]）。期間を書かなければ直近 24 時間。`from` だけなら今まで（24 時間に満たなければ `from` から
 /// 24 時間）、`to` だけなら `to` の 24 時間前から。
 /// 引数の誤りは 400、castlist に聞けなければ 503（どちらも `reply` の形。browser が `code` で字を組む）。
@@ -265,10 +265,10 @@ async fn lanes_answer(
             presence: Vec::new(),
         })
         .collect();
-    // 線と出来事は GetTimeline の「登録の窓」で引く。窓の始めは、筋に置く席の最も古い登録（期間より前に登録され、期間の中も動いた
-    // 席の線と出来事も拾う）。ただし期間の始めの 7 日前より前にしない（GetTimeline は頁を分けないので、窓に登録される組が延びない
-    // ように。答えの大きさは、点のアクターの出来事の全部でも決まるので、長く動く軸の席が点に入れば、その歴史の分は延びる）。
-    // 軸の席（長く動く TPM 担当など）と人は数えない（軸の席と筋の席の線は、筋の席が窓に入るので拾える）。
+    // 線と出来事は GetTimeline の「登録の窓」で引く。窓の始めは、筋に置くアクターの最も古い登録（期間より前に登録され、期間の中も動いた
+    // アクターの線と出来事も拾う）。ただし期間の始めの 7 日前より前にしない（GetTimeline は頁を分けないので、窓に登録される組が延びない
+    // ように。答えの大きさは、点のアクターの出来事の全部でも決まるので、長く動く軸のアクターが点に入れば、その歴史の分は延びる）。
+    // 軸のアクター（長く動く TPM 担当など）と人は数えない（軸のアクターと筋のアクターの線は、筋のアクターが窓に入るので拾える）。
     let lines_from = network_lanes::events_from(
         seats
             .iter()
@@ -286,9 +286,9 @@ async fn lanes_answer(
         )
         .await
         .map_err(|e| params::failed("castlist", e))?;
-    // 席ごとの帯の出来事（受けた順）。GetTimeline の出来事は、点のアクター（窓に登録された組と、組に触れる線の向こうの端）の
-    // 出来事の全部（窓で切られない）なので、点に在る席には、みな与える。点に無い席（窓の始めより前に登録され、窓の中の席と線で
-    // 結ばれない席）は出来事が無く、帯は最初の登場から最後の退場までの 1 本。
+    // アクターごとの帯の出来事（受けた順）。GetTimeline の出来事は、点のアクター（窓に登録された組と、組に触れる線の向こうの端）の
+    // 出来事の全部（窓で切られない）なので、点に在るアクターには、みな与える。点に無いアクター（窓の始めより前に登録され、窓の中のアクターと線で
+    // 結ばれないアクター）は出来事が無く、帯は最初の登場から最後の退場までの 1 本。
     let mut events: std::collections::HashMap<&str, Vec<(i64, Presence)>> =
         std::collections::HashMap::new();
     for e in &lines.events {
@@ -304,8 +304,8 @@ async fn lanes_answer(
             seat.presence = p;
         }
     }
-    // 人の席は、登場の出来事を持たないと稼働の窓に入らない（castlist の決まり）。線の端として GetTimeline が返す点から足す
-    // （期間に稼働した席と線で結ばれた人だけを残すのは、[`network_lanes::build`]）。
+    // 人のアクターは、登場の出来事を持たないと稼働の窓に入らない（castlist の決まり）。線の端として GetTimeline が返す点から足す
+    // （期間に稼働したアクターと線で結ばれた人だけを残すのは、[`network_lanes::build`]）。
     let known: std::collections::HashSet<String> = seats.iter().map(|s| s.id.clone()).collect();
     for node in &lines.nodes {
         if node.kind == "human" && !known.contains(&node.id) {

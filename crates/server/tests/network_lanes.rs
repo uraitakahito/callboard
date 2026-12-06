@@ -1,7 +1,7 @@
 //! 相関図の「期間の筋」の材料を引く道（`GET /api/network/lanes`。AI-47）。
-//! - castlist の `ListActors` を稼働した期間の窓で頁をみな引き、`GetTimeline` を筋の席の最も古い登録（期間の 7 日前まで）から引く。
-//!   人の席は、GetTimeline が線の端として返す点から足す。筋の席ごとの帯（`spans`）は、GetTimeline の出来事から作る。
-//! - 答えは、課題ごとの筋・真ん中の軸の席・目盛り・線（並べ方の細かい決まりは、src/ui/network_lanes.rs の単体の試験）。
+//! - castlist の `ListActors` を稼働した期間の窓で頁をみな引き、`GetTimeline` を筋のアクターの最も古い登録（期間の 7 日前まで）から引く。
+//!   人のアクターは、GetTimeline が線の端として返す点から足す。筋のアクターごとの帯（`spans`）は、GetTimeline の出来事から作る。
+//! - 答えは、課題ごとの筋・真ん中の軸のアクター・目盛り・線（並べ方の細かい決まりは、src/ui/network_lanes.rs の単体の試験）。
 //! - 期間を書かなければ直近 24 時間。誤った引数は 400、castlist に聞けなければ 503（`reply` の形）。
 mod common;
 
@@ -25,8 +25,8 @@ fn row(id: &str, name: &str, labels: Value, present: bool) -> Value {
     })
 }
 
-/// 偽の castlist: 席は 2 頁（`nextToken` で続く）。GetTimeline は、線の端の人の席（h1）を点に持ち、線は 4 本（1 本は片方の端が席に無い）。
-/// SWE の席（w1）は、期間の 7 日前より前（11-20）に登録され、停止と再入の出来事を持つ（点に入るので、GetTimeline は出来事を全部返す）。
+/// 偽の castlist: アクターは 2 頁（`nextToken` で続く）。GetTimeline は、線の端の人のアクター（h1）を点に持ち、線は 4 本（1 本は片方の端がアクターに無い）。
+/// SWE のアクター（w1）は、期間の 7 日前より前（11-20）に登録され、停止と再入の出来事を持つ（点に入るので、GetTimeline は出来事を全部返す）。
 fn castlist() -> Router {
     common::castlist_routes()
         .route(
@@ -103,7 +103,7 @@ async fn start() -> App {
 }
 
 #[tokio::test]
-async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は両端が在る物だけ() {
+async fn 期間に稼働したアクターを頁をみな引き_筋と軸に分け_線は両端が在る物だけ() {
     let app = start().await;
     let path =
         "/api/network/lanes?label=tpm.project:ai&from=2026-12-03T00:00:00Z&to=2026-12-04T00:00:00Z";
@@ -129,7 +129,7 @@ async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は
     // 筋は課題 AI-47 の 1 本（SWE と、親の課題を subject に持つ Staff）。TPM と人は軸。se.1 は筋に乗らない。
     assert_eq!(answer["lanes"].as_array().unwrap().len(), 1, "{answer}");
     assert_eq!(answer["lanes"][0]["key"], "AI-47");
-    // 窓（12-03 の 24 時間）は過去なので、稼働中の席（s1）が在っても光らない（2026-12-04 までは光っていた。今に依らないように過去の窓で見る）。
+    // 窓（12-03 の 24 時間）は過去なので、稼働中のアクター（s1）が在っても光らない（2026-12-04 までは光っていた。今に依らないように過去の窓で見る）。
     assert_eq!(answer["lanes"][0]["live"], false);
     assert_eq!(answer["lanes"][0]["actors"], json!(["w1", "s1"]));
     assert_eq!(answer["unplaced"], 1);
@@ -152,7 +152,7 @@ async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は
         ])
     );
 
-    // 筋の席ごとの帯: w1 は停止（cleared）と再入で 2 本（窓の始めより前に登録された席でも、答えに在る出来事はみな使う）。s1 は稼働中で今まで（窓の終わりで切る）。軸の席は帯を持たない。
+    // 筋のアクターごとの帯: w1 は停止（cleared）と再入で 2 本（窓の始めより前に登録されたアクターでも、答えに在る出来事はみな使う）。s1 は稼働中で今まで（窓の終わりで切る）。軸のアクターは帯を持たない。
     let spans = |id: &str| {
         answer["actors"]
             .as_array()
@@ -182,7 +182,7 @@ async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は
     assert_eq!(spans("t1"), json!([]));
     assert_eq!(spans("h1"), json!([]));
 
-    // castlist に聞いた引数: 席は稼働の窓・1000 ずつ・登場の順・ラベル。2 頁目は nextToken。
+    // castlist に聞いた引数: アクターは稼働の窓・1000 ずつ・登場の順・ラベル。2 頁目は nextToken。
     let seen = app.castlist.seen();
     let actors: Vec<_> = seen
         .iter()
@@ -200,7 +200,7 @@ async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は
         assert!(actors[0].uri.contains(want), "{want}: {}", actors[0].uri);
     }
     assert!(actors[1].uri.contains("nextToken=p2"), "{}", actors[1].uri);
-    // 線と出来事は、期間の 7 日前（11-26）から期間の終わりまで（筋の席の最も古い登録 w1 の 11-20 は、上限より前）。
+    // 線と出来事は、期間の 7 日前（11-26）から期間の終わりまで（筋のアクターの最も古い登録 w1 の 11-20 は、上限より前）。
     let graph: Vec<_> = seen
         .iter()
         .filter(|s| s.uri.starts_with("/api/timeline"))
@@ -216,8 +216,8 @@ async fn 期間に稼働した席を頁をみな引き_筋と軸に分け_線は
 }
 
 #[tokio::test]
-async fn 人の席は_期間に稼働した席と線で結ばれた時だけ足す() {
-    // 席の無い窓（偽の castlist は窓を見ずに同じ席を返すので、席の無い答えの castlist を立てる）。
+async fn 人のアクターは_期間に稼働したアクターと線で結ばれた時だけ足す() {
+    // アクターの無い窓（偽の castlist は窓を見ずに同じアクターを返すので、アクターの無い答えの castlist を立てる）。
     let app = App::start_with(
         common::castlist_routes()
             .route(
@@ -251,7 +251,7 @@ async fn 人の席は_期間に稼働した席と線で結ばれた時だけ足�
     let (status, _, body) = app.send(get("/api/network/lanes")).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let answer: Value = serde_json::from_str(&body).unwrap();
-    // 線の向こうの端（t1）が期間の席に無いので、人の席は出さない。
+    // 線の向こうの端（t1）が期間のアクターに無いので、人のアクターは出さない。
     assert_eq!(answer["actors"], json!([]), "{answer}");
     assert_eq!(answer["edges"], json!([]));
 }

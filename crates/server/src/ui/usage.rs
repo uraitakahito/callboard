@@ -1,4 +1,4 @@
-//! 使用量（`GET /usage/`）: 席（アクター）ごとのトークンの数と額を、全体・model と役割ごと・役割ごと・課題ごとの表で出す。
+//! 使用量（`GET /usage/`）: アクターごとのトークンの数と額を、全体・model と役割ごと・役割ごと・課題ごとの表で出す。
 //! 一覧の額の列とアクターの頁の節「使用量」（total input tokens の段々の線の図。座標は [`super::usage_chart`]）も、ここの決め方（期間・数の字）を使う。
 //!
 //! castlist の API の `ListUsage`（castlist 2.1.0 から。アクター 1 人の、同じ種類の API リクエストのまとめの行。区間は UTC の時の内で、長さは送り手が
@@ -123,7 +123,7 @@ pub(super) fn recent(now: OffsetDateTime) -> (OffsetDateTime, OffsetDateTime) {
     (to - time::Duration::days(MAX_DAYS), to)
 }
 
-/// 絞りの候補を作る席の条件: 期間に稼働した席を、新しく登場した順に 1 頁（[`CANDIDATE_LIMIT`] まで）。ラベルの絞りは付けない。
+/// 絞りの候補を作るアクターの条件: 期間に稼働したアクターを、新しく登場した順に 1 頁（[`CANDIDATE_LIMIT`] まで）。ラベルの絞りは付けない。
 fn candidates((from, to): (OffsetDateTime, OffsetDateTime)) -> ActorSearch {
     ActorSearch {
         active_from: Some(DateTime::from_secs(from.unix_timestamp())),
@@ -135,7 +135,7 @@ fn candidates((from, to): (OffsetDateTime, OffsetDateTime)) -> ActorSearch {
     }
 }
 
-/// 絞りの候補を作る席の数の上限（castlist の 1 頁の上限）。越えた分の、古く登場した席のラベルは候補に出ない（log に 1 行）。
+/// 絞りの候補を作るアクターの数の上限（castlist の 1 頁の上限）。越えた分の、古く登場したアクターのラベルは候補に出ない（log に 1 行）。
 const CANDIDATE_LIMIT: i32 = 1000;
 
 /// 絞りの候補を待つ長さ。候補は飾りで、使用量の数は ListUsage だけで決まるので、一覧の額の列と同じく短く切る。
@@ -295,7 +295,7 @@ struct CellView {
     per_request: Text,
 }
 
-/// 役割の名（castlist の席のラベル `tpm.role`）と、その説明の鍵（t-3jkq）。役割を足したら、ここと訳の file（ja・en）に足す。
+/// 役割の名（castlist のアクターのラベル `tpm.role`）と、その説明の鍵（t-3jkq）。役割を足したら、ここと訳の file（ja・en）に足す。
 const ROLE_ABOUT: &[(&str, &str)] = &[
     ("tpm", "usage.about.role.tpm"),
     ("software-engineer", "usage.about.role.softwareEngineer"),
@@ -342,7 +342,7 @@ struct MatrixRowView {
     described: bool,
     helper: Option<Text>,
     role: Option<String>,
-    /// 席の最新の effort（1 種類なら名だけ、2 種類以上なら「medium（76 席）」の形を、席の多い順に）。
+    /// アクターの最新の effort（1 種類なら名だけ、2 種類以上なら「medium（76 アクター）」の形を、アクターの多い順に）。
     efforts: Vec<Text>,
     cells: Vec<Option<CellView>>,
     total: String,
@@ -367,9 +367,9 @@ struct MatrixView {
     effort_note: Option<Text>,
 }
 
-/// 席の最新の effort を引けたか（絞りの候補と同じ `ListActors` の答えから）。
+/// アクターの最新の effort を引けたか（絞りの候補と同じ `ListActors` の答えから）。
 pub(super) enum Efforts {
-    /// 引けた。`partial` は、席が 1 頁の上限を越え、新しく登場した席の分だけの時。
+    /// 引けた。`partial` は、アクターが 1 頁の上限を越え、新しく登場したアクターの分だけの時。
     Read {
         efforts: std::collections::HashMap<String, String>,
         partial: bool,
@@ -397,7 +397,7 @@ fn matrix(matrix: Matrix, efforts: &Efforts) -> MatrixView {
         ),
     };
     let row = |r: summary::MatrixRow, helper: bool| MatrixRowView {
-        // 1 種類で、行の席がみな数えられた時だけ名だけにする（effort の分からない席があれば、数を添える）。
+        // 1 種類で、行のアクターがみな数えられた時だけ名だけにする（effort の分からないアクターがあれば、数を添える）。
         efforts: match r.efforts.as_slice() {
             [(effort, n)] if *n == r.seats => vec![Text::plain(effort.clone())],
             many => many
@@ -765,7 +765,7 @@ impl Form {
 /// 一覧と欄の候補 1 つ（値・字・選んであるか）。
 struct ChoiceView {
     value: String,
-    /// 一覧では「名（N 席）」、欄の候補では「鍵:値（N 席）」。席の数が無ければ（候補に無かった今の値）名だけ。
+    /// 一覧では「名（N アクター）」、欄の候補では「鍵:値（N アクター）」。アクターの数が無ければ（候補に無かった今の値）名だけ。
     text: Text,
     selected: bool,
 }
@@ -819,7 +819,7 @@ struct UsagePage<'a> {
     css: &'static str,
     nav: &'a Nav,
     form: Form,
-    /// 絞りの候補（表示と同じ期間に稼働した席のラベル）。
+    /// 絞りの候補（表示と同じ期間に稼働したアクターのラベル）。
     choices: ChoicesView,
     /// 期間をすぐ選ぶ link（名と URL）。
     quick: Vec<(Text, String)>,
@@ -881,7 +881,7 @@ async fn usage_page(
     let form = Form::new(&pairs);
     let quick = params::quick_links(PATH, &pairs, PERIOD, now);
     let search = search((from, to), labels, None);
-    // 絞りの候補は、同じ期間に稼働した席から（ラベルの絞りは付けない。絞っても候補が減らないように）。使用量の行と並べて聞く。
+    // 絞りの候補は、同じ期間に稼働したアクターから（ラベルの絞りは付けない。絞っても候補が減らないように）。使用量の行と並べて聞く。
     let active = candidates((from, to));
     let (answer, active) = tokio::join!(
         app.castlist.usage(&search),
@@ -890,13 +890,13 @@ async fn usage_page(
     // castlist が引数を断った時（callboard の確かめを通った物なので、ふつうは起きない）は、castlist の訳を、そのまま書く。
     let answer = answer.map_err(|e| params::failed("castlist", e))?;
     // 候補を引けなくても（断られた・期限を過ぎた）、使用量の数は出す（一覧は今の値だけ、欄は候補無し）。
-    // 同じ答えから、行列の役割の行の席の最新の effort も引く（castlist への問いは増やさない）。
+    // 同じ答えから、行列の役割の行のアクターの最新の effort も引く（castlist への問いは増やさない）。
     let (choices, efforts) = match active {
         Ok(Ok(output)) => {
             let partial = output.next_token.is_some();
             if partial {
                 tracing::warn!(
-                    "使用量の絞りの候補と effort は、新しく登場した {CANDIDATE_LIMIT} 席の分だけです（期間に稼働した席が、それより多い）"
+                    "使用量の絞りの候補と effort は、新しく登場した {CANDIDATE_LIMIT} アクターの分だけです（期間に稼働したアクターが、それより多い）"
                 );
             }
             let efforts = output
@@ -1009,7 +1009,7 @@ mod tests {
         );
         assert_eq!(
             about("software-engineer", false),
-            "課題 1 つを受け持ち、調べ・提案・計画・実装・試験をする。席がいちばん多く、長い文脈で実装と試験を回すので、額が大きくなりやすい。"
+            "課題 1 つを受け持ち、調べ・提案・計画・実装・試験をする。アクターがいちばん多く、長い文脈で実装と試験を回すので、額が大きくなりやすい。"
         );
         assert_eq!(about("Explore", true).key(), "usage.about.helper.explore");
         // 書いていない名・大文字と小文字の違う名・役割の名を agent type として引いた時は、説明が無い。

@@ -194,7 +194,7 @@ for lic in i18next-LICENSE network3d-LICENSES.txt; do
   grep -qF "href=\"/licenses/$lic\"" "$tmp/index.html"
 done
 test "$(code "$url/licenses/musl-COPYRIGHT")" = 404
-# 相関図の材料の道: 本物の castlist の ListActors と GetTimeline に聞いて組んだ答え（空の台帳なので、筋も席も線も無い）。
+# 相関図の材料の道: 本物の castlist の ListActors と GetTimeline に聞いて組んだ答え（空の台帳なので、筋もアクターも線も無い）。
 curl -fsS -D "$tmp/lanes-head.txt" -o "$tmp/lanes.json" "$url/api/network/lanes"
 tr -d '\r' <"$tmp/lanes-head.txt" | grep -qix 'content-type: application/json'
 jq -e '.lanes == [] and .actors == [] and .edges == [] and (.window.to - .window.from == 86400000) and (.ticks | length > 0)' "$tmp/lanes.json" >/dev/null

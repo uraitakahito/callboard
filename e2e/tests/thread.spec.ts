@@ -92,8 +92,8 @@ test('英語にすると、種類・持ち手・長さ・課題の様子が英�
   // ほかの課題の記録（点の前の字が違う Key。TH-1 で始まる別の課題も）では、印を出さない。
   await putMessage(request, PROJECT, 'o1', message('notify', 'tpm', 'TH-10', '04:05:00', 'ほかの課題の知らせ'));
   await putMessage(request, PROJECT, 'o2', message('notify', 'tpm', 'OTHER-1', '04:06:00', 'ほかの課題の知らせ'));
-  // 知らせが browser に届くのを待つ（同じ流れで、後から置いたこの課題の席の記録で印が出るのを待てば、前の 2 つは届いている）。
-  await putMessage(request, PROJECT, 'n0', message('review', 'TH-1.staff', 'TH-1', '04:07:00', '席の記録', { key: 'TH-1.staff' }));
+  // 知らせが browser に届くのを待つ（同じ流れで、後から置いたこの課題のアクターの記録で印が出るのを待てば、前の 2 つは届いている）。
+  await putMessage(request, PROJECT, 'n0', message('review', 'TH-1.staff', 'TH-1', '04:07:00', 'アクターの記録', { key: 'TH-1.staff' }));
   await expect(page.locator('#fresh')).toBeVisible();
   const again = page.waitForResponse((r) => r.url().endsWith('/api/events') && r.status() === 200);
   await page.reload();
