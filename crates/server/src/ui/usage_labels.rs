@@ -1,17 +1,17 @@
 //! 使用量の画面（`GET /usage/`）の絞り込みの、ラベルの候補（t-nd3w）。外に触らない純な計算。
 //!
-//! - 候補は、表示と同じ期間に稼働した席（castlist の `ListActors`）のラベルから作る。ラベルで絞っても候補は減らない。
+//! - 候補は、表示と同じ期間に稼働したアクター（castlist の `ListActors`）のラベルから作る。ラベルで絞っても候補は減らない。
 //! - `tpm.role`（役割）と `tpm.subject`（課題）は選ぶ一覧（`<select>`）、`tpm.launch`（起こした回の id）は候補にせず、
-//!   ほかの鍵は「ほかのラベル」の欄の候補（`<datalist>`）にする。並びは席の多い順、同じなら値の字の順。
+//!   ほかの鍵は「ほかのラベル」の欄の候補（`<datalist>`）にする。並びはアクターの多い順、同じなら値の字の順。
 //! - URL の `label` は、初めの `tpm.role:…` を役割の一覧、初めの `tpm.subject:…` を課題の一覧に入れ、残りを「ほかのラベル」の欄に出す。
-//!   一覧に入れた値が候補に無ければ（期間の外の席など）、席の数を付けずに候補に足す（送り直しても条件が消えないように）。
+//!   一覧に入れた値が候補に無ければ（期間の外のアクターなど）、アクターの数を付けずに候補に足す（送り直しても条件が消えないように）。
 use std::collections::HashMap;
 
 /// 役割の鍵。
 pub const ROLE: &str = "tpm.role";
 /// 課題の鍵。
 pub const SUBJECT: &str = "tpm.subject";
-/// 候補にしない鍵（起こした回の id。ほぼ 1 席に 1 つで、覚える物でも選ぶ物でもない）。
+/// 候補にしない鍵（起こした回の id。ほぼ 1 アクターに 1 つで、覚える物でも選ぶ物でもない）。
 const SKIPPED: &[&str] = &["tpm.launch"];
 
 /// 候補 1 つ。
@@ -21,7 +21,7 @@ pub struct Choice {
     pub value: String,
     /// 値の部分（一覧に出す名）。
     pub name: String,
-    /// そのラベルを持つ席の数。候補に無かった今の値は無い。
+    /// そのラベルを持つアクターの数。候補に無かった今の値は無い。
     pub seats: Option<usize>,
 }
 
@@ -42,7 +42,7 @@ pub struct Picked {
     pub others: Vec<String>,
 }
 
-/// 席ごとのラベル（鍵 → 値。席ごとに 1 つずつ）から、候補を作る。
+/// アクターごとのラベル（鍵 → 値。アクターごとに 1 つずつ）から、候補を作る。
 pub fn choices<'a>(actors: impl IntoIterator<Item = &'a HashMap<String, String>>) -> Choices {
     let mut seats: HashMap<(&str, &str), usize> = HashMap::new();
     for labels in actors {
@@ -93,7 +93,7 @@ pub fn pick(labels: &[String]) -> Picked {
 }
 
 impl Choices {
-    /// 一覧に入れた今の値が候補に無ければ、席の数を付けずに足す。
+    /// 一覧に入れた今の値が候補に無ければ、アクターの数を付けずに足す。
     pub fn keep(&mut self, picked: &Picked) {
         for (list, value) in [
             (&mut self.roles, &picked.role),
@@ -167,7 +167,7 @@ mod tests {
         );
         assert_eq!(got.roles[0].name, "software-engineer");
         assert_eq!(values(&got.subjects), [("tpm.subject:t-nd3w", Some(2))]);
-        // ほかの鍵は、席の多い順、同じなら値の字の順（鍵も含めた字の順）。tpm.launch は無い。
+        // ほかの鍵は、アクターの多い順、同じなら値の字の順（鍵も含めた字の順）。tpm.launch は無い。
         assert_eq!(
             values(&got.others),
             [
@@ -179,7 +179,7 @@ mod tests {
     }
 
     #[test]
-    fn 席の多い順_同じ数なら字の順() {
+    fn アクターの多い順_同じ数なら字の順() {
         let a = labels(&[("tpm.subject", "t-b")]);
         let b = labels(&[("tpm.subject", "t-a")]);
         let c = labels(&[("tpm.subject", "t-c")]);

@@ -592,7 +592,7 @@ mod tests {
         let choice = Text::new("usage.filters.choice")
             .with("name", "tpm")
             .with_num("count", 1);
-        assert_eq!(choice.to_string(), "tpm（1 席）");
+        assert_eq!(choice.to_string(), "tpm（1 アクター）");
         assert_eq!(choice.values()["count"], 1);
         // 鍵の無い字は、そのまま書き、属性を付けない。
         let plain = Text::plain("$2");

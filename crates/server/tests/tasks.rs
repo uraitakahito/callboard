@@ -211,7 +211,7 @@ async fn 新しい_1000_通を_1_回読み_課題ごとに_最新の順で出す
     ] {
         assert!(waiting.contains(part), "{part}: {waiting}");
     }
-    // K-1: 済み。Staff の席の記録も、同じ課題に数える（4 + 1 + 1 = 6 通）。返事待ちの行は出さない。
+    // K-1: 済み。Staff のアクターの記録も、同じ課題に数える（4 + 1 + 1 = 6 通）。返事待ちの行は出さない。
     let done = row(&page, "K-1");
     assert!(
         done.contains(r#"<span class="status done" data-i18n="thread.status.done">済み</span>"#),

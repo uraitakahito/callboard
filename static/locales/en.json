@@ -123,7 +123,7 @@
       "context": "Max total input tokens"
     },
     "costs": {
-      "before": "Cost is each seat's cost over the counted window (aligned to the hour, from ",
+      "before": "Cost is each actor's cost over the counted window (aligned to the hour, from ",
       "middle": " to ",
       "after": "): the main session plus subagents, an estimate of usage at API prices, not an amount paid. Max total input tokens counts the main session's API requests only."
     },
@@ -162,11 +162,11 @@
     },
     "viaName": {
       "gate": "after the gate stopped it",
-      "wake": "woke the seat",
+      "wake": "woke the actor",
       "prompt": "at human input",
       "maxDeliveries": "exceeded the redelivery limit",
       "ttl": "expired by TTL",
-      "closed": "the seat was closed"
+      "closed": "the actor was closed"
     },
     "freshPaged": "● New records (reload)"
   },
@@ -179,7 +179,7 @@
     "summary": "{{n}} messages ・ {{exchanges}} exchanges",
     "singles": "・ {{n}} one-way",
     "unlinked": "{{n}} older records have no reply target (they are not linked to a request, so they are not drawn as bars)",
-    "partial": "This is an old task; only the records of the assignee and the review seat are shown",
+    "partial": "This is an old task; only the records of the assignee and the review actor are shown",
     "projects": "Records of several projects are mixed. Choose a project:",
     "latest": "Latest message",
     "ball": "Who held the ball",
@@ -254,14 +254,14 @@
     "controls": {
       "legend": "Choose nodes to show"
     },
-    "legend": "Depth is time: the near end is the end of the period (now), and the farther back, the older. Each thin line around the edge is an issue lane: it runs from the first time a seat of that issue entered to the last time one stopped, with the issue name at its near end. The thin tubes along a lane are each seat's running spans; a span breaks when the seat stops and enters again. The center axis holds humans and the seats that span issues (TPM, Auditor, DevOps Engineer). Each node is an actor, colored by its latest model. Click a node to open its profile, click an issue name to open its thread, and hover over a node to see model · effort and state, or over a thin tube to see when it ran. Drag to rotate; scroll to zoom.",
+    "legend": "Depth is time: the near end is the end of the period (now), and the farther back, the older. Each thin line around the edge is an issue lane: it runs from the first time an actor of that issue entered to the last time one stopped, with the issue name at its near end. The thin tubes along a lane are each actor's running spans; a span breaks when the actor stops and enters again. The center axis holds humans and the actors that span issues (TPM, Auditor, DevOps Engineer). Each node is an actor, colored by its latest model. Click a node to open its profile, click an issue name to open its thread, and hover over a node to see model · effort and state, or over a thin tube to see when it ran. Drag to rotate; scroll to zoom.",
     "keys": {
       "otherModel": "Other model",
       "human": "Octahedron: human",
       "live": "Green ring and glow: running actor or issue",
       "launched": "Green line with particles: launched (to a running actor)",
       "continued": "Purple line: continued (/clear handoff or fork)",
-      "band": "Thin tube: a seat's running span (colored by model; faint if the stop was inferred)"
+      "band": "Thin tube: an actor's running span (colored by model; faint if the stop was inferred)"
     },
     "views": {
       "side": "Side",
@@ -459,8 +459,8 @@
       "role": "Role",
       "subject": "Issue",
       "otherLabel": "Other label",
-      "choice_one": "{{name}} ({{count}} seat)",
-      "choice_other": "{{name}} ({{count}} seats)"
+      "choice_one": "{{name}} ({{count}} actor)",
+      "choice_other": "{{name}} ({{count}} actors)"
     },
     "window": {
       "after": " (Japan time; the period is aligned to the hour).",
@@ -470,7 +470,7 @@
     "tooSlow": "Could not read all records in time (read {{read}} rows). The numbers below cover only what was read. Narrow the period.",
     "total": {
       "heading": "Overall",
-      "seats": "Seats (actors)",
+      "seats": "Actors",
       "helperRequests": "Subagent requests",
       "helperCost": " (cost {{cost}})",
       "helperCostShare": " (cost {{cost}}; {{share}} of the total cost)",
@@ -485,11 +485,11 @@
       "apiRequestCount_other": "{{apiRequestCount}} requests",
       "perRequest": "{{cost}} per request",
       "perRequestRow": "Per request",
-      "effortSeats_one": "{{effort}} ({{count}} seat)",
-      "effortSeats_other": "{{effort}} ({{count}} seats)",
+      "effortSeats_one": "{{effort}} ({{count}} actor)",
+      "effortSeats_other": "{{effort}} ({{count}} actors)",
       "legend": "Cell shading shows the cell's share of the total cost (dark: {{high}}% or more; medium: {{low}}% to under {{high}}%; light: under {{low}}%). Hover over a cell to see the cost per request. Hover over a role or agent type name with a dotted underline to see what it does.",
       "effortUnread": "Could not read effort (the other numbers are shown).",
-      "effortPartial": "Effort covers only the {{seats}} most recently entered seats (more seats were active in the period).",
+      "effortPartial": "Effort covers only the {{seats}} most recently entered actors (more actors were active in the period).",
       "key": {
         "high": "Dark: {{high}}% or more",
         "mid": "Medium: {{low}}% to under {{high}}%",
@@ -500,7 +500,7 @@
       "helper": "Subagents",
       "sum": "Total",
       "role": "Role",
-      "seats": "Seats",
+      "seats": "Actors",
       "mainRequests": "Requests (main)",
       "mainCost": "Cost (main)",
       "share": "Share of total cost",
@@ -538,9 +538,9 @@
       },
       "context": "total input tokens (median, top 10%, max, requests ≥ 200k) count the main session's API requests only (subagent requests run in their own short contexts, so they are left out).",
       "bands": "The median and top 10% are approximations from bands of {{width}} (the lower edge of the band the request falls in; \"225k–\" means at least 225k and under 250k).",
-      "delay": "Numbers for running seats can lag by up to about an hour.",
-      "effort": "Effort is the current (latest) value of the seats in the role's row. Seats that changed effort during the period are counted with their current value. Subagent effort is not recorded.",
-      "helperModel": "A subagent's model is set either by the agent type's own setting or inherited from the main session that started it. Filter by role to see which role's seats the subagents belong to."
+      "delay": "Numbers for running actors can lag by up to about an hour.",
+      "effort": "Effort is the current (latest) value of the actors in the role's row. Actors that changed effort during the period are counted with their current value. Subagent effort is not recorded.",
+      "helperModel": "A subagent's model is set either by the agent type's own setting or inherited from the main session that started it. Filter by role to see which role's actors the subagents belong to."
     },
     "empty": "No usage records in this period.",
     "foot": "Times are Japan time (UTC+9). Hover over a time to see it in ISO 8601.",
@@ -557,13 +557,13 @@
     "about": {
       "none": "No description yet",
       "role": {
-        "tpm": "Works with the Product Manager: assigns issues to seats and relays their messages. There is only one seat, but it stays up and runs on every message, so it has many requests.",
-        "softwareEngineer": "Owns one issue: investigates, proposes, plans, implements and tests. It has the most seats and runs implementation and tests over long contexts, so its cost tends to be large.",
-        "staffEngineer": "Reviews the plans, proposals and PRs the issue's seat asks for and returns a verdict (does not fix). Its effort is high and it reads diffs deeply, so each request tends to cost more.",
-        "techLead": "Coordinates an issue that spans several repositories: writes the plan and the agreements between repositories, starts a seat per repository, and reviews their plans and PRs.",
+        "tpm": "Works with the Product Manager: assigns issues to actors and relays their messages. There is only one actor, but it stays up and runs on every message, so it has many requests.",
+        "softwareEngineer": "Owns one issue: investigates, proposes, plans, implements and tests. It has the most actors and runs implementation and tests over long contexts, so its cost tends to be large.",
+        "staffEngineer": "Reviews the plans, proposals and PRs the issue's actor asks for and returns a verdict (does not fix). Its effort is high and it reads diffs deeply, so each request tends to cost more.",
+        "techLead": "Coordinates an issue that spans several repositories: writes the plan and the agreements between repositories, starts an actor per repository, and reviews their plans and PRs.",
         "devopsEngineer": "Builds, deploys and maintains the shared environments (containers, the page store, callboard and so on). Runs only when asked.",
         "sustainingEngineer": "Owns one Dependabot PR: checks the time since the release, fixes CI, and asks for the merge.",
-        "auditor": "Examines how the seats work, with evidence, and makes recommendations to the Product Manager (does not fix or decide). Runs only when the Product Manager starts it."
+        "auditor": "Examines how the actors work, with evidence, and makes recommendations to the Product Manager (does not fix or decide). Runs only when the Product Manager starts it."
       },
       "helper": {
         "generalPurpose": "A catch-all subagent the main session hands research or multi-step work to. The bigger the task handed over, the bigger the cost.",

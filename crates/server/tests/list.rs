@@ -577,7 +577,7 @@ fn nums(tr: &str) -> Vec<&str> {
 const NONE: &str = "<span class=\"none\">—</span>";
 
 #[tokio::test]
-async fn 一覧の行に_一覧の期間の_席の額と_最大の_total_input_tokens_を出す() {
+async fn 一覧の行に_一覧の期間の_アクターの額と_最大の_total_input_tokens_を出す() {
     let app = start_with_usage(rows(), usage()).await;
     let body = app
         .html("/actors/?label=project:x&active_from=2026-11-22T10:30&active_to=2026-11-22T12:10")
@@ -589,7 +589,7 @@ async fn 一覧の行に_一覧の期間の_席の額と_最大の_total_input_t
     // se.1: 額は main と subagent の計（$1.75）、最大の total input tokens は main の API リクエストの大きい方（230k。subagent の 900k は数えない）。
     assert_eq!(nums(tr(&body, SE1)), ["$1.75", "230k"]);
     assert!(tr(&body, SE1).contains(&common::tokens("230")), "{body}");
-    // 数の無い席は「—」。
+    // 数の無いアクターは「—」。
     assert_eq!(nums(tr(&body, PM)), [NONE, NONE]);
     // 一覧に居ない se.2 の行は出さない。
     assert!(!body.contains("$9.00"), "{body}");

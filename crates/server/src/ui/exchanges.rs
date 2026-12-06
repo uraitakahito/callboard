@@ -6,8 +6,8 @@
 //!   見出しを足しても、ここは壊れない）。
 //! - **返事**は、記録の `replyTo`（返事の先の id）でつながる。送る側が、返事を送る命令で付ける。頼みを閉じるのは次の 3 つだけ:
 //!   1. `replyTo` がその頼みを指す、いちばん早い記録（見出しは問わない。前の依頼書を取り消す `brief` のように、頼みが頼みを閉じることもある）。
-//!   2. `dismiss`: その席への、まだ返事の無い `brief` をみな（取り消した）。
-//!   3. `end`: その席が送った・受けた、まだ返事の無い頼みをみな（返事なしで終わった）。
+//!   2. `dismiss`: そのアクターへの、まだ返事の無い `brief` をみな（取り消した）。
+//!   3. `end`: そのアクターが送った・受けた、まだ返事の無い頼みをみな（返事なしで終わった）。
 //! - **古い記録**: 送る側が `replyTo` を付け始める前の記録は、頼みと返事がつながっていない。`since`（付け始めた時刻。設定
 //!   `CALLBOARD_EXCHANGES_SINCE`）より前に送った頼みは、`replyTo` の返事でつながった時だけ往復にし、ほかは片道として出す
 //!   （返事が無い時も、`dismiss`・`end` が閉じた時も）。見出しで往復を推すことはしない
@@ -31,7 +31,7 @@ pub struct Note {
 pub enum Holder {
     /// Product Manager（`ask-pm`。受け手は TPM 担当でも、答えるのは Product Manager）。
     Pm,
-    /// Staff Engineer 担当の席（受け手の名が `.staff` で終わる）。
+    /// Staff Engineer 担当のアクター（受け手の名が `.staff` で終わる）。
     Staff,
     /// TPM 担当（受け手の名が `tpm`）。
     Tpm,
@@ -331,7 +331,7 @@ mod tests {
     }
 
     #[test]
-    fn dismiss_は_その席への返事の無い依頼書を取り消し_end_は_その席の残りを閉じる() {
+    fn dismiss_は_そのアクターへの返事の無い依頼書を取り消し_end_は_そのアクターの残りを閉じる() {
         let notes = [
             note("b1", "brief", "tpm", "K", 0, None),
             note("q", "ask-devops", "K", "tpm", 5, None),
@@ -345,7 +345,7 @@ mod tests {
                 ("b1".to_owned(), Close::Cancelled(3)),
                 // 相談は dismiss では閉じず、end で「返事なしで終わった」。
                 ("q".to_owned(), Close::Ended(4)),
-                // ほかの席への依頼書は、どちらも閉じない。
+                // ほかのアクターへの依頼書は、どちらも閉じない。
                 ("o".to_owned(), Close::Waiting),
                 ("x".to_owned(), Close::Replied(4)),
             ]

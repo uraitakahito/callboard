@@ -133,7 +133,7 @@ async fn 相関図の_v_の_href_は_束ねた_library_と_css_と_network_js_�
         assert!(headers.get(header::CONTENT_SECURITY_POLICY).is_none());
         assert!(served.len() > 500, "{path}");
     }
-    // network.js は、材料を data-src から引き、押した席はプロフィールへ、課題の名は課題の筋の画面へ行き、
+    // network.js は、材料を data-src から引き、押したアクターはプロフィールへ、課題の名は課題の筋の画面へ行き、
     // 字を innerHTML で置かず、library の nodeLabel（innerHTML に入る）に名を渡さない。
     let (_, _, script) = app.send(get(href(&body, "/static/network.js"))).await;
     assert!(script.contains("container.dataset.src"), "data-src を読む");

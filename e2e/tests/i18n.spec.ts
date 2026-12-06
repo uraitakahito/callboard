@@ -314,13 +314,13 @@ test('入れ子の字・名の並び・トークンの数は、callboardT が選
       retry: 'Cannot reach castlist (returned 404). Wait a moment and reload.',
       deep: 'Cannot read cost and max total input tokens (Cannot reach pagetray (cannot connect)). The list is shown as is.',
       join: 'kind must be one of ai, human',
-      range: '25k (1 seat)',
+      range: '25k (1 actor)',
     },
     ja: {
       retry: 'castlist に聞けません（404 が返りました）。少し待ってから開き直してください。',
       deep: '額と最大の total input tokens を読めません（pagetray に聞けません（つながりません））。一覧は、そのまま出しています。',
       join: 'kind は ai・human のどれか',
-      range: '25k（1 席）',
+      range: '25k（1 アクター）',
     },
   };
   for (const [locale, lang, blockI18next] of [['en-US', 'en', false], ['ja-JP', 'ja', false], ['en-US', 'ja', true]] as const) {

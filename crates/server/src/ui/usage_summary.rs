@@ -278,7 +278,7 @@ pub fn summarize(rows: &[Row], actors: &[Actor]) -> Summary {
     }
 }
 
-/// 席（アクター）1 つの数。
+/// アクター 1 つの数。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Seat {
     /// 額（main と subagent の計）。
@@ -287,7 +287,7 @@ pub struct Seat {
     pub peak_total_input_tokens: i64,
 }
 
-/// 席ごとの、額（main と subagent の計）と最大の total input tokens（main の API リクエストだけ）。
+/// アクターごとの、額（main と subagent の計）と最大の total input tokens（main の API リクエストだけ）。
 pub fn by_seat(rows: &[Row]) -> BTreeMap<String, Seat> {
     let mut out: BTreeMap<String, Seat> = BTreeMap::new();
     for row in rows {
@@ -332,9 +332,9 @@ pub struct MatrixRow {
     pub cells: Vec<Option<Cell>>,
     /// 行の計。
     pub total: Cell,
-    /// 上の組だけ: その行の main の API リクエストを持つ席の、最新の effort ごとの席の数（席の多い順、同じなら名の順）。effort の分からない席は数えない。
+    /// 上の組だけ: その行の main の API リクエストを持つアクターの、最新の effort ごとのアクターの数（アクターの多い順、同じなら名の順）。effort の分からないアクターは数えない。
     pub efforts: Vec<(String, usize)>,
-    /// 上の組だけ: その行の main の API リクエストを持つ席の数（effort の分からない席も入れる）。下の組は 0。
+    /// 上の組だけ: その行の main の API リクエストを持つアクターの数（effort の分からないアクターも入れる）。下の組は 0。
     pub seats: usize,
 }
 
@@ -368,7 +368,7 @@ pub fn heat(cost: i64, whole: i64) -> Option<u8> {
     })
 }
 
-/// 行とアクターと、席の id ごとの最新の effort から、行列を作る。`actors` に無いアクターの行は、役割「無し」に入れる。
+/// 行とアクターと、アクターの id ごとの最新の effort から、行列を作る。`actors` に無いアクターの行は、役割「無し」に入れる。
 pub fn by_model(rows: &[Row], actors: &[Actor], efforts: &HashMap<String, String>) -> Matrix {
     let labels: HashMap<&str, &HashMap<String, String>> =
         actors.iter().map(|a| (a.id.as_str(), &a.labels)).collect();
@@ -444,11 +444,11 @@ struct LineSum<'a> {
     /// model ごとの升。
     cells: BTreeMap<&'a str, Cell>,
     total: Cell,
-    /// 行のリクエストを持つ席（上の組だけ使う）。
+    /// 行のリクエストを持つアクター（上の組だけ使う）。
     seats: BTreeSet<&'a str>,
 }
 
-/// 席の、最新の effort ごとの数（席の多い順、同じなら名の順）。effort の分からない席は数えない。
+/// アクターの、最新の effort ごとの数（アクターの多い順、同じなら名の順）。effort の分からないアクターは数えない。
 fn count_efforts(
     seats: &BTreeSet<&str>,
     efforts: &HashMap<String, String>,
@@ -710,7 +710,7 @@ mod tests {
     }
 
     #[test]
-    fn 席ごとの数は_額が_main_と_subagent_の計_最大の_total_input_tokens_は_main_だけ() {
+    fn アクターごとの数は_額が_main_と_subagent_の計_最大の_total_input_tokens_は_main_だけ() {
         let rows = [
             main("a", 120_000, &[(4, 2, 10)]),
             main("a", 230_000, &[(9, 1, 20)]),
@@ -726,7 +726,7 @@ mod tests {
                 peak_total_input_tokens: 230_000
             }
         );
-        // subagent のリクエストだけの席は、最大の total input tokens が無い（0）。
+        // subagent のリクエストだけのアクターは、最大の total input tokens が無い（0）。
         assert_eq!(
             seats["b"],
             Seat {
@@ -925,7 +925,7 @@ mod tests {
     }
 
     #[test]
-    fn 同じ席_同じ時_同じ_model_の行は足す() {
+    fn 同じアクター_同じ時_同じ_model_の行は足す() {
         let actors = [actor("a", &[("tpm.role", "se")])];
         let rows = [of("a", "m", None, 3, 300), of("a", "m", None, 2, 200)];
         let matrix = by_model(&rows, &actors, &no_efforts());
@@ -959,7 +959,7 @@ mod tests {
     }
 
     #[test]
-    fn effort_は_行の_main_のリクエストを持つ席を_effort_ごとに数え_多い順_同じなら名の順() {
+    fn effort_は_行の_main_のリクエストを持つアクターを_effort_ごとに数え_多い順_同じなら名の順() {
         let actors = [
             actor("a", &[("tpm.role", "se")]),
             actor("b", &[("tpm.role", "se")]),
@@ -969,13 +969,13 @@ mod tests {
         ];
         let rows = [
             of("a", "m", None, 1, 1),
-            // 同じ席の行が 2 つでも、席は 1 つ。
+            // 同じアクターの行が 2 つでも、アクターは 1 つ。
             of("a", "m2", None, 1, 1),
             of("b", "m", None, 1, 1),
             of("c", "m", None, 1, 1),
-            // effort の分からない席（d）は数えない。
+            // effort の分からないアクター（d）は数えない。
             of("d", "m", None, 1, 1),
-            // subagent のリクエストだけの席（e）は、上の組の行を持たない。
+            // subagent のリクエストだけのアクター（e）は、上の組の行を持たない。
             of("e", "m", Some("Explore"), 1, 1),
         ];
         let efforts: HashMap<String, String> = [
@@ -993,13 +993,13 @@ mod tests {
             matrix.roles[0].efforts,
             vec![("medium".to_owned(), 2), ("low".to_owned(), 1)]
         );
-        // 行の席の数は、effort の分からない席（d）も入れる（画面が、数えた席が足りないと分かるように）。
+        // 行のアクターの数は、effort の分からないアクター（d）も入れる（画面が、数えたアクターが足りないと分かるように）。
         assert_eq!(matrix.roles[0].seats, 4);
         assert_eq!(matrix.helpers[0].seats, 0);
         // 下の組は effort を持たない。
         assert!(matrix.helpers.iter().all(|r| r.efforts.is_empty()));
 
-        // 席の数が同じなら、名の順。
+        // アクターの数が同じなら、名の順。
         let tie: HashMap<String, String> = [("a", "medium"), ("b", "high")]
             .into_iter()
             .map(|(id, e)| (id.to_owned(), e.to_owned()))

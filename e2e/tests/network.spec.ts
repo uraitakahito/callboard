@@ -62,13 +62,13 @@ async function open(page: Page, path = '/graph/network', state = 'ready'): Promi
 
 type Counts = { lanes: number; actors: number; edges: number; visibleActors: number; visibleEdges: number };
 
-/** 描いた筋・席・線の数（network.js が window.callboardNetwork に置く）。 */
+/** 描いた筋・アクター・線の数（network.js が window.callboardNetwork に置く）。 */
 function counts(page: Page): Promise<Counts> {
   return page.evaluate(() => (window as unknown as { callboardNetwork: { counts: () => Counts } }).callboardNetwork.counts());
 }
 
 /**
- * 点（席の id か `lane:<Key>`）を押す。library は、ポインタを動かした後の描く回で重なった点を決め、押した時はその点を使うので、
+ * 点（アクターの id か `lane:<Key>`）を押す。library は、ポインタを動かした後の描く回で重なった点を決め、押した時はその点を使うので、
  * 重なりが決まる（容れ物に pointing が付く）のを待ってから押す。
  */
 async function press(page: Page, id: string): Promise<void> {
@@ -80,7 +80,7 @@ async function press(page: Page, id: string): Promise<void> {
   await page.mouse.click(at.x, at.y);
 }
 
-/** 点（席の id か `lane:<Key>`）の、page の中の位置。 */
+/** 点（アクターの id か `lane:<Key>`）の、page の中の位置。 */
 async function point(page: Page, id: string): Promise<{ x: number; y: number }> {
   return page.evaluate((nodeId) => {
     const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
@@ -100,7 +100,7 @@ test.afterEach(async () => {
   expect(await check()).toEqual([]);
 });
 
-test('筋は課題の数、席はアクターの数、線は線の数だけ描き、人と TPM 担当は真ん中の軸', async ({ page }) => {
+test('筋は課題の数、アクターはアクターの数、線は線の数だけ描き、人と TPM 担当は真ん中の軸', async ({ page }) => {
   const answer = await lanes(page);
   expect(answer.lanes.map((l) => l.key).sort()).toEqual(['t-23zs', 't-99']);
   expect(answer.actors.filter((a) => a.axis).map((a) => a.name).sort()).toEqual(['pm.1', 'tpm.1']);
@@ -108,13 +108,13 @@ test('筋は課題の数、席はアクターの数、線は線の数だけ描�
   expect(answer.edges.map((e) => e.type).sort()).toEqual(['continued', 'launched', 'launched', 'launched']);
   await open(page);
   expect(await counts(page)).toEqual({ lanes: 2, actors: 5, edges: 4, visibleActors: 5, visibleEdges: 4 });
-  // 軸の席は真ん中（x = 0）、筋の席は筋の上（真ん中から離れた所）。奥行きは時刻で、期間の中（手前が 0、奥が負）。
+  // 軸のアクターは真ん中（x = 0）、筋のアクターは筋の上（真ん中から離れた所）。奥行きは時刻で、期間の中（手前が 0、奥が負）。
   const placed = await page.evaluate(() => {
     const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
     return net.actors.map((a: any) => ({ name: a.name, r: Math.hypot(a.fx, a.fy), z: a.fz }));
   });
   for (const p of placed) {
-    // 軸の席は真ん中の近く（人は少し上）。
+    // 軸のアクターは真ん中の近く（人は少し上）。
     if (['pm.1', 'tpm.1'].includes(p.name)) expect(p.r).toBeLessThan(70);
     else expect(p.r).toBeGreaterThan(300);
     expect(p.z).toBeLessThanOrEqual(0);
@@ -125,7 +125,7 @@ test('筋は課題の数、席はアクターの数、線は線の数だけ描�
   await expect(page.locator('#network-views button')).toHaveText(['横から', '正面から', '動いている課題へ']);
 });
 
-test('筋の席ごとに、稼働した間を帯に描く。停止と再入で 2 本に切れ、推しの幕引きで終わった帯は印を持つ。軸の席は帯を持たない', async ({ page }) => {
+test('筋のアクターごとに、稼働した間を帯に描く。停止と再入で 2 本に切れ、推しの幕引きで終わった帯は印を持つ。軸のアクターは帯を持たない', async ({ page }) => {
   const answer = await lanes(page);
   for (const a of answer.actors) {
     if (a.axis) expect(a.spans, a.name).toEqual([]);
@@ -196,9 +196,9 @@ test('絵は空でない（WebGL で描けている）。横から・24 時間�
   await info.attach('相関図（横から・直近 24 時間）', { body: await page.locator('#network').screenshot(), contentType: 'image/png' });
 });
 
-test('席の色は model の系統で決まり、明るい色と暗い色で site.css の色に替わる', async ({ page }) => {
+test('アクターの色は model の系統で決まり、明るい色と暗い色で site.css の色に替わる', async ({ page }) => {
   const tpm = byName(await lanes(page), 'tpm.1');
-  // 稼働中の席（暗くしない）の球の色と、site.css の色（CSSOM で rgb の字に直す。inline の style の属性は使わない）。
+  // 稼働中のアクター（暗くしない）の球の色と、site.css の色（CSSOM で rgb の字に直す。inline の style の属性は使わない）。
   const colours = () =>
     page.evaluate((id) => {
       const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
@@ -222,8 +222,8 @@ test('席の色は model の系統で決まり、明るい色と暗い色で sit
   expect(dark.got).toEqual(dark.want);
 });
 
-test('席を押すと、そのアクターのプロフィールへ行く', async ({ page }) => {
-  // 筋の上の稼働中の席（軸の席と重ならない所）。
+test('アクターを押すと、そのアクターのプロフィールへ行く', async ({ page }) => {
+  // 筋の上の稼働中のアクター（軸のアクターと重ならない所）。
   const se2 = byName(await lanes(page), 'se.2');
   await open(page);
   await press(page, se2.id);
@@ -231,10 +231,10 @@ test('席を押すと、そのアクターのプロフィールへ行く', async
   await expect(page.locator('h1')).toContainText('se.2');
 });
 
-test('釦「動いている課題へ」は、筋の上の動いている席だけへ寄り、それらを画面に入れる', async ({ page }) => {
+test('釦「動いている課題へ」は、筋の上の動いているアクターだけへ寄り、それらを画面に入れる', async ({ page }) => {
   await open(page);
   await page.locator('#network-views button[data-view="live"]').click();
-  // 見る先（カメラの向く点）が、筋の上の動いている席（見本では se.2 だけ）の真ん中になる。軸の TPM 担当（tpm.1）は入れない。
+  // 見る先（カメラの向く点）が、筋の上の動いているアクター（見本では se.2 だけ）の真ん中になる。軸の TPM 担当（tpm.1）は入れない。
   const where = () =>
     page.evaluate(() => {
       const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
@@ -245,7 +245,7 @@ test('釦「動いている課題へ」は、筋の上の動いている席だ�
     });
   await expect.poll(async () => (await where()).gap).toBeLessThan(1);
   expect((await where()).names).toEqual(['se.2']);
-  // その席は、画面（絵の容れ物）の中に映る（カメラが動き終わるのを待つ）。
+  // そのアクターは、画面（絵の容れ物）の中に映る（カメラが動き終わるのを待つ）。
   const inside = () => page.evaluate(() => {
     const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
     const box = document.getElementById('network')!.getBoundingClientRect();
@@ -259,9 +259,9 @@ test('釦「動いている課題へ」は、筋の上の動いている席だ�
   await expect.poll(inside, { timeout: 5000 }).toBe(true);
 });
 
-test('釦「動いている課題へ」は、離れた筋の席がいくつも動いていても、みなを画面に入れる', async ({ page }) => {
+test('釦「動いている課題へ」は、離れた筋のアクターがいくつも動いていても、みなを画面に入れる', async ({ page }) => {
   await open(page);
-  // 見本で動いている筋の席は 1 つなので、離れた筋（t-99）の席も、図の中で動いていることにする（寄る先は押す時に読む）。
+  // 見本で動いている筋のアクターは 1 つなので、離れた筋（t-99）のアクターも、図の中で動いていることにする（寄る先は押す時に読む）。
   await page.evaluate(() => {
     const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
     for (const a of net.actors) if (a.lane) a.live = true;
@@ -279,7 +279,7 @@ test('釦「動いている課題へ」は、離れた筋の席がいくつも�
         })
         .map((a: any) => a.name);
     });
-  // カメラが動き終わるのを待って、どの席も外に出ていない。
+  // カメラが動き終わるのを待って、どのアクターも外に出ていない。
   await expect.poll(outside, { timeout: 5000 }).toEqual([]);
   expect(await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.actors.filter((a: any) => a.live && a.lane).length)).toBe(3);
 });
@@ -293,7 +293,7 @@ test('課題の名を押すと、その課題の筋の画面へ行く', async ({
   check = async () => (await prior()).filter((p) => !p.includes('status of 404'));
 });
 
-test('席に重ねた時の説明は、人にだけ種類（人）を付け、状態は稼働中・停止・停止（推し）と書く', async ({ page }) => {
+test('アクターに重ねた時の説明は、人にだけ種類（人）を付け、状態は稼働中・停止・停止（推し）と書く', async ({ page }) => {
   const answer = await lanes(page);
   await open(page);
   // library の重ねた時の知らせ（onNodeHover）を、描いた点で呼ぶ。説明の字を、行ごとに返す。
@@ -326,7 +326,7 @@ test('説明の字は字のまま置き、HTML として読まない', async ({ 
   expect(got).toEqual({ text: '<b>x</b><img src=x>', tags: 0 });
 });
 
-test('model と effort の絞りは、合わない席とその線を隠し、外すと戻す', async ({ page }) => {
+test('model と effort の絞りは、合わないアクターとその線を隠し、外すと戻す', async ({ page }) => {
   await open(page);
   // 出てくる model（短い名）と effort が選べる。
   await expect(page.locator('#f-model option')).toHaveText(['すべて', 'haiku-5', 'opus-5-5', 'sonnet-5', '記録なし']);
@@ -335,7 +335,7 @@ test('model と effort の絞りは、合わない席とその線を隠し、外
   await page.selectOption('#f-model', 'haiku-5');
   expect(await counts(page)).toMatchObject({ actors: 5, edges: 4, visibleActors: 1, visibleEdges: 0 });
   await expect(page.locator('#network-status')).toContainText('見えているのは 1 の課題・1 のアクター');
-  // 席がみな隠れた筋（t-23zs）は、名の札も隠れる。席の残る筋（t-99）の札は見える。
+  // アクターがみな隠れた筋（t-23zs）は、名の札も隠れる。アクターの残る筋（t-99）の札は見える。
   const tags = () =>
     page.evaluate(() => {
       const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;

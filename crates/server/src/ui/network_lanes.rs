@@ -1,35 +1,35 @@
-//! 相関図の「期間の筋」の並べ方（純な計算。castlist に触らない。AI-47）: 期間に稼働した席と線から、課題ごとの筋・真ん中の軸に
-//! 置く席・目盛りを出す。描くのは browser の script（`static/network.js`）で、ここは置き場を決める材料だけを作る。
+//! 相関図の「期間の筋」の並べ方（純な計算。castlist に触らない。AI-47）: 期間に稼働したアクターと線から、課題ごとの筋・真ん中の軸に
+//! 置くアクター・目盛りを出す。描くのは browser の script（`static/network.js`）で、ここは置き場を決める材料だけを作る。
 //!
 //! - 時刻は UNIX の時からのミリ秒（castlist が受けた時刻）。
-//! - 席は、castlist の `ListActors` を稼働した期間の窓で引いた物（最初の登場から最後の退場まで、退場が無ければ今まで、が窓に掛かる席）と、
-//!   人の席（登場の出来事を持たないことがあり、稼働の窓に入らないので、GetTimeline が線の端として返す点から足す。期間に稼働した席と線で
-//!   結ばれていない人は入らない）。稼働した間（稼働中なら今まで）が窓に掛からない席は落とす（castlist は稼働中の席を先の窓にも入れる）。
-//! - 置き場（[`Place`]）: 人と、課題をまたぐ席（役割が `tpm`・`auditor`・`devops-engineer`）は真ん中の軸。ほかの席は、課題の Key
-//!   （ラベル `tpm.subject`、無ければ `tpm.key`）の筋。役割はラベル `tpm.role`。ラベルの無い席（前の版の roster が起こした席など）
-//!   だけ、名の決まり `<Key>-<役>.<番号>` を控えに使う。Key も役割も取れない席は、筋に乗せず数だけを返す。
+//! - アクターは、castlist の `ListActors` を稼働した期間の窓で引いた物（最初の登場から最後の退場まで、退場が無ければ今まで、が窓に掛かるアクター）と、
+//!   人のアクター（登場の出来事を持たないことがあり、稼働の窓に入らないので、GetTimeline が線の端として返す点から足す。期間に稼働したアクターと線で
+//!   結ばれていない人は入らない）。稼働した間（稼働中なら今まで）が窓に掛からないアクターは落とす（castlist は稼働中のアクターを先の窓にも入れる）。
+//! - 置き場（[`Place`]）: 人と、課題をまたぐアクター（役割が `tpm`・`auditor`・`devops-engineer`）は真ん中の軸。ほかのアクターは、課題の Key
+//!   （ラベル `tpm.subject`、無ければ `tpm.key`）の筋。役割はラベル `tpm.role`。ラベルの無いアクター（前の版の roster が起こしたアクターなど）
+//!   だけ、名の決まり `<Key>-<役>.<番号>` を控えに使う。Key も役割も取れないアクターは、筋に乗せず数だけを返す。
 //! - 筋は Key の大小をそろえて 1 つにまとめる（`AI-47` と、名の決まりから取った `ai-47`）。見せる字は、ラベルから取った物を先に使う。
-//!   `tpm.subject` の無い前の版の席の `tpm.key`（`t-m4pw.staff` のような名簿の Key）は、`.` の前（親の課題）を取る。
-//! - 筋の始めと終わりは、その課題の席の最初の登場と最後の退場（稼働中の席があれば今）。終わりは窓の終わりで切る。
-//! - 筋の席ごとの帯（`spans`）は、席の出来事から、タイムラインと同じ決め方（[`super::presence`]）で作る。停止の後にまた来れば帯は別、
-//!   稼働中なら今まで（`open`）、推しの幕引きで終わった帯は `inferred`。窓の外は切る。出来事を与えない席（GetTimeline の点に
-//!   無い席: 窓の始め [`events_from`] より前に登録され、窓の中の席と線で結ばれない席）は、最初の登場から最後の退場までの 1 本。
-//!   軸の席は帯を持たない（空）。
-//! - 「動いている」（`live`）は、窓が今まで届いていて（窓の終わりが今かそれより後）、席が今稼働中の時だけ。過去の窓では光らない。
-//! - 線は、両端が席に在る物だけ（種類 `launched`・`continued` を残す）。
-//! - 同じ入力からは、いつも同じ答え（筋は始めの順、同じなら Key の字の順。席は、与えた順（castlist の最初の登場の順））。
+//!   `tpm.subject` の無い前の版のアクターの `tpm.key`（`t-m4pw.staff` のような名簿の Key）は、`.` の前（親の課題）を取る。
+//! - 筋の始めと終わりは、その課題のアクターの最初の登場と最後の退場（稼働中のアクターがあれば今）。終わりは窓の終わりで切る。
+//! - 筋のアクターごとの帯（`spans`）は、アクターの出来事から、タイムラインと同じ決め方（[`super::presence`]）で作る。停止の後にまた来れば帯は別、
+//!   稼働中なら今まで（`open`）、推しの幕引きで終わった帯は `inferred`。窓の外は切る。出来事を与えないアクター（GetTimeline の点に
+//!   無いアクター: 窓の始め [`events_from`] より前に登録され、窓の中のアクターと線で結ばれないアクター）は、最初の登場から最後の退場までの 1 本。
+//!   軸のアクターは帯を持たない（空）。
+//! - 「動いている」（`live`）は、窓が今まで届いていて（窓の終わりが今かそれより後）、アクターが今稼働中の時だけ。過去の窓では光らない。
+//! - 線は、両端がアクターに在る物だけ（種類 `launched`・`continued` を残す）。
+//! - 同じ入力からは、いつも同じ答え（筋は始めの順、同じなら Key の字の順。アクターは、与えた順（castlist の最初の登場の順））。
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde_json::{Value, json};
 
 use super::presence::{Presence, stays};
 
-/// 役割の鍵・課題の鍵・名簿の Key の鍵（roster が席に付けるラベル）。
+/// 役割の鍵・課題の鍵・名簿の Key の鍵（roster がアクターに付けるラベル）。
 pub const ROLE: &str = "tpm.role";
 pub const SUBJECT: &str = "tpm.subject";
 pub const KEY: &str = "tpm.key";
 
-/// 真ん中の軸に置く役割（課題をまたぐ席）。
+/// 真ん中の軸に置く役割（課題をまたぐアクター）。
 const AXIS_ROLES: &[&str] = &["tpm", "auditor", "devops-engineer"];
 
 /// 名の決まりの役の略（`ai-47-swe.1` の `swe`）と、役割の名（`tpm.role` の値）。
@@ -53,11 +53,11 @@ const JST: i64 = 9 * HOUR;
 pub const DEFAULT_SPAN_MS: i64 = DAY;
 
 /// 線と出来事を引く窓の始めを、期間の始めより前に延ばす上限（7 日）。castlist の GetTimeline は頁を分けないので、何週も前に登録され、
-/// まだ動いている席が 1 つ在っても、窓に登録される組が延びないように（答えの大きさは、点のアクターの出来事の全部でも決まるので、
-/// 長く動く軸の席が点に入れば、その歴史の分は延びる）。
+/// まだ動いているアクターが 1 つ在っても、窓に登録される組が延びないように（答えの大きさは、点のアクターの出来事の全部でも決まるので、
+/// 長く動く軸のアクターが点に入れば、その歴史の分は延びる）。
 pub const EVENTS_LOOKBACK_MS: i64 = 7 * DAY;
 
-/// 席 1 つ（`ListActors` の行から、要る欄だけ）。
+/// アクター 1 つ（`ListActors` の行から、要る欄だけ）。
 #[derive(Clone, Debug, Default)]
 pub struct Seat {
     pub id: String,
@@ -73,7 +73,7 @@ pub struct Seat {
     /// 最初の登場・最後の退場を受けた時刻。
     pub entered: Option<i64>,
     pub exited: Option<i64>,
-    /// 居る・居ないを替える出来事（受けた順。GetTimeline の点に在る席の、出来事の全部）。与えなければ（点に無い席）、帯は最初の
+    /// 居る・居ないを替える出来事（受けた順。GetTimeline の点に在るアクターの、出来事の全部）。与えなければ（点に無いアクター）、帯は最初の
     /// 登場から最後の退場までの 1 本。
     pub presence: Vec<(i64, Presence)>,
 }
@@ -88,10 +88,10 @@ pub struct Line {
     pub to: String,
 }
 
-/// 席の置き場。
+/// アクターの置き場。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Place {
-    /// 真ん中の軸（人と、課題をまたぐ席）。
+    /// 真ん中の軸（人と、課題をまたぐアクター）。
     Axis,
     /// 課題の筋（Key）。
     Lane(String),
@@ -118,7 +118,7 @@ pub fn from_name(name: &str) -> (Option<String>, Option<&'static str>) {
     }
 }
 
-/// 席の役割（ラベル `tpm.role`、無ければ名の決まり）。
+/// アクターの役割（ラベル `tpm.role`、無ければ名の決まり）。
 pub fn role_of(seat: &Seat) -> Option<String> {
     seat.labels
         .get(ROLE)
@@ -128,7 +128,7 @@ pub fn role_of(seat: &Seat) -> Option<String> {
 }
 
 /// 筋の Key と、ラベルから取ったか（見せる字は、ラベルから取った物を先に使う）。
-/// `tpm.key` から取る時、名簿の Key の印（`t-m4pw.staff` の `.staff`）は落とす（`tpm.subject` の無い前の版の席）。
+/// `tpm.key` から取る時、名簿の Key の印（`t-m4pw.staff` の `.staff`）は落とす（`tpm.subject` の無い前の版のアクター）。
 pub fn lane_key(seat: &Seat) -> Option<(String, bool)> {
     let label = |k: &str| seat.labels.get(k).filter(|v| !v.is_empty()).cloned();
     if let Some(subject) = label(SUBJECT) {
@@ -152,7 +152,7 @@ pub fn lane_key(seat: &Seat) -> Option<(String, bool)> {
     from_name(&seat.name).0.map(|k| (k, false))
 }
 
-/// 席の置き場。
+/// アクターの置き場。
 pub fn place(seat: &Seat) -> Place {
     if seat.kind == "human" {
         return Place::Axis;
@@ -190,20 +190,20 @@ pub fn ticks(from: i64, to: i64) -> Vec<i64> {
     out
 }
 
-/// 席の稼働した間（最初の登場、無ければ登録。最後の退場、稼働中なら今、退場も無ければ登場）。終わりは窓の終わり（`to`）で切る。
+/// アクターの稼働した間（最初の登場、無ければ登録。最後の退場、稼働中なら今、退場も無ければ登場）。終わりは窓の終わり（`to`）で切る。
 fn span(seat: &Seat, now: i64, to: i64) -> (i64, i64) {
     let (start, end) = lived(seat, now);
     (start, end.min(to).max(start.min(to)))
 }
 
-/// 線と出来事を引く窓の始め: 筋の席の最も古い登録（無ければ期間の始め）。ただし期間の始めの [`EVENTS_LOOKBACK_MS`] 前より前にしない。
+/// 線と出来事を引く窓の始め: 筋のアクターの最も古い登録（無ければ期間の始め）。ただし期間の始めの [`EVENTS_LOOKBACK_MS`] 前より前にしない。
 pub fn events_from(oldest_lane_seat: Option<i64>, from: i64) -> i64 {
     oldest_lane_seat
         .map_or(from, |t| t.min(from))
         .max(from.saturating_sub(EVENTS_LOOKBACK_MS))
 }
 
-/// 筋の席ごとの帯（窓 [`from`, `to`] で切る。窓の外の帯は落とす）。出来事が無ければ、稼働した間の 1 本。
+/// 筋のアクターごとの帯（窓 [`from`, `to`] で切る。窓の外の帯は落とす）。出来事が無ければ、稼働した間の 1 本。
 fn spans(seat: &Seat, now: i64, (from, to): (i64, i64)) -> Vec<Value> {
     let (lived_from, lived_to) = lived(seat, now);
     let raw: Vec<(i64, i64, bool, bool)> = if seat.presence.is_empty() {
@@ -218,7 +218,7 @@ fn spans(seat: &Seat, now: i64, (from, to): (i64, i64)) -> Vec<Value> {
             .into_iter()
             .map(|(s, e, lost)| match e {
                 Some(e) => (s, e, false, lost),
-                // 居るままの帯は、今まで（席が今は止まっていれば、最後の退場まで）。
+                // 居るままの帯は、今まで（アクターが今は止まっていれば、最後の退場まで）。
                 None => (s, lived_to.max(s), seat.present, false),
             })
             .collect()
@@ -231,7 +231,7 @@ fn spans(seat: &Seat, now: i64, (from, to): (i64, i64)) -> Vec<Value> {
         .collect()
 }
 
-/// 席の稼働した間（窓で切る前）。
+/// アクターの稼働した間（窓で切る前）。
 fn lived(seat: &Seat, now: i64) -> (i64, i64) {
     let start = seat.entered.unwrap_or(seat.received);
     let end = if seat.present {
@@ -243,7 +243,7 @@ fn lived(seat: &Seat, now: i64) -> (i64, i64) {
 }
 
 /// 期間の筋の答え（`GET /api/network/lanes` の本文）。`from`・`to` は窓、`now` は今、`as_of` は castlist が読み始めた時刻。
-/// `truncated` は、席を頁の上限まで引いて止めたか。
+/// `truncated` は、アクターを頁の上限まで引いて止めたか。
 pub fn build(
     seats: &[Seat],
     lines: &[Line],
@@ -252,9 +252,9 @@ pub fn build(
     as_of: i64,
     truncated: bool,
 ) -> Value {
-    // 窓が今まで届いているか（届いていなければ、どの席も筋も光らせない）。
+    // 窓が今まで届いているか（届いていなければ、どのアクターも筋も光らせない）。
     let reaches_now = to >= now;
-    // 筋は Key の小文字でまとめる。値は（見せる Key・ラベルから取ったか・始め・終わり・動いているか・席）。
+    // 筋は Key の小文字でまとめる。値は（見せる Key・ラベルから取ったか・始め・終わり・動いているか・アクター）。
     struct Lane<'a> {
         key: String,
         labelled: bool,
@@ -268,8 +268,8 @@ pub fn build(
     let mut actors = Vec::new();
     let mut placed: HashSet<&str> = HashSet::new();
     let mut unplaced = 0;
-    // castlist の稼働の窓は、稼働中の席を先の窓にも入れる。稼働した間（稼働中なら今まで）が窓に掛からない席は落とす。
-    // 人の席（稼働の窓に入らないことがあり、線の端として与えられる）は、残した人でない席と線で結ばれた時だけ残す。
+    // castlist の稼働の窓は、稼働中のアクターを先の窓にも入れる。稼働した間（稼働中なら今まで）が窓に掛からないアクターは落とす。
+    // 人のアクター（稼働の窓に入らないことがあり、線の端として与えられる）は、残した人でないアクターと線で結ばれた時だけ残す。
     let kept: HashSet<&str> = seats
         .iter()
         .filter(|s| s.kind != "human")
@@ -348,7 +348,7 @@ pub fn build(
             "spans": if matches!(where_, Place::Lane(_)) { spans(seat, now, (from, to)) } else { Vec::new() },
         }));
     }
-    // 席の筋の字を、まとめた筋の見せる Key にする。
+    // アクターの筋の字を、まとめた筋の見せる Key にする。
     for (actor, fold) in actors.iter_mut().zip(&lane_of) {
         if let Some(fold) = fold {
             actor["lane"] = Value::String(lanes[fold].key.clone());
@@ -446,7 +446,7 @@ mod tests {
 
     #[test]
     fn 課題の_key_は_subject_を_key_より先に_ラベルを名の決まりより先に取る() {
-        // Staff Engineer 担当の席は、名簿の Key（t-m4pw.staff）でなく、親の課題（t-m4pw）の筋に入る。
+        // Staff Engineer 担当のアクターは、名簿の Key（t-m4pw.staff）でなく、親の課題（t-m4pw）の筋に入る。
         let staff = seat(
             "s",
             "t-m4pw-staff.1",
@@ -464,12 +464,12 @@ mod tests {
             &[(KEY, "AI-57"), (ROLE, "software-engineer")],
         );
         assert_eq!(place(&swe), Place::Lane("AI-57".to_owned()));
-        // ラベルの無い席は、名の決まりで。
+        // ラベルの無いアクターは、名の決まりで。
         assert_eq!(
             place(&seat("b", "ai-47-swe.1", &[])),
             Place::Lane("ai-47".to_owned())
         );
-        // 役割のラベルが無くても、Key のラベルがあれば筋（e2e の見本の席の形）。
+        // 役割のラベルが無くても、Key のラベルがあれば筋（e2e の見本のアクターの形）。
         assert_eq!(
             place(&seat("c", "se.1", &[(KEY, "t-23zs")])),
             Place::Lane("t-23zs".to_owned())
@@ -482,7 +482,7 @@ mod tests {
     }
 
     #[test]
-    fn 人と_課題をまたぐ席は_軸_取れない席は筋に乗らない() {
+    fn 人と_課題をまたぐアクターは_軸_取れないアクターは筋に乗らない() {
         let mut pm = seat("h", "product-manager.1", &[]);
         pm.kind = "human".to_owned();
         assert_eq!(place(&pm), Place::Axis);
@@ -505,7 +505,7 @@ mod tests {
         // ラベルの無い TPM 担当・DevOps Engineer 担当も、名の決まりで軸。
         assert_eq!(place(&seat("t2", "tpm.1", &[(KEY, "t-23zs")])), Place::Axis);
         assert_eq!(place(&seat("d2", "devops-devops.29", &[])), Place::Axis);
-        // Key も役割も取れない席（ラベルの無い subagent など）。
+        // Key も役割も取れないアクター（ラベルの無い subagent など）。
         assert_eq!(place(&seat("x", "se.1", &[])), Place::Unplaced);
     }
 
@@ -532,7 +532,7 @@ mod tests {
         assert_eq!(lane["end"], T0 + 4 * HOUR);
         assert_eq!(lane["live"], false);
         assert_eq!(lane["actors"], json!(["a", "b"]));
-        // 稼働中の席があれば、筋の終わりは今で、光る筋。
+        // 稼働中のアクターがあれば、筋の終わりは今で、光る筋。
         staff.present = true;
         let answer = build(&[swe, staff], &[], (T0, now), now, now, false);
         assert_eq!(answer["lanes"][0]["end"], now);
@@ -541,7 +541,7 @@ mod tests {
     }
 
     #[test]
-    fn 登場の記録の無い席は登録の時刻_退場の記録の無い停止は登場の時刻で終わる() {
+    fn 登場の記録の無いアクターは登録の時刻_退場の記録の無い停止は登場の時刻で終わる() {
         let mut s = seat("a", "ai-47-swe.1", &[]);
         s.entered = None;
         s.exited = None;
@@ -570,7 +570,7 @@ mod tests {
     }
 
     #[test]
-    fn 線は両端が席に在る物だけ_種類を残す() {
+    fn 線は両端がアクターに在る物だけ_種類を残す() {
         let mut tpm = seat("t", "ai-tpm.13", &[(ROLE, "tpm")]);
         tpm.present = true;
         let swe = seat("a", "ai-47-swe.1", &[(KEY, "AI-47")]);
@@ -579,7 +579,7 @@ mod tests {
         let lines = [
             line("l1", "launched", "t", "a"),
             line("l2", "continued", "a", "n"),
-            // 片方の端が窓の外の席（答えに無い）・筋に乗らない席。
+            // 片方の端が窓の外のアクター（答えに無い）・筋に乗らないアクター。
             line("l3", "launched", "t", "gone"),
             line("l4", "launched", "t", "x"),
         ];
@@ -604,7 +604,7 @@ mod tests {
         assert_eq!(answer["actors"][0]["lane"], Value::Null);
         assert_eq!(answer["actors"][0]["role"], "tpm");
         assert_eq!(answer["actors"][1]["lane"], "AI-47");
-        // 筋は軸の席を数えない。
+        // 筋は軸のアクターを数えない。
         assert_eq!(answer["lanes"].as_array().unwrap().len(), 1);
     }
 
@@ -648,7 +648,7 @@ mod tests {
     }
     #[test]
     fn 筋は_key_の大小をそろえてまとめ_見せる字はラベルの物() {
-        // 名の決まりから取った ai-47 と、ラベルの AI-47 は同じ筋。先に来た席が名の決まりでも、見せる字はラベルの物。
+        // 名の決まりから取った ai-47 と、ラベルの AI-47 は同じ筋。先に来たアクターが名の決まりでも、見せる字はラベルの物。
         let old = seat("o", "ai-47-swe.1", &[]);
         let new = seat("n", "ai-47-swe.2", &[(KEY, "AI-47")]);
         let answer = build(&[old, new], &[], (T0, T0 + DAY), T0 + DAY, T0 + DAY, false);
@@ -660,7 +660,7 @@ mod tests {
     }
 
     #[test]
-    fn subject_の無い前の版の_staff_の席は_名簿の_key_の印を落として親の課題の筋() {
+    fn subject_の無い前の版の_staff_のアクターは_名簿の_key_の印を落として親の課題の筋() {
         let staff = seat(
             "s",
             "t-m4pw-staff.1",
@@ -674,7 +674,7 @@ mod tests {
     }
 
     #[test]
-    fn 過去の窓では今稼働中の席も筋も光らず_終わりは窓の終わりで切る() {
+    fn 過去の窓では今稼働中のアクターも筋も光らず_終わりは窓の終わりで切る() {
         let now = T0 + 30 * DAY;
         let mut swe = seat("a", "ai-47-swe.1", &[(KEY, "AI-47")]);
         swe.present = true;
@@ -694,14 +694,14 @@ mod tests {
     }
 
     #[test]
-    fn 稼働した間が窓に掛からない席は落とす_先の窓の稼働中の席も() {
+    fn 稼働した間が窓に掛からないアクターは落とす_先の窓の稼働中のアクターも() {
         let now = T0 + DAY;
         let mut running = seat("r", "ai-47-swe.1", &[(KEY, "AI-47")]);
         running.present = true;
         running.exited = None;
         let mut later = seat("l", "ai-48-swe.1", &[(KEY, "AI-48")]);
         later.entered = Some(T0 + 4 * DAY);
-        // 先の窓（今より後）: 稼働中の席は今までしか稼働していないので、入らない。
+        // 先の窓（今より後）: 稼働中のアクターは今までしか稼働していないので、入らない。
         let answer = build(
             &[running.clone(), later.clone()],
             &[],
@@ -712,14 +712,14 @@ mod tests {
         );
         assert_eq!(answer["actors"], json!([]), "{answer}");
         assert_eq!(answer["lanes"], json!([]));
-        // 今を含む窓では入る（窓の後に登場した席は入らない）。
+        // 今を含む窓では入る（窓の後に登場したアクターは入らない）。
         let answer = build(&[running, later], &[], (T0, now), now, now, false);
         assert_eq!(answer["actors"].as_array().unwrap().len(), 1);
         assert_eq!(answer["actors"][0]["id"], "r");
     }
 
     #[test]
-    fn 人の席は_残した席と線で結ばれた時だけ残す() {
+    fn 人のアクターは_残したアクターと線で結ばれた時だけ残す() {
         let now = T0 + DAY;
         let mut pm = seat("h", "product-manager.1", &[]);
         pm.kind = "human".to_owned();
@@ -746,7 +746,7 @@ mod tests {
             .collect();
         assert_eq!(names, ["ai-tpm.13", "product-manager.1"]);
         assert_eq!(answer["edges"].as_array().unwrap().len(), 1);
-        // 先の窓: TPM 担当は落ち、結ばれる席の無い人も落ちる。
+        // 先の窓: TPM 担当は落ち、結ばれるアクターの無い人も落ちる。
         let answer = build(
             &[tpm, pm],
             &lines,
@@ -759,7 +759,7 @@ mod tests {
     }
 
     #[test]
-    fn 筋の席の帯は停止と再入で_2_本_稼働中の帯は今まで() {
+    fn 筋のアクターの帯は停止と再入で_2_本_稼働中の帯は今まで() {
         use Presence::{In, Out};
         let now = T0 + 10 * HOUR;
         let mut s = seat("a", "ai-47-swe.1", &[(KEY, "AI-47")]);
@@ -822,7 +822,7 @@ mod tests {
     }
 
     #[test]
-    fn 出来事の無い筋の席は最初の登場から最後の退場までの_1_本_軸の席は帯を持たない() {
+    fn 出来事の無い筋のアクターは最初の登場から最後の退場までの_1_本_軸のアクターは帯を持たない() {
         let now = T0 + DAY;
         let old = seat("a", "ai-47-swe.1", &[(KEY, "AI-47")]);
         let mut running = seat("b", "ai-47-staff.1", &[(KEY, "AI-47")]);
@@ -843,8 +843,8 @@ mod tests {
     }
 
     #[test]
-    fn 線と出来事を引く窓の始めは_最も古い筋の席の登録_ただし期間の_7_日前まで() {
-        // 筋の席が無ければ期間の始め。期間の中の登録なら期間の始め（後ろへは延ばさない）。
+    fn 線と出来事を引く窓の始めは_最も古い筋のアクターの登録_ただし期間の_7_日前まで() {
+        // 筋のアクターが無ければ期間の始め。期間の中の登録なら期間の始め（後ろへは延ばさない）。
         assert_eq!(events_from(None, T0), T0);
         assert_eq!(events_from(Some(T0 + HOUR), T0), T0);
         // 期間より前の登録なら、その時刻から。ただし 7 日前より前にしない。
