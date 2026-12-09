@@ -40,6 +40,10 @@
 </select></label>
 <label>model <input name="model" value="{{ form.model }}" placeholder="claude-opus-5-5"></label>
 <label>effort <input name="effort" value="{{ form.effort }}" placeholder="high"></label>
+{% endmacro %}
+
+{#- 表の絞りの欄の後ろ（時計のずれと hidden）。間に、頁ごとの欄（一覧の期間）を置ける。 #}
+{% macro table_tail(form) %}
 <label class="check"><input type="checkbox" name="skewed" value="true"{% if form.skewed %} checked{% endif %}> <span data-i18n="list.filters.skewed">{{ "list.filters.skewed"|t }}</span></label>
 {% for (name, value) in form.hidden %}
 <input type="hidden" name="{{ name }}" value="{{ value }}">

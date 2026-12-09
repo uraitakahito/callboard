@@ -294,7 +294,8 @@
     "firstLabel": "With several labels, the graph is filtered by the first label only (the table below uses all of them).",
     "table": {
       "heading": "Actor table",
-      "legend": "Filter the table"
+      "legend": "Filter the table",
+      "slow": "castlist did not answer in time, so the table is not shown. Reload the page."
     }
   },
   "pages": {

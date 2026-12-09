@@ -240,7 +240,19 @@ async fn 表の絞りは_castlist_の_api_に渡し_図は初めのラベルだ�
         "{graph}"
     );
     // 表の form は、今の値を欄に出し、期間と選んだアクターを hidden で持ち回す。消す link は、図の絞りと選んだアクターを残す。
+    // 初めのラベル（図の絞り）は書き替えさせず、欄より前の hidden で持つ（送り直しても初めのまま）。
     let section = section(&body);
+    let hidden = section
+        .find("<input type=\"hidden\" name=\"label\" value=\"tpm.key:t-23zs\">")
+        .unwrap_or_else(|| panic!("{section}"));
+    let field = section
+        .find("name=\"label\" value=\"tpm.role:se\"")
+        .unwrap_or_else(|| panic!("{section}"));
+    assert!(hidden < field, "{section}");
+    assert!(
+        !section.contains("<input name=\"label\" value=\"tpm.key:t-23zs\""),
+        "{section}"
+    );
     assert!(
         section.contains("name=\"label\" value=\"tpm.role:se\""),
         "{section}"
@@ -324,4 +336,60 @@ async fn 表に当たるアクターがいなければ_そう書く() {
         "{section}"
     );
     assert!(!section.contains("<table"), "{section}");
+}
+
+/// つながるが答えない castlist（盤の 3 つの問いと、表の ListActors・ListUsage）。
+fn hanging() -> Router {
+    async fn hang() -> axum::response::Response {
+        tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+        common::json(StatusCode::OK, "{}")
+    }
+    common::castlist_routes()
+        .route("/api/actors", route_get(hang))
+        .route("/api/actors/{id}", route_get(hang))
+        .route("/api/actors/{id}/lineage", route_get(hang))
+        .route("/api/usage", route_get(hang))
+}
+
+#[tokio::test]
+async fn castlist_が答えなくても_アクターを選んだ頁は時間切れの前に出し_盤と表にそれぞれ訳を書く() {
+    let app = start_with(hanging()).await;
+    let started = std::time::Instant::now();
+    // 期間を書かずにアクターを名指すと、表は盤の後に引く（窓を盤のアクターから決めるため）。合わせて upstream::TIMEOUT の内。
+    let (status, _, body) = app.send(get(&format!("/graph/network?actor={SE1}"))).await;
+    assert!(
+        started.elapsed() < callboard::REQUEST_TIMEOUT,
+        "{:?}",
+        started.elapsed()
+    );
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let panel = &body[body
+        .find("id=\"actor-panel\"")
+        .unwrap_or_else(|| panic!("{body}"))..];
+    assert!(panel.contains("castlist"), "{panel}");
+    let section = section(&body);
+    assert!(
+        section.contains("data-i18n=\"network.table.slow\""),
+        "{section}"
+    );
+    assert!(!section.contains("<table"), "{section}");
+}
+
+#[tokio::test]
+async fn castlist_が答えなくても_相関図は表を短く待って出す() {
+    let app = start_with(hanging()).await;
+    let started = std::time::Instant::now();
+    let (status, _, body) = app.send(get(PAGE)).await;
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(3),
+        "{:?}",
+        started.elapsed()
+    );
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let section = section(&body);
+    assert!(
+        section.contains("data-i18n=\"network.table.slow\""),
+        "{section}"
+    );
+    assert!(body.contains("data-src=\"/api/network/lanes?"), "{body}");
 }

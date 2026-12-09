@@ -30,6 +30,10 @@ use crate::App;
 use crate::errors::reply;
 use crate::upstream::castlist::ActorSearch;
 
+/// 下の表を待つ長さ。表は図の脇なので短く待ち、過ぎたら表の所に訳を書く（頁は出す）。盤を先に待った時は、盤と合わせて
+/// [`crate::upstream::TIMEOUT`] の内に収める（callboard 自身の時間切れ [`crate::REQUEST_TIMEOUT`] より先に頁を返す）。
+const TABLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// 相関図の期間の欄（稼働した期間）の名と、見出しの字の鍵（読めない値の 400 の画面に書く）。
 const PERIOD: [(&str, &str); 2] = [
     ("from", "network.filters.activeFrom"),
@@ -58,6 +62,9 @@ struct NetworkPage<'a> {
     /// 図の下のアクターの表（3D を描けない browser にも読める。同じラベルと同じ「稼働した期間」で絞る）と、その絞りの form。
     table: ActorTable,
     table_form: TableForm,
+    /// 表の form が、欄の前に hidden で持つ図のラベル（初めの label。図の form の欄と対で、表の form では書き替えさせない。
+    /// 欄より前に置き、送り直した後も初めの label のままにする）。
+    table_graph_label: Option<String>,
     /// 表の絞りを消す link（図の絞りと選んだアクターは残す）。
     table_clear: String,
 }
@@ -166,6 +173,7 @@ async fn network_page(
     q: Result<Query<Pairs>, QueryRejection>,
 ) -> Result<NetworkPage<'_>, PageError> {
     let nav = &app.nav;
+    let started = tokio::time::Instant::now();
     let (mut pairs, p) = graph_pairs(q, &page_params(), &["label"])?;
     let actor = p.one("actor").map(str::to_owned);
     // 選んだアクターは盤のための引数で、絞りでない（材料の道・すぐ選ぶ期間の元の引数には付けず、持ち回す時に足す）。
@@ -243,17 +251,23 @@ async fn network_page(
     let mut effective = fixed.clone();
     actor_table::defaults(&mut effective);
     effective.extend(kept.iter().map(|id| ("actor".to_owned(), id.clone())));
-    let table = actor_table::load(
+    // 表は盤の後に引く（窓を盤のアクターから決めることがあるため）。待つのは TABLE_TIMEOUT まで、盤と合わせて upstream::TIMEOUT
+    // まで。castlist に聞けない・時間内に答えが無くても、頁は出す（表の所に訳を書く。図の材料は別の道）。
+    let wait = TABLE_TIMEOUT.min(crate::upstream::TIMEOUT.saturating_sub(started.elapsed()));
+    let hrefs = Hrefs::Network(fixed);
+    let load = actor_table::load(
         app,
         &search,
         &effective,
         |q| format!("/graph/network?{q}#actors"),
-        &Hrefs::Network(fixed),
+        &hrefs,
         now,
-    )
-    .await
-    // castlist に聞けなくても、頁は出す（表の所に訳を書く。図の材料と盤は別の道）。
-    .unwrap_or_else(|e| actor_table::ActorTable::failed(params::failed("castlist", e).1));
+    );
+    let table = match tokio::time::timeout(wait, load).await {
+        Ok(Ok(table)) => table,
+        Ok(Err(e)) => ActorTable::failed(params::failed("castlist", e).1),
+        Err(_) => ActorTable::failed(Text::new("network.table.slow")),
+    };
     let panel = match (&actor, loaded) {
         (Some(id), Some(loaded)) => Some(NetworkPanel::new(id, &pairs, loaded).1),
         _ => None,
@@ -266,6 +280,12 @@ async fn network_page(
         graph_hidden.remove(i);
     }
     graph_hidden.retain(|(n, _)| !matches!(n.as_str(), "from" | "to" | "after"));
+    // 表の form の欄は、2 つ目からの label（初めの 1 つは図の絞りで、hidden で持つ）。
+    let mut table_linked = linked.clone();
+    let table_graph_label = table_linked
+        .iter()
+        .position(|(n, _)| n == "label")
+        .map(|i| table_linked.remove(i).1);
     let mut clear = graph.clone();
     clear.extend(kept.iter().map(|id| ("actor".to_owned(), id.clone())));
     Ok(NetworkPage {
@@ -279,7 +299,8 @@ async fn network_page(
         graph_hidden,
         stacked: p.all("label").nth(1).is_some(),
         quick,
-        table_form: TableForm::new(&linked),
+        table_form: TableForm::new(&table_linked),
+        table_graph_label,
         table_clear: format!("/graph/network{}#actors", with(&clear)),
         table,
         panel,

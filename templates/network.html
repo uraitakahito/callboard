@@ -72,7 +72,11 @@
 <fieldset>
 <legend data-i18n="network.table.legend">{{ "network.table.legend"|t }}</legend>
 <div class="fields">
+{%- if let Some(label) = table_graph_label %}
+<input type="hidden" name="label" value="{{ label }}">
+{%- endif %}
 {% call m::table_fields(table_form) %}{% endcall %}
+{% call m::table_tail(table_form) %}{% endcall %}
 </div>
 <div class="actions"><button type="submit" data-i18n="filters.submit">{{ "filters.submit"|t }}</button> <a href="{{ table_clear }}" data-i18n="filters.clear">{{ "filters.clear"|t }}</a></div>
 </fieldset>

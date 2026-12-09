@@ -245,10 +245,10 @@ castlist の `ListUsage` を、アクターの 2 つの問いと一緒に、3 �
 
 相関図の下（`<section id="actors">`）に、図と同じラベルと同じ「稼働した期間」で絞ったアクターの表を出す（t-q7bu。4.2.0 から）。表はアクターの一覧（[`GET /actors/`](#get-actors-アクターの一覧)）と同じ部品（`templates/actor_table.html`・`crates/server/src/ui/actor_table.rs`。列・額の列・次の頁）で、callboard が castlist の `ListActors` に 1 度聞いて組む。script も WebGL も使わない。
 
-- 絞りは一覧と同じ名（`label`・`binding`・`at`・`kind`・`model`・`effort`・`active`・`launched_by`・`skewed`・`sort`・`order`・`limit`・`after`）で、期間だけが相関図の `from`・`to`（書かなければ直近 24 時間。`?actor=` で開いた時は、そのアクターから決めた窓）。表の絞りの form は、期間と選んだアクターを隠した欄で持ち、`/graph/network#actors` へ送る。消す link は、図の絞りと選んだアクターを残して表の絞りを外す。図の form も、表の絞りを隠した欄で持つ（次の頁の `after` は、どちらの form も落とす）。
+- 絞りは一覧と同じ名（`label`・`binding`・`at`・`kind`・`model`・`effort`・`active`・`launched_by`・`skewed`・`sort`・`order`・`limit`・`after`）で、期間だけが相関図の `from`・`to`（書かなければ直近 24 時間。`?actor=` で開いた時は、そのアクターから決めた窓）。表の絞りの form は、期間と選んだアクターと、図の絞りの初めの `label` を隠した欄で持ち（初めの `label` は図の form で替える。表の欄は 2 つ目からの `label`）、`/graph/network#actors` へ送る。消す link は、図の絞りと選んだアクターを残して表の絞りを外す。図の form も、表の絞りを隠した欄で持つ（次の頁の `after` は、どちらの form も落とす）。
 - 名の link は、今の絞りと期間のまま、そのアクターを選んだ相関図（`/graph/network?…&actor=<id>`）。script は、修飾の鍵の無い左の押しを受け、頁を読み直さずに盤を出して図の所へ戻る（WebGL が無くても同じ）。
 - 次の頁の link は `/graph/network?…&after=<印>#actors`（選んだアクターも持ち回す）。
-- castlist に聞けない時も、頁は 200 で出し、表の所に訳を書く（図と盤は、それぞれの道で引く）。
+- 頁は、表を castlist から引いてから返す。待つのは 2 秒まで（`?actor=` で開いた時は盤を先に引くので、盤と合わせて 4 秒まで。callboard 自身の時間切れ 5 秒より先に返す）。castlist に聞けない・時間内に答えが無い時も、頁は 200 で出し、表の所に訳を書く（図の材料は、別の道で引く）。
 
 ### `GET /api/network/lanes` 期間の筋の材料
 

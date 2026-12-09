@@ -11,6 +11,7 @@
 {% call m::table_fields(form.table) %}{% endcall %}
 <label><span data-i18n="list.filters.activeFrom">{{ "list.filters.activeFrom"|t }}</span> <input type="datetime-local" step="any" name="active_from" value="{{ form.active_from }}"></label>
 <label><span data-i18n="filters.to">{{ "filters.to"|t }}</span> <input type="datetime-local" step="any" name="active_to" value="{{ form.active_to }}"></label>
+{% call m::table_tail(form.table) %}{% endcall %}
 </div>
 {% call m::quick(quick) %}{% endcall %}
 <div class="actions"><button type="submit" data-i18n="filters.submit">{{ "filters.submit"|t }}</button> <a href="/actors/" data-i18n="filters.clear">{{ "filters.clear"|t }}</a></div>
