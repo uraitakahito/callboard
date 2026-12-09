@@ -8,6 +8,7 @@
 //! - CSP（[`crate::CSP`]）が inline の script と style を断るので、style は callboard が配る CSS の file だけ。
 //! - ページの本文と file の中身は pagetray が持つ。ページの一覧の、本文の枠と file の link は、pagetray の link の頭
 //!   （[`crate::config`]）で組む（[`pages`]）。
+mod actor_panel;
 mod exchanges;
 mod four_keys;
 mod four_keys_summary;
@@ -358,6 +359,7 @@ pub fn routes(app: Arc<App>) -> Router {
         .route("/actors/{id}", get(profile::profile))
         .route("/graph/timeline", get(network::old_timeline))
         .route("/graph/network", get(network::network))
+        .route(network::PANEL_ROUTE, get(network::panel))
         .route(network::LANES_PATH, get(network::lanes))
         .route(usage::PATH, get(usage::usage))
         .route(four_keys::PATH, get(four_keys::four_keys))

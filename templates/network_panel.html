@@ -1,0 +1,16 @@
+{#- 相関図の盤（t-q7bu）。選んだアクターの盤（actor_panel.html）に、名の見出しと閉じる link を付けた物。相関図の頁（?actor=）と、
+   script が引く断片の道（/graph/network/actor/{id}）が出す（crates/server/src/ui/network.rs）。 #}
+{% import "macros.html" as m %}
+<aside id="actor-panel" class="actor-panel" data-actor="{{ id }}" aria-labelledby="actor-panel-name">
+<header class="actor-panel-head">
+<p class="muted" data-i18n="network.panel.label">{{ "network.panel.label"|t }}</p>
+<h2 id="actor-panel-name">{% if let Some(p) = panel %}{{ p.me.name }}{% if let Some(k) = p.me.kind %} <span class="kind"{{ k.attrs()|safe }}>{{ k }}</span>{% endif %}{% else %}<code>{{ id }}</code>{% endif %}</h2>
+<a class="actor-panel-close" href="{{ close }}" data-close data-i18n="network.panel.close">{{ "network.panel.close"|t }}</a>
+</header>
+{% if let Some(p) = panel -%}
+{{ p|safe }}
+<p class="legend"><span data-i18n="common.asOf">{{ "common.asOf"|t }}</span> {% call m::time(p.as_of) %}{% endcall %}</p>
+{%- else if let Some(why) = message %}
+<p class="error"{{ why.attrs()|safe }}>{{ why }}</p>
+{%- endif %}
+</aside>

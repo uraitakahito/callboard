@@ -3,20 +3,25 @@
 //! HTML は枠だけで、絵は `static/network.js` が、束ねた 3D の library（`static/vendor/network3d.min.js`）で描く。材料（課題ごとの筋・
 //! 真ん中の軸のアクター・目盛り・線）は、callboard が castlist から組んで [`LANES_PATH`] で返す（browser は castlist に直には聞かない。
 //! CSP の `connect-src 'self'`）。期間は「稼働した期間」（既定は直近 24 時間）。
+//!
+//! 点を押すと、図の横に選んだアクターの盤（[`super::actor_panel`]。プロフィールと同じ中身）を出す（t-q7bu）。頁は `?actor=<id>` で
+//! 盤ごと出し、script は断片の道（[`PANEL_ROUTE`]）から盤だけを引いて差し替える。
 use std::sync::Arc;
 
 use askama::Template;
 use axum::extract::rejection::QueryRejection;
-use axum::extract::{Query, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+use super::actor_panel::{self, ActorPanel, Hrefs, Loaded};
 use super::i18n::{Text, filters};
 use super::network_lanes::{self, Line, Seat};
 use super::params::{self, GraphForm, PageError, Pairs, bad_request};
 use super::presence::{self, Presence};
+use super::time::OFFSET;
 use super::{
     CSS_HREF, NETWORK_JS_HREF, NETWORK3D_CSS_HREF, NETWORK3D_JS_HREF, Nav, error_page, render,
 };
@@ -45,43 +50,128 @@ struct NetworkPage<'a> {
     data_src: String,
     /// 3D を描けない browser（script を切った・WebGL が無い）に勧める、同じラベルと同じ「稼働した期間」で絞ったアクターの一覧。
     actors: String,
+    /// 持ち回す選んだアクター（`?actor=`。絞りの form の hidden。無いアクターは持ち回さない）と、その盤。
+    actor: Option<String>,
+    panel: Option<NetworkPanel>,
 }
 
-/// `GET /graph/network?label=…&from=…&to=…`: 相関図（空の値は付けなかったのと同じ）。
-/// ここでは引数を確かめ（誤りは 400 の画面）、同じ絞りの材料の道の URL を `data-src` に置く。castlist には聞かない。
+/// 相関図の盤（[`NetworkPage`] の横と、断片の道の答え）。`panel` か `message` のどちらかを出す。
+#[derive(Template)]
+#[template(path = "network_panel.html")]
+struct NetworkPanel {
+    id: String,
+    /// 閉じる link（今の絞りのままの、盤の無い相関図）。
+    close: String,
+    panel: Option<ActorPanel>,
+    /// 盤を出せない訳（無いアクター・castlist に聞けない・引数の誤り）。
+    message: Option<Text>,
+}
+
+impl NetworkPanel {
+    /// 引いた盤から組む。答えの status も返す（盤が在れば 200、無いアクターは 404、聞けなければ 503）。
+    fn new(id: &str, pairs: &Pairs, loaded: Loaded) -> (StatusCode, Self) {
+        let close = match params::query(pairs) {
+            q if q.is_empty() => "/graph/network".to_owned(),
+            q => format!("/graph/network?{q}"),
+        };
+        let (status, panel, message) = match loaded {
+            Loaded::Found(panel) => (StatusCode::OK, Some(*panel), None),
+            Loaded::NotFound => (
+                StatusCode::NOT_FOUND,
+                None,
+                Some(Text::new("profile.notFound")),
+            ),
+            Loaded::Unavailable(why) => (StatusCode::SERVICE_UNAVAILABLE, None, Some(why)),
+        };
+        let id = id.to_owned();
+        (
+            status,
+            Self {
+                id,
+                close,
+                panel,
+                message,
+            },
+        )
+    }
+}
+
+/// `GET /graph/network?label=…&from=…&to=…&actor=…`: 相関図（空の値は付けなかったのと同じ）。
+/// ここでは引数を確かめ（誤りは 400 の画面）、同じ絞りの材料の道の URL を `data-src` に置く。`actor` があれば、そのアクターの盤を
+/// castlist から引いて図の横に出す（無いアクター・castlist に聞けない時は、盤にその訳を書く。頁は 200）。期間を書かずに `actor` を
+/// 名指した時は、期間をそのアクターから決める（[`actor_panel::window`]）。
 pub async fn network(
     State(app): State<Arc<App>>,
     q: Result<Query<Pairs>, QueryRejection>,
 ) -> Response {
-    match network_page(&app.nav, q) {
+    match network_page(&app, q).await {
         Ok(page) => render(StatusCode::OK, &page),
         Err(PageError(status, message)) => error_page(&app.nav, status, &message),
     }
 }
 
-fn network_page(
-    nav: &Nav,
+/// 相関図の頁の引数の名（どれも 1 つだけ）。材料の道の引数（[`LANES_PARAMS`]）に、選んだアクターを足した物。
+const PAGE_PARAMS: &[&str] = &["label", "from", "to", "actor"];
+
+/// 相関図の絞り（label・from・to）を読んで確かめる（`names` に無い名・2 つ書いた名は 400）。空の値は付けなかったのと同じ。
+fn graph_pairs(
     q: Result<Query<Pairs>, QueryRejection>,
-) -> Result<NetworkPage<'_>, PageError> {
+    names: &[&str],
+) -> Result<(Pairs, params::Params), PageError> {
     let mut pairs = params::pairs(q)?;
     pairs.retain(|(_, v)| !v.is_empty());
     params::period_named(&mut pairs, PERIOD)?;
-    let p = params::Params::new(pairs.clone(), LANES_PARAMS, &[])?;
+    let p = params::Params::new(pairs.clone(), names, &[])?;
     if let Some(label) = p.one("label") {
         params::pair("label", label, params::LABEL_SHAPE)?;
     }
+    Ok((pairs, p))
+}
+
+async fn network_page(
+    app: &App,
+    q: Result<Query<Pairs>, QueryRejection>,
+) -> Result<NetworkPage<'_>, PageError> {
+    let nav = &app.nav;
+    let (mut pairs, p) = graph_pairs(q, PAGE_PARAMS)?;
+    let actor = p.one("actor").map(str::to_owned);
+    // 選んだアクターは盤のための引数で、図の絞りでない（材料の道・すぐ選ぶ期間・一覧の link には付けない）。
+    pairs.retain(|(n, _)| n != "actor");
     let now = OffsetDateTime::now_utc();
+    let mut loaded = match &actor {
+        Some(id) => Some(actor_panel::load(app, id, Hrefs::Network(pairs.clone())).await),
+        None => None,
+    };
+    // 期間を書かずにアクターを名指した時（プロフィールの頁の後継として、/actors/<id> から来た時）は、期間をそのアクターから決め、
+    // 明示して付ける（図・form・閉じる link が同じ窓になる）。盤が無ければ、ふだんの既定（直近 24 時間）。
+    if p.one("from").is_none()
+        && p.one("to").is_none()
+        && let Some(Loaded::Found(panel)) = &mut loaded
+    {
+        let (from, to) = actor_panel::window(panel.span, now);
+        pairs.push(("from".to_owned(), iso_floor(from)));
+        pairs.push(("to".to_owned(), iso_ceil(to)));
+        panel.hrefs = Hrefs::Network(pairs.clone());
+    }
     let names = PERIOD.map(|(name, _)| name);
+    // 期間や絞りを替えても盤は残す（絞りの form の hidden と、すぐ選ぶ期間の link が actor を持ち回す）。無いアクターは持ち回さない
+    // （絞りを替えるたびに「見つからない」の盤が出続けないように。castlist に聞けなかった時は、次に読めるかもしれないので持ち回す）。
+    let kept = match &loaded {
+        Some(Loaded::NotFound) => None,
+        _ => actor.clone(),
+    };
     // すぐ選ぶ期間: 相関図だけ、頭に「直近 24 時間」（既定の期間）を足す（ほかの 4 つは一覧・使用量と同じ）。
+    let mut linked = pairs.clone();
+    linked.extend(kept.iter().map(|id| ("actor".to_owned(), id.clone())));
     let mut quick = vec![params::recent_link(
         "/graph/network",
-        &pairs,
+        &linked,
         names,
         now,
         Text::new("network.quickRange.day"),
         time::Duration::milliseconds(network_lanes::DEFAULT_SPAN_MS),
     )];
-    quick.extend(params::quick_links("/graph/network", &pairs, names, now));
+    quick.extend(params::quick_links("/graph/network", &linked, names, now));
     let with = |pairs: &[(String, String)]| match params::query(pairs) {
         q if q.is_empty() => q,
         q => format!("?{q}"),
@@ -89,8 +179,10 @@ fn network_page(
     // 描けない時の行き先のアクターの一覧も稼働の窓で絞るので、相関図と同じ組のアクターが出る。効いている期間（書かなければ既定の
     // 24 時間）を明示して付ける。
     let at = |name: &str| {
-        p.one(name)
-            .and_then(|v| OffsetDateTime::parse(v, &Rfc3339).ok())
+        pairs
+            .iter()
+            .find(|(n, _)| n == name)
+            .and_then(|(_, v)| OffsetDateTime::parse(v, &Rfc3339).ok())
     };
     let (from, to) = lanes_window(at("from"), at("to"), now)?;
     let iso = |t: OffsetDateTime| t.format(&Rfc3339).unwrap_or_default();
@@ -101,6 +193,10 @@ fn network_page(
         .collect();
     actors.push(("active_from".to_owned(), iso(from)));
     actors.push(("active_to".to_owned(), iso(to)));
+    let panel = match (&actor, loaded) {
+        (Some(id), Some(loaded)) => Some(NetworkPanel::new(id, &pairs, loaded).1),
+        _ => None,
+    };
     Ok(NetworkPage {
         css: &CSS_HREF,
         nav,
@@ -111,7 +207,52 @@ fn network_page(
         actors: format!("{}{}", nav.actors, with(&actors)),
         form: GraphForm::new(&pairs),
         quick,
+        actor: kept,
+        panel,
     })
+}
+
+/// 盤のアクターから決めた期間の端の字（秒に丸める。始めは切り下げ、終わりは切り上げて、窓を狭めない）。
+fn iso_floor(t: OffsetDateTime) -> String {
+    t.truncate_to_second()
+        .to_offset(OFFSET)
+        .format(&Rfc3339)
+        .unwrap_or_default()
+}
+
+fn iso_ceil(t: OffsetDateTime) -> String {
+    let s = t.truncate_to_second();
+    let s = if s == t {
+        s
+    } else {
+        s.checked_add(time::Duration::SECOND).unwrap_or(s)
+    };
+    s.to_offset(OFFSET).format(&Rfc3339).unwrap_or_default()
+}
+
+/// 相関図の盤だけを返す道（network.js が点を押した時に引く）。
+pub const PANEL_ROUTE: &str = "/graph/network/actor/{id}";
+
+/// `GET /graph/network/actor/{id}?label=…&from=…&to=…`: 選んだアクターの盤（HTML の断片 `<aside id="actor-panel">`）。引数は、
+/// 盤の中の link（ほかのアクター・閉じる）が持ち回す今の図の絞り。盤が在れば 200、無いアクターは 404、castlist に聞けなければ
+/// 503、引数の誤りは 400 で、どれも同じ形の断片に訳を書いて返す（script は status を見ずに差し替える）。
+pub async fn panel(
+    State(app): State<Arc<App>>,
+    Path(id): Path<String>,
+    q: Result<Query<Pairs>, QueryRejection>,
+) -> Response {
+    let (status, panel) = match graph_pairs(q, LANES_PARAMS) {
+        Ok((pairs, _)) => {
+            let loaded = actor_panel::load(&app, &id, Hrefs::Network(pairs.clone())).await;
+            NetworkPanel::new(&id, &pairs, loaded)
+        }
+        Err(PageError(status, message)) => {
+            let (_, mut panel) = NetworkPanel::new(&id, &Pairs::new(), Loaded::NotFound);
+            panel.message = Some(message);
+            (status, panel)
+        }
+    };
+    render(status, &panel)
 }
 
 /// `GET /graph/timeline`（前のタイムライン。AI-47 で消した）: 相関図へ 308 で送る。`label`・`from`・`to` はそのまま渡し、ほかの引数は
@@ -207,14 +348,8 @@ async fn lanes_answer(
     app: &App,
     q: Result<Query<Pairs>, QueryRejection>,
 ) -> Result<serde_json::Value, PageError> {
-    let mut pairs = params::pairs(q)?;
-    pairs.retain(|(_, v)| !v.is_empty());
-    params::period_named(&mut pairs, PERIOD)?;
-    let p = params::Params::new(pairs.clone(), LANES_PARAMS, &[])?;
+    let (_, p) = graph_pairs(q, LANES_PARAMS)?;
     let label = p.one("label").map(str::to_owned);
-    if let Some(label) = &label {
-        params::pair("label", label, params::LABEL_SHAPE)?;
-    }
     let at = |name: &str| {
         p.one(name).and_then(|v| {
             OffsetDateTime::parse(v, &time::format_description::well_known::Rfc3339).ok()

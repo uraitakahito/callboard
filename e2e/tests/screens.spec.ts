@@ -50,7 +50,7 @@ test('引数の誤りは、引数の名を書いた 400 の画面', async ({ req
     ['/actors/?nope=1', '知らない引数: nope'],
     ['/actors/?label=nocolon', 'label は「鍵:値」の形（nocolon）'],
     ['/actors/?active_from=yesterday', '「稼働した期間（から）」の日時を読めません。'],
-    ['/graph/network?kind=ai', '知らない引数: kind（使えるのは label・from・to）'],
+    ['/graph/network?kind=ai', '知らない引数: kind（使えるのは label・from・to・actor）'],
     ['/graph/network?label=x', 'label は「鍵:値」の形（x）'],
   ]) {
     const page = await request.get(path);

@@ -15,6 +15,9 @@
 <label><span data-i18n="network.filters.activeFrom">{{ "network.filters.activeFrom"|t }}</span> <input type="datetime-local" step="any" name="from" value="{{ form.from }}"></label>
 <label><span data-i18n="network.filters.activeTo">{{ "network.filters.activeTo"|t }}</span> <input type="datetime-local" step="any" name="to" value="{{ form.to }}"></label>
 </div>
+{%- if let Some(actor) = actor %}
+<input type="hidden" name="actor" value="{{ actor }}">
+{%- endif %}
 {% call m::quick(quick) %}{% endcall %}
 <div class="actions"><button type="submit" data-i18n="filters.submit">{{ "filters.submit"|t }}</button> <a href="/graph/network" data-i18n="filters.clear">{{ "filters.clear"|t }}</a></div>
 </fieldset>
@@ -50,9 +53,14 @@
 <button type="button" data-view="front" data-i18n="network.views.front">{{ "network.views.front"|t }}</button>
 <button type="button" data-view="live" data-i18n="network.views.live">{{ "network.views.live"|t }}</button>
 </div>
+<div id="network-main" class="network-main{% if panel.is_some() %} with-panel{% endif %}">
 <div class="network-wrap">
 <div id="network" class="network" data-src="{{ data_src }}" role="img" aria-label="{{ "network.heading"|t }}" data-i18n-attr="aria-label:network.heading"></div>
 <div id="network-tip" class="network-tip" hidden></div>
+</div>
+{%- if let Some(panel) = panel %}
+{{ panel|safe }}
+{%- endif %}
 </div>
 <p id="network-status" class="legend" aria-live="polite"></p>
 <script src="{{ network3d_js }}"></script>

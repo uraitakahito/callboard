@@ -1,0 +1,140 @@
+{#- 選んだアクターの盤（t-q7bu）。プロフィールの頁と、相関図の盤（?actor= と断片の道）が、同じこの中身を出す（crates/server/src/ui/actor_panel.rs）。
+   名の見出しは、読む側が出す。相関図では中の link が ?actor= を指し、script はその値で盤を差し替える。 #}
+{% import "macros.html" as m %}
+<dl class="facts">
+<dt>id</dt><dd><code>{{ id }}</code></dd>
+<dt data-i18n="profile.issuer">{{ "profile.issuer"|t }}</dt><dd><code>{{ issuer }}</code></dd>
+<dt data-i18n="profile.registered">{{ "profile.registered"|t }}</dt><dd>{% call m::time(registered) %}{% endcall %}</dd>
+</dl>
+
+<section id="state">
+<h2 data-i18n="profile.state.heading">{{ "profile.state.heading"|t }}</h2>
+<dl class="facts">
+<dt data-i18n="list.col.state">{{ "list.col.state"|t }}</dt><dd>{% call m::presence(me) %}{% endcall %}{% if me.skewed %} {% call m::skew() %}{% endcall %}{% endif %}</dd>
+<dt>model · effort</dt><dd>{% call m::setting(me) %}{% endcall %}{% if let Some(c) = current %} <span class="muted">（{% call m::text(c.source) %}{% endcall %}・{% call m::time(c.received) %}{% endcall %}）</span>{% endif %}</dd>
+<dt data-i18n="list.col.firstEntered">{{ "list.col.firstEntered"|t }}</dt><dd>{% call m::maybe_time(me.first_entered) %}{% endcall %}</dd>
+<dt data-i18n="list.col.lastExited">{{ "list.col.lastExited"|t }}</dt><dd>{% call m::maybe_time(me.last_exited) %}{% endcall %}</dd>
+</dl>
+</section>
+
+<section id="usage">
+<h2 data-i18n="profile.usage.heading">{{ "profile.usage.heading"|t }}</h2>
+{% if let Some(e) = usage.error %}<p class="error"{{ e.attrs()|safe }}>{{ e }}</p>
+{% else if let Some(u) = usage.view %}
+<dl class="facts">
+<dt data-i18n="list.col.cost">{{ "list.col.cost"|t }}</dt><dd>{{ u.cost }}<span data-i18n="profile.usage.costSplit" data-i18n-options="{{ "main"|opts2(u.main_cost, "helper", u.helper_cost) }}">{{ "profile.usage.costSplit"|t2("main", u.main_cost, "helper", u.helper_cost) }}</span></dd>
+<dt data-i18n="common.apiRequestCount">{{ "common.apiRequestCount"|t }}</dt><dd>{{ u.api_request_count }}<span data-i18n="profile.usage.helperRequests" data-i18n-options="{{ "n"|opts1(u.helper_requests) }}">{{ "profile.usage.helperRequests"|t1("n", u.helper_requests) }}</span></dd>
+<dt data-i18n="list.col.context">{{ "list.col.context"|t }}</dt><dd>{% call m::maybe_text(u.peak_total_input_tokens) %}{% endcall %}</dd>
+</dl>
+{% if u.truncated %}<p class="error" data-i18n="profile.usage.truncated">{{ "profile.usage.truncated"|t }}</p>{% endif %}
+{% if let Some(c) = u.chart %}
+<div class="scroll">{% call m::chart(c) %}{% endcall %}</div>
+<ul class="legend keys"><li><span class="key context"></span><span data-i18n="profile.usage.keys.context">{{ "profile.usage.keys.context"|t }}</span></li><li><span class="compact-key"></span><span data-i18n="profile.usage.keys.compact">{{ "profile.usage.keys.compact"|t }}</span></li></ul>
+{% endif %}
+{% else %}<p class="empty" data-i18n="profile.usage.empty">{{ "profile.usage.empty"|t }}</p>
+{% endif %}
+<p class="muted"><span data-i18n="common.window.before">{{ "common.window.before"|t }}</span>{% call m::time(usage.from) %}{% endcall %}<span data-i18n="list.costs.middle">{{ "list.costs.middle"|t }}</span>{% call m::time(usage.to) %}{% endcall %}<span data-i18n="profile.usage.window.after">{{ "profile.usage.window.after"|t }}</span><a href="/usage/" data-i18n="profile.usage.toUsage">{{ "profile.usage.toUsage"|t }}</a></p>
+</section>
+
+<section id="labels">
+<h2 data-i18n="profile.labels.heading">{{ "profile.labels.heading"|t }}</h2>
+{% if me.labels.is_empty() %}<p class="empty" data-i18n="profile.none">{{ "profile.none"|t }}</p>{% else %}
+<ul class="chips">
+{% for (key, value) in me.labels %}<li><span class="chip"><span class="muted">{{ key }}</span> {{ value }}</span></li>
+{% endfor %}
+</ul>
+{% endif %}
+</section>
+
+<section id="bindings">
+<h2 data-i18n="profile.bindings.heading">{{ "profile.bindings.heading"|t }}</h2>
+<div class="scroll">
+<table>
+<thead><tr><th data-i18n="profile.col.received">{{ "profile.col.received"|t }}</th><th data-i18n="list.col.kind">{{ "list.col.kind"|t }}</th><th data-i18n="profile.bindings.value">{{ "profile.bindings.value"|t }}</th><th></th></tr></thead>
+<tbody>
+{% for b in bindings %}
+<tr{% if !b.current %} class="past"{% endif %}>
+<td>{% call m::time(b.received) %}{% endcall %}</td>
+<td><code>{{ b.kind }}</code></td>
+<td><code>{{ b.value }}</code></td>
+<td>{% if b.is_key %}<span class="chip" data-i18n="profile.bindings.key">{{ "profile.bindings.key"|t }}</span>{% endif %}{% if b.current %} <span class="chip role" data-i18n="profile.bindings.current">{{ "profile.bindings.current"|t }}</span>{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="launched-by">
+<h2 data-i18n="profile.launchedBy.heading">{{ "profile.launchedBy.heading"|t }}</h2>
+{% if chain.is_empty() %}<p class="empty" data-i18n="profile.launchedBy.none">{{ "profile.launchedBy.none"|t }}</p>{% else %}
+<ol class="chain">
+{% for (link, verb) in chain %}<li><a href="{{ hrefs.of(link.id) }}">{{ link.name }}</a> <span class="muted">{% if let Some(k) = link.kind %}{% call m::text(k) %}{% endcall %}・{% endif %}{% call m::text(verb) %}{% endcall %}</span></li>
+{% endfor %}<li><strong>{{ me.name }}</strong></li>
+</ol>
+{% endif %}
+</section>
+
+<section id="children">
+<h2 data-i18n="profile.children.heading">{{ "profile.children.heading"|t }}</h2>
+{% if children.is_empty() %}<p class="empty" data-i18n="profile.none">{{ "profile.none"|t }}</p>{% else %}
+<ul class="links">
+{% for link in children %}<li><a href="{{ hrefs.of(link.id) }}">{{ link.name }}</a>{% if let Some(k) = link.kind %} <span class="muted"{{ k.attrs()|safe }}>{{ k }}</span>{% endif %}</li>
+{% endfor %}
+</ul>
+{% endif %}
+</section>
+
+<section id="continued">
+<h2 data-i18n="profile.continued.heading">{{ "profile.continued.heading"|t }}</h2>
+<dl class="facts">
+<dt data-i18n="profile.continued.before">{{ "profile.continued.before"|t }}</dt><dd>{% if before.is_empty() %}<span class="none">—</span>{% else %}{% for link in before %}<a href="{{ hrefs.of(link.id) }}">{{ link.name }}</a> {% endfor %}{% endif %}</dd>
+<dt data-i18n="profile.continued.after">{{ "profile.continued.after"|t }}</dt><dd>{% if after.is_empty() %}<span class="none">—</span>{% else %}{% for link in after %}<a href="{{ hrefs.of(link.id) }}">{{ link.name }}</a> {% endfor %}{% endif %}</dd>
+</dl>
+</section>
+
+<section id="settings">
+<h2 data-i18n="profile.settings.heading">{{ "profile.settings.heading"|t }}</h2>
+{% if settings.is_empty() %}<p class="empty" data-i18n="profile.none">{{ "profile.none"|t }}</p>{% else %}
+<div class="scroll">
+<table>
+<thead><tr><th data-i18n="profile.col.received">{{ "profile.col.received"|t }}</th><th>model</th><th>effort</th><th data-i18n="profile.settings.source">{{ "profile.settings.source"|t }}</th><th></th></tr></thead>
+<tbody>
+{% for s in settings %}
+<tr>
+<td>{% call m::time(s.received) %}{% endcall %}</td>
+<td><code>{{ s.model }}</code></td>
+<td><code>{{ s.effort }}</code></td>
+<td{{ s.source.attrs()|safe }}>{{ s.source }}</td>
+<td>{% if s.mismatch %}<span class="mismatch" title="{{ "profile.settings.mismatchTitle"|t }}" data-i18n="profile.settings.mismatch" data-i18n-attr="title:profile.settings.mismatchTitle">{{ "profile.settings.mismatch"|t }}</span>{% endif %}{% if s.skewed %} {% call m::skew() %}{% endcall %}{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<p class="muted" data-i18n="profile.settings.mismatchNote">{{ "profile.settings.mismatchNote"|t }}</p>
+{% endif %}
+</section>
+
+<section id="events">
+<h2 data-i18n="profile.events.heading">{{ "profile.events.heading"|t }}</h2>
+{% if events.is_empty() %}<p class="empty" data-i18n="profile.none">{{ "profile.none"|t }}</p>{% else %}
+<div class="scroll">
+<table>
+<thead><tr><th data-i18n="profile.col.received">{{ "profile.col.received"|t }}</th><th data-i18n="profile.events.event">{{ "profile.events.event"|t }}</th><th data-i18n="profile.events.reason">{{ "profile.events.reason"|t }}</th><th data-i18n="profile.events.source">{{ "profile.events.source"|t }}</th><th data-i18n="profile.events.sent">{{ "profile.events.sent"|t }}</th><th></th></tr></thead>
+<tbody>
+{% for e in events %}
+<tr>
+<td>{% call m::time(e.received) %}{% endcall %}</td>
+<td><span class="event" title="{{ e.kind }}"{{ e.name.attrs()|safe }}>{{ e.name }}</span></td>
+<td>{% if let Some(r) = e.reason %}<code>{{ r }}</code>{% endif %}{% if !e.rest.is_empty() %} <code class="muted">{{ e.rest }}</code>{% endif %}</td>
+<td>{% if let Some(s) = e.source %}<code>{{ s }}</code>{% endif %}</td>
+<td>{% call m::time(e.sent) %}{% endcall %}</td>
+<td>{% if e.skewed %}{% call m::skew() %}{% endcall %}{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+</section>
