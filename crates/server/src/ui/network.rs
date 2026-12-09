@@ -17,6 +17,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use super::actor_panel::{self, ActorPanel, Hrefs, Loaded};
+use super::actor_table::{self, ActorTable, TableForm};
 use super::i18n::{Text, filters};
 use super::network_lanes::{self, Line, Seat};
 use super::params::{self, GraphForm, PageError, Pairs, bad_request};
@@ -28,6 +29,10 @@ use super::{
 use crate::App;
 use crate::errors::reply;
 use crate::upstream::castlist::ActorSearch;
+
+/// 下の表を待つ長さ。表は図の脇なので短く待ち、過ぎたら表の所に訳を書く（頁は出す）。盤を先に待った時は、盤と合わせて
+/// [`crate::upstream::TIMEOUT`] の内に収める（callboard 自身の時間切れ [`crate::REQUEST_TIMEOUT`] より先に頁を返す）。
+const TABLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// 相関図の期間の欄（稼働した期間）の名と、見出しの字の鍵（読めない値の 400 の画面に書く）。
 const PERIOD: [(&str, &str); 2] = [
@@ -48,11 +53,20 @@ struct NetworkPage<'a> {
     quick: Vec<(Text, String)>,
     /// network.js が材料を引く URL（同じ絞りの [`LANES_PATH`]）。
     data_src: String,
-    /// 3D を描けない browser（script を切った・WebGL が無い）に勧める、同じラベルと同じ「稼働した期間」で絞ったアクターの一覧。
-    actors: String,
-    /// 持ち回す選んだアクター（`?actor=`。絞りの form の hidden。無いアクターは持ち回さない）と、その盤。
-    actor: Option<String>,
+    /// 図の絞りの form が hidden で持ち回す物: 重ねた 2 つ目からの label・表の絞り・選んだアクター（無いアクターは持ち回さない）。
+    graph_hidden: Pairs,
+    /// label を重ねたか（図は初めの 1 つで絞る、の注を出す）。
+    stacked: bool,
+    /// 選んだアクターの盤。
     panel: Option<NetworkPanel>,
+    /// 図の下のアクターの表（3D を描けない browser にも読める。同じラベルと同じ「稼働した期間」で絞る）と、その絞りの form。
+    table: ActorTable,
+    table_form: TableForm,
+    /// 表の form が、欄の前に hidden で持つ図のラベル（初めの label。図の form の欄と対で、表の form では書き替えさせない。
+    /// 欄より前に置き、送り直した後も初めの label のままにする）。
+    table_graph_label: Option<String>,
+    /// 表の絞りを消す link（図の絞りと選んだアクターは残す）。
+    table_clear: String,
 }
 
 /// 相関図の盤（[`NetworkPage`] の横と、断片の道の答え）。`panel` か `message` のどちらかを出す。
@@ -110,22 +124,48 @@ pub async fn network(
     }
 }
 
-/// 相関図の頁の引数の名（どれも 1 つだけ）。材料の道の引数（[`LANES_PARAMS`]）に、選んだアクターを足した物。
-const PAGE_PARAMS: &[&str] = &["label", "from", "to", "actor"];
+/// 相関図の頁の引数の名: 図の絞り（材料の道の引数 [`LANES_PARAMS`]）・選んだアクター（`actor`）・表の絞り（[`actor_table::PARAMS`]。
+/// `label` は両方に在る）。`label` だけ重ねて書け、重ねは表だけに効く（図は初めの 1 つで絞る）。
+fn page_params() -> Vec<&'static str> {
+    let mut names: Vec<&str> = LANES_PARAMS.to_vec();
+    names.push("actor");
+    for name in actor_table::PARAMS {
+        if !names.contains(name) {
+            names.push(name);
+        }
+    }
+    names
+}
 
-/// 相関図の絞り（label・from・to）を読んで確かめる（`names` に無い名・2 つ書いた名は 400）。空の値は付けなかったのと同じ。
+/// 相関図の絞り（label・from・to と、頁では表の絞り）を読んで確かめる（`names` に無い名・2 つ書いた名は 400。`label` は
+/// `repeatable` に在れば重ねて書ける）。空の値は付けなかったのと同じ。
 fn graph_pairs(
     q: Result<Query<Pairs>, QueryRejection>,
     names: &[&str],
+    repeatable: &[&str],
 ) -> Result<(Pairs, params::Params), PageError> {
     let mut pairs = params::pairs(q)?;
     pairs.retain(|(_, v)| !v.is_empty());
     params::period_named(&mut pairs, PERIOD)?;
-    let p = params::Params::new(pairs.clone(), names, &[])?;
-    if let Some(label) = p.one("label") {
+    let p = params::Params::new(pairs.clone(), names, repeatable)?;
+    for label in p.all("label") {
         params::pair("label", label, params::LABEL_SHAPE)?;
     }
     Ok((pairs, p))
+}
+
+/// 図の絞り（初めの `label`・`from`・`to`。並びは元のまま）。材料の道と、図の form の欄に渡す。
+fn graph_only(pairs: &Pairs) -> Pairs {
+    let mut first = true;
+    pairs
+        .iter()
+        .filter(|(n, _)| match n.as_str() {
+            "label" => std::mem::replace(&mut first, false),
+            "from" | "to" => true,
+            _ => false,
+        })
+        .cloned()
+        .collect()
 }
 
 async fn network_page(
@@ -133,10 +173,19 @@ async fn network_page(
     q: Result<Query<Pairs>, QueryRejection>,
 ) -> Result<NetworkPage<'_>, PageError> {
     let nav = &app.nav;
-    let (mut pairs, p) = graph_pairs(q, PAGE_PARAMS)?;
+    let started = tokio::time::Instant::now();
+    let (mut pairs, p) = graph_pairs(q, &page_params(), &["label"])?;
     let actor = p.one("actor").map(str::to_owned);
-    // 選んだアクターは盤のための引数で、図の絞りでない（材料の道・すぐ選ぶ期間・一覧の link には付けない）。
+    // 選んだアクターは盤のための引数で、絞りでない（材料の道・すぐ選ぶ期間の元の引数には付けず、持ち回す時に足す）。
     pairs.retain(|(n, _)| n != "actor");
+    // 表の引数を、先に確かめる（誤りは 400 の画面。castlist に聞かない）。期間は、図の期間を後で入れる。
+    let mut table_pairs = pairs.clone();
+    actor_table::defaults(&mut table_pairs);
+    let mut search = actor_table::search(&params::Params::new(
+        table_pairs.clone(),
+        &page_params(),
+        &["label"],
+    )?)?;
     let now = OffsetDateTime::now_utc();
     let mut loaded = match &actor {
         Some(id) => Some(actor_panel::load(app, id, Hrefs::Network(pairs.clone())).await),
@@ -160,7 +209,8 @@ async fn network_page(
         Some(Loaded::NotFound) => None,
         _ => actor.clone(),
     };
-    // すぐ選ぶ期間: 相関図だけ、頭に「直近 24 時間」（既定の期間）を足す（ほかの 4 つは一覧・使用量と同じ）。
+    // すぐ選ぶ期間: 相関図だけ、頭に「直近 24 時間」（既定の期間）を足す（ほかの 4 つは一覧・使用量と同じ）。表の絞りも残し、次の頁の
+    // after は落とす。
     let mut linked = pairs.clone();
     linked.extend(kept.iter().map(|id| ("actor".to_owned(), id.clone())));
     let mut quick = vec![params::recent_link(
@@ -176,8 +226,8 @@ async fn network_page(
         q if q.is_empty() => q,
         q => format!("?{q}"),
     };
-    // 描けない時の行き先のアクターの一覧も稼働の窓で絞るので、相関図と同じ組のアクターが出る。効いている期間（書かなければ既定の
-    // 24 時間）を明示して付ける。
+    // 表も図と同じ「稼働した期間」で絞る。効いている期間（書かなければ既定の 24 時間）を、表の中の link（名・次の頁）に明示して
+    // 付ける（押した後も、同じ窓の図と表になる）。
     let at = |name: &str| {
         pairs
             .iter()
@@ -185,29 +235,74 @@ async fn network_page(
             .and_then(|(_, v)| OffsetDateTime::parse(v, &Rfc3339).ok())
     };
     let (from, to) = lanes_window(at("from"), at("to"), now)?;
+    let api = |t: OffsetDateTime| {
+        aws_smithy_types::DateTime::from_secs_and_nanos(t.unix_timestamp(), t.nanosecond())
+    };
+    search.active_from = Some(api(from));
+    search.active_to = Some(api(to));
     let iso = |t: OffsetDateTime| t.format(&Rfc3339).unwrap_or_default();
-    let mut actors: Pairs = pairs
+    let mut fixed: Pairs = pairs
         .iter()
-        .filter(|(n, _)| n == "label")
+        .filter(|(n, _)| n != "from" && n != "to")
         .cloned()
         .collect();
-    actors.push(("active_from".to_owned(), iso(from)));
-    actors.push(("active_to".to_owned(), iso(to)));
+    fixed.push(("from".to_owned(), iso(from)));
+    fixed.push(("to".to_owned(), iso(to)));
+    let mut effective = fixed.clone();
+    actor_table::defaults(&mut effective);
+    effective.extend(kept.iter().map(|id| ("actor".to_owned(), id.clone())));
+    // 表は盤の後に引く（窓を盤のアクターから決めることがあるため）。待つのは TABLE_TIMEOUT まで、盤と合わせて upstream::TIMEOUT
+    // まで。castlist に聞けない・時間内に答えが無くても、頁は出す（表の所に訳を書く。図の材料は別の道）。
+    let wait = TABLE_TIMEOUT.min(crate::upstream::TIMEOUT.saturating_sub(started.elapsed()));
+    let hrefs = Hrefs::Network(fixed);
+    let load = actor_table::load(
+        app,
+        &search,
+        &effective,
+        |q| format!("/graph/network?{q}#actors"),
+        &hrefs,
+        now,
+    );
+    let table = match tokio::time::timeout(wait, load).await {
+        Ok(Ok(table)) => table,
+        Ok(Err(e)) => ActorTable::failed(params::failed("castlist", e).1),
+        Err(_) => ActorTable::failed(Text::new("network.table.slow")),
+    };
     let panel = match (&actor, loaded) {
         (Some(id), Some(loaded)) => Some(NetworkPanel::new(id, &pairs, loaded).1),
         _ => None,
     };
+    let graph = graph_only(&pairs);
+    // 図の form は、図の絞りのほか（重ねた 2 つ目からの label・表の絞り・選んだアクター）を hidden で持つ。表の form は、表の絞りの
+    // ほか（期間・選んだアクター）を hidden で持つ。どちらも次の頁の after は落とす。
+    let mut graph_hidden = linked.clone();
+    if let Some(i) = graph_hidden.iter().position(|(n, _)| n == "label") {
+        graph_hidden.remove(i);
+    }
+    graph_hidden.retain(|(n, _)| !matches!(n.as_str(), "from" | "to" | "after"));
+    // 表の form の欄は、2 つ目からの label（初めの 1 つは図の絞りで、hidden で持つ）。
+    let mut table_linked = linked.clone();
+    let table_graph_label = table_linked
+        .iter()
+        .position(|(n, _)| n == "label")
+        .map(|i| table_linked.remove(i).1);
+    let mut clear = graph.clone();
+    clear.extend(kept.iter().map(|id| ("actor".to_owned(), id.clone())));
     Ok(NetworkPage {
         css: &CSS_HREF,
         nav,
         network3d_js: &NETWORK3D_JS_HREF,
         network3d_css: &NETWORK3D_CSS_HREF,
         script: &NETWORK_JS_HREF,
-        data_src: format!("{LANES_PATH}{}", with(&pairs)),
-        actors: format!("{}{}", nav.actors, with(&actors)),
-        form: GraphForm::new(&pairs),
+        data_src: format!("{LANES_PATH}{}", with(&graph)),
+        form: GraphForm::new(&graph),
+        graph_hidden,
+        stacked: p.all("label").nth(1).is_some(),
         quick,
-        actor: kept,
+        table_form: TableForm::new(&table_linked),
+        table_graph_label,
+        table_clear: format!("/graph/network{}#actors", with(&clear)),
+        table,
         panel,
     })
 }
@@ -241,7 +336,7 @@ pub async fn panel(
     Path(id): Path<String>,
     q: Result<Query<Pairs>, QueryRejection>,
 ) -> Response {
-    let (status, panel) = match graph_pairs(q, LANES_PARAMS) {
+    let (status, panel) = match graph_pairs(q, &page_params(), &["label"]) {
         Ok((pairs, _)) => {
             let loaded = actor_panel::load(&app, &id, Hrefs::Network(pairs.clone())).await;
             NetworkPanel::new(&id, &pairs, loaded)
@@ -348,7 +443,7 @@ async fn lanes_answer(
     app: &App,
     q: Result<Query<Pairs>, QueryRejection>,
 ) -> Result<serde_json::Value, PageError> {
-    let (_, p) = graph_pairs(q, LANES_PARAMS)?;
+    let (_, p) = graph_pairs(q, LANES_PARAMS, &[])?;
     let label = p.one("label").map(str::to_owned);
     let at = |name: &str| {
         p.one(name).and_then(|v| {

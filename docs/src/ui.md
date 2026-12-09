@@ -3,7 +3,7 @@
 callboard が HTML を組んで返す画面（askama。`templates/`）。callboard を動かす機械の browser で `http://127.0.0.1:8803/` を開く。
 
 - 字はみな HTML として逃がす（ラベル・名・出来事の `detail` など、送り手が書いた字も）。
-- どの画面も、`<head>` で字の差し替えの script（取り込んだ i18next・訳 2 つ・`GET /static/i18n.js`。下の「画面の字の言語」）を読む。そのほかに script を使うのは相関図（`GET /static/network.js` と、束ねた 3D の library `network3d`）・メッセージの一覧（`GET /static/messages.js`）・課題の一覧と課題の筋（`GET /static/tasks.js`）・ページの一覧（`GET /static/pages.js`）だけで、callboard が配る file だけを読む。JavaScript を切っても、相関図のほかは日本語で読める。inline の script は無い。style は callboard が配る CSS（`GET /static/site.css`。相関図は、束ねた library の CSS `GET /static/vendor/network3d.css` も）だけで、inline の style も無い。どの file も binary に埋め込む。
+- どの画面も、`<head>` で字の差し替えの script（取り込んだ i18next・訳 2 つ・`GET /static/i18n.js`。下の「画面の字の言語」）を読む。そのほかに script を使うのは相関図（`GET /static/network.js` と、束ねた 3D の library `network3d`）・メッセージの一覧（`GET /static/messages.js`）・課題の一覧と課題の筋（`GET /static/tasks.js`）・ページの一覧（`GET /static/pages.js`）だけで、callboard が配る file だけを読む。JavaScript を切っても日本語で読める（相関図は、3D の図のほかの物。下のアクターの表と盤）。inline の script は無い。style は callboard が配る CSS（`GET /static/site.css`。相関図は、束ねた library の CSS `GET /static/vendor/network3d.css` も）だけで、inline の style も無い。どの file も binary に埋め込む。
 - どの画面にも Content-Security-Policy を付ける: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`。browser は、castlist と pagetray の API に直には聞かない（`connect-src 'self'`）。ページの一覧だけは、pagetray が持つページの本文と file を browser が直に読むので、`img-src` と `frame-src` に pagetray の link の頭を足した物を付ける（下の「ページの一覧」）。
 - 時刻は、日本時間（UTC+9）で表示する（castlist の画面は castlist が受け取った時刻、メッセージの一覧は送り手が書いた時刻、ページの一覧は pagetray が受け取った時刻）。ISO 8601 の字（UTC・ミリ秒まで）は `<time datetime>` と `title` に置く（時刻にマウスを重ねると表示される）。
 - 明るい色と暗い色の両方を持つ（`prefers-color-scheme`）。
@@ -205,12 +205,12 @@ castlist の `ListUsage` を、アクターの 2 つの問いと一緒に、3 �
 
 ## `GET /graph/network` 相関図
 
-担当たちの起動の関わりを、「期間の筋」の時のトンネル（3D）で表示する（AI-47。3.1.0 から。前は cytoscape の 2D の点と線）。奥行きが時刻で、手前が期間の終わり（今）、奥ほど古い。script と WebGL が無いと読めない、ただ 1 つの画面（メッセージの一覧・課題の一覧と課題の筋・ページの一覧も script を使うが、切っても読める。頭の「画面」の節）。
+担当たちの起動の関わりを、「期間の筋」の時のトンネル（3D）で表示する（AI-47。3.1.0 から。前は cytoscape の 2D の点と線）。奥行きが時刻で、手前が期間の終わり（今）、奥ほど古い。図は script と WebGL が無いと読めない（図の下のアクターの表と、選んだアクターの盤は、切っても読める。下の「アクターの表」）。
 
-- 絞りは `label`・`from`・`to`（どれも 1 つだけ）と、選んだアクター `actor`（下の「アクターの盤」）。期間は「稼働した期間」（見出しは「稼働した期間（から）」「（まで）」）で、書かなければ直近 24 時間。すぐ選ぶ期間は、頭に「直近 24 時間」を足した 5 つ（ほかの 4 つは「期間の欄」と同じ）。form は空の欄も送るので、空の値は付けなかったのと同じにする。
+- 絞りは `label`・`from`・`to`（期間はどちらも 1 つだけ）と、選んだアクター `actor`（下の「アクターの盤」）と、下の表の絞り（下の「アクターの表」）。`label` は重ねられるが、図は初めの 1 つだけで絞り（材料の道が 1 つだけを受けるため）、重ねた時はそう書く（表は、みなのラベルで絞る）。期間は「稼働した期間」（見出しは「稼働した期間（から）」「（まで）」）で、書かなければ直近 24 時間。すぐ選ぶ期間は、頭に「直近 24 時間」を足した 5 つ（ほかの 4 つは「期間の欄」と同じ）。form は空の欄も送るので、空の値は付けなかったのと同じにする。
 - callboard は引数を確かめるだけで（誤りは、引数の名を書いた 400 の画面）、絵は描かない。同じ絞りの材料の道（下の `GET /api/network/lanes`）の URL を、絵の場所の `data-src` に置く（期間は日本時間の RFC 3339）。
 - `static/network.js` が、その URL から材料を引き、束ねた 3D の library（下の「取り込んだ外の JavaScript」の network3d）で WebGL に描く。字は DOM の `textContent` でだけ置く（点に重ねた時の説明も、library の `nodeLabel`（`innerHTML` に入る）を使わず、自分の要素に置く）。
-- 3D を描けない browser には、同じラベルと同じ「稼働した期間」で絞ったアクターの一覧（`/actors/?label=…&active_from=…&active_to=…`）を勧める字を表示する（4.0.0 から。前はタイムライン）。JavaScript を切った時は `<noscript>`、WebGL が無い時は script が文を出す。一覧も稼働の窓で絞るので、相関図と同じ組のアクターが出る。link には効いている期間（既定の 24 時間も）を明示して付ける。
+- 3D を描けない browser には、図の下のアクターの表（`#actors`）を勧める字を表示する（4.2.0 から。4.0.0 から 4.1.1 までは、同じ絞りのアクターの一覧 `/actors/?…`。その前はタイムライン）。JavaScript を切った時は `<noscript>`、WebGL が無い時は script が文を出す。
 
 | 物 | 描き方 |
 |---|---|
@@ -235,11 +235,20 @@ castlist の `ListUsage` を、アクターの 2 つの問いと一緒に、3 �
 
 相関図で選んだアクターの中身を、図の横（狭い画面では図の下）に表示する（t-q7bu。4.2.0 から）。中身はプロフィール（`/actors/{id}`）の本文と同じ部品（`templates/actor_panel.html`。事実・起こした系譜・使用量・出来事）を、callboard が組んで HTML で返す。
 
-- 選んだアクターは URL の `actor=<id>` が持つ。点か帯を押すと、script が URL に `actor` と、描いた図の期間（`from`・`to`。既定の 24 時間でも明示する）を足して履歴に積み、盤を出す（頁は読み直さない）。戻る・進むで盤も替わる。絞りの form（隠した欄）と「すぐ選ぶ期間」の link は `actor` を持ち回し、script が選び替える・閉じるたびに書き替える。無いアクターは持ち回さない（castlist に聞けなかった時は持ち回す）。選んでいる点をもう 1 度押しても、履歴は積まない。描き終える前に盤の中の link を押した時の期間は、材料の道（`data-src`）の物。
+- 選んだアクターは URL の `actor=<id>` が持つ。点か帯を押すと、script が URL に `actor` と、描いた図の期間（`from`・`to`。既定の 24 時間でも明示する）を足して履歴に積み、盤を出す（頁は読み直さない）。戻る・進むで盤も替わる。図と表の絞りの form（隠した欄）と、「すぐ選ぶ期間」・表の次の頁・表の絞りを消す link は `actor` を持ち回し、script が選び替える・閉じるたびに書き替える。無いアクターは持ち回さない（castlist に聞けなかった時は持ち回す）。選んでいる点をもう 1 度押しても、履歴は積まない。描き終える前に盤の中の link を押した時の期間は、材料の道（`data-src`）の物。
 - 期間を書かずに `?actor=<id>` で開くと、そのアクターの稼働した間から窓を決める: 終わりは、稼働中か退場が無ければ今、退場していれば最後の退場（今より後にはしない）。始めは最初の登場（無ければ登録）。窓は 24 時間から 7 日に収め、長ければ終わりから 7 日、短ければ終わりの 24 時間前から（登場が無く今は稼働していないアクターは、終わりが今になるので、登録が 7 日より前なら窓は今までの 7 日になり、図にそのアクターが出ないことがある）。決めた窓（秒に丸めた日本時間）を、材料の道と頭の link に明示する。
 - 盤の中の、ほかのアクターへの link（起こした系譜）は `/graph/network?…&actor=<id>`（今の絞りと期間のまま）。script は、修飾の鍵の無い左の押しを受け、頁を読み直さずに盤だけを替える。閉じる link は `actor` を外した相関図。
-- `GET /graph/network/actor/{id}`: 盤の断片（`<aside id="actor-panel">` だけ。頭の無い HTML）を返す。引数は相関図と同じ `label`・`from`・`to`（盤の中の link と閉じる link に使う）。script が `DOMParser` で読み、`data-i18n` を訳してから、盤の要素ごと差し替える（`innerHTML` は使わない）。アクターが無ければ 404、castlist に聞けなければ 503、引数の誤りは 400 で、どれも盤の中に文を書いた断片を返す。
+- `GET /graph/network/actor/{id}`: 盤の断片（`<aside id="actor-panel">` だけ。頭の無い HTML）を返す。引数は相関図と同じ（盤の中の link と閉じる link に使う。script は今の頁の絞りをみな渡す）。script が `DOMParser` で読み、`data-i18n` を訳してから、盤の要素ごと差し替える（`innerHTML` は使わない）。アクターが無ければ 404、castlist に聞けなければ 503、引数の誤りは 400 で、どれも盤の中に文を書いた断片を返す。
 - 相関図の頁（`?actor=`）でも、盤の中身は同じ断片を埋める。アクターが無い・読めない時も、図はふつうに描き、盤に文を書く（頁は 200）。script が盤を引けなかった時（断片でない答え・つながらない）も、盤の所に訳を書いた盤を出す（前のアクターの盤は残さない）。
+
+### アクターの表
+
+相関図の下（`<section id="actors">`）に、図と同じラベルと同じ「稼働した期間」で絞ったアクターの表を出す（t-q7bu。4.2.0 から）。表はアクターの一覧（[`GET /actors/`](#get-actors-アクターの一覧)）と同じ部品（`templates/actor_table.html`・`crates/server/src/ui/actor_table.rs`。列・額の列・次の頁）で、callboard が castlist の `ListActors` に 1 度聞いて組む。script も WebGL も使わない。
+
+- 絞りは一覧と同じ名（`label`・`binding`・`at`・`kind`・`model`・`effort`・`active`・`launched_by`・`skewed`・`sort`・`order`・`limit`・`after`）で、期間だけが相関図の `from`・`to`（書かなければ直近 24 時間。`?actor=` で開いた時は、そのアクターから決めた窓）。表の絞りの form は、期間と選んだアクターと、図の絞りの初めの `label` を隠した欄で持ち（初めの `label` は図の form で替える。表の欄は 2 つ目からの `label`）、`/graph/network#actors` へ送る。消す link は、図の絞りと選んだアクターを残して表の絞りを外す。図の form も、表の絞りを隠した欄で持つ（次の頁の `after` は、どちらの form も落とす）。
+- 名の link は、今の絞りと期間のまま、そのアクターを選んだ相関図（`/graph/network?…&actor=<id>`）。script は、修飾の鍵の無い左の押しを受け、頁を読み直さずに盤を出して図の所へ戻る（WebGL が無くても同じ）。
+- 次の頁の link は `/graph/network?…&after=<印>#actors`（選んだアクターも持ち回す）。
+- 頁は、表を castlist から引いてから返す。待つのは 2 秒まで（`?actor=` で開いた時は盤を先に引くので、盤と合わせて 4 秒まで。callboard 自身の時間切れ 5 秒より先に返す）。castlist に聞けない・時間内に答えが無い時も、頁は 200 で出し、表の所に訳を書く（図の材料は、別の道で引く）。
 
 ### `GET /api/network/lanes` 期間の筋の材料
 

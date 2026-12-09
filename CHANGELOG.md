@@ -2,6 +2,18 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## 4.2.0
+
+相関図で、選んだアクターの中身と、同じ絞りのアクターの表を、頁を離れずに読めるようにした版（t-q7bu）。呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定）は 4.1.1 と同じ（image を `ghcr.io/uraitakahito/callboard:v4.2.0` にして起こし直す）。
+
+- **相関図の横に、選んだアクターの盤を出す**: 点か帯を押すと、図の横（狭い画面では図の下）に、そのアクターのプロフィールと同じ中身（事実・起こした系譜・使用量・出来事）の盤を出す。選んだアクターは URL の `actor=<id>` が持ち、戻る・進むで盤も替わる。盤の中のほかのアクターへの link は、頁を読み直さずに盤を替える。盤の断片は `GET /graph/network/actor/{id}` が返す。期間を書かずに `?actor=<id>` で開くと、そのアクターの稼働した間から窓を決める。プロフィール `/actors/{id}` の本文も、同じ部品（`templates/actor_panel.html`）で組む（中身は替えていない）。
+- **相関図の下に、アクターの表を出す**: 図と同じラベルと同じ稼働した期間で絞ったアクターの表（アクターの一覧 `/actors/` と同じ列・額の列・次の頁）を、図の下の `#actors` に出す。表の絞り（種類・model・effort・稼働中・時計のずれ・並べ・ラベルを重ねる など。名は一覧と同じ）は、相関図の URL が持つ。名の link は、そのアクターを選んだ相関図で、script は頁を読み直さずに盤を出す。表と盤は、script と WebGL が無くても読める。
+  - 3D を描けない browser（JavaScript を切った・WebGL が無い）に勧める先を、アクターの一覧 `/actors/?…` から、下の表（`#actors`）に替えた。
+  - 頁は表を引いてから返す（castlist を待つのは 2 秒まで。`?actor=` で開いた時は盤と合わせて 4 秒まで）。castlist に聞けない・時間内に答えない時も、頁は出し、表の所に訳を書く。
+  - `label` を重ねた時、図は初めの 1 つだけで絞り（材料の道が 1 つだけを受けるため）、そう書く（表は、みなのラベルで絞る）。前は 2 つ目からを 400 で断っていた。
+  - アクターの一覧の画面は、表の部品（`templates/actor_table.html`）を相関図と分け合うようにした（画面は替えていない）。
+- **依存**: serde_json を 1.0.157、serde を 1.0.230 に上げた（advisories の落ちを直す）。
+
 ## 4.1.1
 
 画面と docs の呼び名「席」を「アクター」にそろえ（t-pmaz）、呼ぶ先の castlist の client を 3.0.0 の定義で作り直した（t-m4kv の段 5）版。**使用量は castlist 2.5.0 から要る**（4.1.0 までは前の名でも読めた）。artifact-shelf・pagetray・four-keys の要る版と、動かし方（設定）は 4.1.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v4.1.1` にして起こし直す）。

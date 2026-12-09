@@ -53,12 +53,13 @@ pub fn event_name(kind: &str) -> Text {
 pub enum Hrefs {
     /// プロフィールの頁（`/actors/<id>`）。
     Profile,
-    /// 相関図の盤（`/graph/network?<引数>&actor=<id>`）。引数は、今の図の絞り（label・from・to）。
+    /// 相関図の盤（`/graph/network?<引数>&actor=<id>`）。引数は、actor を除いた今の頁の絞りをみな（図の label・from・to と、
+    /// 表の絞り・並べ・頁の引数）。
     Network(Pairs),
 }
 
 impl Hrefs {
-    fn of(&self, id: &str) -> String {
+    pub fn of(&self, id: &str) -> String {
         match self {
             Self::Profile => format!("/actors/{id}"),
             Self::Network(pairs) => {

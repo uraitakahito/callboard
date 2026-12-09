@@ -244,12 +244,12 @@
     },
     "noscript": {
       "before": "This screen is drawn in 3D with JavaScript and WebGL. With JavaScript turned off, use the ",
-      "link": "actor list",
-      "after": " filtered by the same active period (it does not use JavaScript)."
+      "link": "actor table below",
+      "after": " (it does not use JavaScript)."
     },
     "nowebgl": {
       "before": "This browser cannot draw the 3D view (WebGL is not available). Use the ",
-      "after": " filtered by the same active period."
+      "after": "."
     },
     "controls": {
       "legend": "Choose nodes to show"
@@ -290,6 +290,12 @@
     "errors": {
       "notAfter": "Make \"Active period (to)\" later than \"Active period (from)\".",
       "range": "The period is outside the supported range (up to the year 9999). Change the period."
+    },
+    "firstLabel": "With several labels, the graph is filtered by the first label only (the table below uses all of them).",
+    "table": {
+      "heading": "Actor table",
+      "legend": "Filter the table",
+      "slow": "castlist did not answer in time, so the table is not shown. Reload the page."
     }
   },
   "pages": {

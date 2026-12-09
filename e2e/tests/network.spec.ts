@@ -247,8 +247,9 @@ test('アクターを押すと、図の横にそのアクターの盤を出し�
   expect(url.searchParams.get('from')).toBeTruthy();
   expect(url.searchParams.get('to')).toBeTruthy();
   expect(await page.evaluate(() => (window as unknown as { callboardNetwork: { selected: () => string | null } }).callboardNetwork.selected())).toBe(se2.id);
-  // 絞りの form も、選んだアクターを持ち回す。
-  await expect(page.locator('form.filters input[name="actor"]')).toHaveValue(se2.id);
+  // 図と下の表の絞りの form も、選んだアクターを持ち回す。
+  await expect(page.locator('form.filters input[name="actor"]')).toHaveCount(2);
+  for (const field of await page.locator('form.filters input[name="actor"]').all()) await expect(field).toHaveValue(se2.id);
   // すぐ選ぶ期間の link も持ち回す。
   expect(new Set(await quickActors(page))).toEqual(new Set([se2.id]));
   // 選んでいる点をもう 1 度押しても、履歴を積まない（盤が出て図の幅が替わったのを、図が受けてから押す）。
@@ -271,6 +272,7 @@ test('アクターを押すと、図の横にそのアクターの盤を出し�
   await expect(page.locator('#network-main')).not.toHaveClass(/with-panel/);
   await expect(page.locator('form.filters input[name="actor"]')).toHaveCount(0);
   expect(new Set(await quickActors(page))).toEqual(new Set([null]));
+  await expect(page.locator('#actors form a[href]')).not.toHaveAttribute('href', /actor=/);
   // 進むと、また開く。
   await page.goForward();
   await expect(panel).toHaveAttribute('data-actor', se2.id);
@@ -308,6 +310,19 @@ test('盤の中の、ほかのアクターへの link は、頁を読み直さ�
   expect(await page.evaluate(() => (window as unknown as { __same?: boolean }).__same)).toBe(true);
   // 選び替えた後のすぐ選ぶ期間の link は、新しいアクターを持ち回す。
   expect(new Set(await quickActors(page))).toEqual(new Set([id]));
+});
+
+test('下のアクターの表の名を押すと、頁を読み直さずに図の横にそのアクターの盤を出し、図の所へ戻る', async ({ page }) => {
+  const se2 = byName(await lanes(page), 'se.2');
+  await open(page);
+  await page.evaluate(() => ((window as unknown as { __same: boolean }).__same = true));
+  const name = page.locator('#actors table.actors a.name', { hasText: 'se.2' });
+  await name.scrollIntoViewIfNeeded();
+  await name.click();
+  await expect(page.locator('#actor-panel')).toHaveAttribute('data-actor', se2.id);
+  expect(new URL(page.url()).searchParams.get('actor')).toBe(se2.id);
+  expect(await page.evaluate(() => (window as unknown as { __same?: boolean }).__same)).toBe(true);
+  await expect(page.locator('#network')).toBeInViewport();
 });
 
 test('釦「動いている課題へ」は、筋の上の動いているアクターだけへ寄り、それらを画面に入れる', async ({ page }) => {
@@ -451,7 +466,7 @@ test('ラベルの絞りは材料の道に渡し、その答えだけを描く',
   expect(answer.actors.map((a) => a.name)).toEqual(['other.1']);
   await open(page, '/graph/network?label=tpm.key:t-99&from=&to=');
   expect(await counts(page)).toEqual({ lanes: 1, actors: 1, edges: 0, visibleActors: 1, visibleEdges: 0 });
-  await expect(page.locator('input[name="label"]')).toHaveValue('tpm.key:t-99');
+  await expect(page.locator('form[action="/graph/network"] input[name="label"]')).toHaveValue('tpm.key:t-99');
 });
 
 test('期間に稼働したアクターがいなければ、そう書く', async ({ page }) => {
@@ -509,21 +524,20 @@ test('見張りは、CSP の違反を本当に当てる', async ({ page }) => {
 test.describe('JavaScript を切った browser', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('同じ期間に稼働したアクターの一覧を使うよう書き、絞りの欄は出さない', async ({ page }) => {
+  test('下のアクターの表を使うよう書き、図の絞りの欄は出さない', async ({ page }) => {
     await page.goto('/graph/network?label=tpm.key:t-23zs&from=2026-11-22T13:00&to=2026-11-22T15:00');
     const note = page.locator('.noscript');
     await expect(note).toBeVisible();
     await expect(note).toContainText('JavaScript と WebGL');
-    await expect(
-      note.locator('a[href="/actors/?label=tpm.key:t-23zs&active_from=2026-11-22T13:00:00%2B09:00&active_to=2026-11-22T15:00:00%2B09:00"]'),
-    ).toBeVisible();
+    await expect(note.locator('a[href="#actors"]')).toBeVisible();
+    await expect(page.locator('#actors')).toBeVisible();
     await expect(page.locator('#network-controls')).toBeHidden();
     await expect(page.locator('#network-views')).toBeHidden();
   });
 });
 
 test.describe('WebGL の無い browser', () => {
-  test('3D を描かず、WebGL が使えないことと、アクターの一覧への link を書く', async ({ page }) => {
+  test('3D を描かず、WebGL が使えないことと、下のアクターの表への link を書く。表の名から盤を読める', async ({ page }) => {
     // WebGL の無い browser に見せる（canvas が WebGL の文脈を返さない。launch の旗は describe の中で替えられないので、page の前に替える）。
     await page.addInitScript(() => {
       const original = HTMLCanvasElement.prototype.getContext;
@@ -535,8 +549,13 @@ test.describe('WebGL の無い browser', () => {
     const note = page.locator('#network-nowebgl');
     await expect(note).toBeVisible();
     await expect(note).toContainText('WebGL が使えません');
-    await expect(note.locator('a[href^="/actors/?label=tpm.key:t-23zs&active_from="]')).toBeVisible();
+    await expect(note.locator('a[href="#actors"]')).toBeVisible();
     await expect(page.locator('#network')).toBeHidden();
     await expect(page.locator('#network-controls')).toBeHidden();
+    // 表と盤は WebGL に依らない。
+    const name = page.locator('#actors table.actors a.name', { hasText: 'se.2' });
+    await expect(name).toBeVisible();
+    await name.click();
+    await expect(page.locator('#actor-panel #actor-panel-name')).toContainText('se.2');
   });
 });

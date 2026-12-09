@@ -39,17 +39,19 @@ test('期間の欄は日時の欄で、入れた日本時間で絞り、送っ�
 
 test('RFC 3339 の期間の link は、日本時間の欄の値で出し、そのまま送り直せる', async ({ page }) => {
   await page.goto('/graph/network?from=2000-01-01T00:00:00Z&to=2030-01-01T00:00:07.120%2B09:00');
-  const from = page.locator('input[name="from"]');
-  const to = page.locator('input[name="to"]');
+  // 図の絞りの form（下の表の form も、同じ期間を hidden の欄で持つ）。
+  const graph = page.locator('form[action="/graph/network"]');
+  const from = graph.locator('input[name="from"]');
+  const to = graph.locator('input[name="to"]');
   await expect(from).toHaveValue('2000-01-01T09:00');
   // callboard は 3 桁で出す。browser は、終わりの 0 を落とした字（.12）を値にする（送るのもその字で、callboard は読める）。
   await expect(to).toHaveValue('2030-01-01T00:00:07.12');
   // 秒やミリ秒の付いた値でも、browser は送るのを断らない。
   expect(await to.evaluate((e: HTMLInputElement) => e.checkValidity())).toBe(true);
-  await page.getByRole('button', { name: '絞り込む' }).click();
+  await graph.getByRole('button', { name: '絞り込む' }).click();
   await expect(page).toHaveURL(/to=2030-01-01T00%3A00%3A07\.12(&|$)/);
-  await expect(page.locator('input[name="to"]')).toHaveValue('2030-01-01T00:00:07.12');
-  await expect(page.locator('input[name="to"]')).toHaveAttribute('value', '2030-01-01T00:00:07.120');
+  await expect(to).toHaveValue('2030-01-01T00:00:07.12');
+  await expect(to).toHaveAttribute('value', '2030-01-01T00:00:07.120');
   await expect(page.locator('#network')).toHaveAttribute('data-state', 'ready');
 });
 

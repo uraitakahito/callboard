@@ -23,3 +23,29 @@
 {% for bar in c.bars %}<rect class="{{ bar.class }}" x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.w }}" height="{{ bar.h }}"><title{{ bar.title.attrs()|safe }}>{{ bar.title }}</title></rect>{% endfor %}
 {% if let Some(path) = c.line %}<path class="context" d="{{ path }}"/>{% endif %}{% for mark in c.marks %}<line class="compact" x1="{{ mark.x }}" y1="{{ c.top }}" x2="{{ mark.x }}" y2="{{ c.base }}"><title{{ mark.title.attrs()|safe }}>{{ mark.title }}</title></line>{% endfor %}{% if let Some(limit) = c.limit %}<line class="limit" x1="{{ limit.x1 }}" y1="{{ limit.y1 }}" x2="{{ limit.x2 }}" y2="{{ limit.y2 }}"/><text class="limit-label" x="{{ limit.text_x }}" y="{{ limit.text_y }}" text-anchor="{{ limit.anchor }}" data-i18n="common.chart.limit">{{ "common.chart.limit"|t }}</text>{% endif %}
 </svg>{% endmacro %}
+
+{% macro table_fields(form) %}
+{% for label in form.labels %}
+<label><span data-i18n="filters.label">{{ "filters.label"|t }}</span> <input name="label" value="{{ label }}" placeholder="tpm.key:t-23zs"></label>
+{% endfor %}
+<label><span data-i18n="filters.label">{{ "filters.label"|t }}</span> <input name="label" value="" placeholder="tpm.key:t-23zs"></label>
+<label><span data-i18n="filters.state">{{ "filters.state"|t }}</span> <select name="active">
+<option value="" data-i18n="filters.all">{{ "filters.all"|t }}</option>
+<option value="true"{% if form.active == "true" %} selected{% endif %} data-i18n="common.state.running">{{ "common.state.running"|t }}</option>
+<option value="false"{% if form.active == "false" %} selected{% endif %} data-i18n="common.state.stopped">{{ "common.state.stopped"|t }}</option>
+</select></label>
+<label><span data-i18n="filters.kind">{{ "filters.kind"|t }}</span> <select name="kind">
+<option value="" data-i18n="filters.all">{{ "filters.all"|t }}</option>
+<option value="human"{% if form.kind == "human" %} selected{% endif %} data-i18n="common.kind.human">{{ "common.kind.human"|t }}</option>
+</select></label>
+<label>model <input name="model" value="{{ form.model }}" placeholder="claude-opus-5-5"></label>
+<label>effort <input name="effort" value="{{ form.effort }}" placeholder="high"></label>
+{% endmacro %}
+
+{#- 表の絞りの欄の後ろ（時計のずれと hidden）。間に、頁ごとの欄（一覧の期間）を置ける。 #}
+{% macro table_tail(form) %}
+<label class="check"><input type="checkbox" name="skewed" value="true"{% if form.skewed %} checked{% endif %}> <span data-i18n="list.filters.skewed">{{ "list.filters.skewed"|t }}</span></label>
+{% for (name, value) in form.hidden %}
+<input type="hidden" name="{{ name }}" value="{{ value }}">
+{% endfor %}
+{% endmacro %}

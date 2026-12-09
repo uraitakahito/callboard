@@ -58,7 +58,7 @@ fn href<'a>(body: &'a str, prefix: &str) -> &'a str {
 }
 
 #[tokio::test]
-async fn 相関図は_callboard_が配る_script_と_css_だけを_v_の付いた_href_で読み_inline_の_script_と_style_が無く_castlist_に聞かない()
+async fn 相関図は_callboard_が配る_script_と_css_だけを_v_の付いた_href_で読み_inline_の_script_と_style_が無く_castlist_には表だけを聞く()
  {
     let app = start().await;
     let (status, headers, body) = app.send(get("/graph/network")).await;
@@ -103,8 +103,20 @@ async fn 相関図は_callboard_が配る_script_と_css_だけを_v_の付い�
     assert!(!body.contains("\"/static/vendor/network3d.css\""));
     // 材料は、callboard の材料の道から引く。
     assert_eq!(data_src(&body), "/api/network/lanes");
-    // 画面を組む時には、castlist に聞かない（材料は script が後で引く）。
-    assert!(app.castlist.seen().is_empty());
+    // 画面を組む時に castlist に聞くのは、図の下の表（ListActors と、その額の ListUsage）だけ（図の材料は script が後で引く）。
+    let asked: Vec<String> = app
+        .castlist
+        .seen()
+        .into_iter()
+        .map(|s| s.uri.split('?').next().unwrap_or_default().to_owned())
+        .collect();
+    assert!(
+        asked
+            .iter()
+            .all(|p| p == "/api/actors" || p == "/api/usage")
+            && asked.iter().filter(|p| *p == "/api/actors").count() == 1,
+        "{asked:?}"
+    );
 }
 
 #[tokio::test]
@@ -146,7 +158,7 @@ async fn 相関図の_v_の_href_は_束ねた_library_と_css_と_network_js_�
 }
 
 #[tokio::test]
-async fn 相関図から一覧へ行け_3d_を描けない_browser_に_同じ期間に稼働したアクターの一覧を勧める() {
+async fn 相関図から一覧へ行け_3d_を描けない_browser_に_下のアクターの表を勧める() {
     let app = start().await;
     let body = app
         .html("/graph/network?label=tpm.key:t-23zs&from=2026-11-22T13:00&to=2026-11-22T15:00")
@@ -161,24 +173,17 @@ async fn 相関図から一覧へ行け_3d_を描けない_browser_に_同じ期
         noscript.contains("この画面は JavaScript と WebGL で 3D に描きます"),
         "{noscript}"
     );
-    // 同じラベルと、同じ「稼働した期間」で絞ったアクターの一覧（効いている期間を明示して付ける。日本時間の RFC 3339）。
-    let want = "/actors/?label=tpm.key:t-23zs&active_from=2026-11-22T13:00:00%2B09:00&active_to=2026-11-22T15:00:00%2B09:00";
-    assert_eq!(link_to(noscript, "アクターの一覧"), want);
+    // 同じラベルと、同じ「稼働した期間」で絞った、図の下のアクターの表（同じ頁の中。script が無くても読める）。
+    assert_eq!(link_to(noscript, "下のアクターの表"), "#actors");
+    assert!(body.contains("<section id=\"actors\">"), "{body}");
     // WebGL が無い時の文（script が出す。初めは隠してある）にも、同じ link。
     let at = body
         .find("<p id=\"network-nowebgl\" class=\"note\" hidden>")
         .expect("nowebgl");
     let nowebgl = &body[at..at + body[at..].find("</p>").unwrap()];
     assert!(nowebgl.contains("WebGL が使えません"), "{nowebgl}");
-    assert_eq!(link_to(nowebgl, "アクターの一覧"), want);
-    // 期間を書かなければ、既定の直近 24 時間を明示して付ける。
+    assert_eq!(link_to(nowebgl, "下のアクターの表"), "#actors");
     let body = app.html("/graph/network").await;
-    let at = body.find("<noscript>").unwrap();
-    let link = link_to(&body[at..], "アクターの一覧");
-    assert!(
-        link.starts_with("/actors/?active_from=") && link.contains("&active_to="),
-        "{link}"
-    );
     // 絞り込みの form は、callboard の相関図へ送る。
     assert!(
         body.contains("<form class=\"filters\" method=\"get\" action=\"/graph/network\">"),
@@ -269,12 +274,14 @@ async fn 相関図の引数の誤りは_引数の名を書いた_400_の画面�
     let app = start().await;
     for (uri, word) in [
         (
-            "/graph/network?kind=ai",
-            "知らない引数: kind（使えるのは label・from・to・actor）",
+            "/graph/network?nope=1",
+            "知らない引数: nope（使えるのは label・from・to・actor・binding・at・kind・model・effort・active・launched_by・skewed・sort・order・limit・after）",
         ),
+        // 表の絞りの誤りも、同じ 400 の画面（castlist に聞かない）。
+        ("/graph/network?limit=0", "limit"),
         (
-            "/graph/network?label=a:b&label=c:d",
-            "label は 1 つだけ付ける",
+            "/graph/network?label=a:b&label=c:d&label=nocolon",
+            "label は「鍵:値」の形（nocolon）",
         ),
         (
             "/graph/network?label=nocolon",
@@ -635,9 +642,9 @@ async fn 盤の断片の道は盤だけを返し_中身はプロフィールと�
             "profile.notFound",
         ),
         (
-            format!("/graph/network/actor/{SE1}?kind=ai"),
+            format!("/graph/network/actor/{SE1}?nope=1"),
             StatusCode::BAD_REQUEST,
-            "知らない引数: kind",
+            "知らない引数: nope",
         ),
     ] {
         let (got, _, body) = app.send(get(&path)).await;

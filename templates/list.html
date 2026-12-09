@@ -8,27 +8,10 @@
 <fieldset>
 <legend data-i18n="filters.legend">{{ "filters.legend"|t }}</legend>
 <div class="fields">
-{% for label in form.labels %}
-<label><span data-i18n="filters.label">{{ "filters.label"|t }}</span> <input name="label" value="{{ label }}" placeholder="tpm.key:t-23zs"></label>
-{% endfor %}
-<label><span data-i18n="filters.label">{{ "filters.label"|t }}</span> <input name="label" value="" placeholder="tpm.key:t-23zs"></label>
-<label><span data-i18n="filters.state">{{ "filters.state"|t }}</span> <select name="active">
-<option value="" data-i18n="filters.all">{{ "filters.all"|t }}</option>
-<option value="true"{% if form.active == "true" %} selected{% endif %} data-i18n="common.state.running">{{ "common.state.running"|t }}</option>
-<option value="false"{% if form.active == "false" %} selected{% endif %} data-i18n="common.state.stopped">{{ "common.state.stopped"|t }}</option>
-</select></label>
-<label><span data-i18n="filters.kind">{{ "filters.kind"|t }}</span> <select name="kind">
-<option value="" data-i18n="filters.all">{{ "filters.all"|t }}</option>
-<option value="human"{% if form.kind == "human" %} selected{% endif %} data-i18n="common.kind.human">{{ "common.kind.human"|t }}</option>
-</select></label>
-<label>model <input name="model" value="{{ form.model }}" placeholder="claude-opus-5-5"></label>
-<label>effort <input name="effort" value="{{ form.effort }}" placeholder="high"></label>
+{% call m::table_fields(form.table) %}{% endcall %}
 <label><span data-i18n="list.filters.activeFrom">{{ "list.filters.activeFrom"|t }}</span> <input type="datetime-local" step="any" name="active_from" value="{{ form.active_from }}"></label>
 <label><span data-i18n="filters.to">{{ "filters.to"|t }}</span> <input type="datetime-local" step="any" name="active_to" value="{{ form.active_to }}"></label>
-<label class="check"><input type="checkbox" name="skewed" value="true"{% if form.skewed %} checked{% endif %}> <span data-i18n="list.filters.skewed">{{ "list.filters.skewed"|t }}</span></label>
-{% for (name, value) in form.hidden %}
-<input type="hidden" name="{{ name }}" value="{{ value }}">
-{% endfor %}
+{% call m::table_tail(form.table) %}{% endcall %}
 </div>
 {% call m::quick(quick) %}{% endcall %}
 <div class="actions"><button type="submit" data-i18n="filters.submit">{{ "filters.submit"|t }}</button> <a href="/actors/" data-i18n="filters.clear">{{ "filters.clear"|t }}</a></div>
@@ -37,34 +20,6 @@
 {% if defaulted %}
 <p class="note" data-i18n="list.defaulted" data-i18n-options="{{ "days"|opts1(days) }}">{{ "list.defaulted"|t1("days", days) }}</p>
 {% endif %}
-{% if rows.is_empty() %}
-<p class="empty" data-i18n="list.empty">{{ "list.empty"|t }}</p>
-{% else %}
-<div class="scroll">
-<table class="actors">
-<thead><tr><th data-i18n="list.col.name">{{ "list.col.name"|t }}</th><th data-i18n="list.col.kind">{{ "list.col.kind"|t }}</th><th data-i18n="list.col.state">{{ "list.col.state"|t }}</th><th data-i18n="list.col.keyRole">{{ "list.col.keyRole"|t }}</th><th>model · effort</th><th data-i18n="list.col.firstEntered">{{ "list.col.firstEntered"|t }}</th><th data-i18n="list.col.lastExited">{{ "list.col.lastExited"|t }}</th><th class="num" data-i18n="list.col.cost">{{ "list.col.cost"|t }}</th><th class="num" data-i18n="list.col.context">{{ "list.col.context"|t }}</th><th></th></tr></thead>
-<tbody>
-{% for row in rows %}
-<tr>
-<td><a class="name" href="{{ row.href }}">{{ row.name }}</a></td>
-<td>{% if let Some(k) = row.kind %}{% call m::text(k) %}{% endcall %}{% endif %}</td>
-<td>{% call m::presence(row) %}{% endcall %}</td>
-<td>{% if let Some(key) = row.key %}<span class="chip">{{ key }}</span>{% endif %}{% if let Some(role) = row.role %} <span class="chip role">{{ role }}</span>{% endif %}</td>
-<td>{% call m::setting(row) %}{% endcall %}</td>
-<td>{% call m::maybe_time(row.first_entered) %}{% endcall %}</td>
-<td>{% call m::maybe_time(row.last_exited) %}{% endcall %}</td>
-<td class="num">{% call m::maybe(row.cost) %}{% endcall %}</td><td class="num">{% call m::maybe_text(row.context) %}{% endcall %}</td>
-<td>{% if row.skewed %}{% call m::skew() %}{% endcall %}{% endif %}</td>
-</tr>
-{% endfor %}
-</tbody>
-</table>
-</div>
-{% if let Some((from, to)) = cost_window %}<p class="muted" id="costs"><span data-i18n="list.costs.before">{{ "list.costs.before"|t }}</span>{% call m::time(from) %}{% endcall %}<span data-i18n="list.costs.middle">{{ "list.costs.middle"|t }}</span>{% call m::time(to) %}{% endcall %}<span data-i18n="list.costs.after">{{ "list.costs.after"|t }}</span></p>{% endif %}
-{% if let Some(note) = cost_note %}<p class="note"{{ note.attrs()|safe }}>{{ note }}</p>{% endif %}
-{% endif %}
-{% if let Some(next) = next %}
-<p class="more"><a rel="next" href="{{ next }}" data-i18n="common.next">{{ "common.next"|t }}</a></p>
-{% endif %}
+{{ table|safe }}
 {% endblock %}
-{% block foot %}{% call m::foot() %}{% endcall %} <span data-i18n="common.asOf">{{ "common.asOf"|t }}</span> {% call m::time(as_of) %}{% endcall %}{% endblock %}
+{% block foot %}{% call m::foot() %}{% endcall %} <span data-i18n="common.asOf">{{ "common.asOf"|t }}</span> {% call m::maybe_time(as_of) %}{% endcall %}{% endblock %}

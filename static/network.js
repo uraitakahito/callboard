@@ -55,12 +55,14 @@
   let drawnWindow = null;
   let repaint = () => {};
 
-  /** 今の図の絞り（label と期間）。期間は描いた図の物を明示する（既定の 24 時間でも、読み直して同じ窓になるように）。描く前は、
-   * 図の材料の道（data-src。server がアクターから決めた窓も、ここにだけ在る）の物を写す。 */
+  /** 今の頁の絞り（図の label と期間・下の表の絞り。選んだアクターは除く）。期間は描いた図の物を明示する（既定の 24 時間でも、
+   * 読み直して同じ窓になるように）。描く前は、図の材料の道（data-src。server がアクターから決めた窓も、ここにだけ在る）の物を写す。 */
   function viewQuery() {
     const src = new URL(container.dataset.src || '', window.location.origin).searchParams;
-    const query = new URLSearchParams();
-    if (src.get('label')) query.set('label', src.get('label'));
+    const query = new URLSearchParams(window.location.search);
+    query.delete('actor');
+    query.delete('from');
+    query.delete('to');
     if (drawnWindow) {
       query.set('from', new Date(drawnWindow.from).toISOString());
       query.set('to', new Date(drawnWindow.to).toISOString());
@@ -70,27 +72,28 @@
     return query;
   }
 
-  /** 選んだアクターを持ち回す: 絞りの form の hidden の欄と、すぐ選ぶ期間の link（null なら外す。server が頁を組む時と同じ）。 */
+  /** 選んだアクターを持ち回す: 図と表の絞りの form の hidden の欄と、すぐ選ぶ期間・表の次の頁・表の絞りを消す link（null なら外す。
+   * server が頁を組む時と同じ）。 */
   function keep(id) {
-    for (const link of document.querySelectorAll('p.quick a[href]')) {
+    for (const link of document.querySelectorAll('p.quick a[href], #actors a[rel="next"], #actors form a[href]')) {
       const url = new URL(link.href);
       if (url.pathname !== '/graph/network') continue;
       if (id) url.searchParams.set('actor', id);
       else url.searchParams.delete('actor');
-      link.href = `${url.pathname}${url.search}`;
+      link.href = `${url.pathname}${url.search}${url.hash}`;
     }
-    const form = document.querySelector('form.filters[action="/graph/network"]');
-    if (!form) return;
-    let field = form.querySelector('input[name="actor"]');
-    if (!id) {
-      field?.remove();
-      return;
+    for (const form of document.querySelectorAll('form.filters[action^="/graph/network"]')) {
+      let field = form.querySelector('input[name="actor"]');
+      if (!id) {
+        field?.remove();
+        continue;
+      }
+      if (!field) {
+        field = Object.assign(document.createElement('input'), { type: 'hidden', name: 'actor' });
+        form.querySelector('fieldset')?.append(field);
+      }
+      field.value = id;
     }
-    if (!field) {
-      field = Object.assign(document.createElement('input'), { type: 'hidden', name: 'actor' });
-      form.querySelector('fieldset')?.append(field);
-    }
-    field.value = id;
   }
 
   function showPanel(panel) {
@@ -177,6 +180,16 @@
       e.preventDefault();
       select(id, true);
     }
+  });
+  // 下の表の名: 頁を読み直さずに、図の横にそのアクターの盤を出し、図の所へ戻る（script が無ければ、ふつうに開いて同じ盤になる）。
+  document.getElementById('actors')?.addEventListener('click', (e) => {
+    const link = e.target.closest?.('a.name[href]');
+    if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const id = new URL(link.href).searchParams.get('actor');
+    if (!id) return;
+    e.preventDefault();
+    select(id, true);
+    main?.scrollIntoView({ block: 'start' });
   });
   window.addEventListener('popstate', () => {
     select(new URL(window.location.href).searchParams.get('actor'), false);
