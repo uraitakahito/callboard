@@ -275,6 +275,24 @@ ul.plain { margin: 2px 0 0; padding-left: 1.2em; }
   overflow: hidden;
 }
 .network.pointing { cursor: pointer; }
+/* 選んだアクターの盤（t-q7bu）。広い画面では図の右に、狭い画面では図の下に。中身はプロフィールと同じ部品で、長ければ盤の中で巻く。 */
+.network-main.with-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 28rem); gap: 12px; align-items: start; }
+.actor-panel {
+  max-height: 72vh;
+  min-height: 440px;
+  overflow: auto;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.actor-panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.actor-panel-head p { flex-basis: 100%; margin: 0; font-size: 0.8rem; }
+.actor-panel-head h2 { margin: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
+.actor-panel h2 { font-size: 1.05rem; }
+@media (max-width: 900px) {
+  .network-main.with-panel { grid-template-columns: minmax(0, 1fr); }
+  .actor-panel { max-height: none; min-height: 0; }
+}
 /* 点に重ねた時の説明（network.js が字を textContent で置き、位置だけを替える）。 */
 .network-tip {
   position: absolute;

@@ -254,7 +254,7 @@
     "controls": {
       "legend": "Choose nodes to show"
     },
-    "legend": "Depth is time: the near end is the end of the period (now), and the farther back, the older. Each thin line around the edge is an issue lane: it runs from the first time an actor of that issue entered to the last time one stopped, with the issue name at its near end. The thin tubes along a lane are each actor's running spans; a span breaks when the actor stops and enters again. The center axis holds humans and the actors that span issues (TPM, Auditor, DevOps Engineer). Each node is an actor, colored by its latest model. Click a node to open its profile, click an issue name to open its thread, and hover over a node to see model · effort and state, or over a thin tube to see when it ran. Drag to rotate; scroll to zoom.",
+    "legend": "Depth is time: the near end is the end of the period (now), and the farther back, the older. Each thin line around the edge is an issue lane: it runs from the first time an actor of that issue entered to the last time one stopped, with the issue name at its near end. The thin tubes along a lane are each actor's running spans; a span breaks when the actor stops and enters again. The center axis holds humans and the actors that span issues (TPM, Auditor, DevOps Engineer). Each node is an actor, colored by its latest model. Click a node or a thin tube to show that actor's panel (the same contents as its profile) beside the view, click an issue name to open its thread, and hover over a node to see model · effort and state, or over a thin tube to see when it ran. Drag to rotate; scroll to zoom.",
     "keys": {
       "otherModel": "Other model",
       "human": "Octahedron: human",
@@ -268,6 +268,10 @@
       "front": "Front",
       "live": "Go to running issues"
     },
+    "panel": {
+      "label": "Selected actor",
+      "close": "Close"
+    },
     "js": {
       "human": " (human)",
       "noModel": "no model record",
@@ -280,7 +284,8 @@
       "truncated": ". There are many actors; only the first 10000 are drawn",
       "empty": "No actors were active in this period. Widen the period or clear the filters.",
       "failed": "Cannot show the network: {{why}}",
-      "nolib": "Cannot load the library that draws the network (network3d). Reload the page."
+      "nolib": "Cannot load the library that draws the network (network3d). Reload the page.",
+      "panelFailed": "Could not load the actor panel ({{why}})"
     },
     "errors": {
       "notAfter": "Make \"Active period (to)\" later than \"Active period (from)\".",

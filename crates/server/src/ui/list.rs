@@ -16,11 +16,11 @@ use axum::response::Response;
 use castlist_client::types::ActorRow;
 use time::OffsetDateTime;
 
+use super::actor_panel::event_name;
 use super::i18n::{Text, filters};
 use super::params::{
     self, BINDING_SHAPE, LABEL_SHAPE, LIST_PERIOD, PageError, Pairs, Params, bad_request,
 };
-use super::profile::event_name;
 use super::time::{Time, local, stamp, time};
 use super::usage::{self, MAX_DAYS, Misfit};
 use super::usage_summary::{self as summary, Seat};

@@ -222,13 +222,66 @@ test('アクターの色は model の系統で決まり、明るい色と暗い�
   expect(dark.got).toEqual(dark.want);
 });
 
-test('アクターを押すと、そのアクターのプロフィールへ行く', async ({ page }) => {
+test('アクターを押すと、図の横にそのアクターの盤を出し、URL に actor と期間を足す。戻ると盤を閉じる', async ({ page }) => {
   // 筋の上の稼働中のアクター（軸のアクターと重ならない所）。
   const se2 = byName(await lanes(page), 'se.2');
   await open(page);
   await press(page, se2.id);
-  await expect(page).toHaveURL(`/actors/${se2.id}`);
-  await expect(page.locator('h1')).toContainText('se.2');
+  const panel = page.locator('#actor-panel');
+  await expect(panel).toHaveAttribute('data-actor', se2.id);
+  await expect(panel.locator('h2')).toContainText('se.2');
+  // 中身はプロフィールと同じ部品（事実の表）。
+  await expect(panel.locator('dl.facts')).toBeVisible();
+  await expect(page.locator('#network-main')).toHaveClass(/with-panel/);
+  // 頁は替わらず、URL が actor と、描いた図の期間を持つ。
+  const url = new URL(page.url());
+  expect(url.pathname).toBe('/graph/network');
+  expect(url.searchParams.get('actor')).toBe(se2.id);
+  expect(url.searchParams.get('from')).toBeTruthy();
+  expect(url.searchParams.get('to')).toBeTruthy();
+  expect(await page.evaluate(() => (window as unknown as { callboardNetwork: { selected: () => string | null } }).callboardNetwork.selected())).toBe(se2.id);
+  // 絞りの form も、選んだアクターを持ち回す。
+  await expect(page.locator('form.filters input[name="actor"]')).toHaveValue(se2.id);
+
+  // 戻ると、盤を閉じる。
+  await page.goBack();
+  await expect(page).toHaveURL('/graph/network');
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator('#network-main')).not.toHaveClass(/with-panel/);
+  await expect(page.locator('form.filters input[name="actor"]')).toHaveCount(0);
+  // 進むと、また開く。
+  await page.goForward();
+  await expect(panel).toHaveAttribute('data-actor', se2.id);
+});
+
+test('?actor= で開くと、盤を出したまま描く。閉じる link で盤を閉じ、URL から actor を外す', async ({ page }) => {
+  const se2 = byName(await lanes(page), 'se.2');
+  await open(page, `/graph/network?actor=${se2.id}`);
+  const panel = page.locator('#actor-panel');
+  await expect(panel.locator('h2')).toContainText('se.2');
+  await panel.getByRole('link', { name: '閉じる' }).click();
+  await expect(panel).toHaveCount(0);
+  const url = new URL(page.url());
+  expect(url.pathname).toBe('/graph/network');
+  expect(url.searchParams.get('actor')).toBeNull();
+});
+
+test('盤の中の、ほかのアクターへの link は、頁を読み直さずに盤を替える', async ({ page }) => {
+  const answer = await lanes(page);
+  const se2 = byName(answer, 'se.2');
+  await open(page, `/graph/network?actor=${se2.id}`);
+  const panel = page.locator('#actor-panel');
+  await expect(panel).toHaveAttribute('data-actor', se2.id);
+  // 読み直したら消える印を置いておく。
+  await page.evaluate(() => ((window as unknown as { __same: boolean }).__same = true));
+  const other = panel.locator('a[href*="actor="]').first();
+  const href = await other.getAttribute('href');
+  const id = new URL(href!, page.url()).searchParams.get('actor')!;
+  expect(id).not.toBe(se2.id);
+  await other.click();
+  await expect(panel).toHaveAttribute('data-actor', id);
+  expect(new URL(page.url()).searchParams.get('actor')).toBe(id);
+  expect(await page.evaluate(() => (window as unknown as { __same?: boolean }).__same)).toBe(true);
 });
 
 test('釦「動いている課題へ」は、筋の上の動いているアクターだけへ寄り、それらを画面に入れる', async ({ page }) => {

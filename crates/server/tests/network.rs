@@ -133,11 +133,13 @@ async fn 相関図の_v_の_href_は_束ねた_library_と_css_と_network_js_�
         assert!(headers.get(header::CONTENT_SECURITY_POLICY).is_none());
         assert!(served.len() > 500, "{path}");
     }
-    // network.js は、材料を data-src から引き、押したアクターはプロフィールへ、課題の名は課題の筋の画面へ行き、
-    // 字を innerHTML で置かず、library の nodeLabel（innerHTML に入る）に名を渡さない。
+    // network.js は、材料を data-src から引き、押したアクターは盤の断片（/graph/network/actor/<id>）を DOMParser で読んで出し、
+    // 課題の名は課題の筋の画面へ行き、字を innerHTML で置かず、library の nodeLabel（innerHTML に入る）に名を渡さない。
     let (_, _, script) = app.send(get(href(&body, "/static/network.js"))).await;
     assert!(script.contains("container.dataset.src"), "data-src を読む");
-    assert!(script.contains("window.location.assign(`/actors/${encodeURIComponent("));
+    assert!(script.contains("const PANEL_PATH = '/graph/network/actor/';"));
+    assert!(script.contains("new DOMParser().parseFromString("));
+    assert!(!script.contains("window.location.assign(`/actors/"));
     assert!(script.contains("window.location.assign(`/messages/tasks/${encodeURIComponent("));
     assert!(!script.contains(".innerHTML"));
     assert!(script.contains(".nodeLabel(() => '')"));
@@ -268,7 +270,7 @@ async fn 相関図の引数の誤りは_引数の名を書いた_400_の画面�
     for (uri, word) in [
         (
             "/graph/network?kind=ai",
-            "知らない引数: kind（使えるのは label・from・to）",
+            "知らない引数: kind（使えるのは label・from・to・actor）",
         ),
         (
             "/graph/network?label=a:b&label=c:d",
@@ -416,5 +418,192 @@ async fn 前のタイムラインの道は_相関図へ_308_で送り_ラベル�
         let (status, headers, _) = app.send(get(from)).await;
         assert_eq!(status, StatusCode::PERMANENT_REDIRECT, "{from}");
         assert_eq!(headers.get(header::LOCATION).unwrap(), to, "{from}");
+    }
+}
+
+// --- 選んだアクターの盤（t-q7bu） ---
+
+/// 偽の castlist（se.1 の答え。ほかの id は 404）で起こす。
+async fn start_panel() -> App {
+    App::start_with(
+        common::castlist::routes(
+            common::castlist::se1_actor(),
+            common::castlist::se1_lineage(),
+        ),
+        common::pagetray_routes(),
+        callboard::Config::default(),
+    )
+    .await
+}
+
+/// 盤（`<aside id="actor-panel">` から `</aside>` まで）。
+fn aside(body: &str) -> &str {
+    let start = body
+        .find("<aside id=\"actor-panel\"")
+        .unwrap_or_else(|| panic!("盤が無い: {body}"));
+    &body[start..start + body[start..].find("</aside>").expect("盤の終わり") + 8]
+}
+
+/// 盤の中身（プロフィールと同じ部品の所。事実の表から、節「出来事」の終わりまで）。
+fn panel_body(body: &str) -> &str {
+    let start = body.find("<dl class=\"facts\">").expect("事実の表");
+    let end = start + body[start..].rfind("</section>").expect("節の終わり") + 10;
+    &body[start..end]
+}
+
+const SE1_FROM: &str = "2026-11-21T13:00:00%2B09:00";
+const SE1_TO: &str = "2026-11-22T13:00:00%2B09:00";
+
+#[tokio::test]
+async fn 期間を書かずにアクターを名指すと_期間をアクターから決め_盤を図の横に出す() {
+    use common::castlist::{SE1, TPM};
+    let app = start_panel().await;
+    let body = app.html(&format!("/graph/network?actor={SE1}")).await;
+    common::check_i18n("network.rs:panel", &body);
+    // se.1 は 10:00 に登場し 13:00 に退場した（24 時間に満たない）ので、退場から 24 時間前までの窓。
+    let window = format!("from={SE1_FROM}&to={SE1_TO}");
+    assert_eq!(data_src(&body), format!("/api/network/lanes?{window}"));
+    assert!(
+        input(&body, "from").contains("value=\"2026-11-21T13:00\""),
+        "{body}"
+    );
+    assert!(
+        input(&body, "to").contains("value=\"2026-11-22T13:00\""),
+        "{body}"
+    );
+    // 選んだアクターは form が hidden で持ち回し、すぐ選ぶ期間の link も残す。材料の道には付けない。
+    assert!(
+        input(&body, "actor").contains(&format!("type=\"hidden\" name=\"actor\" value=\"{SE1}\""))
+    );
+    assert!(link_to(&body, "直近 24 時間").contains(&format!("actor={SE1}")));
+    assert!(body.contains("class=\"network-main with-panel\""), "{body}");
+
+    let panel = aside(&body);
+    assert!(panel.contains(&format!("data-actor=\"{SE1}\"")), "{panel}");
+    assert!(
+        panel.contains("<h2 id=\"actor-panel-name\">se.1</h2>"),
+        "{panel}"
+    );
+    assert!(
+        panel.contains(&format!(
+            "href=\"/graph/network?{}\" data-close",
+            unescape_amp(&window)
+        )),
+        "{panel}"
+    );
+    // 盤の中の、ほかのアクターへの link は相関図の盤を指す（今の絞りのまま）。
+    assert!(
+        panel.contains(&format!(
+            "href=\"/graph/network?{}&#38;actor={TPM}\"",
+            unescape_amp(&window)
+        )),
+        "{panel}"
+    );
+    assert!(!panel.contains("href=\"/actors/"), "{panel}");
+    assert!(panel.contains("<section id=\"usage\">"), "{panel}");
+}
+
+/// HTML の属性の `&`（askama は `&#38;` に逃がす）。
+fn unescape_amp(query: &str) -> String {
+    query.replace('&', "&#38;")
+}
+
+#[tokio::test]
+async fn 期間を書いてアクターを名指すと_期間はそのまま() {
+    use common::castlist::SE1;
+    let app = start_panel().await;
+    let body = app
+        .html(&format!(
+            "/graph/network?label=tpm.key:AI-47&from=2026-11-22T09:00&to=2026-11-22T12:00&actor={SE1}"
+        ))
+        .await;
+    let src = data_src(&body);
+    assert!(
+        src.starts_with("/api/network/lanes?label=tpm.key:AI-47&from=2026-11-22T09:00:00%2B09:00"),
+        "{src}"
+    );
+    assert!(!src.contains("actor"), "{src}");
+    assert!(aside(&body).contains("<h2 id=\"actor-panel-name\">se.1</h2>"));
+}
+
+#[tokio::test]
+async fn 無いアクターを名指すと_盤にその訳を書き_期間は既定のまま() {
+    use common::castlist::MISSING;
+    let app = start_panel().await;
+    for id in [MISSING, "nope"] {
+        let body = app.html(&format!("/graph/network?actor={id}")).await;
+        assert_eq!(data_src(&body), "/api/network/lanes", "{id}");
+        let panel = aside(&body);
+        assert!(
+            panel.contains("<p class=\"error\" data-i18n=\"profile.notFound\">"),
+            "{panel}"
+        );
+        assert!(
+            panel.contains("href=\"/graph/network\" data-close"),
+            "{panel}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn 盤の断片の道は盤だけを返し_中身はプロフィールと同じ() {
+    use common::castlist::{MISSING, SE1};
+    let app = start_panel().await;
+    let query = "label=tpm.key:AI-47&from=2026-11-22T09:00&to=2026-11-22T12:00";
+    let (status, headers, fragment) = app
+        .send(get(&format!("/graph/network/actor/{SE1}?{query}")))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{fragment}");
+    assert_eq!(
+        headers.get(header::CONTENT_TYPE).unwrap(),
+        "text/html; charset=utf-8"
+    );
+    assert!(headers.get(header::CONTENT_SECURITY_POLICY).is_some());
+    assert!(
+        fragment
+            .trim_start()
+            .starts_with("<aside id=\"actor-panel\""),
+        "{fragment}"
+    );
+    assert!(!fragment.contains("<html"), "{fragment}");
+    common::check_i18n("network.rs:fragment", &fragment);
+    // 頁の ?actor= と同じ盤。
+    let page = app
+        .html(&format!("/graph/network?{query}&actor={SE1}"))
+        .await;
+    assert_eq!(aside(&page), aside(&fragment));
+    // プロフィールの頁と、link の行き先のほかは同じ中身。
+    let profile = app.html(&format!("/actors/{SE1}")).await;
+    let link = "/graph/network?label=tpm.key:AI-47&#38;from=2026-11-22T09:00:00%2B09:00&#38;to=2026-11-22T12:00:00%2B09:00&#38;actor=";
+    assert_eq!(
+        panel_body(&fragment).replace(link, "/actors/"),
+        panel_body(&profile),
+        "{fragment}"
+    );
+
+    for (path, status, word) in [
+        (
+            format!("/graph/network/actor/{MISSING}"),
+            StatusCode::NOT_FOUND,
+            "profile.notFound",
+        ),
+        (
+            "/graph/network/actor/nope".to_owned(),
+            StatusCode::NOT_FOUND,
+            "profile.notFound",
+        ),
+        (
+            format!("/graph/network/actor/{SE1}?kind=ai"),
+            StatusCode::BAD_REQUEST,
+            "知らない引数: kind",
+        ),
+    ] {
+        let (got, _, body) = app.send(get(&path)).await;
+        assert_eq!(got, status, "{path}: {body}");
+        assert!(
+            body.trim_start().starts_with("<aside id=\"actor-panel\""),
+            "{body}"
+        );
+        assert!(body.contains(word), "{path}: {body}");
     }
 }

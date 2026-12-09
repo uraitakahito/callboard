@@ -8,6 +8,8 @@
 // - 描くのは、束ねた 3D の library（static/vendor/network3d.min.js。window.CallboardNetwork3D）。WebGL が無ければ描かず、文を出す。
 // - 色は site.css の色（--m-opus など）を読む。明るい色と暗い色が替われば、塗り直す。地はいつも暗い（光が映えるように）。
 // - 字は DOM の textContent でだけ置く（innerHTML は使わない）。点に重ねた時の説明も、library の nodeLabel（innerHTML に入る）を使わない。
+// - 点か帯を押すと、図の横に選んだアクターの盤（プロフィールと同じ中身。t-q7bu）を出す。盤は callboard が HTML の断片で返す
+//   （/graph/network/actor/<id>。DOMParser で読み、要素ごと差し替える）。URL は ?actor=<id> と今の期間を持ち、戻る・進むで盤も替わる。
 (() => {
   'use strict';
 
@@ -19,6 +21,7 @@
   const tip = document.getElementById('network-tip');
   const modelSelect = document.getElementById('f-model');
   const effortSelect = document.getElementById('f-effort');
+  const main = document.getElementById('network-main');
   if (!container || !status) return;
 
   const lib = window.CallboardNetwork3D;
@@ -37,9 +40,112 @@
   const LANE = '#2a4f75';
   const TICK = '#1b3550';
   const TICK_TEXT = '#6f9cc8';
+  /** 選んだアクターの印の色。 */
+  const SELECTED = '#ffffff';
 
   /** model と effort の絞りの「記録なし」の値。 */
   const NONE = '-';
+
+  // --- 選んだアクターの盤 ---
+
+  const PANEL_PATH = '/graph/network/actor/';
+  /** 選んだアクターの id（無ければ null）。 */
+  let selected = new URL(window.location.href).searchParams.get('actor');
+  /** 描いた図の期間（ミリ秒。描く前は null）と、選んだ点の印を塗り直す手（描いた後に render が置く）。 */
+  let drawnWindow = null;
+  let repaint = () => {};
+
+  /** 今の図の絞り（label と期間）。期間は描いた図の物を明示する（既定の 24 時間でも、読み直して同じ窓になるように）。 */
+  function viewQuery() {
+    const here = new URL(window.location.href).searchParams;
+    const query = new URLSearchParams();
+    if (here.get('label')) query.set('label', here.get('label'));
+    if (drawnWindow) {
+      query.set('from', new Date(drawnWindow.from).toISOString());
+      query.set('to', new Date(drawnWindow.to).toISOString());
+    } else {
+      for (const name of ['from', 'to']) if (here.get(name)) query.set(name, here.get(name));
+    }
+    return query;
+  }
+
+  /** 絞りの form が持ち回す、選んだアクター（hidden の欄）。 */
+  function keepInForm(id) {
+    const form = document.querySelector('form.filters[action="/graph/network"]');
+    if (!form) return;
+    let field = form.querySelector('input[name="actor"]');
+    if (!id) {
+      field?.remove();
+      return;
+    }
+    if (!field) {
+      field = Object.assign(document.createElement('input'), { type: 'hidden', name: 'actor' });
+      form.querySelector('fieldset')?.append(field);
+    }
+    field.value = id;
+  }
+
+  function showPanel(panel) {
+    const old = document.getElementById('actor-panel');
+    if (old) old.replaceWith(panel);
+    else main?.append(panel);
+    main?.classList.add('with-panel');
+  }
+
+  function closePanel() {
+    document.getElementById('actor-panel')?.remove();
+    main?.classList.remove('with-panel');
+  }
+
+  /** アクターを選ぶ（null なら盤を閉じる）。push なら、履歴に URL を足す。 */
+  async function select(id, push) {
+    selected = id;
+    repaint();
+    keepInForm(id);
+    const query = viewQuery();
+    if (push) {
+      const url = new URL('/graph/network', window.location.origin);
+      url.search = query.toString();
+      if (id) url.searchParams.set('actor', id);
+      window.history.pushState({ actor: id }, '', url);
+    }
+    if (!id) {
+      closePanel();
+      return;
+    }
+    try {
+      const response = await fetch(`${PANEL_PATH}${encodeURIComponent(id)}?${query}`, { headers: { accept: 'text/html' } });
+      const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const panel = doc.getElementById('actor-panel');
+      if (!panel) throw new Error(`${response.status} ${response.statusText}`.trim());
+      if (selected !== id) return; // 待つ間に、ほかの点を選んだ。
+      const adopted = document.importNode(panel, true);
+      window.callboardLocalize(adopted);
+      showPanel(adopted);
+    } catch (e) {
+      if (selected === id) say(T('network.js.panelFailed', { why: e.message }));
+    }
+  }
+
+  // 盤の中の link: 閉じる link と、ほかのアクターの盤への link は、頁を読み直さずに盤だけを替える（修飾の鍵を押した時は、ふつうに開く）。
+  main?.addEventListener('click', (e) => {
+    const link = e.target.closest?.('#actor-panel a[href]');
+    if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (link.hasAttribute('data-close')) {
+      e.preventDefault();
+      select(null, true);
+      return;
+    }
+    const url = new URL(link.href);
+    const id = url.pathname === '/graph/network' ? url.searchParams.get('actor') : null;
+    if (id) {
+      e.preventDefault();
+      select(id, true);
+    }
+  });
+  window.addEventListener('popstate', () => {
+    select(new URL(window.location.href).searchParams.get('actor'), false);
+  });
 
   /** model の名から、色の class（タイムラインと同じ決め方。記録が無ければ m-none）。 */
   function family(model) {
@@ -239,6 +345,14 @@
     function actorObject(a) {
       const group = new THREE.Group();
       const r = a.live || a.kind === 'human' ? 8 : a.axis ? 6 : 3.2;
+      // 選んだアクターには、白い輪を 2 つ（どちらから見ても分かるように、向きを替えて）。
+      if (a.id === selected) {
+        for (const turn of [0, Math.PI / 2]) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 2.4, 0.7, 8, 40), new THREE.MeshBasicMaterial({ color: SELECTED }));
+          ring.rotation.y = turn;
+          group.add(ring);
+        }
+      }
       const color = new THREE.Color(colors[family(a.model)]);
       // 止まったアクターは、古いほど暗く（奥の霧の代わり）。
       const age = (answer.window.to - Math.max(a.start, answer.window.from)) / Math.max(answer.window.to - answer.window.from, 1);
@@ -378,13 +492,15 @@
       button.addEventListener('click', () => look(button.dataset.view, 800));
     }
 
-    // 押した点: アクターはプロフィールへ、筋の名の札は課題の筋の画面へ。
+    // 押した点: アクターは図の横の盤に、筋の名の札は課題の筋の画面へ。
+    drawnWindow = answer.window;
+    repaint = () => graph.nodeThreeObject(graph.nodeThreeObject());
     const go = (n) => {
       if (n.kind_ === 'lane') window.location.assign(`/messages/tasks/${encodeURIComponent(n.key)}`);
-      else window.location.assign(`/actors/${encodeURIComponent(n.id)}`);
+      else select(n.id, true);
     };
     graph.onNodeClick(go);
-    // 帯を押すと、そのアクターのプロフィールへ（帯は library の点でないので、地を押した時に、重ねている帯を見る）。
+    // 帯を押すと、そのアクターの盤を出す（帯は library の点でないので、地を押した時に、重ねている帯を見る）。
     graph.onBackgroundClick(() => {
       if (overBand) go(overBand.userData.actor);
     });
@@ -489,6 +605,8 @@
         return n ? graph.graph2ScreenCoords(n.fx, n.fy, n.fz) : null;
       },
       look,
+      /** 選んだアクターの id（無ければ null）。 */
+      selected: () => selected,
     };
     container.dataset.state = 'ready';
   }
