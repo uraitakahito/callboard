@@ -119,6 +119,7 @@
         el('a', { className: 'actor-panel-close', href: close, textContent: T('network.panel.close') })),
       el('p', { className: 'error', textContent: T('network.js.panelFailed', { why }) }));
     panel.dataset.actor = id;
+    panel.setAttribute('data-failed', '');
     panel.setAttribute('aria-labelledby', 'actor-panel-name');
     panel.querySelector('a').setAttribute('data-close', '');
     return panel;
@@ -127,7 +128,9 @@
   /** アクターを選ぶ（null なら盤を閉じる）。push なら、履歴に URL を足す。 */
   async function select(id, push) {
     // 選んでいる点をもう 1 度押した: 同じ URL を積まず、盤も引き直さない。
-    if (push && id && id === selected && document.getElementById('actor-panel')?.dataset.actor === id) return;
+    // 引けなかった訳の盤なら、押し直しで引き直す。
+    const shown = document.getElementById('actor-panel');
+    if (push && id && id === selected && shown?.dataset.actor === id && !shown.hasAttribute('data-failed')) return;
     selected = id;
     repaint();
     keep(id);

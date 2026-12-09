@@ -238,7 +238,7 @@ test('アクターを押すと、図の横にそのアクターの盤を出し�
   await expect(panel).toHaveAttribute('data-actor', se2.id);
   await expect(panel.locator('#actor-panel-name')).toContainText('se.2');
   // 中身はプロフィールと同じ部品（事実の表）。
-  await expect(panel.locator('dl.facts')).toBeVisible();
+  await expect(panel.locator('dl.facts').first()).toBeVisible();
   await expect(page.locator('#network-main')).toHaveClass(/with-panel/);
   // 頁は替わらず、URL が actor と、描いた図の期間を持つ。
   const url = new URL(page.url());
@@ -251,7 +251,15 @@ test('アクターを押すと、図の横にそのアクターの盤を出し�
   await expect(page.locator('form.filters input[name="actor"]')).toHaveValue(se2.id);
   // すぐ選ぶ期間の link も持ち回す。
   expect(new Set(await quickActors(page))).toEqual(new Set([se2.id]));
-  // 選んでいる点をもう 1 度押しても、履歴を積まない。
+  // 選んでいる点をもう 1 度押しても、履歴を積まない（盤が出て図の幅が替わったのを、図が受けてから押す）。
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+        return net.graph.width() === document.getElementById('network')!.clientWidth;
+      }),
+    )
+    .toBe(true);
   const depth = await page.evaluate(() => history.length);
   await press(page, se2.id);
   expect(await page.evaluate(() => history.length)).toBe(depth);
