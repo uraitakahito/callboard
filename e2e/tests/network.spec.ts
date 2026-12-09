@@ -466,7 +466,7 @@ test('ラベルの絞りは材料の道に渡し、その答えだけを描く',
   expect(answer.actors.map((a) => a.name)).toEqual(['other.1']);
   await open(page, '/graph/network?label=tpm.key:t-99&from=&to=');
   expect(await counts(page)).toEqual({ lanes: 1, actors: 1, edges: 0, visibleActors: 1, visibleEdges: 0 });
-  await expect(page.locator('input[name="label"]')).toHaveValue('tpm.key:t-99');
+  await expect(page.locator('form[action="/graph/network"] input[name="label"]')).toHaveValue('tpm.key:t-99');
 });
 
 test('期間に稼働したアクターがいなければ、そう書く', async ({ page }) => {
