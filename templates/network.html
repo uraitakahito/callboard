@@ -15,15 +15,18 @@
 <label><span data-i18n="network.filters.activeFrom">{{ "network.filters.activeFrom"|t }}</span> <input type="datetime-local" step="any" name="from" value="{{ form.from }}"></label>
 <label><span data-i18n="network.filters.activeTo">{{ "network.filters.activeTo"|t }}</span> <input type="datetime-local" step="any" name="to" value="{{ form.to }}"></label>
 </div>
-{%- if let Some(actor) = actor %}
-<input type="hidden" name="actor" value="{{ actor }}">
-{%- endif %}
+{%- for (name, value) in graph_hidden %}
+<input type="hidden" name="{{ name }}" value="{{ value }}">
+{%- endfor %}
 {% call m::quick(quick) %}{% endcall %}
 <div class="actions"><button type="submit" data-i18n="filters.submit">{{ "filters.submit"|t }}</button> <a href="/graph/network" data-i18n="filters.clear">{{ "filters.clear"|t }}</a></div>
 </fieldset>
 </form>
-<noscript><p class="noscript note"><span data-i18n="network.noscript.before">{{ "network.noscript.before"|t }}</span><a href="{{ actors }}" data-i18n="network.noscript.link">{{ "network.noscript.link"|t }}</a><span data-i18n="network.noscript.after">{{ "network.noscript.after"|t }}</span></p></noscript>
-<p id="network-nowebgl" class="note" hidden><span data-i18n="network.nowebgl.before">{{ "network.nowebgl.before"|t }}</span><a href="{{ actors }}" data-i18n="network.noscript.link">{{ "network.noscript.link"|t }}</a><span data-i18n="network.nowebgl.after">{{ "network.nowebgl.after"|t }}</span></p>
+{%- if stacked %}
+<p class="note" data-i18n="network.firstLabel">{{ "network.firstLabel"|t }}</p>
+{%- endif %}
+<noscript><p class="noscript note"><span data-i18n="network.noscript.before">{{ "network.noscript.before"|t }}</span><a href="#actors" data-i18n="network.noscript.link">{{ "network.noscript.link"|t }}</a><span data-i18n="network.noscript.after">{{ "network.noscript.after"|t }}</span></p></noscript>
+<p id="network-nowebgl" class="note" hidden><span data-i18n="network.nowebgl.before">{{ "network.nowebgl.before"|t }}</span><a href="#actors" data-i18n="network.noscript.link">{{ "network.noscript.link"|t }}</a><span data-i18n="network.nowebgl.after">{{ "network.nowebgl.after"|t }}</span></p>
 <div id="network-controls" class="filters" hidden>
 <fieldset>
 <legend data-i18n="network.controls.legend">{{ "network.controls.legend"|t }}</legend>
@@ -63,6 +66,19 @@
 {%- endif %}
 </div>
 <p id="network-status" class="legend" aria-live="polite"></p>
+<section id="actors">
+<h2 data-i18n="network.table.heading">{{ "network.table.heading"|t }}</h2>
+<form class="filters" method="get" action="/graph/network#actors">
+<fieldset>
+<legend data-i18n="network.table.legend">{{ "network.table.legend"|t }}</legend>
+<div class="fields">
+{% call m::table_fields(table_form) %}{% endcall %}
+</div>
+<div class="actions"><button type="submit" data-i18n="filters.submit">{{ "filters.submit"|t }}</button> <a href="{{ table_clear }}" data-i18n="filters.clear">{{ "filters.clear"|t }}</a></div>
+</fieldset>
+</form>
+{{ table|safe }}
+</section>
 <script src="{{ network3d_js }}"></script>
 <script src="{{ script }}"></script>
 {% endblock %}

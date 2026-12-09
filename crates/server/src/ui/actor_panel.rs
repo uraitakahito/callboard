@@ -58,7 +58,7 @@ pub enum Hrefs {
 }
 
 impl Hrefs {
-    fn of(&self, id: &str) -> String {
+    pub fn of(&self, id: &str) -> String {
         match self {
             Self::Profile => format!("/actors/{id}"),
             Self::Network(pairs) => {
