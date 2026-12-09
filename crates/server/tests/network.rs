@@ -542,7 +542,49 @@ async fn 無いアクターを名指すと_盤にその訳を書き_期間は既
             panel.contains("href=\"/graph/network\" data-close"),
             "{panel}"
         );
+        // 無いアクターは持ち回さない（絞りの form の hidden にも、すぐ選ぶ期間の link にも付けない）。
+        assert!(!body.contains("name=\"actor\""), "{body}");
+        assert!(!body.contains(&format!("actor={id}")), "{body}");
     }
+}
+
+#[tokio::test]
+async fn castlist_に聞けなければ_頁は_200_で図の枠を出し_盤に訳を書き_断片の道は_503() {
+    use common::castlist::SE1;
+    // 止まっている。
+    let down = common::nowhere().await;
+    let pagetray = common::Fake::start(common::pagetray_routes()).await;
+    let router = callboard::app(&common::settings(&down, &pagetray.url()));
+
+    let (status, _, body) =
+        common::send(&router, get(&format!("/graph/network?actor={SE1}"))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    // 図の枠は出す（期間はアクターから決められないので、既定のまま）。
+    assert_eq!(data_src(&body), "/api/network/lanes");
+    let panel = aside(&body);
+    assert!(
+        panel.contains("castlist に聞けません（つながりません）"),
+        "{panel}"
+    );
+    assert!(!panel.contains(&down), "{panel}");
+    // 次に読めるかもしれないので、選んだアクターは持ち回す。
+    assert!(
+        input(&body, "actor").contains(&format!("value=\"{SE1}\"")),
+        "{body}"
+    );
+
+    let (status, _, body) =
+        common::send(&router, get(&format!("/graph/network/actor/{SE1}"))).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+    assert!(
+        body.trim_start().starts_with("<aside id=\"actor-panel\""),
+        "{body}"
+    );
+    assert!(
+        body.contains("castlist に聞けません（つながりません）"),
+        "{body}"
+    );
+    assert!(!body.contains(&down), "{body}");
 }
 
 #[tokio::test]

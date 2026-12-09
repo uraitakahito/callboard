@@ -55,22 +55,30 @@
   let drawnWindow = null;
   let repaint = () => {};
 
-  /** 今の図の絞り（label と期間）。期間は描いた図の物を明示する（既定の 24 時間でも、読み直して同じ窓になるように）。 */
+  /** 今の図の絞り（label と期間）。期間は描いた図の物を明示する（既定の 24 時間でも、読み直して同じ窓になるように）。描く前は、
+   * 図の材料の道（data-src。server がアクターから決めた窓も、ここにだけ在る）の物を写す。 */
   function viewQuery() {
-    const here = new URL(window.location.href).searchParams;
+    const src = new URL(container.dataset.src || '', window.location.origin).searchParams;
     const query = new URLSearchParams();
-    if (here.get('label')) query.set('label', here.get('label'));
+    if (src.get('label')) query.set('label', src.get('label'));
     if (drawnWindow) {
       query.set('from', new Date(drawnWindow.from).toISOString());
       query.set('to', new Date(drawnWindow.to).toISOString());
     } else {
-      for (const name of ['from', 'to']) if (here.get(name)) query.set(name, here.get(name));
+      for (const name of ['from', 'to']) if (src.get(name)) query.set(name, src.get(name));
     }
     return query;
   }
 
-  /** 絞りの form が持ち回す、選んだアクター（hidden の欄）。 */
-  function keepInForm(id) {
+  /** 選んだアクターを持ち回す: 絞りの form の hidden の欄と、すぐ選ぶ期間の link（null なら外す。server が頁を組む時と同じ）。 */
+  function keep(id) {
+    for (const link of document.querySelectorAll('p.quick a[href]')) {
+      const url = new URL(link.href);
+      if (url.pathname !== '/graph/network') continue;
+      if (id) url.searchParams.set('actor', id);
+      else url.searchParams.delete('actor');
+      link.href = `${url.pathname}${url.search}`;
+    }
     const form = document.querySelector('form.filters[action="/graph/network"]');
     if (!form) return;
     let field = form.querySelector('input[name="actor"]');
@@ -97,11 +105,32 @@
     main?.classList.remove('with-panel');
   }
 
+  /** 盤を引けなかった時の盤（名の見出し・閉じる link・訳。server の断片と同じ形を DOM で組む）。 */
+  function failedPanel(id, why, close) {
+    const el = (tag, props, ...children) => {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    };
+    const panel = el('aside', { id: 'actor-panel', className: 'actor-panel' },
+      el('header', { className: 'actor-panel-head' },
+        el('p', { className: 'muted', textContent: T('network.panel.label') }),
+        el('h2', { id: 'actor-panel-name' }, el('code', { textContent: id })),
+        el('a', { className: 'actor-panel-close', href: close, textContent: T('network.panel.close') })),
+      el('p', { className: 'error', textContent: T('network.js.panelFailed', { why }) }));
+    panel.dataset.actor = id;
+    panel.setAttribute('aria-labelledby', 'actor-panel-name');
+    panel.querySelector('a').setAttribute('data-close', '');
+    return panel;
+  }
+
   /** アクターを選ぶ（null なら盤を閉じる）。push なら、履歴に URL を足す。 */
   async function select(id, push) {
+    // 選んでいる点をもう 1 度押した: 同じ URL を積まず、盤も引き直さない。
+    if (push && id && id === selected && document.getElementById('actor-panel')?.dataset.actor === id) return;
     selected = id;
     repaint();
-    keepInForm(id);
+    keep(id);
     const query = viewQuery();
     if (push) {
       const url = new URL('/graph/network', window.location.origin);
@@ -119,11 +148,14 @@
       const panel = doc.getElementById('actor-panel');
       if (!panel) throw new Error(`${response.status} ${response.statusText}`.trim());
       if (selected !== id) return; // 待つ間に、ほかの点を選んだ。
+      // 無いアクターは持ち回さない（絞りを替えるたびに「見つからない」の盤が出続けないように。server が頁を組む時と同じ）。
+      if (response.status === 404) keep(null);
       const adopted = document.importNode(panel, true);
       window.callboardLocalize(adopted);
       showPanel(adopted);
     } catch (e) {
-      if (selected === id) say(T('network.js.panelFailed', { why: e.message }));
+      // 訳は盤の所に書く（前のアクターの盤を残さない。図の状態の行は替えない）。
+      if (selected === id) showPanel(failedPanel(id, e.message, `/graph/network?${query}`));
     }
   }
 

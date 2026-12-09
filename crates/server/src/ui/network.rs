@@ -50,7 +50,7 @@ struct NetworkPage<'a> {
     data_src: String,
     /// 3D を描けない browser（script を切った・WebGL が無い）に勧める、同じラベルと同じ「稼働した期間」で絞ったアクターの一覧。
     actors: String,
-    /// 選んだアクター（`?actor=`。絞りの form が hidden で持ち回す）と、その盤。
+    /// 持ち回す選んだアクター（`?actor=`。絞りの form の hidden。無いアクターは持ち回さない）と、その盤。
     actor: Option<String>,
     panel: Option<NetworkPanel>,
 }
@@ -154,10 +154,15 @@ async fn network_page(
         panel.hrefs = Hrefs::Network(pairs.clone());
     }
     let names = PERIOD.map(|(name, _)| name);
-    // すぐ選ぶ期間: 相関図だけ、頭に「直近 24 時間」（既定の期間）を足す（ほかの 4 つは一覧・使用量と同じ）。期間を替えても、
-    // 盤は残す（絞りの form の hidden と同じ）。
+    // 期間や絞りを替えても盤は残す（絞りの form の hidden と、すぐ選ぶ期間の link が actor を持ち回す）。無いアクターは持ち回さない
+    // （絞りを替えるたびに「見つからない」の盤が出続けないように。castlist に聞けなかった時は、次に読めるかもしれないので持ち回す）。
+    let kept = match &loaded {
+        Some(Loaded::NotFound) => None,
+        _ => actor.clone(),
+    };
+    // すぐ選ぶ期間: 相関図だけ、頭に「直近 24 時間」（既定の期間）を足す（ほかの 4 つは一覧・使用量と同じ）。
     let mut linked = pairs.clone();
-    linked.extend(actor.iter().map(|id| ("actor".to_owned(), id.clone())));
+    linked.extend(kept.iter().map(|id| ("actor".to_owned(), id.clone())));
     let mut quick = vec![params::recent_link(
         "/graph/network",
         &linked,
@@ -202,7 +207,7 @@ async fn network_page(
         actors: format!("{}{}", nav.actors, with(&actors)),
         form: GraphForm::new(&pairs),
         quick,
-        actor,
+        actor: kept,
         panel,
     })
 }
