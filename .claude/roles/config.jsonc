@@ -4,6 +4,7 @@
   // CI（ci.yml の test と docs.yml）の中で手元で速く流せる物。試験・image・e2e・model の検査は CI に任せる。
   // ci/check-vendor.sh は npm の registry に聞くので入れない（網が落ちると push できなくなる。CI の test が見る）。
   // 長さ（2026-11-28 に一時の worktree で測った）: fmt 1 秒・clippy 12 秒（作ったばかりの worktree。target は worktree ごと）・0 秒（2 回目）・字と release の版の検査 1 秒未満・mdbook 1 秒未満。
+  // doc 13 秒（2026-12-10 に worktree で、clippy の後に測った。t-nj4t）。
   "push": {
     "checks": [
       {
@@ -13,6 +14,11 @@
       {
         "name": "clippy",
         "run": ["cargo", "clippy", "--locked", "--all-targets", "--", "-D", "warnings"],
+      },
+      {
+        "name": "doc",
+        "run": ["cargo", "doc", "--locked", "--workspace", "--no-deps"],
+        "env": { "RUSTDOCFLAGS": "-D warnings" },
       },
       {
         "name": "check-wording",

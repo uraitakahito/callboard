@@ -66,7 +66,7 @@ impl FourKeys {
         .await
     }
 
-    /// 4 つの数（GetMetrics。repo を付けないので、みなの repo）。`from`・`to` は窓（[`crate::ui`] の Four Keys の頁が 1 度決めた物）。
+    /// 4 つの数（GetMetrics。repo を付けないので、みなの repo）。`from`・`to` は窓（`crate::ui` の Four Keys の頁が 1 度決めた物）。
     /// `recorded_only` なら、推し量りを使わない答え（`recordedOnly=true`）。既定の時は引数を付けない。
     pub async fn metrics(
         &self,
