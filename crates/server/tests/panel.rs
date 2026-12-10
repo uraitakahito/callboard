@@ -6,13 +6,13 @@ mod common;
 use axum::Router;
 use axum::http::{Request, StatusCode, header};
 use axum::routing::get as route_get;
-use common::castlist::{MISSING, PM, SE1, SE2, SUB, TPM, se1_actor, se1_lineage};
+use common::castlist::{MISSING, PM, SE1, SE2, SUB, TPM, se1_lineage, se1_session};
 use common::{App, get};
 use serde_json::json;
 
 /// 偽の castlist（se.1 の答え）で起こす。
 async fn start() -> App {
-    start_with(se1_actor(), se1_lineage()).await
+    start_with(se1_session(), se1_lineage()).await
 }
 
 async fn start_with(session: serde_json::Value, lineage: serde_json::Value) -> App {
@@ -185,7 +185,7 @@ async fn 盤は_起動した人を人の起点まで_起動したセッション
 #[tokio::test]
 async fn 起点のセッションは_起動した人が無いと書き_人には種類の印を付ける() {
     // pm.1（人。起点）。辿った先は自分だけ。
-    let mut session = se1_actor();
+    let mut session = se1_session();
     session["id"] = json!(SE1);
     session["name"] = json!("pm.1");
     session["kind"] = json!("human");
@@ -199,7 +199,7 @@ async fn 起点のセッションは_起動した人が無いと書き_人には
     me["present"] = json!(false);
     me.as_object_mut().unwrap().remove("presence");
     let lineage = json!({
-        "asOf": "2026-11-22T06:00:00Z", "actorId": SE1, "nodes": [me], "edges": [],
+        "asOf": "2026-11-22T06:00:00Z", "sessionId": SE1, "nodes": [me], "edges": [],
     });
     let app = start_with(session, lineage).await;
     let body = app.html(&fragment(SE1)).await;
@@ -289,9 +289,9 @@ async fn 盤の出来事は_日本語の名と理由ときっかけと送り手�
 
 #[tokio::test]
 async fn 時刻ずれの印と_稼働を替えた出来事は_辿った先の自分の行から読む() {
-    // castlist 1.1.0 から、辿った先の行（ActorRow）に skewed と presence がある（一覧の行と同じ値）。
+    // castlist 1.1.0 から、辿った先の行（SessionRow）に skewed と presence がある（一覧の行と同じ値）。
     let state = |lineage: serde_json::Value| async move {
-        let app = start_with(se1_actor(), lineage).await;
+        let app = start_with(se1_session(), lineage).await;
         let body = app.html(&fragment(SE1)).await;
         section(&body, "state").to_owned()
     };
@@ -328,7 +328,7 @@ async fn 時刻ずれの印と_稼働を替えた出来事は_辿った先の自
 
 #[tokio::test]
 async fn 推しの幕引きで終わった者は_停止_推しと書く() {
-    let mut session = se1_actor();
+    let mut session = se1_session();
     session["state"] = json!({"presence": "closed", "present": false, "inferred": true});
     let mut lineage = se1_lineage();
     lineage["nodes"][2]["inferred"] = json!(true);
@@ -350,7 +350,7 @@ async fn 推しの幕引きで終わった者は_停止_推しと書く() {
 
 #[tokio::test]
 async fn 稼働中の者は_稼働中と書く() {
-    let mut session = se1_actor();
+    let mut session = se1_session();
     session["state"] = json!({"presence": "entered", "present": true, "inferred": false});
     let mut lineage = se1_lineage();
     lineage["nodes"][2]["present"] = json!(true);
@@ -370,7 +370,7 @@ async fn 名を引けないセッションは_id_のまま出す() {
         .as_array_mut()
         .unwrap()
         .retain(|n| n["id"] != SUB);
-    let app = start_with(se1_actor(), lineage).await;
+    let app = start_with(se1_session(), lineage).await;
     let body = app.html(&fragment(SE1)).await;
     let children = section(&body, "children");
     assert!(
@@ -383,7 +383,7 @@ async fn 名を引けないセッションは_id_のまま出す() {
 
 #[tokio::test]
 async fn 利用者の字は_html_で逃がす() {
-    let mut session = se1_actor();
+    let mut session = se1_session();
     session["issuer"] = json!("<i>x</i>");
     session["events"][1]["detail"] = json!({"reason": "<script>alert(1)</script>", "x": "<b>"});
     session["bindings"][0]["value"] = json!("<img src=x>");
@@ -462,8 +462,8 @@ async fn castlist_には_host_127_0_0_1_で_3_つを聞き_browser_の_header_�
     assert_eq!(
         uris,
         [
-            format!("/api/actors/{SE1}"),
-            format!("/api/actors/{SE1}/lineage"),
+            format!("/api/sessions/{SE1}"),
+            format!("/api/sessions/{SE1}/lineage"),
             "/api/usage".to_owned(),
         ]
     );
@@ -512,7 +512,7 @@ async fn 辿った先に自分がいなければ_断片の道は_404() {
         .as_array_mut()
         .unwrap()
         .retain(|n| n["id"] != SE1);
-    let app = start_with(se1_actor(), lineage).await;
+    let app = start_with(se1_session(), lineage).await;
     let (status, _, body) = app.send(get(&fragment(SE1))).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
     assert!(body.contains("そのセッションは無い"), "{body}");
@@ -550,8 +550,8 @@ async fn castlist_に聞けなければ_断片の道は_503_で盤に訳を書�
     };
     let app = App::start_with(
         Router::new()
-            .route("/api/actors/{id}", route_get(failing))
-            .route("/api/actors/{id}/lineage", route_get(failing)),
+            .route("/api/sessions/{id}", route_get(failing))
+            .route("/api/sessions/{id}/lineage", route_get(failing)),
         common::pagetray_routes(),
         callboard::Config::default(),
     )
@@ -574,7 +574,7 @@ async fn castlist_に聞けなければ_断片の道は_503_で盤に訳を書�
 
 // --- 節「使用量」（castlist の ListUsage。直近 31 日の、そのセッションの行） ---
 
-use common::castlist::{usage_actor, usage_buckets, usage_page, usage_row, with_usage};
+use common::castlist::{usage_buckets, usage_page, usage_row, usage_session, with_usage};
 
 /// se.1 の数の行: 01 時（UTC）に main が 2 行（$1.50 と $0.50。total input tokens は 61k と 230k）と subagent（$0.25。total input tokens 900k は数えない）、
 /// 02 時は無し、03 時に main（$1.00。total input tokens 120k）。
@@ -611,14 +611,14 @@ fn usage() -> serde_json::Value {
                 counts(1, 1_000_000, 120_000),
             ),
         ],
-        vec![usage_actor(SE1, "se.1", json!({}))],
+        vec![usage_session(SE1, "se.1", json!({}))],
         None,
     )
 }
 
 /// 要約の出来事（03:00）の detail に、要約の前と後のトークンを足した se.1。
 fn compacted_session() -> serde_json::Value {
-    let mut session = se1_actor();
+    let mut session = se1_session();
     session["events"][1]["detail"]["preTokens"] = json!(180_000);
     session["events"][1]["detail"]["postTokens"] = json!(30_000);
     session
@@ -691,7 +691,7 @@ async fn 使用量の節は_直近_31_日の_そのセッションの額とリ�
             .find(|(n, _)| n == name)
             .map(|(_, v)| v.as_str())
     };
-    assert_eq!(one("actorId"), Some(SE1));
+    assert_eq!(one("sessionId"), Some(SE1));
     assert_eq!(one("label"), None);
     let at = |name: &str| {
         time::OffsetDateTime::parse(
@@ -757,7 +757,7 @@ async fn 使用量の節の線は_時ごとの_main_の最大の_total_input_tok
     assert!(!body.contains("<script"), "{body}");
 
     // detail に前と後の長さが無ければ、時刻だけ。
-    let app = start_with_usage(se1_actor(), usage_answer_only_main()).await;
+    let app = start_with_usage(se1_session(), usage_answer_only_main()).await;
     let body = app.html(&fragment(SE1)).await;
     assert!(
         section(&body, "usage").contains(r#"<title data-i18n="common.eventAt" data-i18n-options="{&#34;at&#34;:&#34;2026-11-22 12:00:00&#34;,&#34;name&#34;:{&#34;$t&#34;:&#34;events.compacted&#34;}}">要約 · 2026-11-22 12:00:00</title>"#),
@@ -775,14 +775,14 @@ fn usage_answer_only_main() -> serde_json::Value {
             "2026-11-22T03:20:00Z",
             json!({"apiRequestCount": 1, "costMicroUsd": 1_000_000, "peakTotalInputTokens": 120_000, "buckets": usage_buckets(&[(4, 1, 1_000_000)])}),
         )],
-        vec![usage_actor(SE1, "se.1", json!({}))],
+        vec![usage_session(SE1, "se.1", json!({}))],
         None,
     )
 }
 
 #[tokio::test]
 async fn 使用量の節は_行が無ければ_そう書く() {
-    let app = start_with_usage(se1_actor(), usage_page(vec![], vec![], None)).await;
+    let app = start_with_usage(se1_session(), usage_page(vec![], vec![], None)).await;
     let body = app.html(&fragment(SE1)).await;
     common::check_i18n("panel.rs:704", &body);
     let usage = section(&body, "usage");
@@ -808,7 +808,7 @@ async fn 数を聞けなくても_盤は_200_で出し_使用量の節だけに�
 
     // 数の口だけが 503。
     let app = App::start_with(
-        common::castlist::routes(se1_actor(), se1_lineage()).route(
+        common::castlist::routes(se1_session(), se1_lineage()).route(
             "/api/usage",
             route_get(|| async {
                 common::castlist::error(

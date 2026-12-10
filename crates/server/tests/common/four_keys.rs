@@ -303,7 +303,7 @@ pub fn usage_page(from: OffsetDateTime) -> Value {
                 json!({"costMicroUsd": 500_000}),
             ),
         ],
-        vec![super::castlist::usage_actor("a-1", "se.1", json!({}))],
+        vec![super::castlist::usage_session("a-1", "se.1", json!({}))],
         None,
     )
 }

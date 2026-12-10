@@ -1,5 +1,5 @@
 //! 相関図の下のセッションの表（`GET /graph/network` の `#sessions`。t-q7bu）。前のセッションの一覧（`GET /actors/`。5.0.0 で消し、
-//! ここへ 308 で送る）の試験も、ここへ移した。castlist の API（ListActors と、額の ListUsage。偽の castlist）に聞く形で、
+//! ここへ 308 で送る）の試験も、ここへ移した。castlist の API（ListSessions と、額の ListUsage。偽の castlist）に聞く形で、
 //! 絞りの中身（どのセッションが当たるか）は castlist の試験が見る。ここは、図と同じラベルと期間で聞くこと・表の絞りを castlist の
 //! API に渡すこと・行の中身・行と次の頁の link が相関図を指すこと・表の引数の誤りの画面・額の列・聞けない時も頁を出すことを見る。
 //! 図の引数の誤りと、期間をすぐ選ぶ link は tests/network.rs が見る。
@@ -9,8 +9,8 @@ use axum::Router;
 use axum::http::{StatusCode, header};
 use axum::routing::get as route_get;
 use common::castlist::{
-    PM, SE1, SE2, row, usage_actor, usage_buckets, usage_page, usage_row, with_actors,
-    with_actors_down, with_usage,
+    PM, SE1, SE2, row, usage_buckets, usage_page, usage_row, usage_session, with_sessions,
+    with_sessions_down, with_usage,
 };
 use common::{App, get};
 use serde_json::{Value, json};
@@ -52,9 +52,9 @@ fn token() -> String {
 
 /// [`rows`] に、次の頁の印を付けて返す castlist。
 fn with_more() -> Router {
-    let page = json!({"asOf": "2026-11-22T06:00:00Z", "actors": rows(), "nextToken": token()});
+    let page = json!({"asOf": "2026-11-22T06:00:00Z", "sessions": rows(), "nextToken": token()});
     common::castlist_routes().route(
-        "/api/actors",
+        "/api/sessions",
         route_get(move || {
             let page = page.clone();
             async move { common::json(StatusCode::OK, &page.to_string()) }
@@ -63,12 +63,12 @@ fn with_more() -> Router {
 }
 
 async fn start() -> App {
-    start_with(with_actors(common::castlist_routes(), rows())).await
+    start_with(with_sessions(common::castlist_routes(), rows())).await
 }
 
-/// castlist に送った、一覧の問い（`/api/actors?…` の引数。% の包みは戻す）。1 度だけのはず。数の問いは [`usage_asked`]。
+/// castlist に送った、一覧の問い（`/api/sessions?…` の引数。% の包みは戻す）。1 度だけのはず。数の問いは [`usage_asked`]。
 fn asked(app: &App) -> Vec<(String, String)> {
-    asked_at(app, "/api/actors").expect("一覧の問いが無い")
+    asked_at(app, "/api/sessions").expect("一覧の問いが無い")
 }
 
 /// castlist に送った、数の問い（`/api/usage?…`）。聞かなければ無い。
@@ -416,7 +416,7 @@ async fn 表の次のページの_link_は_相関図の表を指し_答えの印
 
 #[tokio::test]
 async fn castlist_に一覧を聞けなくても_相関図は_200_で出し_表の所に訳を書く() {
-    let app = start_with(with_actors_down(common::castlist_routes())).await;
+    let app = start_with(with_sessions_down(common::castlist_routes())).await;
     let (status, _, body) = app.send(get(PAGE)).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let part = section(&body);
@@ -441,7 +441,7 @@ async fn castlist_に一覧を聞けなくても_相関図は_200_で出し_表�
     // castlist が引数を断った時（callboard の確かめを通った物なので、ふつうは起きない）も、表の所に castlist の訳を書く
     // （送り直しても直らないので、「待って開き直す」とは書かない）。
     let app = start_with(Router::new().route(
-        "/api/actors",
+        "/api/sessions",
         route_get(|| async {
             common::castlist::error(
                 StatusCode::BAD_REQUEST,
@@ -463,7 +463,7 @@ async fn castlist_に一覧を聞けなくても_相関図は_200_で出し_表�
 
 #[tokio::test]
 async fn 表に当たるセッションがなければ_そう書き_表を出さない() {
-    let app = start_with(with_actors(common::castlist_routes(), vec![])).await;
+    let app = start_with(with_sessions(common::castlist_routes(), vec![])).await;
     let body = app.html(PAGE).await;
     let section = section(&body);
     assert!(
@@ -475,16 +475,16 @@ async fn 表に当たるセッションがなければ_そう書き_表を出さ
     assert!(!section.contains("<table"), "{section}");
 }
 
-/// つながるが答えない castlist（盤の 3 つの問いと、表の ListActors・ListUsage）。
+/// つながるが答えない castlist（盤の 3 つの問いと、表の ListSessions・ListUsage）。
 fn hanging() -> Router {
     async fn hang() -> axum::response::Response {
         tokio::time::sleep(std::time::Duration::from_secs(30)).await;
         common::json(StatusCode::OK, "{}")
     }
     common::castlist_routes()
-        .route("/api/actors", route_get(hang))
-        .route("/api/actors/{id}", route_get(hang))
-        .route("/api/actors/{id}/lineage", route_get(hang))
+        .route("/api/sessions", route_get(hang))
+        .route("/api/sessions/{id}", route_get(hang))
+        .route("/api/sessions/{id}/lineage", route_get(hang))
         .route("/api/usage", route_get(hang))
 }
 
@@ -599,7 +599,7 @@ async fn 表も利用者の字を_html_で逃がす() {
     let mut rows = rows();
     rows[1]["name"] = json!("<b>se</b>.1");
     rows[1]["labels"]["tpm.key"] = json!("<i>k</i>");
-    let body = start_with(with_actors(common::castlist_routes(), rows))
+    let body = start_with(with_sessions(common::castlist_routes(), rows))
         .await
         .html(PAGE)
         .await;
@@ -652,8 +652,8 @@ fn usage() -> Value {
             ),
         ],
         vec![
-            usage_actor(SE1, "se.1", json!({})),
-            usage_actor(SE2, "se.2", json!({})),
+            usage_session(SE1, "se.1", json!({})),
+            usage_session(SE2, "se.2", json!({})),
         ],
         None,
     )
@@ -662,7 +662,7 @@ fn usage() -> Value {
 /// 一覧の答え（[`rows`]）と、数の答え（[`usage`]）を返す偽の castlist。
 async fn start_with_usage() -> App {
     start_with(with_usage(
-        with_actors(common::castlist_routes(), rows()),
+        with_sessions(common::castlist_routes(), rows()),
         vec![usage()],
     ))
     .await
@@ -702,7 +702,7 @@ async fn 表の行に_表の期間の_セッションの額と_最大の_total_i
     assert_eq!(all(&usage, "from"), ["2026-11-22T01:00:00Z"]);
     assert_eq!(all(&usage, "to"), ["2026-11-22T04:00:00Z"]);
     assert_eq!(all(&usage, "label"), ["project:x"]);
-    assert!(all(&usage, "actorId").is_empty(), "{usage:?}");
+    assert!(all(&usage, "sessionId").is_empty(), "{usage:?}");
     // 表の下に、列の訳。
     assert!(
         section(&body).contains("額は、額を数えた期間（時の境に揃えた "),
@@ -770,7 +770,7 @@ async fn 数を聞けなくても_表は出し_列を空けて訳を書く() {
     assert!(usage_asked(&app).is_some());
 
     // 数の口が 503。
-    let app = start_with(with_actors(common::castlist_routes(), rows()).route(
+    let app = start_with(with_sessions(common::castlist_routes(), rows()).route(
         "/api/usage",
         route_get(|| async {
             common::castlist::error(
@@ -793,7 +793,7 @@ async fn 数を聞けなくても_表は出し_列を空けて訳を書く() {
 #[tokio::test]
 async fn 数の口が遅くても_表は長く待たずに出し_列を空けて訳を書く() {
     // 数の口だけが 3 秒待たせる castlist（表の側の期限は 1 秒。review-13 の #1）。
-    let app = start_with(with_actors(common::castlist_routes(), rows()).route(
+    let app = start_with(with_sessions(common::castlist_routes(), rows()).route(
         "/api/usage",
         route_get(|| async {
             tokio::time::sleep(std::time::Duration::from_secs(3)).await;

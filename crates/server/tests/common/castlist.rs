@@ -21,7 +21,7 @@ pub const SUB: &str = "019a0000-0000-7000-8000-000000000005";
 /// castlist に無いセッション。
 pub const MISSING: &str = "019a0000-0000-7000-8000-0000000000ff";
 
-/// 辿った先の行（ActorRow）。
+/// 辿った先の行（SessionRow）。
 pub fn row(id: &str, name: &str, kind: &str) -> Value {
     json!({
         "id": id, "name": name, "kind": kind, "issuer": "tpm",
@@ -40,14 +40,14 @@ pub fn link(id: &str, kind: &str, from: &str, to: &str) -> Value {
 
 fn setting(source: &str, model: &str, effort: &str, received: &str, skew: bool) -> Value {
     json!({
-        "actorId": SE1, "model": model, "effort": effort, "source": source,
+        "sessionId": SE1, "model": model, "effort": effort, "source": source,
         "sentAt": received, "receivedAt": received, "clockSkew": skew,
     })
 }
 
 fn event(id: &str, kind: &str, detail: Value, sent: &str, received: &str, skew: bool) -> Value {
     json!({
-        "id": id, "actorId": SE1, "type": kind, "detail": detail,
+        "id": id, "sessionId": SE1, "type": kind, "detail": detail,
         "sentAt": sent, "receivedAt": received, "clockSkew": skew,
     })
 }
@@ -59,8 +59,8 @@ fn binding(kind: &str, value: &str, is_key: bool, received: &str) -> Value {
     })
 }
 
-/// se.1 の GetActor の答え。
-pub fn se1_actor() -> Value {
+/// se.1 の GetSession の答え。
+pub fn se1_session() -> Value {
     json!({
         "id": SE1, "name": "se.1", "kind": "ai", "issuer": "tpm",
         "sentAt": "2026-11-22T01:00:00Z", "receivedAt": "2026-11-22T01:00:00.5Z", "clockSkew": false,
@@ -101,7 +101,7 @@ pub fn se1_actor() -> Value {
     })
 }
 
-/// se.1 の GetLineage の答え（上は人の根まで、下は 1 段）。
+/// se.1 の GetSessionLineage の答え（上は人の根まで、下は 1 段）。
 pub fn se1_lineage() -> Value {
     let mut me = row(SE1, "se.1", "ai");
     me["labels"] = json!({"tpm.role": "se", "tpm.key": "t-23zs", "note": "<b>太字</b> & \"引用\""});
@@ -116,7 +116,7 @@ pub fn se1_lineage() -> Value {
     me["effort"] = json!("high");
     json!({
         "asOf": "2026-11-22T06:00:00Z",
-        "actorId": SE1,
+        "sessionId": SE1,
         "nodes": [
             row(PM, "pm.1", "human"), row(TPM, "tpm.1", "ai"), me,
             row(SE2, "se.2", "ai"), row(SUB, "sub.1", "ai"),
@@ -143,16 +143,16 @@ pub fn not_found() -> Response {
     error(StatusCode::NOT_FOUND, "NotFound", "セッションは無い")
 }
 
-/// セッション 1 つと辿った先を、決めた答えで返す偽の castlist の道。`actor`・`lineage` は se.1 の答え（ほかの id は 404）。
-pub fn routes(actor: Value, lineage: Value) -> Router {
+/// セッション 1 つと辿った先を、決めた答えで返す偽の castlist の道。`session`・`lineage` は se.1 の答え（ほかの id は 404）。
+pub fn routes(session: Value, lineage: Value) -> Router {
     super::castlist_routes()
         .route(
-            "/api/actors/{id}",
+            "/api/sessions/{id}",
             get(move |Path(id): Path<String>| {
-                let actor = actor.clone();
+                let session = session.clone();
                 async move {
                     if id == SE1 {
-                        answer(StatusCode::OK, &actor.to_string())
+                        answer(StatusCode::OK, &session.to_string())
                     } else {
                         not_found()
                     }
@@ -160,7 +160,7 @@ pub fn routes(actor: Value, lineage: Value) -> Router {
             }),
         )
         .route(
-            "/api/actors/{id}/lineage",
+            "/api/sessions/{id}/lineage",
             get(move |Path(id): Path<String>| {
                 let lineage = lineage.clone();
                 async move {
@@ -178,9 +178,15 @@ pub fn routes(actor: Value, lineage: Value) -> Router {
 
 /// 数の 1 行（Usage）。`agent` が在れば subagent のリクエスト。`to_at` は区間の終わりの時刻。`counts` は、既定の値に
 /// 重ねる欄（`apiRequestCount`・`costMicroUsd`・`peakTotalInputTokens`・`buckets` など）。
-pub fn usage_row(id: &str, actor: &str, agent: Option<&str>, to_at: &str, counts: Value) -> Value {
+pub fn usage_row(
+    id: &str,
+    session: &str,
+    agent: Option<&str>,
+    to_at: &str,
+    counts: Value,
+) -> Value {
     let mut row = json!({
-        "id": id, "actorId": actor, "model": "claude-opus-5-5", "speed": "standard", "serviceTier": "standard",
+        "id": id, "sessionId": session, "model": "claude-opus-5-5", "speed": "standard", "serviceTier": "standard",
         "fromAt": to_at, "toAt": to_at, "apiRequestCount": 1,
         "inputTokens": 10, "outputTokens": 20, "cacheReadTokens": 30, "cacheWrite5mTokens": 0, "cacheWrite1hTokens": 40,
         "webSearchRequests": 0, "webFetchRequests": 0, "costMicroUsd": 0, "peakTotalInputTokens": 0,
@@ -206,14 +212,14 @@ pub fn usage_buckets(buckets: &[(i32, i64, i64)]) -> Value {
         .collect()
 }
 
-/// 行に出てきたセッション（UsageActor）。
-pub fn usage_actor(id: &str, name: &str, labels: Value) -> Value {
+/// 行に出てきたセッション（UsageSession）。
+pub fn usage_session(id: &str, name: &str, labels: Value) -> Value {
     json!({"id": id, "name": name, "labels": labels})
 }
 
 /// ListUsage の答えの 1 頁。`next` が在れば、次の頁の印を付ける。
-pub fn usage_page(rows: Vec<Value>, actors: Vec<Value>, next: Option<&str>) -> Value {
-    let mut page = json!({"asOf": "2026-11-22T06:00:00Z", "usage": rows, "actors": actors});
+pub fn usage_page(rows: Vec<Value>, sessions: Vec<Value>, next: Option<&str>) -> Value {
+    let mut page = json!({"asOf": "2026-11-22T06:00:00Z", "usage": rows, "sessions": sessions});
     if let Some(next) = next {
         page["nextToken"] = json!(next);
     }
@@ -293,18 +299,18 @@ pub fn with_usage(routes: Router, pages: Vec<Value>) -> Router {
     )
 }
 
-/// 期間に稼働したセッション（ListActors の行）。ラベルだけを替える。
-pub fn actor_row(id: &str, name: &str, labels: Value) -> Value {
+/// 期間に稼働したセッション（ListSessions の行）。ラベルだけを替える。
+pub fn session_row(id: &str, name: &str, labels: Value) -> Value {
     let mut row = row(id, name, "ai");
     row["labels"] = labels;
     row
 }
 
-/// ほかの道に、ListActors（`GET /api/actors`）の道を足す。どの問いにも `actors` を 1 頁で返す。
-pub fn with_actors(routes: Router, actors: Vec<Value>) -> Router {
-    let page = json!({"asOf": "2026-11-22T06:00:00Z", "actors": actors});
+/// ほかの道に、ListSessions（`GET /api/sessions`）の道を足す。どの問いにも `sessions` を 1 頁で返す。
+pub fn with_sessions(routes: Router, sessions: Vec<Value>) -> Router {
+    let page = json!({"asOf": "2026-11-22T06:00:00Z", "sessions": sessions});
     routes.route(
-        "/api/actors",
+        "/api/sessions",
         get(move || {
             let page = page.clone();
             async move { answer(StatusCode::OK, &page.to_string()) }
@@ -312,11 +318,11 @@ pub fn with_actors(routes: Router, actors: Vec<Value>) -> Router {
     )
 }
 
-/// [`with_actors`] と同じだが、答えに次の頁の印（`nextToken`）を付ける（期間に稼働したセッションが、1 頁の上限より多い castlist）。
-pub fn with_actors_more(routes: Router, actors: Vec<Value>) -> Router {
-    let page = json!({"asOf": "2026-11-22T06:00:00Z", "actors": actors, "nextToken": "more"});
+/// [`with_sessions`] と同じだが、答えに次の頁の印（`nextToken`）を付ける（期間に稼働したセッションが、1 頁の上限より多い castlist）。
+pub fn with_sessions_more(routes: Router, sessions: Vec<Value>) -> Router {
+    let page = json!({"asOf": "2026-11-22T06:00:00Z", "sessions": sessions, "nextToken": "more"});
     routes.route(
-        "/api/actors",
+        "/api/sessions",
         get(move || {
             let page = page.clone();
             async move { answer(StatusCode::OK, &page.to_string()) }
@@ -324,10 +330,10 @@ pub fn with_actors_more(routes: Router, actors: Vec<Value>) -> Router {
     )
 }
 
-/// ほかの道に、ListActors を断る（503）道を足す（候補を引けない castlist）。
-pub fn with_actors_down(routes: Router) -> Router {
+/// ほかの道に、ListSessions を断る（503）道を足す（候補を引けない castlist）。
+pub fn with_sessions_down(routes: Router) -> Router {
     routes.route(
-        "/api/actors",
+        "/api/sessions",
         get(|| async {
             error(
                 StatusCode::SERVICE_UNAVAILABLE,
@@ -338,11 +344,15 @@ pub fn with_actors_down(routes: Router) -> Router {
     )
 }
 
-/// [`with_actors`] と同じだが、答える前に `delay` 待つ（候補を引くのが遅い castlist）。
-pub fn with_actors_slow(routes: Router, actors: Vec<Value>, delay: std::time::Duration) -> Router {
-    let page = json!({"asOf": "2026-11-22T06:00:00Z", "actors": actors});
+/// [`with_sessions`] と同じだが、答える前に `delay` 待つ（候補を引くのが遅い castlist）。
+pub fn with_sessions_slow(
+    routes: Router,
+    sessions: Vec<Value>,
+    delay: std::time::Duration,
+) -> Router {
+    let page = json!({"asOf": "2026-11-22T06:00:00Z", "sessions": sessions});
     routes.route(
-        "/api/actors",
+        "/api/sessions",
         get(move || {
             let page = page.clone();
             async move {

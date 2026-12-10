@@ -103,7 +103,7 @@ async fn 相関図は_callboard_が配る_script_と_css_だけを_v_の付い�
     assert!(!body.contains("\"/static/vendor/network3d.css\""));
     // 材料は、callboard の材料の道から引く。
     assert_eq!(data_src(&body), "/api/network/lanes");
-    // 画面を組む時に castlist に聞くのは、図の下の表（ListActors と、その額の ListUsage）だけ（図の材料は script が後で引く）。
+    // 画面を組む時に castlist に聞くのは、図の下の表（ListSessions と、その額の ListUsage）だけ（図の材料は script が後で引く）。
     let asked: Vec<String> = app
         .castlist
         .seen()
@@ -113,8 +113,8 @@ async fn 相関図は_callboard_が配る_script_と_css_だけを_v_の付い�
     assert!(
         asked
             .iter()
-            .all(|p| p == "/api/actors" || p == "/api/usage")
-            && asked.iter().filter(|p| *p == "/api/actors").count() == 1,
+            .all(|p| p == "/api/sessions" || p == "/api/usage")
+            && asked.iter().filter(|p| *p == "/api/sessions").count() == 1,
         "{asked:?}"
     );
 }
@@ -563,7 +563,7 @@ async fn 前の一覧の道は_期間が無ければ_前の既定の直近_7_日
 async fn start_panel() -> App {
     App::start_with(
         common::castlist::routes(
-            common::castlist::se1_actor(),
+            common::castlist::se1_session(),
             common::castlist::se1_lineage(),
         ),
         common::pagetray_routes(),
