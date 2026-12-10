@@ -3,6 +3,7 @@
 // （/actors/<id>）は 5.0.0 で消し、相関図の盤へ 308 で送る。ここは、そのプロフィールの試験が見ていた中身を、盤で見る。
 // castlist の画面（古い画面）と中身を比べる試験は、castlist が画面を外した 2.0.0 で、比べる相手が無くなったので外した
 // （外す前の比べの結果は、AI-32 の成果のページと、callboard の PR #2・#4 にある）。
+// 盤を出した相関図の頁の console の誤りと CSP の違反は、network.spec.ts の afterEach の見張りが見る（?actor= で開く試験など）。
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { CASTLIST } from './helpers';
 
