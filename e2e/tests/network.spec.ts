@@ -78,6 +78,9 @@ async function press(page: Page, id: string): Promise<void> {
   await page.mouse.move(at.x, at.y);
   await expect(page.locator('#network')).toHaveClass(/pointing/);
   await page.mouse.click(at.x, at.y);
+  // 図の library は、押しを pointerup の次の描きの回（requestAnimationFrame）で渡す。その回を待ってから返す（待たないと、遅い
+  // runner では、押しが後の戻る・進むより後に効き、選び直してしまう）。後に積んだ回は、先に積んだ回の後に動く。
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
 }
 
 /** 点（アクターの id か `lane:<Key>`）の、page の中の位置。 */
