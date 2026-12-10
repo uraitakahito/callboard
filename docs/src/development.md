@@ -9,6 +9,7 @@ Rust は `rustup` で入れる（Homebrew の `rust` は `rust-toolchain.toml` �
 ```sh
 cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps  # 注の link が切れていないか（公開の注が private な item を指す、も落とす）
 cargo test --locked
 cargo test --locked --workspace                                    # 定義の例から作った、生成した crate の中の試験（protocol の試験）と、workspace の feature を合わせた組み方での server の試験
 ci/check-wording.sh                                                # 公開する字と画面の字が、決めた字か
