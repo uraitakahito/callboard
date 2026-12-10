@@ -62,13 +62,13 @@ castlist・artifact-shelf・pagetray が生きているか（「つながって�
 
 ## 前の名の道と引数（t-2gjz で替えた）
 
-Claude Code の session 1 つの呼び名を「アクター」（英語の画面は actor）から「セッション」（session）に替えた時に（t-2gjz）、道と引数の名も替えた。前の名の道と引数は、今の名へ 308 で送る（盤の URL と、相関図とページの一覧の URL が、台帳・ページ・前の記録に残るため。送る道は消さずに残す。`crates/server/src/ui/network.rs` の `old_panel`・`OLD_SESSION_PARAM` と、`crates/server/src/ui/pages.rs` の `pages`）。
+Claude Code の session 1 つの呼び名を「アクター」（英語の画面は actor）から「セッション」（session）に替えた時に（t-2gjz）、道と引数の名も替えた。前の名の道と引数は、今の名へ 308 で送る（盤の URL と、相関図とページの一覧の URL が、台帳・ページ・前の記録に残るため。送る道は消さずに残す。`crates/server/src/ui/network.rs` の `old_panel`・`OLD_SESSION_PARAM` と、`crates/server/src/ui/pages.rs` の `pages`・`redirect`）。
 
 | 前の道・引数 | 送る先 |
 |---|---|
 | `/graph/network/actor/{id}` | 今の盤の道 `/graph/network/session/{id}`。引数は並びを保って運び、`actor` は `session` に替える |
 | `/graph/network?…&actor=<id>` | `actor` を `session` に替えた相関図 `/graph/network?…&session=<id>`。ほかの引数は並びを保って残す。`actor` と `session` の両方があれば、`session` を取り `actor` を落とす |
-| `/pages/?…&actor=<id>` | 同じ決まりで、`actor` を `session` に替えたページの一覧（送り手の絞り） |
+| `/pages/?…&actor=<id>`・`/pages?…&actor=<id>` | 同じ決まりで、`actor` を `session` に替えたページの一覧 `/pages/?…&session=<id>`（送り手の絞り。後ろに / の無い道も 1 度で送る） |
 
 - 前の一覧とプロフィールの道（上の `/actors/`・`/actors`・`/actors/{id}`）は、今の名（`#sessions`・`?session=<id>`）へじかに送る（2 度送らない）。
 - castlist・artifact-shelf の API の名（`ListActors`・`actorId`・送り手の `actor` など）と、生成した client の型と操作の名は替えていない（呼ぶ先の名のため）。

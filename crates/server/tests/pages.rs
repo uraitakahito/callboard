@@ -564,6 +564,11 @@ async fn 画面の間の_link() {
             "/pages/?project=p&session=019a&kind=plan",
         ),
         ("/pages/?actor=x&session=019a", "/pages/?session=019a"),
+        // 後ろに / の無い道でも、1 度で今の名の一覧へ送る。
+        (
+            "/pages?project=p&actor=019a",
+            "/pages/?project=p&session=019a",
+        ),
     ] {
         let (status, headers, _) = app.send(get(from)).await;
         assert_eq!(status, StatusCode::PERMANENT_REDIRECT, "{from}");

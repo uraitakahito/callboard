@@ -396,8 +396,17 @@ pub async fn pages(
     }
 }
 
-/// `GET /pages`: 一覧（`/pages/`）へ送る。引数は、そのまま運ぶ。
-pub async fn redirect(axum::extract::RawQuery(query): axum::extract::RawQuery) -> Response {
+/// `GET /pages`: 一覧（`/pages/`）へ送る。引数は、そのまま運ぶ（送り手の前の名 `actor` だけは `session` に替え、1 度で送る）。
+pub async fn redirect(
+    axum::extract::RawQuery(query): axum::extract::RawQuery,
+    q: Result<Query<Pairs>, QueryRejection>,
+) -> Response {
+    if let Ok(Query(pairs)) = &q
+        && let Some(to) =
+            params::renamed_link(PATH, pairs, super::network::OLD_SESSION_PARAM, "session")
+    {
+        return axum::response::Redirect::permanent(&to).into_response();
+    }
     let to = match query {
         Some(query) => format!("{PATH}?{query}"),
         None => PATH.to_owned(),
