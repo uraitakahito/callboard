@@ -1,65 +1,92 @@
-// 一覧（/actors/）を、本物の castlist を相手に見る（タイムライン /graph/timeline は AI-47 で消した）。見本の記録は seed.setup.ts が castlist に置く。
+// 相関図の下のアクターの表（/graph/network の #actors）を、本物の castlist を相手に見る（タイムライン /graph/timeline は AI-47 で消し、
+// アクターの一覧 /actors/ は t-q7bu の 5.0.0 でこの表にした）。見本の記録は seed.setup.ts が castlist に置く（どれも今の記録で、
+// 表の既定の期間「直近 24 時間」に入る）。
 // castlist の画面と中身を比べていた試験（新旧の比べ）は、castlist が画面を外した 2.0.0 で、比べる相手が無くなったので外した。
 // ここは、その試験が一緒に見ていた「見本がそのとおりに出ること」を引き継ぐ。
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { CASTLIST, PAGETRAY, SHELF } from './helpers';
 
-async function main(request: APIRequestContext, path: string): Promise<string> {
+/** 相関図の頁（`/graph/network<query>`）の、アクターの表の節（`<section id="actors">` の中）。 */
+async function table(request: APIRequestContext, query = ''): Promise<string> {
+  const path = `/graph/network${query}`;
   const page = await request.get(path);
   expect(page.status(), path).toBe(200);
-  const found = /<main>([\s\S]*)<\/main>/.exec(await page.text());
-  expect(found, 'main が無い').toBeTruthy();
+  const found = /<section id="actors">([\s\S]*?)<\/section>/.exec(await page.text());
+  expect(found, '表の節が無い').toBeTruthy();
   return found![1];
 }
 
 const names = (html: string): string[] => [...html.matchAll(/<a class="name" href="[^"]+">([^<]+)<\/a>/g)].map((m) => m[1]);
 
-test('一覧は、見本のアクターを絞りのとおりに出し、時刻ずれの印を出どころごとに 1 人ずつ付ける', async ({ request }) => {
-  const all = await main(request, '/actors/?label=project:castlist');
+test('相関図の表は、見本のアクターを絞りのとおりに出し、時刻ずれの印を出どころごとに 1 人ずつ付ける', async ({ request }) => {
+  const all = await table(request, '?label=project:castlist');
   expect(names(all).sort()).toEqual(['other.1', 'pm.1', 'se.1', 'se.2', 'tpm.1']);
   // 時刻ずれ: pm.1 は登録・tpm.1 は出来事・other.1 は model と effort（seed.setup.ts）。
   expect(all.match(/class="skew"/g)).toHaveLength(3);
-  expect(names(await main(request, '/actors/?label=tpm.key:t-23zs')).sort()).toEqual(['se.1', 'se.2', 'tpm.1']);
-  expect(names(await main(request, '/actors/?kind=human'))).toEqual(['pm.1']);
-  expect(names(await main(request, '/actors/?skewed=true')).sort()).toEqual(['other.1', 'pm.1', 'tpm.1']);
-  expect(names(await main(request, '/actors/?model=claude-sonnet-5'))).toEqual(['se.1']);
-  expect(await main(request, '/actors/?active_from=2000-01-01T00:00&active_to=2000-01-02T00:00')).toContain('条件に合うアクターはいません。');
-  // 条件が無ければ、この 7 日に稼働した者（見本は今の記録）。
-  const recent = await main(request, '/actors/');
-  expect(recent).toContain('条件が無いので、この 7 日に稼働したアクター');
-  expect(names(recent)).toHaveLength(5);
+  // 名は、そのアクターを選んだ相関図（盤）を指す。
+  expect(all).toMatch(/<a class="name" href="\/graph\/network\?[^"]*actor=[0-9a-f-]+">se\.1<\/a>/);
+  expect(names(await table(request, '?label=tpm.key:t-23zs')).sort()).toEqual(['se.1', 'se.2', 'tpm.1']);
+  expect(names(await table(request, '?kind=human'))).toEqual(['pm.1']);
+  expect(names(await table(request, '?skewed=true')).sort()).toEqual(['other.1', 'pm.1', 'tpm.1']);
+  expect(names(await table(request, '?model=claude-sonnet-5'))).toEqual(['se.1']);
+  expect(await table(request, '?from=2000-01-01T00:00&to=2000-01-02T00:00')).toContain('条件に合うアクターはいません。');
+  // 条件が無ければ、図と同じ直近 24 時間に稼働した者（見本は今の記録）。
+  expect(names(await table(request))).toHaveLength(5);
 });
 
-test('一覧の次のページを辿ると、穴も重なりも無く終わる', async ({ request }) => {
+test('相関図の表の次のページを辿ると、穴も重なりも無く終わる', async ({ request }) => {
   const seen: string[] = [];
   let query: string | undefined = '?label=project:castlist&limit=2';
   let pages = 0;
   while (query) {
-    const html = await main(request, `/actors/${query}`);
+    const html = await table(request, query);
     seen.push(...names(html));
     pages += 1;
-    const next = /rel="next" href="\/actors\/(\?[^"]+)"/.exec(html);
+    // 次のページは、同じ期間の相関図の表（#actors）を指す。
+    const next = /rel="next" href="\/graph\/network(\?[^"]+?)#actors"/.exec(html);
     query = next?.[1].replaceAll('&#38;', '&');
   }
   expect(pages).toBe(3);
   expect([...seen].sort()).toEqual(['other.1', 'pm.1', 'se.1', 'se.2', 'tpm.1']);
 });
 
-test('引数の誤りは、引数の名を書いた 400 の画面', async ({ request }) => {
+test('引数の誤りは、引数の名を書いた 400 の画面（表の絞りの誤りも）', async ({ request }) => {
   for (const [path, word] of [
-    ['/actors/?nope=1', '知らない引数: nope'],
-    ['/actors/?label=nocolon', 'label は「鍵:値」の形（nocolon）'],
-    ['/actors/?active_from=yesterday', '「稼働した期間（から）」の日時を読めません。'],
     [
       '/graph/network?nope=1',
       '知らない引数: nope（使えるのは label・from・to・actor・binding・at・kind・model・effort・active・launched_by・skewed・sort・order・limit・after）',
     ],
     ['/graph/network?label=x', 'label は「鍵:値」の形（x）'],
+    ['/graph/network?from=yesterday', '「稼働した期間（から）」の日時を読めません。'],
+    ['/graph/network?limit=0', 'limit は 1 から 1000 までの数'],
+    ['/graph/network?sort=name', 'sort は entered・exited のどれか'],
   ]) {
     const page = await request.get(path);
     expect(page.status(), path).toBe(400);
     expect(await page.text(), path).toContain(word);
   }
+});
+
+test('前の一覧の道（/actors/）は、308 で相関図の表へ送り、期間の名を替えて絞りを運ぶ', async ({ page, request }) => {
+  const moved = await request.get('/actors/?label=tpm.key:t-23zs&nope=1', { maxRedirects: 0 });
+  expect(moved.status()).toBe(308);
+  // 期間が無ければ、前の既定の直近 7 日を明示して付ける。知らない引数は落とす。
+  expect(moved.headers()['location']).toMatch(/^\/graph\/network\?label=tpm\.key:t-23zs&from=[^&]+&to=[^&#]+#actors$/);
+  await page.goto('/actors/?label=tpm.key:t-23zs');
+  const url = new URL(page.url());
+  expect(url.pathname).toBe('/graph/network');
+  expect(url.hash).toBe('#actors');
+  expect(url.searchParams.get('label')).toBe('tpm.key:t-23zs');
+  expect(url.searchParams.get('from')).toBeTruthy();
+  expect(url.searchParams.get('to')).toBeTruthy();
+  expect((await page.locator('#actors table.actors tbody a.name').allTextContents()).sort()).toEqual(['se.1', 'se.2', 'tpm.1']);
+  await expect(page.locator('#network')).toHaveAttribute('data-state', 'ready');
+  // active_from・active_to は from・to の名で運ぶ。
+  await page.goto('/actors?label=tpm.key:t-23zs&active_from=2000-01-01T00:00&active_to=2000-01-02T00:00');
+  const old = new URL(page.url()).searchParams;
+  expect([...old.keys()]).toEqual(['label', 'from', 'to']);
+  expect([old.get('from'), old.get('to')]).toEqual(['2000-01-01T00:00', '2000-01-02T00:00']);
+  await expect(page.locator('#actors')).toContainText('条件に合うアクターはいません。');
 });
 
 test('相手の castlist は画面を持たない（2.0.0 から）。前の画面の道は 404', async ({ request }) => {
@@ -91,7 +118,7 @@ test('どの画面の頭の帯にも、hexascope と authzdesk を新しい tab 
   for (const locale of ['ja-JP', 'en-US']) {
     const context = await browser.newContext({ locale, baseURL });
     const page = await context.newPage();
-    for (const path of ['/', '/actors/', '/graph/network', '/usage/', '/pages/', '/messages']) {
+    for (const path of ['/', '/graph/network', '/usage/', '/pages/', '/messages']) {
       await page.goto(path);
       const apps = page.locator('header.bar nav.apps a');
       await expect(apps, `${locale} ${path}`).toHaveText(['hexascope', 'authzdesk']);

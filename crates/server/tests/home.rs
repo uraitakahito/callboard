@@ -84,7 +84,6 @@ async fn 入口と頭の_link_は_どの画面も_callboard_の道で指す() {
     // castlist の 4 つの画面は callboard に移したので、callboard の中の道を指す。
     let castlist = section(&body, "castlist");
     for (name, path, key) in [
-        ("アクターの一覧", "/actors/", "home.castlist.actors"),
         ("相関図", "/graph/network", "nav.network"),
         ("使用量", "/usage/", "nav.usage"),
     ] {
@@ -100,12 +99,13 @@ async fn 入口と頭の_link_は_どの画面も_callboard_の道で指す() {
     let link = "<a href=\"/messages\" data-i18n=\"nav.messages\">メッセージ</a>";
     assert!(pagetray.contains(link), "{link}: {pagetray}");
     assert!(!body.contains(ARTIFACT_SHELF_LINK), "{body}");
+    // 前のアクターの頁（t-q7bu の 5.0.0 で消した）は、入口にも頭の帯にも出さない。
+    assert!(!body.contains("/actors"), "{body}");
     // 頭の link（どの画面にも出す）。無い道の画面にも出る。
     let (_, _, missing) = app.send(get("/no/such")).await;
     for page in [&body, &missing] {
         let nav = &page[page.find("<nav").unwrap()..page.find("</nav>").unwrap()];
         for link in [
-            "<a href=\"/actors/\" data-i18n=\"nav.actors\">アクター</a>",
             "<a href=\"/graph/network\" data-i18n=\"nav.network\">相関図</a>",
             "<a href=\"/usage/\" data-i18n=\"nav.usage\">使用量</a>",
             "<a href=\"/pages/\" data-i18n=\"nav.pages\">ページ</a>",
@@ -347,7 +347,6 @@ async fn 無い道は_404_の画面で_入口への_link_を出す() {
     let app = App::start().await;
     for path in [
         "/no/such",
-        "/actors",
         "/actors/x/y",
         "/api/graph",
         "/api/castlist/actors",

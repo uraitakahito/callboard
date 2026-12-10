@@ -1,5 +1,6 @@
-//! プロフィール（`GET /actors/{id}`）。castlist の画面の試験（castlist の tests/ui.rs の「プロフィール」）を、
-//! castlist の API の答え（偽の castlist）から組む形に移した物。
+//! 相関図の盤の中身（断片の道 `GET /graph/network/actor/{id}` と、相関図の頁の `?actor=<id>`）。前のプロフィール（`GET /actors/{id}`。
+//! 5.0.0 で消し、相関図へ 308 で送る）の試験を、同じ中身を出す盤に移した物。castlist の画面の試験（castlist の tests/ui.rs の
+//! 「プロフィール」）を、castlist の API の答え（偽の castlist）から組む形に移したのが元。
 mod common;
 
 use axum::Router;
@@ -23,6 +24,11 @@ async fn start_with(actor: serde_json::Value, lineage: serde_json::Value) -> App
     .await
 }
 
+/// `id` の盤の断片の道（今の絞りの無い物）。
+fn fragment(id: &str) -> String {
+    format!("/graph/network/actor/{id}")
+}
+
 /// `id` の `<section>` の中身。
 fn section<'a>(body: &'a str, id: &str) -> &'a str {
     let open = format!("<section id=\"{id}\">");
@@ -39,16 +45,15 @@ fn time(iso: &str, local: &str) -> String {
 }
 
 #[tokio::test]
-async fn プロフィールは_名_id_issuer_ラベル_今の状態を出す() {
+async fn 盤は_名_id_issuer_ラベル_今の状態を出す() {
     let app = start().await;
-    let body = app.html(&format!("/actors/{SE1}")).await;
-    common::check_i18n("profile.rs:44", &body);
+    let body = app.html(&fragment(SE1)).await;
+    common::check_i18n("panel.rs:44", &body);
+    // 盤の見出しは名（AI には種類の印を付けない）。
     assert!(
-        body.contains(r#"<title data-i18n="profile.title" data-i18n-options="{&#34;name&#34;:&#34;se.1&#34;}">se.1 ・ callboard</title>"#),
+        body.contains("<h2 id=\"actor-panel-name\">se.1</h2>"),
         "{body}"
     );
-    // AI には種類の印を付けない。
-    assert!(body.contains("<h1>se.1</h1>"), "{body}");
     assert!(body.contains(&format!("<dt>id</dt><dd><code>{SE1}</code></dd>")));
     assert!(body.contains(
         "<dt data-i18n=\"profile.issuer\">発行元（issuer）</dt><dd><code>tpm</code></dd>"
@@ -115,9 +120,9 @@ async fn プロフィールは_名_id_issuer_ラベル_今の状態を出す() {
 }
 
 #[tokio::test]
-async fn プロフィールの外部の_id_は_受けた順に出し_鍵と今の物に印を付ける() {
+async fn 盤の外部の_id_は_受けた順に出し_鍵と今の物に印を付ける() {
     let app = start().await;
-    let body = app.html(&format!("/actors/{SE1}")).await;
+    let body = app.html(&fragment(SE1)).await;
     let bindings = section(&body, "bindings");
     let rows: Vec<&str> = bindings.split("<tr").skip(2).collect();
     assert_eq!(rows.len(), 3, "{bindings}");
@@ -133,15 +138,23 @@ async fn プロフィールの外部の_id_は_受けた順に出し_鍵と今�
 }
 
 #[tokio::test]
-async fn プロフィールは_起動した人を人の起点まで_起動したアクター_引き継ぎを出す() {
+async fn 盤は_起動した人を人の起点まで_起動したアクター_引き継ぎを出し_ほかのアクターへは今の絞りの相関図の盤で行く()
+ {
     let app = start().await;
-    let body = app.html(&format!("/actors/{SE1}")).await;
+    let body = app
+        .html(&format!("{}?label=tpm.key:AI-47", fragment(SE1)))
+        .await;
+    // ほかのアクターへの link は、今の絞りのままの相関図の盤（HTML の属性の `&` は `&#38;`）。
+    let to = |id: &str| format!("/graph/network?label=tpm.key:AI-47&#38;actor={id}");
+    assert!(!body.contains("href=\"/actors/"), "{body}");
     let chain = section(&body, "launched-by");
     let pm = format!(
-        "<a href=\"/actors/{PM}\">pm.1</a> <span class=\"muted\"><span data-i18n=\"common.kind.human\">人</span>・<span data-i18n=\"profile.chain.launched\">起動した</span></span>"
+        "<a href=\"{}\">pm.1</a> <span class=\"muted\"><span data-i18n=\"common.kind.human\">人</span>・<span data-i18n=\"profile.chain.launched\">起動した</span></span>",
+        to(PM)
     );
     let tpm = format!(
-        "<a href=\"/actors/{TPM}\">tpm.1</a> <span class=\"muted\"><span data-i18n=\"profile.chain.launched\">起動した</span></span>"
+        "<a href=\"{}\">tpm.1</a> <span class=\"muted\"><span data-i18n=\"profile.chain.launched\">起動した</span></span>",
+        to(TPM)
     );
     assert!(chain.contains(&pm), "{chain}");
     assert!(chain.contains(&tpm), "{chain}");
@@ -153,7 +166,7 @@ async fn プロフィールは_起動した人を人の起点まで_起動した
 
     let children = section(&body, "children");
     assert!(
-        children.contains(&format!("<a href=\"/actors/{SUB}\">sub.1</a>")),
+        children.contains(&format!("<a href=\"{}\">sub.1</a>", to(SUB))),
         "{children}"
     );
     assert!(!children.contains("se.2"), "{children}");
@@ -164,7 +177,7 @@ async fn プロフィールは_起動した人を人の起点まで_起動した
         "{continued}"
     );
     assert!(
-        continued.contains(&format!("<a href=\"/actors/{SE2}\">se.2</a>")),
+        continued.contains(&format!("<a href=\"{}\">se.2</a>", to(SE2))),
         "{continued}"
     );
 }
@@ -189,10 +202,10 @@ async fn 起点のアクターは_起動した人が無いと書き_人には種
         "asOf": "2026-11-22T06:00:00Z", "actorId": SE1, "nodes": [me], "edges": [],
     });
     let app = start_with(actor, lineage).await;
-    let body = app.html(&format!("/actors/{SE1}")).await;
+    let body = app.html(&fragment(SE1)).await;
     assert!(
         body.contains(
-            "<h1>pm.1 <span class=\"kind\" data-i18n=\"common.kind.human\">人</span></h1>"
+            "<h2 id=\"actor-panel-name\">pm.1 <span class=\"kind\" data-i18n=\"common.kind.human\">人</span></h2>"
         ),
         "{body}"
     );
@@ -215,9 +228,9 @@ async fn 起点のアクターは_起動した人が無いと書き_人には種
 }
 
 #[tokio::test]
-async fn プロフィールの_model_と_effort_の履歴は_指定と違う実際の行に食い違いの印を付ける() {
+async fn 盤の_model_と_effort_の履歴は_指定と違う実際の行に食い違いの印を付ける() {
     let app = start().await;
-    let body = app.html(&format!("/actors/{SE1}")).await;
+    let body = app.html(&fragment(SE1)).await;
     let settings = section(&body, "settings");
     let rows: Vec<&str> = settings.split("<tr>").skip(2).collect();
     assert_eq!(rows.len(), 4, "{settings}");
@@ -243,9 +256,9 @@ async fn プロフィールの_model_と_effort_の履歴は_指定と違う実�
 }
 
 #[tokio::test]
-async fn プロフィールの出来事は_日本語の名と理由ときっかけと送り手の時刻と_時刻ずれの印を出す() {
+async fn 盤の出来事は_日本語の名と理由ときっかけと送り手の時刻と_時刻ずれの印を出す() {
     let app = start().await;
-    let body = app.html(&format!("/actors/{SE1}")).await;
+    let body = app.html(&fragment(SE1)).await;
     let events = section(&body, "events");
     let rows: Vec<&str> = events.split("<tr>").skip(2).collect();
     assert_eq!(rows.len(), 3, "{events}");
@@ -279,7 +292,7 @@ async fn 時刻ずれの印と_稼働を替えた出来事は_辿った先の自
     // castlist 1.1.0 から、辿った先の行（ActorRow）に skewed と presence がある（一覧の行と同じ値）。
     let state = |lineage: serde_json::Value| async move {
         let app = start_with(se1_actor(), lineage).await;
-        let body = app.html(&format!("/actors/{SE1}")).await;
+        let body = app.html(&fragment(SE1)).await;
         section(&body, "state").to_owned()
     };
     let with = |skewed: Option<bool>, presence: Option<&str>| {
@@ -321,7 +334,7 @@ async fn 推しの幕引きで終わった者は_停止_推しと書く() {
     lineage["nodes"][2]["inferred"] = json!(true);
     lineage["nodes"][2]["presence"] = json!("closed");
     let app = start_with(actor, lineage).await;
-    let body = app.html(&format!("/actors/{SE1}")).await;
+    let body = app.html(&fragment(SE1)).await;
     let state = section(&body, "state");
     assert!(
         state.contains("<span class=\"state off\" data-i18n=\"common.state.stoppedInferred\">停止（推し）</span>"),
@@ -342,7 +355,7 @@ async fn 稼働中の者は_稼働中と書く() {
     let mut lineage = se1_lineage();
     lineage["nodes"][2]["present"] = json!(true);
     let app = start_with(actor, lineage).await;
-    let body = app.html(&format!("/actors/{SE1}")).await;
+    let body = app.html(&fragment(SE1)).await;
     assert!(
         section(&body, "state")
             .contains("<span class=\"state on\" data-i18n=\"common.state.running\">稼働中</span>")
@@ -358,10 +371,10 @@ async fn 名を引けないアクターは_id_のまま出す() {
         .unwrap()
         .retain(|n| n["id"] != SUB);
     let app = start_with(se1_actor(), lineage).await;
-    let body = app.html(&format!("/actors/{SE1}")).await;
+    let body = app.html(&fragment(SE1)).await;
     let children = section(&body, "children");
     assert!(
-        children.contains(&format!("<a href=\"/actors/{SUB}\">{SUB}</a>")),
+        children.contains(&format!("<a href=\"/graph/network?actor={SUB}\">{SUB}</a>")),
         "{children}"
     );
 }
@@ -376,10 +389,10 @@ async fn 利用者の字は_html_で逃がす() {
     lineage["nodes"][2]["name"] = json!("<u>se</u>.1");
     lineage["nodes"][1]["name"] = json!("<u>tpm</u>.1");
     let app = start_with(actor, lineage).await;
-    let body = app.html(&format!("/actors/{SE1}")).await;
-    let page = common::without_i18n_scripts(&body);
+    // 断片の道は盤だけ（頁の頭の script も無い）。
+    let body = app.html(&fragment(SE1)).await;
     for raw in ["<script", "<b>", "<i>", "<u>", "<img"] {
-        assert!(!page.contains(raw), "{raw}: {body}");
+        assert!(!body.contains(raw), "{raw}: {body}");
     }
     assert!(body.contains("&#60;u&#62;se&#60;/u&#62;.1"), "{body}");
     assert!(
@@ -389,22 +402,48 @@ async fn 利用者の字は_html_で逃がす() {
 }
 
 #[tokio::test]
-async fn プロフィールは_inline_の_script_と_style_が無く_頭の_link_を出す() {
+async fn 盤は_inline_の_script_と_style_が無く_断片は頁の枠を持たず_頁の盤は頭の_link_の下に出す() {
     let app = start().await;
-    let (_, headers, body) = app.send(get(&format!("/actors/{SE1}"))).await;
-    let page = common::without_i18n_scripts(&body);
+    // 断片の道は、盤だけ（頭の link も nav も無い）。
+    let (status, headers, body) = app.send(get(&fragment(SE1))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
     for inline in ["<script", "<style", "style="] {
+        assert!(!body.contains(inline), "{inline}: {body}");
+    }
+    assert!(headers.get(header::CONTENT_SECURITY_POLICY).is_some());
+    assert!(
+        body.trim_start().starts_with("<aside id=\"actor-panel\""),
+        "{body}"
+    );
+    assert!(!body.contains("<html") && !body.contains("<nav"), "{body}");
+
+    // 相関図の頁の ?actor= は、頭の link と nav のある頁に盤を出す。
+    let (status, headers, body) = app.send(get(&format!("/graph/network?actor={SE1}"))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    // script は src で読む物だけ（数と行き先は network.rs の試験が見る）。
+    let page = common::without_i18n_scripts(&body);
+    assert_eq!(
+        page.matches("<script").count(),
+        page.matches("<script src=\"/static/").count(),
+        "{page}"
+    );
+    for inline in ["<style", "style="] {
         assert!(!page.contains(inline), "{inline}");
     }
     assert!(headers.get(header::CONTENT_SECURITY_POLICY).is_some());
     assert!(body.contains("<a class=\"home\" href=\"/\">callboard</a>"));
     assert!(body.contains("<nav"), "{body}");
+    assert!(
+        body.contains("<h2 id=\"actor-panel-name\">se.1</h2>"),
+        "{body}"
+    );
 }
 
 #[tokio::test]
 async fn castlist_には_host_127_0_0_1_で_3_つを聞き_browser_の_header_を渡さない() {
     let app = start().await;
-    let request = Request::get(format!("/actors/{SE1}"))
+    // 相関図の頁は下の表にも castlist の一覧を聞くので、盤だけを引く断片の道で数える。
+    let request = Request::get(fragment(SE1))
         .header(header::HOST, "localhost:8803")
         .header(header::COOKIE, "a=b")
         .header(header::REFERER, "http://localhost:8803/graph/network")
@@ -435,52 +474,62 @@ async fn castlist_には_host_127_0_0_1_で_3_つを聞き_browser_の_header_�
 }
 
 #[tokio::test]
-async fn 知らない_id_のプロフィールは_404_の画面() {
+async fn 知らない_id_の盤は_断片の道は_404_で訳を書き_頁は_200_で盤に訳を書く() {
+    let not_found = "<p class=\"error\" data-i18n=\"profile.notFound\">そのアクターは無い</p>";
     let app = start().await;
-    let (status, _, body) = app.send(get(&format!("/actors/{MISSING}"))).await;
+    let (status, _, body) = app.send(get(&fragment(MISSING))).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
     assert!(
-        body.contains("<h1>404</h1>") && body.contains("そのアクターは無い"),
+        body.trim_start().starts_with("<aside id=\"actor-panel\""),
         "{body}"
     );
+    assert!(body.contains(not_found), "{body}");
     // アクター 1 つ・辿った先・数の 3 つを、一緒に聞く。
     assert_eq!(app.castlist.seen().len(), 3);
+
+    // 相関図の頁は 200 で、盤に訳を書く。
+    let body = app.html(&format!("/graph/network?actor={MISSING}")).await;
+    assert!(body.contains(not_found), "{body}");
 
     // id の形でない物は、castlist に聞かずに 404。
     let app = start().await;
     for id in ["no-such", "019A0000-0000-7000-8000-000000000003", "..%2Fx"] {
-        let (status, _, body) = app.send(get(&format!("/actors/{id}"))).await;
+        let (status, _, body) = app.send(get(&fragment(id))).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{id}: {body}");
-        assert!(body.contains("そのアクターは無い"), "{body}");
+        assert!(body.contains(not_found), "{body}");
     }
     assert!(app.castlist.seen().is_empty());
 }
 
 #[tokio::test]
-async fn 辿った先に自分がいなければ_404_の画面() {
+async fn 辿った先に自分がいなければ_断片の道は_404() {
     let mut lineage = se1_lineage();
     lineage["nodes"]
         .as_array_mut()
         .unwrap()
         .retain(|n| n["id"] != SE1);
     let app = start_with(se1_actor(), lineage).await;
-    let (status, _, body) = app.send(get(&format!("/actors/{SE1}"))).await;
+    let (status, _, body) = app.send(get(&fragment(SE1))).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+    assert!(body.contains("そのアクターは無い"), "{body}");
 }
 
 #[tokio::test]
-async fn castlist_に聞けなければ_503_の画面で_訳を書き_聞く先を出さない() {
+async fn castlist_に聞けなければ_断片の道は_503_で盤に訳を書き_聞く先を出さない() {
     // 止まっている。
     let down = common::nowhere().await;
     let pagetray = common::Fake::start(common::pagetray_routes()).await;
     let router = callboard::app(&common::settings(&down, &pagetray.url()));
-    let (status, headers, body) = common::send(&router, get(&format!("/actors/{SE1}"))).await;
+    let (status, headers, body) = common::send(&router, get(&fragment(SE1))).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     assert_eq!(
         headers.get(header::CONTENT_TYPE).unwrap(),
         "text/html; charset=utf-8"
     );
-    assert!(body.contains("<h1>503</h1>"), "{body}");
+    assert!(
+        body.trim_start().starts_with("<aside id=\"actor-panel\""),
+        "{body}"
+    );
     assert!(
         body.contains("castlist に聞けません（つながりません）"),
         "{body}"
@@ -503,8 +552,15 @@ async fn castlist_に聞けなければ_503_の画面で_訳を書き_聞く先�
         callboard::Config::default(),
     )
     .await;
-    let (status, _, body) = app.send(get(&format!("/actors/{SE1}"))).await;
+    let (status, _, body) = app.send(get(&fragment(SE1))).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+    assert!(
+        body.contains("castlist に聞けません（500 が返りました）"),
+        "{body}"
+    );
+    assert!(!body.contains("秘密の訳"), "{body}");
+    // 相関図の頁は 200 で、盤に同じ訳を書く。
+    let body = app.html(&format!("/graph/network?actor={SE1}")).await;
     assert!(
         body.contains("castlist に聞けません（500 が返りました）"),
         "{body}"
@@ -586,8 +642,8 @@ fn fact<'a>(section: &'a str, name: &str) -> &'a str {
 #[tokio::test]
 async fn 使用量の節は_直近_31_日の_そのアクターの額とリクエストと_最大を出す() {
     let app = start_with_usage(compacted_actor(), usage()).await;
-    let body = app.html(&format!("/actors/{SE1}")).await;
-    common::check_i18n("profile.rs:580", &body);
+    let body = app.html(&fragment(SE1)).await;
+    common::check_i18n("panel.rs:580", &body);
     let usage = section(&body, "usage");
     assert!(
         usage.contains("<h2 data-i18n=\"profile.usage.heading\">使用量（直近 31 日）</h2>"),
@@ -650,15 +706,15 @@ async fn 使用量の節は_直近_31_日の_そのアクターの額とリク�
 #[tokio::test]
 async fn 使用量の節の線は_時ごとの_main_の最大の_total_input_tokens_の段々で_圧縮の印を立てる() {
     let app = start_with_usage(compacted_actor(), usage()).await;
-    let body = app.html(&format!("/actors/{SE1}")).await;
-    common::check_i18n("profile.rs:640", &body);
+    let body = app.html(&fragment(SE1)).await;
+    common::check_i18n("panel.rs:640", &body);
     let usage = section(&body, "usage");
     let start = usage.find("<svg class=\"chart\"").expect("図が無い");
     let svg = &usage[start..start + usage[start..].find("</svg>").unwrap()];
     assert!(svg.contains("role=\"img\""), "{svg}");
-    // 使用量の画面の額の棒と同じ macro で描くが、押す link（区切りに絞る）は、プロフィールの図には無い。
+    // 使用量の画面の額の棒と同じ macro で描くが、押す link（区切りに絞る）は、盤の図には無い。
     assert!(!svg.contains("<a "), "{svg}");
-    // 棒の下の升（区切りごと × 役割）も、プロフィールの図には無い。図の高さも今のまま。
+    // 棒の下の升（区切りごと × 役割）も、盤の図には無い。図の高さも今のまま。
     assert!(
         !svg.contains("class=\"role\"") && !svg.contains("class=\"cell"),
         "{svg}"
@@ -691,14 +747,11 @@ async fn 使用量の節の線は_時ごとの_main_の最大の_total_input_tok
         svg.contains(r#"<title data-i18n="profile.compaction.tokens" data-i18n-options="{&#34;at&#34;:&#34;2026-11-22 12:00:00&#34;,&#34;name&#34;:{&#34;$t&#34;:&#34;events.compacted&#34;},&#34;post&#34;:{&#34;$t&#34;:&#34;common.tokens&#34;,&#34;values&#34;:{&#34;k&#34;:&#34;30&#34;}},&#34;pre&#34;:{&#34;$t&#34;:&#34;common.tokens&#34;,&#34;values&#34;:{&#34;k&#34;:&#34;180&#34;}}}">要約 · 2026-11-22 12:00:00（180k → 30k）</title>"#),
         "{svg}"
     );
-    assert!(
-        !common::without_i18n_scripts(&body).contains("<script"),
-        "{body}"
-    );
+    assert!(!body.contains("<script"), "{body}");
 
     // detail に前と後の長さが無ければ、時刻だけ。
     let app = start_with_usage(se1_actor(), usage_answer_only_main()).await;
-    let body = app.html(&format!("/actors/{SE1}")).await;
+    let body = app.html(&fragment(SE1)).await;
     assert!(
         section(&body, "usage").contains(r#"<title data-i18n="common.eventAt" data-i18n-options="{&#34;at&#34;:&#34;2026-11-22 12:00:00&#34;,&#34;name&#34;:{&#34;$t&#34;:&#34;events.compacted&#34;}}">要約 · 2026-11-22 12:00:00</title>"#),
         "{body}"
@@ -723,8 +776,8 @@ fn usage_answer_only_main() -> serde_json::Value {
 #[tokio::test]
 async fn 使用量の節は_行が無ければ_そう書く() {
     let app = start_with_usage(se1_actor(), usage_page(vec![], vec![], None)).await;
-    let body = app.html(&format!("/actors/{SE1}")).await;
-    common::check_i18n("profile.rs:704", &body);
+    let body = app.html(&fragment(SE1)).await;
+    common::check_i18n("panel.rs:704", &body);
     let usage = section(&body, "usage");
     assert!(
         usage.contains("<p class=\"empty\" data-i18n=\"profile.usage.empty\">この 31 日に、数の記録はありません。</p>"),
@@ -734,10 +787,10 @@ async fn 使用量の節は_行が無ければ_そう書く() {
 }
 
 #[tokio::test]
-async fn 数を聞けなくても_頁は_200_で出し_使用量の節だけに訳を書く() {
+async fn 数を聞けなくても_盤は_200_で出し_使用量の節だけに訳を書く() {
     // castlist が古い（ListUsage を持たない。404）。
     let app = start().await;
-    let body = app.html(&format!("/actors/{SE1}")).await;
+    let body = app.html(&fragment(SE1)).await;
     let usage = section(&body, "usage");
     assert!(
         usage.contains("<p class=\"error\" data-i18n=\"profile.usage.error\" data-i18n-options=\"{&#34;why&#34;:{&#34;$t&#34;:&#34;upstream.returned&#34;,&#34;values&#34;:{&#34;status&#34;:404}}}\">数を読めません（404 が返りました）。</p>"),
@@ -762,12 +815,15 @@ async fn 数を聞けなくても_頁は_200_で出し_使用量の節だけに�
         callboard::Config::default(),
     )
     .await;
-    let (status, _, body) = app.send(get(&format!("/actors/{SE1}"))).await;
+    let (status, _, body) = app.send(get(&fragment(SE1))).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert!(
         section(&body, "usage").contains("数を読めません（503 が返りました）"),
         "{body}"
     );
     assert!(!body.contains("秘密の訳"), "{body}");
-    assert!(body.contains("<h1>se.1</h1>"), "{body}");
+    assert!(
+        body.contains("<h2 id=\"actor-panel-name\">se.1</h2>"),
+        "{body}"
+    );
 }

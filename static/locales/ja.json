@@ -37,7 +37,6 @@
     },
     "next": "次のページ",
     "asOf": "表示した時刻:",
-    "toActors": "一覧へ",
     "toNetwork": "相関図へ",
     "noRecord": "記録なし",
     "apiRequestCount": "API リクエスト",
@@ -70,9 +69,6 @@
     "connected": "つながっています",
     "version": "版",
     "unreachable": "届きません",
-    "castlist": {
-      "actors": "アクターの一覧"
-    },
     "artifactShelf": {
       "pages": "ページの一覧"
     },
@@ -103,14 +99,9 @@
     "workspace": "workspace"
   },
   "list": {
-    "title": "アクターの一覧 ・ callboard",
-    "heading": "アクター",
     "filters": {
-      "activeFrom": "稼働した期間（から）",
-      "skewed": "時刻ずれあり",
-      "activeTo": "稼働した期間（まで）"
+      "skewed": "時刻ずれあり"
     },
-    "defaulted": "条件が無いので、この {{days}} 日に稼働したアクター（登場の記録があるアクター）を新しい順に表示しています。登場の記録が無いアクターは、ラベルなどで絞り込むと表示されます。",
     "empty": "条件に合うアクターはいません。",
     "col": {
       "name": "名前",
@@ -129,16 +120,16 @@
     },
     "errors": {
       "brokenAfter": "after が読めない（前の答えの next を、そのまま渡す）",
-      "atWithoutBinding": "at は binding と一緒に付ける（稼働した期間で探すなら active_from・active_to）",
+      "atWithoutBinding": "at は binding と一緒に付ける（稼働した期間で探すなら from・to）",
       "foreignAfter": "after が読めない（actors の検索の next ではない）",
       "afterOrder": "after は、同じ sort と order の答えの next を渡す",
       "limit": "limit は 1 から {{max}} までの数"
     },
     "costNote": {
-      "tooLong": "一覧の期間が {{days}} 日を越えるので、額と最大の total input tokens は出しません（数は {{days}} 日ずつ読みます）。",
-      "slow": "額と最大の total input tokens を、時間内に読めませんでした。一覧は、そのまま出しています。",
+      "tooLong": "表の期間が {{days}} 日を越えるので、額と最大の total input tokens は出しません（数は {{days}} 日ずつ読みます）。",
+      "slow": "額と最大の total input tokens を、時間内に読めませんでした。表は、そのまま出しています。",
       "tooMany": "記録が多すぎて、額と最大の total input tokens を出せません。期間を狭めてください。",
-      "unreadable": "額と最大の total input tokens を読めません（{{why}}）。一覧は、そのまま出しています。"
+      "unreadable": "額と最大の total input tokens を読めません（{{why}}）。表は、そのまま出しています。"
     }
   },
   "messages": {
@@ -446,7 +437,6 @@
       "source": "きっかけ（source）",
       "sent": "送り手の時刻"
     },
-    "title": "{{name}} ・ callboard",
     "compaction": {
       "tokens": "{{name}} · {{at}}（{{pre}} → {{post}}）"
     },

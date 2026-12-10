@@ -1,7 +1,7 @@
 //! 画面の URL の引数を読む所（castlist の画面の `ui/params.rs` と、期間の欄の所を移した物）。
 //!
 //! - 引数の名は snake_case。知らない名・1 つだけの名の重なり・読めない値は、引数の名を書いた 400 の画面。
-//! - 期間の欄は browser の日時の欄（`datetime-local`）。送られた字は日本時間として RFC 3339 にしてから読む（[`period`]）。
+//! - 期間の欄は browser の日時の欄（`datetime-local`）。送られた字は日本時間として RFC 3339 にしてから読む（[`period_named`]）。
 //!   欄の横に、期間をすぐ選ぶ link（[`quick_links`]）を置く。
 use axum::extract::Query;
 use axum::extract::rejection::QueryRejection;
@@ -191,18 +191,9 @@ pub fn pair(name: &str, v: &str, shape: &'static str) -> Result<(), PageError> {
 
 // --- 期間の欄 ---
 
-/// 一覧の期間の欄（稼働した期間）の名。
-pub const LIST_PERIOD: [&str; 2] = ["active_from", "active_to"];
-
-/// 期間の欄の引数の名と、画面の見出しの字の鍵（読めない値の 400 の画面に書く）。
-const PERIOD_LABELS: [(&str, &str); 2] = [
-    ("active_from", "list.filters.activeFrom"),
-    ("active_to", "list.filters.activeTo"),
-];
-
 /// 期間の欄の値を RFC 3339 にする。browser の日時の欄（`datetime-local`）が送る
 /// `YYYY-MM-DDTHH:MM`（`:SS`・`:SS.sss` も）は日本時間として `+09:00` を付ける。
-/// RFC 3339 の値（前の link）は、そのまま。どちらでもない値もそのまま返す（[`period`] が 400 にする）。
+/// RFC 3339 の値（前の link）は、そのまま。どちらでもない値もそのまま返す（[`period_named`] が 400 にする）。
 fn from_local(value: &str) -> String {
     if OffsetDateTime::parse(value, &Rfc3339).is_ok() {
         return value.to_owned();
@@ -245,19 +236,8 @@ pub fn to_local(value: &str) -> String {
     out
 }
 
-/// 引数のうち、期間の欄（`names`）の値を RFC 3339 にそろえる（[`from_local`]）。読めない値は、欄の見出しと
-/// 直し方を書いた 400（API の字「RFC 3339 の時刻」は、欄から打つ人には硬いので、画面では使わない）。
-pub fn period(pairs: &mut Pairs, names: [&str; 2]) -> Result<(), PageError> {
-    fn label(name: &str) -> &'static str {
-        PERIOD_LABELS
-            .iter()
-            .find(|(n, _)| *n == name)
-            .map_or("filters.period", |(_, l)| l)
-    }
-    period_named(pairs, names.map(|name| (name, label(name))))
-}
-
-/// [`period`] と同じ。欄の見出しの字の鍵を、画面が渡す（同じ名の欄でも、画面ごとに見出しが違う時）。
+/// 引数のうち、期間の欄（`fields` の名）の値を RFC 3339 にそろえる（[`from_local`]）。読めない値は、欄の見出し（`fields` の
+/// 字の鍵）と直し方を書いた 400（API の字「RFC 3339 の時刻」は、欄から打つ人には硬いので、画面では使わない）。
 pub fn period_named(pairs: &mut Pairs, fields: [(&str, &'static str); 2]) -> Result<(), PageError> {
     for (name, value) in pairs.iter_mut() {
         if let Some((_, label)) = fields.iter().find(|(n, _)| n == name) {
@@ -404,7 +384,7 @@ fn encode(s: &str) -> String {
 mod tests {
     use super::*;
 
-    /// 相関図の期間の欄の名（[`super::period`] と [`super::quick_links`] の試験に使う）。
+    /// 相関図の期間の欄の名（[`super::period_named`] と [`super::quick_links`] の試験に使う）。
     const GRAPH_PERIOD: [&str; 2] = ["from", "to"];
 
     fn at(iso: &str) -> OffsetDateTime {
@@ -466,7 +446,7 @@ mod tests {
             ("from", "2026-11-22T00:00"),
             ("to", "2026-11-23T00:00:00+09:00"),
         ]);
-        assert!(period(&mut graph, GRAPH_PERIOD).is_ok());
+        assert!(period_named(&mut graph, GRAPH_PERIOD.map(|n| (n, "filters.period"))).is_ok());
         assert_eq!(
             graph,
             pairs(&[

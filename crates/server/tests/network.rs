@@ -158,12 +158,13 @@ async fn 相関図の_v_の_href_は_束ねた_library_と_css_と_network_js_�
 }
 
 #[tokio::test]
-async fn 相関図から一覧へ行け_3d_を描けない_browser_に_下のアクターの表を勧める() {
+async fn 相関図は前の一覧の頁を指さず_3d_を描けない_browser_に_下のアクターの表を勧める() {
     let app = start().await;
     let body = app
         .html("/graph/network?label=tpm.key:t-23zs&from=2026-11-22T13:00&to=2026-11-22T15:00")
         .await;
-    assert_eq!(link_to(&body, "一覧へ"), "/actors/");
+    // 前の一覧の頁（t-q7bu の 5.0.0 で消した）への link は無い。
+    assert!(!body.contains("/actors"), "{body}");
     // タイムライン（AI-47 で消した）への link は無い。
     assert!(!body.contains("/graph/timeline"), "{body}");
     assert!(!body.contains("toTimeline"), "{body}");
@@ -428,6 +429,79 @@ async fn 前のタイムラインの道は_相関図へ_308_で送り_ラベル�
     }
 }
 
+#[tokio::test]
+async fn 前のプロフィールの道は_相関図の盤へ_308_で送り_期間を付けない() {
+    use common::castlist::SE1;
+    let app = start().await;
+    for (from, to) in [
+        (
+            format!("/actors/{SE1}"),
+            format!("/graph/network?actor={SE1}"),
+        ),
+        // 引数は運ばない。id の字は逃がす。
+        (
+            "/actors/a%20b?label=x:y".to_owned(),
+            "/graph/network?actor=a%20b".to_owned(),
+        ),
+    ] {
+        let (status, headers, _) = app.send(get(&from)).await;
+        assert_eq!(status, StatusCode::PERMANENT_REDIRECT, "{from}");
+        assert_eq!(headers.get(header::LOCATION).unwrap(), &to, "{from}");
+    }
+    // 送った先は、期間をアクターから決めて盤を出す（下の「期間を書かずにアクターを名指すと」）。
+    let app = start_panel().await;
+    let body = app.html(&format!("/graph/network?actor={SE1}")).await;
+    assert!(aside(&body).contains("se.1"), "{body}");
+}
+
+#[tokio::test]
+async fn 前の一覧の道は_相関図の表へ_308_で送り_期間の名を替えて表の引数を運ぶ() {
+    let app = start().await;
+    for from in ["/actors/", "/actors"] {
+        let query = "label=tpm.key:t-23zs&label=role:swe&active_from=2026-11-22T13:00\
+                     &active_to=2026-11-22T15:00&kind=ai&sort=name&order=asc&after=x&nope=1&at=";
+        let (status, headers, _) = app.send(get(&format!("{from}?{query}"))).await;
+        assert_eq!(status, StatusCode::PERMANENT_REDIRECT, "{from}");
+        // 知らない引数（nope）と空の値（at）は落とす。
+        assert_eq!(
+            headers.get(header::LOCATION).unwrap(),
+            "/graph/network?label=tpm.key:t-23zs&label=role:swe&from=2026-11-22T13:00\
+             &to=2026-11-22T15:00&kind=ai&sort=name&order=asc&after=x#actors",
+            "{from}"
+        );
+    }
+    // 片方の端だけでも、書いた期間のまま運ぶ。
+    let (_, headers, _) = app.send(get("/actors/?active_to=2026-11-22T15:00")).await;
+    assert_eq!(
+        headers.get(header::LOCATION).unwrap(),
+        "/graph/network?to=2026-11-22T15:00#actors"
+    );
+}
+
+#[tokio::test]
+async fn 前の一覧の道は_期間が無ければ_前の既定の直近_7_日を書いて送る() {
+    use time::OffsetDateTime;
+    use time::format_description::well_known::Rfc3339;
+    let app = start().await;
+    let before = OffsetDateTime::now_utc();
+    let (status, headers, _) = app.send(get("/actors/?label=a:b&kind=ai")).await;
+    let after = OffsetDateTime::now_utc();
+    assert_eq!(status, StatusCode::PERMANENT_REDIRECT);
+    let location = headers.get(header::LOCATION).unwrap().to_str().unwrap();
+    let rest = location
+        .strip_prefix("/graph/network?label=a:b&kind=ai&from=")
+        .unwrap_or_else(|| panic!("{location}"));
+    let (from, rest) = rest.split_once("&to=").expect(location);
+    let to = rest.strip_suffix("#actors").expect(location);
+    let at = |s: &str| OffsetDateTime::parse(&s.replace("%2B", "+"), &Rfc3339).unwrap();
+    let (from, to) = (at(from), at(to));
+    // 終わりは今（秒に切り上げ。日本の時刻）、始めはその 7 日前。
+    assert_eq!(to.offset().whole_hours(), 9, "{location}");
+    assert!(to >= before.replace_nanosecond(0).unwrap(), "{location}");
+    assert!(to <= after + time::Duration::seconds(1), "{location}");
+    assert_eq!(to - from, time::Duration::days(7), "{location}");
+}
+
 // --- 選んだアクターの盤（t-q7bu） ---
 
 /// 偽の castlist（se.1 の答え。ほかの id は 404）で起こす。
@@ -449,13 +523,6 @@ fn aside(body: &str) -> &str {
         .find("<aside id=\"actor-panel\"")
         .unwrap_or_else(|| panic!("盤が無い: {body}"));
     &body[start..start + body[start..].find("</aside>").expect("盤の終わり") + 8]
-}
-
-/// 盤の中身（プロフィールと同じ部品の所。事実の表から、節「出来事」の終わりまで）。
-fn panel_body(body: &str) -> &str {
-    let start = body.find("<dl class=\"facts\">").expect("事実の表");
-    let end = start + body[start..].rfind("</section>").expect("節の終わり") + 10;
-    &body[start..end]
 }
 
 const SE1_FROM: &str = "2026-11-21T13:00:00%2B09:00";
@@ -621,14 +688,10 @@ async fn 盤の断片の道は盤だけを返し_中身はプロフィールと�
         .html(&format!("/graph/network?{query}&actor={SE1}"))
         .await;
     assert_eq!(aside(&page), aside(&fragment));
-    // プロフィールの頁と、link の行き先のほかは同じ中身。
-    let profile = app.html(&format!("/actors/{SE1}")).await;
+    // ほかのアクターへの link は、今の絞りのまま相関図の盤を指す（前のプロフィールの頁は指さない）。
     let link = "/graph/network?label=tpm.key:AI-47&#38;from=2026-11-22T09:00:00%2B09:00&#38;to=2026-11-22T12:00:00%2B09:00&#38;actor=";
-    assert_eq!(
-        panel_body(&fragment).replace(link, "/actors/"),
-        panel_body(&profile),
-        "{fragment}"
-    );
+    assert!(fragment.contains(link), "{fragment}");
+    assert!(!fragment.contains("/actors/"), "{fragment}");
 
     for (path, status, word) in [
         (

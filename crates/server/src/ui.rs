@@ -1,5 +1,5 @@
-//! 画面: 入口（`/`）・アクターの一覧（`/actors/`）・プロフィール（`/actors/{id}`）・
-//! 相関図（`/graph/network`。前のタイムライン `/graph/timeline` は、ここへ送る）・使用量（`/usage/`）・Four Keys（`/four-keys/`）・メッセージの一覧（`/messages`）・課題の一覧（`/messages/tasks`）・課題の筋（`/messages/tasks/{key}`）・
+//! 画面: 入口（`/`）・
+//! 相関図（`/graph/network`。前のタイムライン `/graph/timeline` と、前のアクターの一覧 `/actors/`・プロフィール `/actors/{id}` は、ここへ送る）・使用量（`/usage/`）・Four Keys（`/four-keys/`）・メッセージの一覧（`/messages`）・課題の一覧（`/messages/tasks`）・課題の筋（`/messages/tasks/{key}`）・
 //! ページの一覧（`/pages/`）と、それが読む CSS（`/static/site.css`）と script（`/static/network.js` と束ねた network3d、
 //! `/static/messages.js`、`/static/tasks.js`、`/static/pages.js`、取り込んだ i18next）。
 //!
@@ -14,14 +14,12 @@ mod exchanges;
 mod four_keys;
 mod four_keys_summary;
 pub(crate) mod i18n;
-mod list;
 mod messages;
 mod network;
 mod network_lanes;
 mod pages;
 mod params;
 mod presence;
-mod profile;
 mod tasks;
 mod thread;
 mod ticks;
@@ -219,7 +217,6 @@ fn kind_name(kind: &str) -> Option<Text> {
 
 /// どの画面の頭にも出す、画面の間の link。castlist と pagetray の画面は、みな callboard に移した。
 pub struct Nav {
-    actors: String,
     network: String,
     usage: String,
     /// Four Keys（開発の 4 つの数。four-keys の API から。t-9gxu）。
@@ -234,9 +231,7 @@ pub struct Nav {
 impl Nav {
     pub fn new(apps: &crate::config::Apps) -> Self {
         Self {
-            // castlist の 4 つの画面は、みな callboard に移した。
-            actors: list::PATH.to_owned(),
-            // 相関図は callboard に移した。
+            // 相関図は callboard に移した。アクターの一覧とプロフィールは、相関図の下の表と盤にした（t-q7bu。前の道は相関図へ送る）。
             network: "/graph/network".to_owned(),
             // 使用量（トークンの数と額。castlist 2.1.0 の ListUsage から）。
             usage: usage::PATH.to_owned(),
@@ -356,8 +351,9 @@ fn error_page(nav: &Nav, status: StatusCode, message: &Text) -> Response {
 pub fn routes(app: Arc<App>) -> Router {
     Router::new()
         .route("/", get(home))
-        .route(list::PATH, get(list::list))
-        .route("/actors/{id}", get(profile::profile))
+        .route(network::OLD_LIST_PATH, get(network::old_list))
+        .route("/actors", get(network::old_list))
+        .route("/actors/{id}", get(network::old_profile))
         .route("/graph/timeline", get(network::old_timeline))
         .route("/graph/network", get(network::network))
         .route(network::PANEL_ROUTE, get(network::panel))
@@ -411,11 +407,7 @@ async fn home(State(app): State<Arc<App>>) -> Response {
             "castlist",
             "nav.actors",
             castlist,
-            vec![
-                ("home.castlist.actors", &nav.actors),
-                ("nav.network", &nav.network),
-                ("nav.usage", &nav.usage),
-            ],
+            vec![("nav.network", &nav.network), ("nav.usage", &nav.usage)],
         ),
         Service::new(
             ARTIFACT_SHELF,

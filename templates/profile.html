@@ -1,9 +1,0 @@
-{% extends "base.html" %}
-{% import "macros.html" as m %}
-{% block title_attrs %} data-i18n="profile.title" data-i18n-options="{{ "name"|opts1(panel.me.name) }}"{% endblock %}
-{% block title %}{{ "profile.title"|t1("name", panel.me.name) }}{% endblock %}
-{% block main %}
-<h1>{{ panel.me.name }}{% if let Some(k) = panel.me.kind %} <span class="kind"{{ k.attrs()|safe }}>{{ k }}</span>{% endif %}</h1>
-{{ panel|safe }}
-{% endblock %}
-{% block foot %}{% call m::foot() %}{% endcall %} <span data-i18n="common.asOf">{{ "common.asOf"|t }}</span> {% call m::time(panel.as_of) %}{% endcall %}{% endblock %}

@@ -78,6 +78,9 @@ async function press(page: Page, id: string): Promise<void> {
   await page.mouse.move(at.x, at.y);
   await expect(page.locator('#network')).toHaveClass(/pointing/);
   await page.mouse.click(at.x, at.y);
+  // 図の library は、押しを pointerup の次の描きの回（requestAnimationFrame）で渡す。その回を待ってから返す（待たないと、遅い
+  // runner では、押しが後の戻る・進むより後に効き、選び直してしまう）。後に積んだ回は、先に積んだ回の後に動く。
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
 }
 
 /** 点（アクターの id か `lane:<Key>`）の、page の中の位置。 */
@@ -237,7 +240,7 @@ test('アクターを押すと、図の横にそのアクターの盤を出し�
   const panel = page.locator('#actor-panel');
   await expect(panel).toHaveAttribute('data-actor', se2.id);
   await expect(panel.locator('#actor-panel-name')).toContainText('se.2');
-  // 中身はプロフィールと同じ部品（事実の表）。
+  // 中身は前のプロフィールと同じ部品（事実の表）。
   await expect(panel.locator('dl.facts').first()).toBeVisible();
   await expect(page.locator('#network-main')).toHaveClass(/with-panel/);
   // 頁は替わらず、URL が actor と、描いた図の期間を持つ。
@@ -484,21 +487,26 @@ test('材料は callboard の道から引き、browser は castlist に直には
   expect(asked.filter((u) => u.includes('/api/'))).toEqual([`${origin}/api/network/lanes?label=tpm.key:t-99`]);
 });
 
-test('相関図から、頭の link と一覧への link で行き来できる。前のタイムラインの道は相関図へ送る', async ({ page }) => {
+test('相関図から、頭の link と下の表で行き来できる。前のアクターの頁への link は無い。前のタイムラインの道は相関図へ送る', async ({ page }) => {
   await open(page);
-  // 頭の link: castlist の 4 つの画面は、みな callboard の中。
+  // 頭の link: castlist の画面は、みな callboard の中。アクターの一覧とプロフィールは、下の表と盤にした（t-q7bu）ので、頭にも
+  // 見出しにも、前の頁への link は無い。
   const nav = page.locator('header nav');
   await expect(nav.getByRole('link', { name: '相関図' })).toHaveAttribute('href', '/graph/network');
-  await expect(nav.getByRole('link', { name: 'アクター' })).toHaveAttribute('href', '/actors/');
+  await expect(nav.getByRole('link', { name: 'アクター' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '一覧へ' })).toHaveCount(0);
+  await expect(page.locator('a[href^="/actors"]')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'タイムラインへ' })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'タイムライン' })).toHaveCount(0);
-  await page.getByRole('link', { name: '一覧へ' }).click();
-  await expect(page).toHaveURL('/actors/');
-  await page.locator('table.actors').getByRole('link', { name: 'se.2' }).click();
-  await expect(page.locator('h1')).toHaveText('se.2');
+  const name = page.locator('#actors table.actors').getByRole('link', { name: 'se.2' });
+  await name.scrollIntoViewIfNeeded();
+  await name.click();
+  await expect(page.locator('#actor-panel-name')).toHaveText('se.2');
   await page.getByRole('link', { name: 'callboard', exact: true }).click();
   await expect(page).toHaveURL('/');
   await expect(page.locator('#castlist')).toContainText('つながっています');
+  // 入口も、前のアクターの頁を指さない。
+  await expect(page.locator('a[href^="/actors"]')).toHaveCount(0);
   await page.locator('#castlist').getByRole('link', { name: '相関図' }).click();
   await expect(page).toHaveURL('/graph/network');
   // 前のタイムラインの道（台帳や前の記録に残る link）は、ラベルと期間のまま相関図で開く。

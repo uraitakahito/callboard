@@ -37,7 +37,6 @@
     },
     "next": "Next page",
     "asOf": "Shown at:",
-    "toActors": "Actor list",
     "toNetwork": "Network",
     "noRecord": "No record",
     "apiRequestCount": "API requests",
@@ -70,9 +69,6 @@
     "connected": "Connected",
     "version": "Version",
     "unreachable": "Unreachable",
-    "castlist": {
-      "actors": "Actor list"
-    },
     "artifactShelf": {
       "pages": "Page list"
     },
@@ -103,14 +99,9 @@
     "workspace": "Workspace"
   },
   "list": {
-    "title": "Actors · callboard",
-    "heading": "Actors",
     "filters": {
-      "activeFrom": "Active period (from)",
-      "skewed": "With clock skew",
-      "activeTo": "Active period (to)"
+      "skewed": "With clock skew"
     },
-    "defaulted": "No filters are set, so this shows actors active in the last {{days}} days (actors with an entry record), newest first. Actors without an entry record appear when you filter by a label or similar.",
     "empty": "No actors match the filters.",
     "col": {
       "name": "Name",
@@ -129,16 +120,16 @@
     },
     "errors": {
       "brokenAfter": "Cannot read after (pass the previous answer's next as is)",
-      "atWithoutBinding": "Give at together with binding (to search by active period, use active_from and active_to)",
+      "atWithoutBinding": "Give at together with binding (to search by active period, use from and to)",
       "foreignAfter": "Cannot read after (it is not a next from the actors search)",
       "afterOrder": "Pass as after the next of an answer with the same sort and order",
       "limit": "limit must be a number from 1 to {{max}}"
     },
     "costNote": {
-      "tooLong": "The list period is longer than {{days}} days, so cost and max total input tokens are not shown (counts are read {{days}} days at a time).",
-      "slow": "Cost and max total input tokens could not be read in time. The list is shown as is.",
+      "tooLong": "The table period is longer than {{days}} days, so cost and max total input tokens are not shown (counts are read {{days}} days at a time).",
+      "slow": "Cost and max total input tokens could not be read in time. The table is shown as is.",
       "tooMany": "Too many records to show cost and max total input tokens. Narrow the period.",
-      "unreadable": "Cannot read cost and max total input tokens ({{why}}). The list is shown as is."
+      "unreadable": "Cannot read cost and max total input tokens ({{why}}). The table is shown as is."
     }
   },
   "messages": {
@@ -446,7 +437,6 @@
       "source": "Trigger (source)",
       "sent": "Sender's time"
     },
-    "title": "{{name}} · callboard",
     "compaction": {
       "tokens": "{{name}} · {{at}} ({{pre}} → {{post}})"
     },

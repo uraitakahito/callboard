@@ -8,10 +8,10 @@
 // トークンの使用量の行（castlist 2.1.0 から。使用量の画面 /usage/ が読む）は 4 つ: se.1 の main（Opus。3 リクエスト・$1.50）と
 // subagent 2 つ（どちらも Opus。Explore 1 リクエスト・$0.10 と general-purpose 1 リクエスト・$0.15。計は 2 リクエスト・$0.25）、other.1 の main
 // （Haiku。1 リクエスト・$0.01）。どれも同じ 1 つの時（UTC）の行。model と agent type は model と役割ごとの行列（t-dues）のため。
-// se.1 には要約（compacted。180k → 30k）の出来事を 1 つ置く（プロフィールの図の縦の印。usage.spec.ts）。印の時刻は castlist が
+// se.1 には要約（compacted。180k → 30k）の出来事を 1 つ置く（盤の使用量の図の縦の印。usage.spec.ts）。印の時刻は castlist が
 // 受けた時刻で、図の横は数の行の在る時だけなので、数の行の時は、この出来事を castlist が受けた時刻から決める（手元の時計の
 // 今で別々に決めると、間に UTC の時が替わった回だけ、印が図の外に出る。AI-67）。
-// 行の数の計（全体・役割・課題・一覧・プロフィールの数）は、行列を足す前と同じにしてある。
+// 行の数の計（全体・役割・課題・相関図の表・盤の数）は、行列を足す前と同じにしてある。
 import { expect, test as setup, type APIRequestContext } from '@playwright/test';
 import { CASTLIST } from './helpers';
 

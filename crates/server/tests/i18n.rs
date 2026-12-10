@@ -120,7 +120,6 @@ async fn 画面に書いた鍵は_みな訳にあり_字は訳の字と同じで
     let app = App::start().await;
     for path in [
         "/",
-        "/actors/",
         "/graph/network",
         "/usage/",
         "/messages",

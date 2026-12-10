@@ -188,10 +188,10 @@ async fn network_page(
     )?)?;
     let now = OffsetDateTime::now_utc();
     let mut loaded = match &actor {
-        Some(id) => Some(actor_panel::load(app, id, Hrefs::Network(pairs.clone())).await),
+        Some(id) => Some(actor_panel::load(app, id, Hrefs(pairs.clone())).await),
         None => None,
     };
-    // 期間を書かずにアクターを名指した時（プロフィールの頁の後継として、/actors/<id> から来た時）は、期間をそのアクターから決め、
+    // 期間を書かずにアクターを名指した時（前のプロフィールの頁 /actors/<id> から送られて来た時）は、期間をそのアクターから決め、
     // 明示して付ける（図・form・閉じる link が同じ窓になる）。盤が無ければ、ふだんの既定（直近 24 時間）。
     if p.one("from").is_none()
         && p.one("to").is_none()
@@ -200,7 +200,7 @@ async fn network_page(
         let (from, to) = actor_panel::window(panel.span, now);
         pairs.push(("from".to_owned(), iso_floor(from)));
         pairs.push(("to".to_owned(), iso_ceil(to)));
-        panel.hrefs = Hrefs::Network(pairs.clone());
+        panel.hrefs = Hrefs(pairs.clone());
     }
     let names = PERIOD.map(|(name, _)| name);
     // 期間や絞りを替えても盤は残す（絞りの form の hidden と、すぐ選ぶ期間の link が actor を持ち回す）。無いアクターは持ち回さない
@@ -254,7 +254,7 @@ async fn network_page(
     // 表は盤の後に引く（窓を盤のアクターから決めることがあるため）。待つのは TABLE_TIMEOUT まで、盤と合わせて upstream::TIMEOUT
     // まで。castlist に聞けない・時間内に答えが無くても、頁は出す（表の所に訳を書く。図の材料は別の道）。
     let wait = TABLE_TIMEOUT.min(crate::upstream::TIMEOUT.saturating_sub(started.elapsed()));
-    let hrefs = Hrefs::Network(fixed);
+    let hrefs = Hrefs(fixed);
     let load = actor_table::load(
         app,
         &search,
@@ -338,7 +338,7 @@ pub async fn panel(
 ) -> Response {
     let (status, panel) = match graph_pairs(q, &page_params(), &["label"]) {
         Ok((pairs, _)) => {
-            let loaded = actor_panel::load(&app, &id, Hrefs::Network(pairs.clone())).await;
+            let loaded = actor_panel::load(&app, &id, Hrefs(pairs.clone())).await;
             NetworkPanel::new(&id, &pairs, loaded)
         }
         Err(PageError(status, message)) => {
@@ -365,6 +365,61 @@ pub async fn old_timeline(q: Result<Query<Pairs>, QueryRejection>) -> Response {
         q if q.is_empty() => "/graph/network".to_owned(),
         q => format!("/graph/network?{q}"),
     };
+    axum::response::Redirect::permanent(&to).into_response()
+}
+
+// --- 前のアクターの頁（t-q7bu の 5.0.0 で消した）。ページ・台帳・前の記録に残る link が開くように、転送は消さずに残す ---
+// 308 は browser が覚えるので、`/actors` の道の名は別の物に使い直さない。
+
+/// 前のアクターの一覧の道。
+pub const OLD_LIST_PATH: &str = "/actors/";
+
+/// 前の一覧に期間が無い時に、相関図へ明示して付ける期間の日数（絞りの無い一覧の既定と同じ）。
+const OLD_LIST_DAYS: i64 = 7;
+
+/// `GET /actors/`・`/actors`（前のアクターの一覧）: 相関図の下の表（`/graph/network?…#actors`）へ 308 で送る。`label`（重ねも）と
+/// 表の絞り・並べ・頁の引数（[`actor_table::PARAMS`]）は同じ名で、期間 `active_from`・`active_to` は図の `from`・`to` の名で渡し、
+/// ほかの引数と空の値は落とす（値は送り先の相関図が確かめる）。期間が無ければ直近 7 日（今まで）を明示して付ける: 絞りの無い一覧の
+/// 既定と同じ組になる（絞りがあって期間の無い一覧は期間を切らなかったが、図は窓が要るので 7 日に縮む。次の頁の `after` は落とす）。
+pub async fn old_list(q: Result<Query<Pairs>, QueryRejection>) -> Response {
+    let kept: Pairs = q
+        .map(|Query(pairs)| pairs)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(_, v)| !v.is_empty())
+        .filter_map(|(n, v)| {
+            let n = match n.as_str() {
+                "active_from" => "from".to_owned(),
+                "active_to" => "to".to_owned(),
+                name if actor_table::PARAMS.contains(&name) => n,
+                _ => return None,
+            };
+            Some((n, v))
+        })
+        .collect();
+    let to = if kept.iter().any(|(n, _)| n == "from" || n == "to") {
+        format!("/graph/network?{}#actors", params::query(&kept))
+    } else {
+        let (_, link) = params::recent_link(
+            "/graph/network",
+            &kept,
+            PERIOD.map(|(name, _)| name),
+            OffsetDateTime::now_utc(),
+            Text::plain(""),
+            time::Duration::days(OLD_LIST_DAYS),
+        );
+        format!("{link}#actors")
+    };
+    axum::response::Redirect::permanent(&to).into_response()
+}
+
+/// `GET /actors/{id}`（前のプロフィール）: そのアクターを選んだ相関図（`/graph/network?actor=<id>`）へ 308 で送る。期間は付けない
+/// （盤がそのアクターの期間を決める。[`actor_panel::window`]）。形の違う id も送る（相関図の盤が「見つからない」と書く）。
+pub async fn old_profile(Path(id): Path<String>) -> Response {
+    let to = format!(
+        "/graph/network?{}",
+        params::query(&[("actor".to_owned(), id)])
+    );
     axum::response::Redirect::permanent(&to).into_response()
 }
 
@@ -406,7 +461,7 @@ pub async fn lanes(
     }
 }
 
-/// 期間の窓（引数の値は RFC 3339 か、画面の日時の欄の形。[`params::period`] がそろえた物）。
+/// 期間の窓（引数の値は RFC 3339 か、画面の日時の欄の形。[`params::period_named`] がそろえた物）。
 fn lanes_window(
     from: Option<OffsetDateTime>,
     to: Option<OffsetDateTime>,

@@ -261,7 +261,7 @@ struct ReviewView {
 struct SenderView {
     /// castlist の名。castlist の答えが無ければ「未確認」。
     name: Text,
-    /// アクターのプロフィール（`/actors/<id>`）。castlist の答えが無ければ無い。
+    /// そのアクターを選んだ相関図（`/graph/network?actor=<id>`）。castlist の答えが無ければ無い。
     href: Option<String>,
     /// 付随する id。
     reference: String,
@@ -272,7 +272,7 @@ fn sender_view(sender: Option<Sender>) -> Option<SenderView> {
     let (name, href) = match sender.actor {
         Some(actor) => (
             Text::plain(actor.name),
-            Some(format!("/actors/{}", strict(&actor.id))),
+            Some(format!("/graph/network?actor={}", strict(&actor.id))),
         ),
         None => (Text::new("pages.unconfirmed"), None),
     };

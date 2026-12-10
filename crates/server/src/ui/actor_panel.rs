@@ -1,5 +1,5 @@
-//! 選んだアクターの盤（t-q7bu）。プロフィール（`GET /actors/{id}`）と、相関図の盤（`GET /graph/network?actor=<id>` と、
-//! 断片の道 `GET /graph/network/actor/{id}`）が、同じこの部品を描く（castlist の画面から移した物）。
+//! 選んだアクターの盤（t-q7bu）。相関図の盤（`GET /graph/network?actor=<id>` と、断片の道 `GET /graph/network/actor/{id}`）が
+//! 描く（castlist の画面から移した物。前のプロフィール `/actors/{id}` は 5.0.0 で消し、相関図の盤へ送る）。
 //!
 //! castlist の API の 2 つの答えから組む: アクター 1 つ（GetActor）と、起こした・継いだ線を辿った先（GetLineage。
 //! 上は人の根まで、下は 1 段）。2 つは別々の読みなので、間に記録が足されると、片方にだけ出ることがある（名が引けない
@@ -49,25 +49,15 @@ pub fn event_name(kind: &str) -> Text {
         .map_or_else(|| Text::plain(kind), |(_, key)| Text::new(key))
 }
 
-/// 盤の中の、ほかのアクターへの link の行き先。
-pub enum Hrefs {
-    /// プロフィールの頁（`/actors/<id>`）。
-    Profile,
-    /// 相関図の盤（`/graph/network?<引数>&actor=<id>`）。引数は、actor を除いた今の頁の絞りをみな（図の label・from・to と、
-    /// 表の絞り・並べ・頁の引数）。
-    Network(Pairs),
-}
+/// 盤と表の中の、アクターへの link の行き先: そのアクターを選んだ相関図（`/graph/network?<引数>&actor=<id>`）。引数は、actor を
+/// 除いた今の頁の絞りをみな（図の label・from・to と、表の絞り・並べ・頁の引数）。
+pub struct Hrefs(pub Pairs);
 
 impl Hrefs {
     pub fn of(&self, id: &str) -> String {
-        match self {
-            Self::Profile => format!("/actors/{id}"),
-            Self::Network(pairs) => {
-                let mut pairs = pairs.clone();
-                pairs.push(("actor".to_owned(), id.to_owned()));
-                format!("/graph/network?{}", params::query(&pairs))
-            }
-        }
+        let mut pairs = self.0.clone();
+        pairs.push(("actor".to_owned(), id.to_owned()));
+        format!("/graph/network?{}", params::query(&pairs))
     }
 }
 
