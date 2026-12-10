@@ -310,6 +310,7 @@ mod get_health_test {
         let expected_output = crate::operation::get_health::GetHealthOutput::builder()
             .set_status(::std::option::Option::Some("ok".to_owned()))
             .set_version(::std::option::Option::Some("1.0.0".to_owned()))
+            .set_legacy_sender_queries(::std::option::Option::Some(0))
             .build()
             .unwrap();
         let mut http_response = ::aws_smithy_runtime_api::http::Response::try_from(
@@ -317,7 +318,7 @@ mod get_health_test {
                 .header("Content-Type", "application/json")
                 .status(200)
                 .body(::aws_smithy_types::body::SdkBody::from(
-                    "{\"status\":\"ok\",\"version\":\"1.0.0\"}",
+                    "{\"status\":\"ok\",\"version\":\"1.0.0\",\"legacySenderQueries\":0}",
                 ))
                 .unwrap(),
         )
@@ -360,6 +361,11 @@ mod get_health_test {
             parsed.version,
             expected_output.version,
             "Unexpected value for `version`"
+        );
+        ::pretty_assertions::assert_eq!(
+            parsed.legacy_sender_queries,
+            expected_output.legacy_sender_queries,
+            "Unexpected value for `legacy_sender_queries`"
         );
     }
 }

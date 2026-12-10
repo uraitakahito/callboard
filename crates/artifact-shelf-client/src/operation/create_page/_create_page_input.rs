@@ -17,12 +17,18 @@ pub struct CreatePageInput {
     pub n: ::std::option::Option<::std::string::String>,
     /// 取り込みの時だけ: 置いた時刻（UTC・ミリ秒まで）。無ければ artifact-shelf の今。
     pub created_at: ::std::option::Option<::aws_smithy_types::DateTime>,
-    /// 付随する id を出した物（`actorRef` と組。片方だけは 400）。
+    /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    #[deprecated(note = "sessionIssuer を使う", since = "1.1.0")]
     pub actor_issuer: ::std::option::Option<::std::string::String>,
-    /// 付随する id（`種類:値`。`actorIssuer` と組。片方だけは 400）。
+    /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    #[deprecated(note = "sessionRef を使う", since = "1.1.0")]
     pub actor_ref: ::std::option::Option<::std::string::String>,
     /// ページの HTML（空は 400）。UTF-8 でなくても受ける（題と検索の字は、読めない byte を置き換えて取る）。
     pub body: ::std::option::Option<::aws_smithy_types::Blob>,
+    /// 付随する id を出した物（`sessionRef` と組。片方だけは 400）。
+    pub session_issuer: ::std::option::Option<::std::string::String>,
+    /// 付随する id（`種類:値`。`sessionIssuer` と組。片方だけは 400）。
+    pub session_ref: ::std::option::Option<::std::string::String>,
 }
 impl CreatePageInput {
     /// 状態の folder の名（URL の 1 段目）。`api`・`.`・`..` は置けない（server が 400）。
@@ -53,17 +59,27 @@ impl CreatePageInput {
     pub fn created_at(&self) -> ::std::option::Option<&::aws_smithy_types::DateTime> {
         self.created_at.as_ref()
     }
-    /// 付随する id を出した物（`actorRef` と組。片方だけは 400）。
+    /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    #[deprecated(note = "sessionIssuer を使う", since = "1.1.0")]
     pub fn actor_issuer(&self) -> ::std::option::Option<&str> {
         self.actor_issuer.as_deref()
     }
-    /// 付随する id（`種類:値`。`actorIssuer` と組。片方だけは 400）。
+    /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    #[deprecated(note = "sessionRef を使う", since = "1.1.0")]
     pub fn actor_ref(&self) -> ::std::option::Option<&str> {
         self.actor_ref.as_deref()
     }
     /// ページの HTML（空は 400）。UTF-8 でなくても受ける（題と検索の字は、読めない byte を置き換えて取る）。
     pub fn body(&self) -> ::std::option::Option<&::aws_smithy_types::Blob> {
         self.body.as_ref()
+    }
+    /// 付随する id を出した物（`sessionRef` と組。片方だけは 400）。
+    pub fn session_issuer(&self) -> ::std::option::Option<&str> {
+        self.session_issuer.as_deref()
+    }
+    /// 付随する id（`種類:値`。`sessionIssuer` と組。片方だけは 400）。
+    pub fn session_ref(&self) -> ::std::option::Option<&str> {
+        self.session_ref.as_deref()
     }
 }
 impl CreatePageInput {
@@ -89,6 +105,8 @@ pub struct CreatePageInputBuilder {
     pub(crate) actor_issuer: ::std::option::Option<::std::string::String>,
     pub(crate) actor_ref: ::std::option::Option<::std::string::String>,
     pub(crate) body: ::std::option::Option<::aws_smithy_types::Blob>,
+    pub(crate) session_issuer: ::std::option::Option<::std::string::String>,
+    pub(crate) session_ref: ::std::option::Option<::std::string::String>,
 }
 impl CreatePageInputBuilder {
     /// 状態の folder の名（URL の 1 段目）。`api`・`.`・`..` は置けない（server が 400）。
@@ -196,31 +214,37 @@ impl CreatePageInputBuilder {
     pub fn get_created_at(&self) -> &::std::option::Option<::aws_smithy_types::DateTime> {
         &self.created_at
     }
-    /// 付随する id を出した物（`actorRef` と組。片方だけは 400）。
+    /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    #[deprecated(note = "sessionIssuer を使う", since = "1.1.0")]
     pub fn actor_issuer(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
         self.actor_issuer = ::std::option::Option::Some(input.into());
         self
     }
-    /// 付随する id を出した物（`actorRef` と組。片方だけは 400）。
+    /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    #[deprecated(note = "sessionIssuer を使う", since = "1.1.0")]
     pub fn set_actor_issuer(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
         self.actor_issuer = input;
         self
     }
-    /// 付随する id を出した物（`actorRef` と組。片方だけは 400）。
+    /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    #[deprecated(note = "sessionIssuer を使う", since = "1.1.0")]
     pub fn get_actor_issuer(&self) -> &::std::option::Option<::std::string::String> {
         &self.actor_issuer
     }
-    /// 付随する id（`種類:値`。`actorIssuer` と組。片方だけは 400）。
+    /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    #[deprecated(note = "sessionRef を使う", since = "1.1.0")]
     pub fn actor_ref(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
         self.actor_ref = ::std::option::Option::Some(input.into());
         self
     }
-    /// 付随する id（`種類:値`。`actorIssuer` と組。片方だけは 400）。
+    /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    #[deprecated(note = "sessionRef を使う", since = "1.1.0")]
     pub fn set_actor_ref(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
         self.actor_ref = input;
         self
     }
-    /// 付随する id（`種類:値`。`actorIssuer` と組。片方だけは 400）。
+    /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    #[deprecated(note = "sessionRef を使う", since = "1.1.0")]
     pub fn get_actor_ref(&self) -> &::std::option::Option<::std::string::String> {
         &self.actor_ref
     }
@@ -238,6 +262,40 @@ impl CreatePageInputBuilder {
     /// ページの HTML（空は 400）。UTF-8 でなくても受ける（題と検索の字は、読めない byte を置き換えて取る）。
     pub fn get_body(&self) -> &::std::option::Option<::aws_smithy_types::Blob> {
         &self.body
+    }
+    /// 付随する id を出した物（`sessionRef` と組。片方だけは 400）。
+    pub fn session_issuer(
+        mut self,
+        input: impl ::std::convert::Into<::std::string::String>,
+    ) -> Self {
+        self.session_issuer = ::std::option::Option::Some(input.into());
+        self
+    }
+    /// 付随する id を出した物（`sessionRef` と組。片方だけは 400）。
+    pub fn set_session_issuer(
+        mut self,
+        input: ::std::option::Option<::std::string::String>,
+    ) -> Self {
+        self.session_issuer = input;
+        self
+    }
+    /// 付随する id を出した物（`sessionRef` と組。片方だけは 400）。
+    pub fn get_session_issuer(&self) -> &::std::option::Option<::std::string::String> {
+        &self.session_issuer
+    }
+    /// 付随する id（`種類:値`。`sessionIssuer` と組。片方だけは 400）。
+    pub fn session_ref(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
+        self.session_ref = ::std::option::Option::Some(input.into());
+        self
+    }
+    /// 付随する id（`種類:値`。`sessionIssuer` と組。片方だけは 400）。
+    pub fn set_session_ref(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
+        self.session_ref = input;
+        self
+    }
+    /// 付随する id（`種類:値`。`sessionIssuer` と組。片方だけは 400）。
+    pub fn get_session_ref(&self) -> &::std::option::Option<::std::string::String> {
+        &self.session_ref
     }
     /// Consumes the builder and constructs a [`CreatePageInput`](crate::operation::create_page::CreatePageInput).
     pub fn build(
@@ -257,6 +315,8 @@ impl CreatePageInputBuilder {
             actor_issuer: self.actor_issuer,
             actor_ref: self.actor_ref,
             body: self.body,
+            session_issuer: self.session_issuer,
+            session_ref: self.session_ref,
         })
     }
 }

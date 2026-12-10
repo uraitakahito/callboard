@@ -13,7 +13,8 @@ pub struct ListFilesInput {
     pub workspace: ::std::option::Option<::std::string::String>,
     /// 名（`&lt;語&gt;.&lt;拡張子&gt;`）に含まれる字（大小を問わない）。
     pub q: ::std::option::Option<::std::string::String>,
-    /// 送り手の castlist のアクターの id。
+    /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
+    #[deprecated(note = "session を使う", since = "1.1.0")]
     pub actor: ::std::option::Option<::std::string::String>,
     /// `-createdAt`（新しい順。既定）か `createdAt`（古い順）。同じ時刻は置いた順。
     pub sort: ::std::option::Option<::std::string::String>,
@@ -21,6 +22,8 @@ pub struct ListFilesInput {
     pub max_results: ::std::option::Option<i32>,
     /// 前の答えの `nextToken`。
     pub next_token: ::std::option::Option<::std::string::String>,
+    /// 送り手の castlist のセッションの id。
+    pub session: ::std::option::Option<::std::string::String>,
 }
 impl ListFilesInput {
     /// URL の 1 段になる字（project・key）: 英数字と `.`・`_`・`-` で 255 字まで。
@@ -43,7 +46,8 @@ impl ListFilesInput {
     pub fn q(&self) -> ::std::option::Option<&str> {
         self.q.as_deref()
     }
-    /// 送り手の castlist のアクターの id。
+    /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
+    #[deprecated(note = "session を使う", since = "1.1.0")]
     pub fn actor(&self) -> ::std::option::Option<&str> {
         self.actor.as_deref()
     }
@@ -58,6 +62,10 @@ impl ListFilesInput {
     /// 前の答えの `nextToken`。
     pub fn next_token(&self) -> ::std::option::Option<&str> {
         self.next_token.as_deref()
+    }
+    /// 送り手の castlist のセッションの id。
+    pub fn session(&self) -> ::std::option::Option<&str> {
+        self.session.as_deref()
     }
 }
 impl ListFilesInput {
@@ -82,6 +90,7 @@ pub struct ListFilesInputBuilder {
     pub(crate) sort: ::std::option::Option<::std::string::String>,
     pub(crate) max_results: ::std::option::Option<i32>,
     pub(crate) next_token: ::std::option::Option<::std::string::String>,
+    pub(crate) session: ::std::option::Option<::std::string::String>,
 }
 impl ListFilesInputBuilder {
     /// URL の 1 段になる字（project・key）: 英数字と `.`・`_`・`-` で 255 字まで。
@@ -154,17 +163,20 @@ impl ListFilesInputBuilder {
     pub fn get_q(&self) -> &::std::option::Option<::std::string::String> {
         &self.q
     }
-    /// 送り手の castlist のアクターの id。
+    /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
+    #[deprecated(note = "session を使う", since = "1.1.0")]
     pub fn actor(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
         self.actor = ::std::option::Option::Some(input.into());
         self
     }
-    /// 送り手の castlist のアクターの id。
+    /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
+    #[deprecated(note = "session を使う", since = "1.1.0")]
     pub fn set_actor(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
         self.actor = input;
         self
     }
-    /// 送り手の castlist のアクターの id。
+    /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
+    #[deprecated(note = "session を使う", since = "1.1.0")]
     pub fn get_actor(&self) -> &::std::option::Option<::std::string::String> {
         &self.actor
     }
@@ -210,6 +222,20 @@ impl ListFilesInputBuilder {
     pub fn get_next_token(&self) -> &::std::option::Option<::std::string::String> {
         &self.next_token
     }
+    /// 送り手の castlist のセッションの id。
+    pub fn session(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
+        self.session = ::std::option::Option::Some(input.into());
+        self
+    }
+    /// 送り手の castlist のセッションの id。
+    pub fn set_session(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
+        self.session = input;
+        self
+    }
+    /// 送り手の castlist のセッションの id。
+    pub fn get_session(&self) -> &::std::option::Option<::std::string::String> {
+        &self.session
+    }
     /// Consumes the builder and constructs a [`ListFilesInput`](crate::operation::list_files::ListFilesInput).
     pub fn build(
         self,
@@ -227,6 +253,7 @@ impl ListFilesInputBuilder {
             sort: self.sort,
             max_results: self.max_results,
             next_token: self.next_token,
+            session: self.session,
         })
     }
 }

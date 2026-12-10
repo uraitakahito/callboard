@@ -69,9 +69,9 @@ service ArtifactShelf {
         code: 200
         headers: { "Content-Type": "application/json" }
         body: """
-            {"status":"ok","version":"1.0.0"}"""
+            {"status":"ok","version":"1.0.0","legacySenderQueries":0}"""
         bodyMediaType: "application/json"
-        params: { status: "ok", version: "1.0.0" }
+        params: { status: "ok", version: "1.0.0", legacySenderQueries: 0 }
     }
 ])
 operation GetHealth {
@@ -85,6 +85,10 @@ operation GetHealth {
         /// artifact-shelf の版。
         @required
         version: String
+
+        /// 起きてから、送り手の古い名（`actorIssuer`・`actorRef`・絞りの `actor`）で来た要求の数。
+        @required
+        legacySenderQueries: Long = 0
     }
 }
 
@@ -92,7 +96,7 @@ operation GetHealth {
 /// 番号（`n`）を書かなければ、同じ project・key・kind の置いた番号と消した番号の最大 + 1（初めは 1）。
 /// 書けば（取り込み）その番号で置き、置いた・消した番号なら 409（何も替えない）。
 /// 題は本文の初めの `<title>`（無ければ空）。
-/// 付随する id（`actorIssuer`・`actorRef`）を書けば、送り手を castlist に聞き（書く前に。1 秒・送り直さない）、答えと一緒に残す。
+/// 付随する id（`sessionIssuer`・`sessionRef`。古い名 `actorIssuer`・`actorRef` も 2.0.0 まで受ける）を書けば、送り手を castlist に聞き（書く前に。1 秒・送り直さない）、答えと一緒に残す。
 /// castlist に登録の無い送り手は 400、castlist に聞けなければ 503（どちらも何も残さない）。castlist の無い artifact-shelf は、聞かずに付随する id だけを残す。
 @http(method: "POST", uri: "/api/projects/{project}/keys/{key}/kinds/{kind}/pages", code: 201)
 @httpRequestTests([
@@ -136,8 +140,28 @@ operation GetHealth {
         }
     }
     {
-        id: "ArtifactShelfCreatePageSenderRequest"
+        id: "ArtifactShelfCreatePageSessionRequest"
         documentation: "送り手の付随する id は、出した物と参照の組（参照の値に : があってよい）"
+        protocol: restJson1
+        method: "POST"
+        uri: "/api/projects/ai/keys/AI-36/kinds/plan/pages"
+        queryParams: ["role=tpm", "sessionIssuer=tpm", "sessionRef=cmux.workspace.ref%3Aworkspace%3A3"]
+        headers: { "Content-Type": "text/html" }
+        body: "<p>本文</p>"
+        bodyMediaType: "text/html"
+        params: {
+            project: "ai"
+            key: "AI-36"
+            kind: "plan"
+            role: "tpm"
+            sessionIssuer: "tpm"
+            sessionRef: "cmux.workspace.ref:workspace:3"
+            body: "<p>本文</p>"
+        }
+    }
+    {
+        id: "ArtifactShelfCreatePageSenderRequest"
+        documentation: "古い名（actorIssuer・actorRef。2.0.0 で断る）も受ける"
         protocol: restJson1
         method: "POST"
         uri: "/api/projects/ai/keys/AI-36/kinds/plan/pages"
@@ -186,7 +210,7 @@ operation GetHealth {
     }
     {
         id: "ArtifactShelfCreatePageCreatedWithSender"
-        documentation: "付随する id を書いて置けば、送り手（castlist の答えと、答えた時刻）も返す"
+        documentation: "付随する id を書いて置けば、送り手（castlist の答えと、答えた時刻）も返す。答えは session と古い名 actor の両方（2.0.0 で actor を落とす）"
         protocol: restJson1
         code: 201
         headers: {
@@ -194,7 +218,7 @@ operation GetHealth {
             "Location": "http://127.0.0.1:8801/ai/AI-36/plan-1.html"
         }
         body: """
-            {"project":"ai","key":"AI-36","kind":"plan","n":"1","title":"","role":"tpm","workspace":"","createdAt":"2026-11-24T00:00:00Z","size":1,"path":"/ai/AI-36/plan-1.html","sender":{"issuer":"tpm","ref":"claude.session:s-1","actor":{"id":"019abcde-0000-7000-8000-000000000001","name":"se.1","kind":"ai"},"resolvedAt":"2026-11-24T00:00:00Z"},"url":"http://127.0.0.1:8801/ai/AI-36/plan-1.html"}"""
+            {"project":"ai","key":"AI-36","kind":"plan","n":"1","title":"","role":"tpm","workspace":"","createdAt":"2026-11-24T00:00:00Z","size":1,"path":"/ai/AI-36/plan-1.html","sender":{"issuer":"tpm","ref":"claude.session:s-1","session":{"id":"019abcde-0000-7000-8000-000000000001","name":"se.1","kind":"ai"},"actor":{"id":"019abcde-0000-7000-8000-000000000001","name":"se.1","kind":"ai"},"resolvedAt":"2026-11-24T00:00:00Z"},"url":"http://127.0.0.1:8801/ai/AI-36/plan-1.html"}"""
         bodyMediaType: "application/json"
         params: {
             project: "ai"
@@ -210,6 +234,7 @@ operation GetHealth {
             sender: {
                 issuer: "tpm"
                 ref: "claude.session:s-1"
+                session: { id: "019abcde-0000-7000-8000-000000000001", name: "se.1", kind: "ai" }
                 actor: { id: "019abcde-0000-7000-8000-000000000001", name: "se.1", kind: "ai" }
                 resolvedAt: 1795478400
             }
@@ -252,11 +277,13 @@ operation CreatePage {
         @httpQuery("createdAt")
         createdAt: DateTime
 
-        /// 付随する id を出した物（`actorRef` と組。片方だけは 400）。
+        /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+        @deprecated(message: "sessionIssuer を使う", since: "1.1.0")
         @httpQuery("actorIssuer")
         actorIssuer: Issuer
 
-        /// 付随する id（`種類:値`。`actorIssuer` と組。片方だけは 400）。
+        /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+        @deprecated(message: "sessionRef を使う", since: "1.1.0")
         @httpQuery("actorRef")
         actorRef: ActorRef
 
@@ -264,6 +291,14 @@ operation CreatePage {
         @required
         @httpPayload
         body: Html
+
+        /// 付随する id を出した物（`sessionRef` と組。片方だけは 400）。
+        @httpQuery("sessionIssuer")
+        sessionIssuer: Issuer
+
+        /// 付随する id（`種類:値`。`sessionIssuer` と組。片方だけは 400）。
+        @httpQuery("sessionRef")
+        sessionRef: ActorRef
     }
 
     output := with [PageFields] {
@@ -289,7 +324,7 @@ operation CreatePage {
 /// - `q` は前後の空白を落とし、空なら絞らない。どの語も 3 字以上なら、語ごとに題と本文の全文の索引（trigram）で探す
 ///   （どの語も含む物。大小を問わない。記号はただの字）。3 字に満たない語があれば、`q` 全体を題と本文の字で探す（大小を分ける）。
 /// - `reply` は返事の状態（`waiting`・`answered`）で、`on` はその待ちの相手（既定 `pm`。`reply` と一緒にだけ書く）。
-/// - `actor` は送り手の castlist のアクターの id（castlist の答えの無い送り手のページには当たらない）。
+/// - `session` は送り手の castlist のセッションの id（castlist の答えの無い送り手のページには当たらない）。古い名 `actor` も 2.0.0 まで受ける。
 /// - 頁は `createdAt` と行の順で続ける（同じ時刻の行が頁の境に並んでも、抜けず重ならない）。
 ///   `nextToken` は同じ `sort` の答えの物を渡す（違えば 400。ほかの条件は見ない）。
 @readonly
@@ -312,6 +347,7 @@ operation CreatePage {
             "reply=waiting"
             "on=review"
             "verdict=approve"
+            "session=019abcde-0000-7000-8000-000000000001"
             "actor=019abcde-0000-7000-8000-000000000001"
             "sort=createdAt"
             "maxResults=10"
@@ -327,6 +363,7 @@ operation CreatePage {
             reply: "waiting"
             on: "review"
             verdict: "approve"
+            session: "019abcde-0000-7000-8000-000000000001"
             actor: "019abcde-0000-7000-8000-000000000001"
             sort: "createdAt"
             maxResults: 10
@@ -411,7 +448,8 @@ operation ListPages {
         @httpQuery("verdict")
         verdict: Verdict
 
-        /// 送り手の castlist のアクターの id。
+        /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
+        @deprecated(message: "session を使う", since: "1.1.0")
         @httpQuery("actor")
         actor: ActorId
 
@@ -426,6 +464,10 @@ operation ListPages {
         /// 前の答えの `nextToken`。
         @httpQuery("nextToken")
         nextToken: NextToken
+
+        /// 送り手の castlist のセッションの id。
+        @httpQuery("session")
+        session: ActorId
     }
 
     output := {
@@ -695,11 +737,11 @@ operation DeletePages {
 @httpRequestTests([
     {
         id: "ArtifactShelfCreateFileRequest"
-        documentation: "道に project・key、引数に名（語.拡張子）と役割、本文は中身、Content-Type は拡張子の種類"
+        documentation: "道に project・key、引数に名（語.拡張子）と役割と送り手、本文は中身、Content-Type は拡張子の種類"
         protocol: restJson1
         method: "POST"
         uri: "/api/projects/ai/keys/AI-36/files"
-        queryParams: ["name=screen.png", "role=tpm", "workspace=workspace%3A1"]
+        queryParams: ["name=screen.png", "role=tpm", "workspace=workspace%3A1", "sessionIssuer=tpm", "sessionRef=claude.session%3As-1"]
         headers: { "Content-Type": "image/png" }
         body: "png"
         params: {
@@ -708,6 +750,8 @@ operation DeletePages {
             name: "screen.png"
             role: "tpm"
             workspace: "workspace:1"
+            sessionIssuer: "tpm"
+            sessionRef: "claude.session:s-1"
             contentType: "image/png"
             body: "png"
         }
@@ -797,11 +841,13 @@ operation CreateFile {
         @httpQuery("createdAt")
         createdAt: DateTime
 
-        /// 付随する id を出した物（`actorRef` と組。片方だけは 400）。
+        /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+        @deprecated(message: "sessionIssuer を使う", since: "1.1.0")
         @httpQuery("actorIssuer")
         actorIssuer: Issuer
 
-        /// 付随する id（`種類:値`。`actorIssuer` と組。片方だけは 400）。
+        /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+        @deprecated(message: "sessionRef を使う", since: "1.1.0")
         @httpQuery("actorRef")
         actorRef: ActorRef
 
@@ -814,6 +860,14 @@ operation CreateFile {
         @required
         @httpPayload
         body: FileBody
+
+        /// 付随する id を出した物（`sessionRef` と組。片方だけは 400）。
+        @httpQuery("sessionIssuer")
+        sessionIssuer: Issuer
+
+        /// 付随する id（`種類:値`。`sessionIssuer` と組。片方だけは 400）。
+        @httpQuery("sessionRef")
+        sessionRef: ActorRef
     }
 
     output := with [FileFields] {
@@ -838,7 +892,7 @@ operation CreateFile {
 
 /// file を探す（新しい順が既定）。どの条件も、書いた物だけで絞る（重ねれば、どれにも合う物）。
 /// - `q` は前後の空白を落とし、空なら絞らない。名（`<語>.<拡張子>`）に、小文字にした `q` を含む物。
-/// - `actor` は送り手の castlist のアクターの id（castlist の答えの無い送り手の file には当たらない）。
+/// - `session` は送り手の castlist のセッションの id（castlist の答えの無い送り手の file には当たらない）。古い名 `actor` も 2.0.0 まで受ける。
 /// - 頁は `createdAt` と行の順で続ける（ListPages と同じ）。`nextToken` は同じ `sort` の答えの物を渡す。
 @readonly
 @paginated(inputToken: "nextToken", outputToken: "nextToken", pageSize: "maxResults", items: "files")
@@ -856,6 +910,7 @@ operation CreateFile {
             "role=tpm"
             "workspace=workspace%3A1"
             "q=screen"
+            "session=019abcde-0000-7000-8000-000000000001"
             "actor=019abcde-0000-7000-8000-000000000001"
             "sort=createdAt"
             "maxResults=10"
@@ -867,6 +922,7 @@ operation CreateFile {
             role: "tpm"
             workspace: "workspace:1"
             q: "screen"
+            session: "019abcde-0000-7000-8000-000000000001"
             actor: "019abcde-0000-7000-8000-000000000001"
             sort: "createdAt"
             maxResults: 10
@@ -924,7 +980,8 @@ operation ListFiles {
         @httpQuery("q")
         q: String
 
-        /// 送り手の castlist のアクターの id。
+        /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
+        @deprecated(message: "session を使う", since: "1.1.0")
         @httpQuery("actor")
         actor: ActorId
 
@@ -939,6 +996,10 @@ operation ListFiles {
         /// 前の答えの `nextToken`。
         @httpQuery("nextToken")
         nextToken: NextToken
+
+        /// 送り手の castlist のセッションの id。
+        @httpQuery("session")
+        session: ActorId
     }
 
     output := {
@@ -1021,7 +1082,7 @@ operation DeleteFiles {
 /// どれも、置き場の全部を数える（絞らない）。引数は無い。件数が 0 の値は出さない。
 /// - `waiting`・`answered`: Product Manager の返事待ち・答えたページの数。`reviewWaiting`: レビュー待ちのページの数。
 ///   `escalated`: TPM 担当に上げて、まだ決まっていないページの数。
-/// - `senders`: 送り手ごとの数。castlist の答えのある送り手だけ。`value` はアクターの id、`note` はその名。多い順に 100 まで。
+/// - `senders`: 送り手ごとの数。castlist の答えのある送り手だけ。`value` はセッションの id、`note` はその名。多い順に 100 まで。
 /// - `roles`・`kinds`・`projects`・`verdicts`: 役割・種類・project・レビューの判定ごとの数。件数の多い順（同じなら名の順）。
 /// - `workspaces`: workspace の ID ごとの数（書かずに置いた物は空の値）。新しく置かれた順に 100 まで。`note` は、その ID で
 ///   置かれた Key（`, ` で繋ぐ。空の値には無い）。
@@ -1096,7 +1157,7 @@ operation GetPageFacets {
         @required
         escalated: Long
 
-        /// 送り手（castlist のアクター）ごとの数。
+        /// 送り手（castlist のセッション）ごとの数。
         @required
         senders: FacetCounts
 
@@ -1355,11 +1416,15 @@ structure Sender {
     @required
     ref: ActorRef
 
-    /// castlist が答えたアクター。castlist の無い artifact-shelf が置いた物には無い。
+    /// 古い名（`session` と同じ中身。2.0.0 で消す）。
+    @deprecated(message: "session を使う", since: "1.1.0")
     actor: ActorSummary
 
-    /// castlist が答えた時刻（答えの `asOf`）。`actor` と一緒にだけある。
+    /// castlist が答えた時刻（答えの `asOf`）。`session` と一緒にだけある。
     resolvedAt: DateTime
+
+    /// castlist が答えたセッション。castlist の無い artifact-shelf が置いた物には無い。
+    session: ActorSummary
 }
 
 /// ページの返事と印の欄（どれも、ある時だけ）。置いた時は無い。
