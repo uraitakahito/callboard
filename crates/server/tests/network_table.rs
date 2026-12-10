@@ -41,9 +41,10 @@ async fn start_with(routes: Router) -> App {
     .await
 }
 
-/// 次の頁の印（castlist の印の形: sessions・entered・desc・並べる値・seq を改行で繋いだ 16 進）。
+/// 次の頁の印（castlist の印の形: actors・entered・desc・並べる値・seq を改行で繋いだ 16 進）。
 fn token() -> String {
-    "sessions\nentered\ndesc\n2026-11-22T01:00:01.000Z\n5"
+    // castlist の印の頭は `actors`（castlist の字。呼び名を替えても替わらない）。
+    "actors\nentered\ndesc\n2026-11-22T01:00:01.000Z\n5"
         .bytes()
         .map(|b| format!("{b:02x}"))
         .collect()
@@ -538,7 +539,7 @@ async fn 表の引数の誤りは_引数の名を書いた_400_の画面で_cast
     // 知らない引数・ラベル・期間の誤りは tests/network.rs が見る。ここは、表だけの絞りの誤り。
     let app = start().await;
     let other: String = "settings\n5".bytes().map(|b| format!("{b:02x}")).collect();
-    let asc: String = "sessions\nentered\nasc\nx\n5"
+    let asc: String = "actors\nentered\nasc\nx\n5"
         .bytes()
         .map(|b| format!("{b:02x}"))
         .collect();

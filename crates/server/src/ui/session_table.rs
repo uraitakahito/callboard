@@ -46,7 +46,8 @@ pub const PARAMS: &[&str] = &[
 ];
 
 /// 表の頁の印（`after`）の頭（castlist の ListActors の nextToken の形: 種類・sort・order・並べる値・seq を改行で繋いだ 16 進）。
-const TOKEN_KIND: &str = "sessions";
+/// castlist の印の字なので、呼び名を「セッション」に替えた後（t-2gjz）も `actors` のまま（castlist 4.1.0 の ListSessions も同じ印を返す）。
+const TOKEN_KIND: &str = "actors";
 
 /// 16 進を戻し、改行で分ける。崩れていれば（空の物も）None（castlist の `token::decode` と同じ）。
 fn decode(token: &str) -> Option<Vec<String>> {
