@@ -71,7 +71,7 @@ Claude Code の session 1 つの呼び名を「アクター」（英語の画面
 | `/pages/?…&actor=<id>`・`/pages?…&actor=<id>` | 同じ決まりで、`actor` を `session` に替えたページの一覧 `/pages/?…&session=<id>`（送り手の絞り。後ろに / の無い道も 1 度で送る） |
 
 - 前の一覧とプロフィールの道（上の `/actors/`・`/actors`・`/actors/{id}`）は、今の名（`#sessions`・`?session=<id>`）へじかに送る（2 度送らない）。
-- castlist の API は、castlist 4.1.0 で足したセッションの名の操作と欄（`ListSessions`・`GetSession`・`GetSessionLineage`、`sessionId`・`sessions`）を呼ぶ。前の名（`ListActors`・`actorId`・`actors` など。castlist では @deprecated）は読まない（server の crate の lint `deprecated = "deny"` で止める）。新しい名の欄の無い答えは、読めない答えとする（「castlist に聞けません（答えを読めません）」）。artifact-shelf の API の名（送り手の `actor` など）は替えていない（呼ぶ先の名のため）。
+- castlist の API は、castlist 4.1.0 で足したセッションの名の操作と欄（`ListSessions`・`GetSession`・`GetSessionLineage`、`sessionId`・`sessions`）を呼ぶ。前の名（`ListActors`・`actorId`・`actors` など。castlist では @deprecated）は読まない（server の crate の lint `deprecated = "deny"` で止める）。新しい名の欄の無い答えは、読めない答えとする（「castlist に聞けません（答えを読めません）」）。artifact-shelf の API も、artifact-shelf 1.1.0 で足したセッションの名（答えの送り手の `sender.session`・一覧の絞りの `session`）を使い、前の名（`sender.actor`・絞りの `actor`。artifact-shelf では @deprecated）は使わない（同じ lint で止める）。送り手の `session` は任意の欄（castlist の答えの無い送り手には無い）なので、無ければ「未確認」と出す。在るのに id か名が空の答えは、読めない答えとする（「artifact-shelf に聞けません（答えを読めません）」。ページの一覧と file の枠）。
 - 308 は browser が覚えるので、前の名の道（`/graph/network/actor/{id}`）は、別の物に使い直さない。
 
 ## `GET /graph/timeline` 前のタイムライン（4.0.0 で消した）

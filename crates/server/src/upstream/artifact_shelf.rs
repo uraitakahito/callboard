@@ -135,7 +135,7 @@ impl ArtifactShelf {
             .set_reply(search.reply.clone())
             .set_on(search.on.clone())
             .set_verdict(search.verdict.clone())
-            .set_actor(search.session.clone())
+            .set_session(search.session.clone())
             .set_sort(search.oldest.then(|| "createdAt".to_owned()))
             .set_next_token(search.after.clone())
             .max_results(search.limit)
@@ -144,6 +144,31 @@ impl ArtifactShelf {
             .send()
             .await
             .map_err(failed!(self))
+            .and_then(|output| {
+                self.check_senders(output.pages.iter().map(|p| p.sender.as_ref()))?;
+                Ok(output)
+            })
+    }
+
+    /// 送り手のセッション（artifact-shelf 1.1.0 の `session`）を確かめる。`session` は任意の欄（castlist の答えの無い送り手・
+    /// 1.1.0 より古い答えには無い）なので、無いのは誤りにしない（画面は「未確認」と出す）。在るのに id か名が空なら、読めない答えとする。
+    /// 生成した client は、`session` の中の `@required` の欄（id・名）が答えに無くても、空の字で埋めるため
+    /// （castlist の新しい名の欄と同じ扱い。既定の値のまま使わない）。
+    fn check_senders<'a>(
+        &self,
+        senders: impl IntoIterator<Item = Option<&'a Sender>>,
+    ) -> Result<(), Failure> {
+        let broken = senders
+            .into_iter()
+            .filter_map(|sender| sender?.session.as_ref())
+            .any(|session| session.id.is_empty() || session.name.is_empty());
+        if broken {
+            return Err(Failure::Unavailable(unreadable(
+                self.feed.name,
+                &self.feed.api,
+            )));
+        }
+        Ok(())
     }
 
     /// ページの、絞り込みの候補と件数・待ちの数（GetPageFacets。pagetray 1.3.0 から）。数は置き場の全部。
@@ -184,8 +209,11 @@ impl ArtifactShelf {
             .mutate_request(ask())
             .send()
             .await
-            .map(|output| output.files)
             .map_err(failed!(self))
+            .and_then(|output| {
+                self.check_senders(output.files.iter().map(|f| f.sender.as_ref()))?;
+                Ok(output.files)
+            })
     }
 
     /// 受ける file の種類と、大きさの上限（GetFileRules。pagetray 1.3.0 から）。
