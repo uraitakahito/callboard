@@ -212,7 +212,7 @@ test('続きの link を辿ると、201 件が 200 件と 1 件の 2 頁に出�
   for (let i = 0; i < 201; i += 1) {
     // 境に、同じ時刻の行を並べる。
     const minute = String(Math.floor(i / 3) % 60).padStart(2, '0');
-    await putMessage(request, 'more-many', `m-${String(i).padStart(3, '0')}`, message({ sentAt: `2026-10-01T0${Math.floor(i / 180)}:${minute}:00Z`, to: `seat-${i % 7}`, text: `記録 ${i}` }));
+    await putMessage(request, 'more-many', `m-${String(i).padStart(3, '0')}`, message({ sentAt: `2026-10-01T0${Math.floor(i / 180)}:${minute}:00Z`, to: `session-${i % 7}`, text: `記録 ${i}` }));
   }
   await page.goto('/messages?project=more-many');
   await expect(messageRows(page)).toHaveCount(200);

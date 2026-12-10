@@ -9,13 +9,13 @@ const navTexts = (page: Page) => page.locator('header.bar nav.screens a').allTex
 const JA_NAV = ['相関図', '使用量', 'Four Keys', 'ページ', 'メッセージ'];
 const EN_NAV = ['Network', 'Usage', 'Four Keys', 'Pages', 'Messages'];
 
-/** 鍵を見る画面: 5 つの画面と、相関図の盤（seed のアクター se.1。前のプロフィールの中身）。アクターの表は相関図の頁の中。 */
+/** 鍵を見る画面: 5 つの画面と、相関図の盤（seed のセッション se.1。前のプロフィールの中身）。セッションの表は相関図の頁の中。 */
 async function screens(request: APIRequestContext): Promise<string[]> {
   const response = await request.get(`${CASTLIST}/api/graph`);
   expect(response.ok()).toBeTruthy();
   const se1 = (await response.json()).nodes.find((n: { name: string }) => n.name === 'se.1');
   expect(se1, 'se.1 が無い').toBeTruthy();
-  return ['/', '/graph/network', '/usage/', '/messages', '/pages/', `/graph/network?actor=${se1.id}`];
+  return ['/', '/graph/network', '/usage/', '/messages', '/pages/', `/graph/network?session=${se1.id}`];
 }
 
 /** ブラウザーの言語を決めた新しい画面。 */
@@ -156,7 +156,7 @@ test('i18next が届かなくても、日本語で見え、callboardT は日本�
   await page.goto('/');
   await expect(page.locator('body')).toBeVisible();
   expect(await navTexts(page)).toEqual(JA_NAV);
-  expect(await page.evaluate(() => (window as unknown as { callboardT: (k: string) => string }).callboardT('nav.actors'))).toBe('アクター');
+  expect(await page.evaluate(() => (window as unknown as { callboardT: (k: string) => string }).callboardT('nav.sessions'))).toBe('セッション');
   expect(errors).toEqual([]);
   await context.close();
 });
@@ -314,13 +314,13 @@ test('入れ子の字・名の並び・トークンの数は、callboardT が選
       retry: 'Cannot reach castlist (returned 404). Wait a moment and reload.',
       deep: 'Cannot read cost and max total input tokens (Cannot reach pagetray (cannot connect)). The table is shown as is.',
       join: 'kind must be one of ai, human',
-      range: '25k (1 actor)',
+      range: '25k (1 session)',
     },
     ja: {
       retry: 'castlist に聞けません（404 が返りました）。少し待ってから開き直してください。',
       deep: '額と最大の total input tokens を読めません（pagetray に聞けません（つながりません））。表は、そのまま出しています。',
       join: 'kind は ai・human のどれか',
-      range: '25k（1 アクター）',
+      range: '25k（1 セッション）',
     },
   };
   for (const [locale, lang, blockI18next] of [['en-US', 'en', false], ['ja-JP', 'ja', false], ['en-US', 'ja', true]] as const) {
@@ -418,7 +418,7 @@ test('英語のページの一覧は、新着を受けて読み直した後も�
 test('英語の相関図は、network.js が組む字（数・状態・記録なし）も英語', async ({ browser }) => {
   const { context, page } = await open(browser, 'en-US');
   await page.goto('/graph/network');
-  await expect(page.locator('#network-status')).toContainText(/Issues: \d+, actors: \d+, edges: \d+ \(as of /);
+  await expect(page.locator('#network-status')).toContainText(/Issues: \d+, sessions: \d+, edges: \d+ \(as of /);
   expect(await page.locator('#network-controls').innerText()).not.toMatch(/[ぁ-んァ-ヶ一-龠]/);
   await context.close();
 });

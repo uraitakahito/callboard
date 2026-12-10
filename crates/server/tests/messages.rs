@@ -215,7 +215,7 @@ async fn 状態と_渡した時は_画面の字で出す() {
         ("prompt", "人の入力の時", "prompt"),
         ("max-deliveries", "渡し直しの上限を超えた", "maxDeliveries"),
         ("ttl", "期限で消えた", "ttl"),
-        ("closed", "アクターを閉じた", "closed"),
+        ("closed", "セッションを閉じた", "closed"),
     ];
     let mut messages = Vec::new();
     for (i, (state, _, _)) in states.iter().enumerate() {

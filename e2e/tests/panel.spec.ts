@@ -1,9 +1,9 @@
-// 選んだアクターの盤（t-q7bu）を、本物の castlist を相手に見る。見本の記録は seed.setup.ts が castlist に置く。
-// 盤は、相関図の頁（/graph/network?actor=<id>）の図の横と、断片の道（/graph/network/actor/<id>）が出す。前のプロフィールの頁
+// 選んだセッションの盤（t-q7bu）を、本物の castlist を相手に見る。見本の記録は seed.setup.ts が castlist に置く。
+// 盤は、相関図の頁（/graph/network?session=<id>）の図の横と、断片の道（/graph/network/session/<id>）が出す。前のプロフィールの頁
 // （/actors/<id>）は 5.0.0 で消し、相関図の盤へ 308 で送る。ここは、そのプロフィールの試験が見ていた中身を、盤で見る。
 // castlist の画面（古い画面）と中身を比べる試験は、castlist が画面を外した 2.0.0 で、比べる相手が無くなったので外した
 // （外す前の比べの結果は、AI-32 の成果のページと、callboard の PR #2・#4 にある）。
-// 盤を出した相関図の頁の console の誤りと CSP の違反は、network.spec.ts の afterEach の見張りが見る（?actor= で開く試験など）。
+// 盤を出した相関図の頁の console の誤りと CSP の違反は、network.spec.ts の afterEach の見張りが見る（?session= で開く試験など）。
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { CASTLIST } from './helpers';
 
@@ -21,36 +21,36 @@ async function byName(request: APIRequestContext, name: string): Promise<Node> {
   return node!;
 }
 
-/** そのアクターを選んだ相関図を開き、図を描き終わる（盤の link を script が受ける）まで待つ。 */
+/** そのセッションを選んだ相関図を開き、図を描き終わる（盤の link を script が受ける）まで待つ。 */
 async function openPanel(page: Page, id: string): Promise<void> {
-  await page.goto(`/graph/network?actor=${id}`);
+  await page.goto(`/graph/network?session=${id}`);
   await expect(page.locator('#network')).toHaveAttribute('data-state', 'ready');
-  await expect(page.locator('#actor-panel')).toHaveAttribute('data-actor', id);
+  await expect(page.locator('#session-panel')).toHaveAttribute('data-session', id);
 }
 
-test('どのアクターの盤も断片の道で引け、無いアクターと id の形でない物は 404 の盤', async ({ request }) => {
+test('どのセッションの盤も断片の道で引け、無いセッションと id の形でない物は 404 の盤', async ({ request }) => {
   const all = await nodes(request);
   expect(all).toHaveLength(5);
   for (const node of all) {
-    const panel = await request.get(`/graph/network/actor/${node.id}`);
+    const panel = await request.get(`/graph/network/session/${node.id}`);
     expect(panel.status(), node.name).toBe(200);
     const body = await panel.text();
-    expect(body.trimStart(), node.name).toMatch(/^<aside id="actor-panel"/);
+    expect(body.trimStart(), node.name).toMatch(/^<aside id="session-panel"/);
     expect(body, node.name).toContain(`<code>${node.id}</code>`);
   }
   for (const id of ['019a0000-0000-7000-8000-0000000000ff', 'no-such']) {
-    const panel = await request.get(`/graph/network/actor/${id}`);
+    const panel = await request.get(`/graph/network/session/${id}`);
     expect(panel.status(), id).toBe(404);
-    expect(await panel.text()).toContain('そのアクターは無い');
+    expect(await panel.text()).toContain('そのセッションは無い');
   }
 });
 
-test('盤は、起動した人・引き継ぎ・食い違いを出し、link で次のアクターの盤へ替わる', async ({ page, request }) => {
+test('盤は、起動した人・引き継ぎ・食い違いを出し、link で次のセッションの盤へ替わる', async ({ page, request }) => {
   const se1 = await byName(request, 'se.1');
   const se2 = await byName(request, 'se.2');
   await openPanel(page, se1.id);
-  const panel = page.locator('#actor-panel');
-  await expect(panel.locator('#actor-panel-name')).toHaveText('se.1');
+  const panel = page.locator('#session-panel');
+  await expect(panel.locator('#session-panel-name')).toHaveText('se.1');
   // 起動した人: 人の起点（pm.1）から。
   await expect(panel.locator('#launched-by li')).toHaveText([/^pm\.1 人・起動した$/, /^tpm\.1 起動した$/, 'se.1']);
   // /clear で退いた。
@@ -58,11 +58,11 @@ test('盤は、起動した人・引き継ぎ・食い違いを出し、link で
   await expect(panel.locator('#state .event')).toHaveText('交代');
   // 指定は opus、実際は sonnet。
   await expect(panel.locator('#settings .mismatch')).toHaveCount(1);
-  // 引き継ぎ先へ（頁は替わらず、盤と URL の actor が替わる）。
+  // 引き継ぎ先へ（頁は替わらず、盤と URL の session が替わる）。
   await panel.locator('#continued').getByRole('link', { name: 'se.2' }).click();
-  await expect(panel).toHaveAttribute('data-actor', se2.id);
-  expect(new URL(page.url()).searchParams.get('actor')).toBe(se2.id);
-  await expect(panel.locator('#actor-panel-name')).toHaveText('se.2');
+  await expect(panel).toHaveAttribute('data-session', se2.id);
+  expect(new URL(page.url()).searchParams.get('session')).toBe(se2.id);
+  await expect(panel.locator('#session-panel-name')).toHaveText('se.2');
   await expect(panel.locator('#state')).toContainText('稼働中');
   await expect(panel.locator('#continued')).toContainText('se.1');
 });
@@ -70,20 +70,20 @@ test('盤は、起動した人・引き継ぎ・食い違いを出し、link で
 test('盤は、推しの幕引きで終わった者に停止（推し）と書き、人に種類の印を付ける', async ({ page, request }) => {
   const other = await byName(request, 'other.1');
   await openPanel(page, other.id);
-  const panel = page.locator('#actor-panel');
+  const panel = page.locator('#session-panel');
   await expect(panel.locator('#state .state')).toHaveText('停止（推し）');
   await expect(panel.locator('#events')).toContainText('workspace_gone');
   const pm = await byName(request, 'pm.1');
   await openPanel(page, pm.id);
-  await expect(panel.locator('#actor-panel-name')).toHaveText('pm.1 人');
+  await expect(panel.locator('#session-panel-name')).toHaveText('pm.1 人');
   await expect(panel.locator('#launched-by')).toContainText('ありません（起点）。');
   await expect(panel.locator('#children')).toContainText('tpm.1');
 });
 
-test('時刻ずれの印は、登録・出来事・model と effort のどれがずれたアクターにも付き、ずれの無いアクターには付かない', async ({ request }) => {
+test('時刻ずれの印は、登録・出来事・model と effort のどれがずれたセッションにも付き、ずれの無いセッションには付かない', async ({ request }) => {
   for (const [name, skewed] of [['pm.1', true], ['tpm.1', true], ['other.1', true], ['se.1', false], ['se.2', false]] as const) {
     const node = await byName(request, name);
-    const panel = await request.get(`/graph/network/actor/${node.id}`);
+    const panel = await request.get(`/graph/network/session/${node.id}`);
     expect(panel.status(), name).toBe(200);
     const state = /<section id="state">([\s\S]*?)<\/section>/.exec(await panel.text());
     expect(state, `${name} の節「今の状態」が無い`).toBeTruthy();
@@ -91,16 +91,16 @@ test('時刻ずれの印は、登録・出来事・model と effort のどれが
   }
 });
 
-test('前のプロフィールの道（/actors/<id>）は、308 で相関図へ送り、そのアクターの盤を出す', async ({ page, request }) => {
+test('前のプロフィールの道（/actors/<id>）は、308 で相関図へ送り、そのセッションの盤を出す', async ({ page, request }) => {
   const se1 = await byName(request, 'se.1');
   const moved = await request.get(`/actors/${se1.id}`, { maxRedirects: 0 });
   expect(moved.status()).toBe(308);
-  expect(moved.headers()['location']).toBe(`/graph/network?actor=${se1.id}`);
+  expect(moved.headers()['location']).toBe(`/graph/network?session=${se1.id}`);
   await page.goto(`/actors/${se1.id}`);
   const url = new URL(page.url());
   expect(url.pathname).toBe('/graph/network');
-  expect(url.searchParams.get('actor')).toBe(se1.id);
-  await expect(page.locator('#actor-panel')).toHaveAttribute('data-actor', se1.id);
-  await expect(page.locator('#actor-panel-name')).toHaveText('se.1');
+  expect(url.searchParams.get('session')).toBe(se1.id);
+  await expect(page.locator('#session-panel')).toHaveAttribute('data-session', se1.id);
+  await expect(page.locator('#session-panel-name')).toHaveText('se.1');
   await expect(page.locator('#network')).toHaveAttribute('data-state', 'ready');
 });

@@ -6,7 +6,7 @@ import { collectProblems, putMessage, type Message } from './helpers';
 
 const PROJECT = 'tasks-1';
 const message = (heading: string, from: string, to: string, at: string, text: string, change: Partial<Message> = {}): Message => ({
-  // 記録の Key は、担当の Key（TPM 担当が送った物は、受け手の Key）。
+  // 記録の Key は、メンバーの Key（TPM メンバーが送った物は、受け手の Key）。
   key: from === 'tpm' ? to : from,
   heading,
   from,

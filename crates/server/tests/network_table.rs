@@ -1,6 +1,6 @@
-//! 相関図の下のアクターの表（`GET /graph/network` の `#actors`。t-q7bu）。前のアクターの一覧（`GET /actors/`。5.0.0 で消し、
+//! 相関図の下のセッションの表（`GET /graph/network` の `#sessions`。t-q7bu）。前のセッションの一覧（`GET /actors/`。5.0.0 で消し、
 //! ここへ 308 で送る）の試験も、ここへ移した。castlist の API（ListActors と、額の ListUsage。偽の castlist）に聞く形で、
-//! 絞りの中身（どのアクターが当たるか）は castlist の試験が見る。ここは、図と同じラベルと期間で聞くこと・表の絞りを castlist の
+//! 絞りの中身（どのセッションが当たるか）は castlist の試験が見る。ここは、図と同じラベルと期間で聞くこと・表の絞りを castlist の
 //! API に渡すこと・行の中身・行と次の頁の link が相関図を指すこと・表の引数の誤りの画面・額の列・聞けない時も頁を出すことを見る。
 //! 図の引数の誤りと、期間をすぐ選ぶ link は tests/network.rs が見る。
 mod common;
@@ -41,9 +41,9 @@ async fn start_with(routes: Router) -> App {
     .await
 }
 
-/// 次の頁の印（castlist の印の形: actors・entered・desc・並べる値・seq を改行で繋いだ 16 進）。
+/// 次の頁の印（castlist の印の形: sessions・entered・desc・並べる値・seq を改行で繋いだ 16 進）。
 fn token() -> String {
-    "actors\nentered\ndesc\n2026-11-22T01:00:01.000Z\n5"
+    "sessions\nentered\ndesc\n2026-11-22T01:00:01.000Z\n5"
         .bytes()
         .map(|b| format!("{b:02x}"))
         .collect()
@@ -130,18 +130,18 @@ fn html(s: &str) -> String {
         .replace("&#62;", ">")
 }
 
-/// 表の節（`<section id="actors">` の中）。
+/// 表の節（`<section id="sessions">` の中）。
 fn section(body: &str) -> &str {
     let at = body
-        .find("<section id=\"actors\">")
+        .find("<section id=\"sessions\">")
         .unwrap_or_else(|| panic!("表が無い: {body}"));
     &body[at..at + body[at..].find("</section>").unwrap()]
 }
 
-/// id のアクターの行（`<tr>` の中身。名の link の `actor=<id>` で探す）。
+/// id のセッションの行（`<tr>` の中身。名の link の `session=<id>` で探す）。
 fn tr<'a>(body: &'a str, id: &str) -> &'a str {
     let at = body
-        .find(&format!("actor={id}\">"))
+        .find(&format!("session={id}\">"))
         .unwrap_or_else(|| panic!("{id} の行が無い"));
     let start = body[..at].rfind("<tr>").unwrap();
     &body[start..start + body[start..].find("</tr>").unwrap()]
@@ -166,16 +166,16 @@ async fn 表は図と同じラベルと稼働した期間で聞き_名は相関�
     assert_eq!(query.len(), 6, "{query:?}");
     let part = section(&body);
     assert!(
-        part.contains("<h2 data-i18n=\"network.table.heading\">アクターの表</h2>"),
+        part.contains("<h2 data-i18n=\"network.table.heading\">セッションの表</h2>"),
         "{part}"
     );
     assert!(
-        part.contains("<form class=\"filters\" method=\"get\" action=\"/graph/network#actors\">"),
+        part.contains("<form class=\"filters\" method=\"get\" action=\"/graph/network#sessions\">"),
         "{part}"
     );
-    // 名は、同じ絞りと期間の相関図で、そのアクターの盤を開く（script があれば、頁を替えずに盤だけを替える）。
+    // 名は、同じ絞りと期間の相関図で、そのセッションの盤を開く（script があれば、頁を替えずに盤だけを替える）。
     let want = format!(
-        "<a class=\"name\" href=\"/graph/network?label=tpm.key:t-23zs&{WINDOW}&actor={SE1}\">se.1</a>"
+        "<a class=\"name\" href=\"/graph/network?label=tpm.key:t-23zs&{WINDOW}&session={SE1}\">se.1</a>"
     );
     assert!(html(part).contains(&want), "{part}");
     // 期間を書かなければ、既定の直近 24 時間で聞き、名の link にも、その期間を明示して付ける。
@@ -190,7 +190,7 @@ async fn 表は図と同じラベルと稼働した期間で聞き_名は相関�
     assert_eq!(parse(&to) - parse(&from), time::Duration::hours(24));
     let rows = html(section(&body));
     assert!(
-        rows.contains(&format!("&actor={SE1}\">se.1</a>"))
+        rows.contains(&format!("&session={SE1}\">se.1</a>"))
             && rows.contains("<a class=\"name\" href=\"/graph/network?from="),
         "{rows}"
     );
@@ -201,7 +201,7 @@ async fn 表の行は_名_種類_状態_最後の出来事_課題の_key_と役�
  {
     let app = start().await;
     let body = app.html(PAGE).await;
-    let link = |id: &str| format!("/graph/network?label=tpm.key:t-23zs&{WINDOW}&actor={id}");
+    let link = |id: &str| format!("/graph/network?label=tpm.key:t-23zs&{WINDOW}&session={id}");
     let pm = html(tr(&body, PM));
     assert!(
         pm.contains(&format!("<a class=\"name\" href=\"{}\">pm.1</a>", link(PM))),
@@ -252,7 +252,7 @@ async fn 表の行は_名_種類_状態_最後の出来事_課題の_key_と役�
 async fn 表の絞りは_castlist_の_api_に渡し_図は初めのラベルだけで絞る() {
     let app = start().await;
     let body = app
-        .html(&format!("{PAGE}&label=tpm.role:se&kind=human&active=true&model=claude-opus-5-5&effort=high&skewed=true&sort=exited&order=asc&limit=7&launched_by=x1&binding=claude.session:s%201&at=2026-11-22T00:00:00%2B09:00&actor={SE1}"))
+        .html(&format!("{PAGE}&label=tpm.role:se&kind=human&active=true&model=claude-opus-5-5&effort=high&skewed=true&sort=exited&order=asc&limit=7&launched_by=x1&binding=claude.session:s%201&at=2026-11-22T00:00:00%2B09:00&session={SE1}"))
         .await;
     let asked = asked(&app);
     assert_eq!(all(&asked, "label"), ["tpm.key:t-23zs", "tpm.role:se"]);
@@ -285,14 +285,14 @@ async fn 表の絞りは_castlist_の_api_に渡し_図は初めのラベルだ�
         body.contains("<p class=\"note\" data-i18n=\"network.firstLabel\">"),
         "{body}"
     );
-    // 図の form は、図の欄のほか（2 つ目のラベル・表の絞り・選んだアクター）を hidden で持ち回す。
+    // 図の form は、図の欄のほか（2 つ目のラベル・表の絞り・選んだセッション）を hidden で持ち回す。
     let graph = &body[body.find("action=\"/graph/network\">").unwrap()..];
     let graph = &graph[..graph.find("</form>").unwrap()];
     for (name, value) in [
         ("label", "tpm.role:se"),
         ("kind", "human"),
         ("limit", "7"),
-        ("actor", SE1),
+        ("session", SE1),
     ] {
         assert!(
             graph.contains(&format!(
@@ -305,7 +305,7 @@ async fn 表の絞りは_castlist_の_api_に渡し_図は初めのラベルだ�
         graph.contains("<input name=\"label\" value=\"tpm.key:t-23zs\""),
         "{graph}"
     );
-    // 表の form は、今の値を欄に出し、期間と選んだアクターを hidden で持ち回す。消す link は、図の絞りと選んだアクターを残す。
+    // 表の form は、今の値を欄に出し、期間と選んだセッションを hidden で持ち回す。消す link は、図の絞りと選んだセッションを残す。
     // 初めのラベル（図の絞り）は書き替えさせず、欄より前の hidden で持つ（送り直しても初めのまま）。
     let section = section(&body);
     let hidden = section
@@ -350,7 +350,7 @@ async fn 表の絞りは_castlist_の_api_に渡し_図は初めのラベルだ�
     for (name, value) in [
         ("from", "2026-11-22T13:00:00+09:00"),
         ("to", "2026-11-22T15:00:00+09:00"),
-        ("actor", SE1),
+        ("session", SE1),
         ("launched_by", "x1"),
         ("binding", "claude.session:s 1"),
         ("sort", "exited"),
@@ -366,7 +366,7 @@ async fn 表の絞りは_castlist_の_api_に渡し_図は初めのラベルだ�
     }
     assert!(
         html(section).contains(&format!(
-            "<a href=\"/graph/network?label=tpm.key:t-23zs&{WINDOW}&actor={SE1}#actors\" data-i18n=\"filters.clear\">"
+            "<a href=\"/graph/network?label=tpm.key:t-23zs&{WINDOW}&session={SE1}#sessions\" data-i18n=\"filters.clear\">"
         )),
         "{section}"
     );
@@ -376,16 +376,16 @@ async fn 表の絞りは_castlist_の_api_に渡し_図は初めのラベルだ�
 }
 
 #[tokio::test]
-async fn 表の次のページの_link_は_相関図の表を指し_答えの印を_after_に付け_選んだアクターを持ち回す()
+async fn 表の次のページの_link_は_相関図の表を指し_答えの印を_after_に付け_選んだセッションを持ち回す()
  {
     let app = start_with(with_more()).await;
-    let body = app.html(&format!("{PAGE}&limit=2&actor={SE1}")).await;
+    let body = app.html(&format!("{PAGE}&limit=2&session={SE1}")).await;
     let at = body.find("rel=\"next\" href=\"").expect("次のページ") + 17;
     let href = html(&body[at..at + body[at..].find('"').unwrap()]);
     assert_eq!(
         href,
         format!(
-            "/graph/network?label=tpm.key:t-23zs&limit=2&{WINDOW}&order=desc&actor={SE1}&after={}#actors",
+            "/graph/network?label=tpm.key:t-23zs&limit=2&{WINDOW}&order=desc&session={SE1}&after={}#sessions",
             token()
         )
     );
@@ -398,7 +398,7 @@ async fn 表の次のページの_link_は_相関図の表を指し_答えの印
     assert!(
         next.starts_with("/graph/network?from=20")
             && next.contains("&to=20")
-            && next.ends_with(&format!("&order=desc&limit=100&after={}#actors", token())),
+            && next.ends_with(&format!("&order=desc&limit=100&after={}#sessions", token())),
         "{next}"
     );
     // 印が無ければ、link は出さない。
@@ -406,7 +406,7 @@ async fn 表の次のページの_link_は_相関図の表を指し_答えの印
     assert!(!body.contains("rel=\"next\""), "{body}");
     // 次の頁を開いても、図・すぐ選ぶ期間の link・図の form は、頁の印（after）を持たない。
     let app = start_with(with_more()).await;
-    let body = app.html(&href.replace("#actors", "")).await;
+    let body = app.html(&href.replace("#sessions", "")).await;
     assert_eq!(all(&asked(&app), "nextToken"), [token().as_str()]);
     let graph = &body[body.find("action=\"/graph/network\">").unwrap()..];
     let graph = &graph[..graph.find("</fieldset>").unwrap()];
@@ -461,13 +461,13 @@ async fn castlist_に一覧を聞けなくても_相関図は_200_で出し_表�
 }
 
 #[tokio::test]
-async fn 表に当たるアクターがいなければ_そう書き_表を出さない() {
+async fn 表に当たるセッションがなければ_そう書き_表を出さない() {
     let app = start_with(with_actors(common::castlist_routes(), vec![])).await;
     let body = app.html(PAGE).await;
     let section = section(&body);
     assert!(
         section.contains(
-            "<p class=\"empty\" data-i18n=\"list.empty\">条件に合うアクターはいません。</p>"
+            "<p class=\"empty\" data-i18n=\"list.empty\">条件に合うセッションはありません。</p>"
         ),
         "{section}"
     );
@@ -488,11 +488,14 @@ fn hanging() -> Router {
 }
 
 #[tokio::test]
-async fn castlist_が答えなくても_アクターを選んだ頁は時間切れの前に出し_盤と表にそれぞれ訳を書く() {
+async fn castlist_が答えなくても_セッションを選んだ頁は時間切れの前に出し_盤と表にそれぞれ訳を書く()
+{
     let app = start_with(hanging()).await;
     let started = std::time::Instant::now();
-    // 期間を書かずにアクターを名指すと、表は盤の後に引く（窓を盤のアクターから決めるため）。合わせて upstream::TIMEOUT の内。
-    let (status, _, body) = app.send(get(&format!("/graph/network?actor={SE1}"))).await;
+    // 期間を書かずにセッションを名指すと、表は盤の後に引く（窓を盤のセッションから決めるため）。合わせて upstream::TIMEOUT の内。
+    let (status, _, body) = app
+        .send(get(&format!("/graph/network?session={SE1}")))
+        .await;
     assert!(
         started.elapsed() < callboard::REQUEST_TIMEOUT,
         "{:?}",
@@ -500,7 +503,7 @@ async fn castlist_が答えなくても_アクターを選んだ頁は時間切�
     );
     assert_eq!(status, StatusCode::OK, "{body}");
     let panel = &body[body
-        .find("id=\"actor-panel\"")
+        .find("id=\"session-panel\"")
         .unwrap_or_else(|| panic!("{body}"))..];
     assert!(panel.contains("castlist"), "{panel}");
     let section = section(&body);
@@ -535,7 +538,7 @@ async fn 表の引数の誤りは_引数の名を書いた_400_の画面で_cast
     // 知らない引数・ラベル・期間の誤りは tests/network.rs が見る。ここは、表だけの絞りの誤り。
     let app = start().await;
     let other: String = "settings\n5".bytes().map(|b| format!("{b:02x}")).collect();
-    let asc: String = "actors\nentered\nasc\nx\n5"
+    let asc: String = "sessions\nentered\nasc\nx\n5"
         .bytes()
         .map(|b| format!("{b:02x}"))
         .collect();
@@ -570,7 +573,7 @@ async fn 表の引数の誤りは_引数の名を書いた_400_の画面で_cast
         ),
         (
             format!("after={other}"),
-            "after が読めない（actors の検索の next ではない）",
+            "after が読めない（sessions の検索の next ではない）",
         ),
         (
             format!("after={asc}"),
@@ -676,7 +679,7 @@ fn nums(tr: &str) -> Vec<&str> {
 const NONE: &str = "<span class=\"none\">—</span>";
 
 #[tokio::test]
-async fn 表の行に_表の期間の_アクターの額と_最大の_total_input_tokens_を出す() {
+async fn 表の行に_表の期間の_セッションの額と_最大の_total_input_tokens_を出す() {
     let app = start_with_usage().await;
     let body = app
         .html("/graph/network?label=project:x&from=2026-11-22T10:30&to=2026-11-22T12:10")
@@ -689,7 +692,7 @@ async fn 表の行に_表の期間の_アクターの額と_最大の_total_inpu
     // se.1: 額は main と subagent の計（$1.75）、最大の total input tokens は main の API リクエストの大きい方（230k。subagent の 900k は数えない）。
     assert_eq!(nums(tr(&body, SE1)), ["$1.75", "230k"]);
     assert!(tr(&body, SE1).contains(&common::tokens("230")), "{body}");
-    // 数の無いアクターは「—」。
+    // 数の無いセッションは「—」。
     assert_eq!(nums(tr(&body, PM)), [NONE, NONE]);
     // 表に居ない se.2 の行は出さない。
     assert!(!body.contains("$9.00"), "{body}");

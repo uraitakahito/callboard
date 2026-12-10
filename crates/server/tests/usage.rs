@@ -12,8 +12,8 @@ use common::castlist::{
 use common::{App, get};
 use serde_json::{Value, json};
 
-/// 見本のアクター。se.1 は課題のラベルが 2 つ（`tpm.subject` を先に見る）、se.2 は `tpm.key` だけ、tpm.1 は役割だけ、pm.1 は無し。
-fn actors() -> Vec<Value> {
+/// 見本のセッション。se.1 は課題のラベルが 2 つ（`tpm.subject` を先に見る）、se.2 は `tpm.key` だけ、tpm.1 は役割だけ、pm.1 は無し。
+fn sessions() -> Vec<Value> {
     vec![
         usage_actor(
             SE1,
@@ -90,7 +90,7 @@ fn rows() -> Vec<Value> {
     ]
 }
 
-/// 期間に稼働したアクター（ListActors の答え。絞りの候補の元）。役割は se 2 人・tpm 1 人、課題は t-j4pp に 2 人・t-23zs に 1 人。
+/// 期間に稼働したセッション（ListActors の答え。絞りの候補の元）。役割は se 2 人・tpm 1 人、課題は t-j4pp に 2 人・t-23zs に 1 人。
 /// 起こした回の id（`tpm.launch`）は候補に出ない。
 fn active() -> Vec<Value> {
     vec![
@@ -123,7 +123,7 @@ async fn start(pages: Vec<Value>) -> App {
 }
 
 async fn sample() -> App {
-    start(vec![usage_page(rows(), actors(), None)]).await
+    start(vec![usage_page(rows(), sessions(), None)]).await
 }
 
 /// 期間を決めた見本の URL（日本時間の 10:30〜12:10）。
@@ -236,7 +236,7 @@ async fn 使用量は_全体の数を出し_main_と_subagent_を分ける() {
         body.contains("<title data-i18n=\"usage.title\">使用量 ・ callboard</title>"),
         "{body}"
     );
-    assert_eq!(fact(&body, "アクター"), "4");
+    assert_eq!(fact(&body, "セッション"), "4");
     // リクエストの数は、同じ時の 2 行（3 リクエストと 2 リクエスト）も足す: 3 + 2 + 4 + 5 + 1 + 1。
     assert_eq!(fact(&body, "API リクエスト"), "16");
     assert_eq!(fact(&body, "額"), "$7.26");
@@ -275,7 +275,7 @@ async fn 役割ごとの表は_main_のリクエストの数と額と_段から�
             ["software-engineer", "technical-program-manager", "（無し）"]
         );
     }
-    // 上の表: アクター・リクエスト（main）・額（main）・全体の額に対する比・1 リクエストあたり（main）・subagent の額。
+    // 上の表: セッション・リクエスト（main）・額（main）・全体の額に対する比・1 リクエストあたり（main）・subagent の額。
     // se.1 の同じ時の 2 行を足す（リクエストは 3 + 2 + 5 = 10、額は $4.00。1 リクエストあたりは $0.400）。
     assert_eq!(
         cells(roles, "software-engineer"),
@@ -343,7 +343,7 @@ async fn 課題ごとの表は_tpm_subject_を先に見て_main_と_subagent_の
     let body = app.html(WINDOW).await;
     let subjects = section(&body, "subjects");
     assert_eq!(names(subjects), ["（無し）", "t-j4pp", "t-23zs"]);
-    // アクター・リクエスト（main と subagent の計）・額（計）・1 リクエストあたり（計 ÷ リクエストの数）・最大の total input tokens（main）。
+    // セッション・リクエスト（main と subagent の計）・額（計）・1 リクエストあたり（計 ÷ リクエストの数）・最大の total input tokens（main）。
     assert_eq!(
         cells(subjects, "t-j4pp"),
         ["1", "9", "$2.25", "$0.250", "230k"]
@@ -375,7 +375,7 @@ async fn subagent_のリクエストだけの役割は_total_input_tokens_の欄
             "2026-11-22T01:40:00Z",
             counts(4, 250_000, 30_000, &[(1, 4, 250_000)]),
         )],
-        actors(),
+        sessions(),
         None,
     )])
     .await;
@@ -489,13 +489,17 @@ async fn 期間が無ければ_直近_7_日を_時の境に揃えて聞き_そ�
 }
 
 #[tokio::test]
-async fn 行は_次の頁の印で_みな引き_アクターは頁をまたいで_1_人に数える() {
+async fn 行は_次の頁の印で_みな引き_セッションは頁をまたいで_1_人に数える() {
     let all_rows = rows();
     let app = start(vec![
-        usage_page(all_rows[..2].to_vec(), actors()[..1].to_vec(), Some("p1")),
-        // 2 頁目にも se.1 の行が在り、アクターの並びにも、もう 1 度出る。
-        usage_page(all_rows[2..4].to_vec(), actors()[..2].to_vec(), Some("p2")),
-        usage_page(all_rows[4..].to_vec(), actors()[2..].to_vec(), None),
+        usage_page(all_rows[..2].to_vec(), sessions()[..1].to_vec(), Some("p1")),
+        // 2 頁目にも se.1 の行が在り、セッションの並びにも、もう 1 度出る。
+        usage_page(
+            all_rows[2..4].to_vec(),
+            sessions()[..2].to_vec(),
+            Some("p2"),
+        ),
+        usage_page(all_rows[4..].to_vec(), sessions()[2..].to_vec(), None),
     ])
     .await;
     let body = app.html(WINDOW).await;
@@ -511,7 +515,7 @@ async fn 行は_次の頁の印で_みな引き_アクターは頁をまたい�
         assert_eq!(all(page, "maxResults"), ["1000"]);
     }
     // 1 頁で受けた時と同じ数。
-    assert_eq!(fact(&body, "アクター"), "4");
+    assert_eq!(fact(&body, "セッション"), "4");
     assert_eq!(fact(&body, "API リクエスト"), "16");
     assert_eq!(fact(&body, "額"), "$7.26");
     assert_eq!(
@@ -538,7 +542,7 @@ async fn 頁が多すぎれば_50_頁で止め_誤りにせず_期間を狭め�
                     "2026-11-22T01:40:00Z",
                     counts(1, 1_000_000, 10_000, &[(0, 1, 1_000_000)]),
                 )],
-                actors()[..1].to_vec(),
+                sessions()[..1].to_vec(),
                 Some(&format!("p{}", n + 1)),
             )
         })
@@ -577,7 +581,7 @@ async fn 表の下に_額と_近い値と_遅れの注を書く() {
     for note in [
         "額は、使った量を API の値段に直した目安で、払う額ではありません。",
         "中央と上から 1 割は、25k 刻みの段から出した近い値です",
-        "稼働中のアクターの数は、長くて 1 時間ほど遅れて出ます。",
+        "稼働中のセッションの数は、長くて 1 時間ほど遅れて出ます。",
     ] {
         assert!(body.contains(note), "{note}: {body}");
     }
@@ -650,11 +654,11 @@ async fn 使用量の引数の誤りは_訳を書いた_400_の画面で_castlis
 
 #[tokio::test]
 async fn 使用量は_script_も_inline_の_style_も使わず_利用者の字を_html_で逃がす() {
-    let mut actors = actors();
-    actors[0]["name"] = json!("<b>se</b>.1");
-    actors[0]["labels"]["tpm.role"] = json!("<i>role</i>");
-    actors[0]["labels"]["tpm.subject"] = json!("<u>subject</u> & \"x\"");
-    let app = start(vec![usage_page(rows(), actors, None)]).await;
+    let mut sessions = sessions();
+    sessions[0]["name"] = json!("<b>se</b>.1");
+    sessions[0]["labels"]["tpm.role"] = json!("<i>role</i>");
+    sessions[0]["labels"]["tpm.subject"] = json!("<u>subject</u> & \"x\"");
+    let app = start(vec![usage_page(rows(), sessions, None)]).await;
     let (status, headers, body) = app
         .send(get(
             "/usage/?from=2026-11-22T10:30&to=2026-11-22T12:10&label=a:%3Cscript%3E",
@@ -720,7 +724,7 @@ async fn castlist_に聞けなければ_503_の画面で_訳を書き_聞く先�
     );
 
     // 2 頁目より後で castlist が頁の印を断った時は、人の打った問いの誤りでなく、人には直せないので、503 の画面にする（review-9 の #2）。
-    let app = start(vec![usage_page(rows(), actors(), Some("zz"))]).await;
+    let app = start(vec![usage_page(rows(), sessions(), Some("zz"))]).await;
     let (status, _, body) = app.send(get(WINDOW)).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     assert!(
@@ -733,8 +737,8 @@ async fn castlist_に聞けなければ_503_の画面で_訳を書き_聞く先�
 async fn 途中の頁で時間切れになっても_読めた分を出し_時間内に読めた分だと書く() {
     // 初めの頁はすぐ答え、2 頁目（p1）は、callboard の待つ時間（4 秒）より長く待たせる castlist。
     let pages = vec![
-        usage_page(rows(), actors(), Some("p1")),
-        usage_page(rows(), actors(), None),
+        usage_page(rows(), sessions(), Some("p1")),
+        usage_page(rows(), sessions(), None),
     ];
     let app = App::start_with(
         usage_routes_slow(pages, 1, std::time::Duration::from_secs(8)),
@@ -842,7 +846,8 @@ fn texts(options: &[(String, String, bool)]) -> Vec<(&str, &str)> {
 }
 
 #[tokio::test]
-async fn 役割と課題は_期間に稼働したアクターから_多い順の一覧で選び_ほかのラベルは欄の候補に出す() {
+async fn 役割と課題は_期間に稼働したセッションから_多い順の一覧で選び_ほかのラベルは欄の候補に出す()
+{
     let app = sample().await;
     let body = app.html(WINDOW).await;
     let roles = select(&body, "role");
@@ -852,9 +857,9 @@ async fn 役割と課題は_期間に稼働したアクターから_多い順の
             ("", "すべて"),
             (
                 "tpm.role:software-engineer",
-                "software-engineer（2 アクター）"
+                "software-engineer（2 セッション）"
             ),
-            ("tpm.role:tpm", "tpm（1 アクター）"),
+            ("tpm.role:tpm", "tpm（1 セッション）"),
         ]
     );
     assert_eq!(selected(&roles), None);
@@ -862,8 +867,8 @@ async fn 役割と課題は_期間に稼働したアクターから_多い順の
         texts(&select(&body, "subject")),
         [
             ("", "すべて"),
-            ("tpm.subject:t-j4pp", "t-j4pp（2 アクター）"),
-            ("tpm.subject:t-23zs", "t-23zs（1 アクター）"),
+            ("tpm.subject:t-j4pp", "t-j4pp（2 セッション）"),
+            ("tpm.subject:t-23zs", "t-23zs（1 セッション）"),
         ]
     );
     // 一覧の名は label で、送る値は「鍵:値」（URL は欄に打った時と同じ形）。
@@ -874,15 +879,15 @@ async fn 役割と課題は_期間に稼働したアクターから_多い順の
         [
             (
                 "tpm.key:t-23zs".to_owned(),
-                "tpm.key:t-23zs（1 アクター）".to_owned()
+                "tpm.key:t-23zs（1 セッション）".to_owned()
             ),
             (
                 "tpm.key:t-j4pp".to_owned(),
-                "tpm.key:t-j4pp（1 アクター）".to_owned()
+                "tpm.key:t-j4pp（1 セッション）".to_owned()
             ),
             (
                 "tpm.key:t-j4pp.staff".to_owned(),
-                "tpm.key:t-j4pp.staff（1 アクター）".to_owned()
+                "tpm.key:t-j4pp.staff（1 セッション）".to_owned()
             ),
         ]
     );
@@ -930,17 +935,17 @@ async fn 候補は_表示と同じ期間で_ラベルの絞りを付けずに_li
         );
     }
     let usage = asked(&app);
-    let actors = asked_at(&app, "/api/actors");
-    assert_eq!(actors.len(), 1, "{actors:?}");
+    let sessions = asked_at(&app, "/api/actors");
+    assert_eq!(sessions.len(), 1, "{sessions:?}");
     // 期間は、使用量の行を聞いた期間（時の境に揃えた物）と同じ。
-    assert_eq!(all(&actors[0], "activeFrom"), all(&usage[0], "from"));
-    assert_eq!(all(&actors[0], "activeTo"), all(&usage[0], "to"));
-    assert_eq!(all(&actors[0], "activeFrom"), ["2026-11-22T01:00:00Z"]);
-    // 絞りは付けない（絞っても候補が減らない）。新しく登場したアクターから 1000 まで。
-    assert!(all(&actors[0], "label").is_empty(), "{actors:?}");
-    assert_eq!(all(&actors[0], "maxResults"), ["1000"]);
-    assert_eq!(all(&actors[0], "sort"), ["entered"]);
-    assert_eq!(all(&actors[0], "order"), ["desc"]);
+    assert_eq!(all(&sessions[0], "activeFrom"), all(&usage[0], "from"));
+    assert_eq!(all(&sessions[0], "activeTo"), all(&usage[0], "to"));
+    assert_eq!(all(&sessions[0], "activeFrom"), ["2026-11-22T01:00:00Z"]);
+    // 絞りは付けない（絞っても候補が減らない）。新しく登場したセッションから 1000 まで。
+    assert!(all(&sessions[0], "label").is_empty(), "{sessions:?}");
+    assert_eq!(all(&sessions[0], "maxResults"), ["1000"]);
+    assert_eq!(all(&sessions[0], "sort"), ["entered"]);
+    assert_eq!(all(&sessions[0], "order"), ["desc"]);
     // 使用量の行は、今までどおりラベルで絞る。
     assert_eq!(all(&usage[0], "label"), ["tpm.role:tpm", "tpm.key:t-1"]);
 }
@@ -978,7 +983,7 @@ async fn url_の初めの役割と課題を一覧で選び_残りは_url_の順�
 #[tokio::test]
 async fn 候補を引けなくても_使用量の画面は出し_一覧は今の値だけ() {
     let app = App::start_with(
-        with_actors_down(usage_routes(vec![usage_page(rows(), actors(), None)])),
+        with_actors_down(usage_routes(vec![usage_page(rows(), sessions(), None)])),
         common::pagetray_routes(),
         callboard::Config::default(),
     )
@@ -998,7 +1003,7 @@ async fn 候補を引けなくても_使用量の画面は出し_一覧は今の
 async fn 候補の字は_html_で逃がす() {
     let app = App::start_with(
         with_actors(
-            usage_routes(vec![usage_page(rows(), actors(), None)]),
+            usage_routes(vec![usage_page(rows(), sessions(), None)]),
             vec![actor_row(
                 SE1,
                 "se.1",
@@ -1029,7 +1034,7 @@ async fn 候補の字は_html_で逃がす() {
 async fn 候補を引くのが遅くても_使用量の画面は待たせず_一覧は今の値だけ() {
     let app = App::start_with(
         with_actors_slow(
-            usage_routes(vec![usage_page(rows(), actors(), None)]),
+            usage_routes(vec![usage_page(rows(), sessions(), None)]),
             active(),
             std::time::Duration::from_secs(3),
         ),
@@ -1063,7 +1068,7 @@ fn model_rows() -> Vec<Value> {
     rows
 }
 
-/// [`active`] のアクターに、最新の effort を付けた物（se.1 は medium・se.2 は high・tpm.1 は medium。pm.1 は無し）。
+/// [`active`] のセッションに、最新の effort を付けた物（se.1 は medium・se.2 は high・tpm.1 は medium。pm.1 は無し）。
 fn active_efforts() -> Vec<Value> {
     let mut active = active();
     for (row, effort) in active.iter_mut().zip(["medium", "high", "medium"]) {
@@ -1132,10 +1137,10 @@ fn heats(section: &str) -> Vec<Vec<String>> {
         .collect()
 }
 
-async fn matrix_app(actors_route: fn(axum::Router, Vec<Value>) -> axum::Router) -> App {
+async fn matrix_app(sessions_route: fn(axum::Router, Vec<Value>) -> axum::Router) -> App {
     App::start_with(
-        actors_route(
-            usage_routes(vec![usage_page(model_rows(), actors(), None)]),
+        sessions_route(
+            usage_routes(vec![usage_page(model_rows(), sessions(), None)]),
             active_efforts(),
         ),
         common::pagetray_routes(),
@@ -1166,12 +1171,12 @@ async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_
             "計"
         ]]
     );
-    // 上の組は役割ごとの表と同じ並び、effort はアクターの数の多い順（同じなら名の順）。下の組は agent type ごと。
+    // 上の組は役割ごとの表と同じ並び、effort はセッションの数の多い順（同じなら名の順）。下の組は agent type ごと。
     assert_eq!(
         grid(models, "tbody"),
         [
             vec![
-                "software-engineer high（1 アクター）・medium（1 アクター）",
+                "software-engineer high（1 セッション）・medium（1 セッション）",
                 "$2.00 5 リクエスト",
                 "$2.00 5 リクエスト",
                 "$4.00"
@@ -1217,7 +1222,7 @@ async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_
     // 名の無い行には付けない。
     assert!(
         models.contains(
-            "<span class=\"chip role about\" title=\"課題 1 つを受け持ち、調べ・提案・計画・実装・試験をする。アクターがいちばん多く、長い文脈で実装と試験を回すので、額が大きくなりやすい。\" data-i18n-attr=\"title:usage.about.role.softwareEngineer\">software-engineer</span>"
+            "<span class=\"chip role about\" title=\"課題 1 つを受け持ち、調べ・提案・計画・実装・試験をする。セッションがいちばん多く、長い文脈で実装と試験を回すので、額が大きくなりやすい。\" data-i18n-attr=\"title:usage.about.role.softwareEngineer\">software-engineer</span>"
         ),
         "{models}"
     );
@@ -1245,7 +1250,7 @@ async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_
     let roles = section(&body, "roles");
     assert!(
         roles.contains(
-            "<span class=\"chip role about\" title=\"課題 1 つを受け持ち、調べ・提案・計画・実装・試験をする。アクターがいちばん多く、長い文脈で実装と試験を回すので、額が大きくなりやすい。\" data-i18n-attr=\"title:usage.about.role.softwareEngineer\">software-engineer</span>"
+            "<span class=\"chip role about\" title=\"課題 1 つを受け持ち、調べ・提案・計画・実装・試験をする。セッションがいちばん多く、長い文脈で実装と試験を回すので、額が大きくなりやすい。\" data-i18n-attr=\"title:usage.about.role.softwareEngineer\">software-engineer</span>"
         ),
         "{roles}"
     );
@@ -1257,7 +1262,7 @@ async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_
         "{models}"
     );
     assert!(
-        models.contains("effort は、役割の行のアクターの今の値"),
+        models.contains("effort は、役割の行のセッションの今の値"),
         "{models}"
     );
     assert!(models.contains("main の model を受け継ぐ物"), "{models}");
@@ -1278,7 +1283,7 @@ async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_
 async fn effort_を引けなければ_effort_を出さず注を書き_ほかの数は出す() {
     let app = App::start_with(
         with_actors_slow(
-            usage_routes(vec![usage_page(model_rows(), actors(), None)]),
+            usage_routes(vec![usage_page(model_rows(), sessions(), None)]),
             active_efforts(),
             std::time::Duration::from_secs(3),
         ),
@@ -1302,7 +1307,7 @@ async fn effort_を引けなければ_effort_を出さず注を書き_ほかの�
 }
 
 #[tokio::test]
-async fn アクターが_1_頁の上限を越えたら_effort_は新しく登場したアクターの分だけと書く() {
+async fn セッションが_1_頁の上限を越えたら_effort_は新しく登場したセッションの分だけと書く() {
     let app = matrix_app(with_actors_more).await;
     let (status, _, body) = app.send(get(WINDOW)).await;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -1313,7 +1318,7 @@ async fn アクターが_1_頁の上限を越えたら_effort_は新しく登場
         "technical-program-manager medium"
     );
     assert!(
-        models.contains("effort は、新しく登場した 1,000 アクターの分だけです"),
+        models.contains("effort は、新しく登場した 1,000 セッションの分だけです"),
         "{models}"
     );
 }
@@ -1327,13 +1332,13 @@ async fn 行が無ければ_行列の節も出さない() {
 }
 
 #[tokio::test]
-async fn effort_の分からないアクターがあれば_1_種類でもアクターの数を添える() {
-    // se.2 の effort を消す: software-engineer の行の 2 アクターのうち、分かるのは se.1（medium）だけ。
+async fn effort_の分からないセッションがあれば_1_種類でもセッションの数を添える() {
+    // se.2 の effort を消す: software-engineer の行の 2 セッションのうち、分かるのは se.1（medium）だけ。
     let mut active = active_efforts();
     active[1].as_object_mut().unwrap().remove("effort");
     let app = App::start_with(
         with_actors(
-            usage_routes(vec![usage_page(model_rows(), actors(), None)]),
+            usage_routes(vec![usage_page(model_rows(), sessions(), None)]),
             active,
         ),
         common::pagetray_routes(),
@@ -1343,7 +1348,7 @@ async fn effort_の分からないアクターがあれば_1_種類でもアク�
     let (status, _, body) = app.send(get(WINDOW)).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let rows = grid(section(&body, "models"), "tbody");
-    assert_eq!(rows[0][0], "software-engineer medium（1 アクター）");
-    // アクターがみな分かる行は、名だけ。
+    assert_eq!(rows[0][0], "software-engineer medium（1 セッション）");
+    // セッションがみな分かる行は、名だけ。
     assert_eq!(rows[1][0], "technical-program-manager medium");
 }

@@ -100,7 +100,7 @@ async fn 相関図の材料の道も_言語を伝える() {
         "callboard-lang=en",
     ))
     .await;
-    // 初めにアクター（ListActors）を聞く（偽の castlist はアクターの道を持たないので、そこで止まり、線は聞かない）。
+    // 初めにセッション（ListActors）を聞く（偽の castlist はセッションの道を持たないので、そこで止まり、線は聞かない）。
     assert_eq!(asked(&app.castlist, "/api/actors"), en());
     app.send(get("/api/network/lanes?label=a:b")).await;
     assert_eq!(

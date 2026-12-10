@@ -202,7 +202,7 @@ fn asked_keys(app: &App) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn 課題の記録を_アクターの_key_ごとに完全一致で読み_往復は棒_片道は印で_時刻の順に出す() {
+async fn 課題の記録を_セッションの_key_ごとに完全一致で読み_往復は棒_片道は印で_時刻の順に出す() {
     let app = start(records(), &["K-10", "K-1.staff", "K-1"]).await;
     let page = app.html("/messages/tasks/K-1").await;
     common::check_i18n("thread", &page);
@@ -220,15 +220,15 @@ async fn 課題の記録を_アクターの_key_ごとに完全一致で読み_�
     assert!(page.contains(r#"<span data-i18n="thread.summary" data-i18n-options="{&#34;exchanges&#34;:3,&#34;n&#34;:8}">8 通・往復 3</span>"#), "{page}");
     assert!(page.contains(r#"<span data-i18n="thread.singles" data-i18n-options="{&#34;n&#34;:2}">・片道 2</span>"#), "{page}");
 
-    // 依頼書の往復: 03:00〜03:30（課題は 03:00〜04:00 の 60 分。棒は 0 から半分まで）。球は担当。
+    // 依頼書の往復: 03:00〜03:30（課題は 03:00〜04:00 の 60 分。棒は 0 から半分まで）。球はメンバー。
     let brief = row(&page, "b1");
     for part in [
         r#"<time datetime="2026-11-28T03:00:00.000Z" title="2026-11-28T03:00:00.000Z">11-28 12:00</time>"#,
         r#"<span class="kind" data-i18n="thread.kind.brief">依頼書</span>"#,
         r#"<a class="chip" href="http://127.0.0.1:8801/p/K-1/brief-1.html">brief-1</a>"#,
         r#"<span class="outcome">done</span> <a class="chip" href="http://127.0.0.1:8801/p/K-1/result-1.html">result-1</a>"#,
-        r#"<span data-i18n="thread.holder.seat">担当</span> <span data-i18n="thread.duration.minutes" data-i18n-options="{&#34;n&#34;:30}">30 分</span>"#,
-        r#"<rect class="bar h-seat" x="0" y="4" width="500" height="12"/>"#,
+        r#"<span data-i18n="thread.holder.member">メンバー</span> <span data-i18n="thread.duration.minutes" data-i18n-options="{&#34;n&#34;:30}">30 分</span>"#,
+        r#"<rect class="bar h-member" x="0" y="4" width="500" height="12"/>"#,
         // 開くと、頼みと返事の全文。
         "<pre>【brief】http://127.0.0.1:8801/p/K-1/brief-1.html</pre>",
         "<pre>【done】http://127.0.0.1:8801/p/K-1/result-1.html 要点: 入れた</pre>",
@@ -252,7 +252,7 @@ async fn 課題の記録を_アクターの_key_ごとに完全一致で読み_�
     // 片付けの往復: 03:40〜04:00（返事は end）。
     assert!(
         row(&page, "x1")
-            .contains(r#"<rect class="bar h-seat" x="666" y="4" width="334" height="12"/>"#),
+            .contains(r#"<rect class="bar h-member" x="666" y="4" width="334" height="12"/>"#),
         "{page}"
     );
     // 片道の知らせは印。本文は逃がして出す（HTML として出さない）。
@@ -272,13 +272,13 @@ async fn 課題の記録を_アクターの_key_ごとに完全一致で読み_�
         page.contains("<pre>【end】成果: なし／残っている物: なし</pre>"),
         "{page}"
     );
-    // 球の持ち手の帯: 担当 03:00〜03:10・Staff 〜03:15・担当 〜03:30・（空き）・担当 03:40〜04:00。合計は、担当 45 分・Staff 5 分・空き 10 分。
+    // 球の持ち手の帯: メンバー 03:00〜03:10・Staff 〜03:15・メンバー 〜03:30・（空き）・メンバー 03:40〜04:00。合計は、メンバー 45 分・Staff 5 分・空き 10 分。
     for part in [
-        r#"<rect class="bar h-seat" x="0" y="2" width="166" height="16"/>"#,
+        r#"<rect class="bar h-member" x="0" y="2" width="166" height="16"/>"#,
         r#"<rect class="bar h-staff" x="166" y="2" width="84" height="16"/>"#,
-        r#"<rect class="bar h-seat" x="250" y="2" width="250" height="16"/>"#,
-        r#"<rect class="bar h-seat" x="666" y="2" width="334" height="16"/>"#,
-        r#"<span class="held h-seat"><span data-i18n="thread.holder.seat">担当</span> <span data-i18n="thread.duration.minutes" data-i18n-options="{&#34;n&#34;:45}">45 分</span></span>"#,
+        r#"<rect class="bar h-member" x="250" y="2" width="250" height="16"/>"#,
+        r#"<rect class="bar h-member" x="666" y="2" width="334" height="16"/>"#,
+        r#"<span class="held h-member"><span data-i18n="thread.holder.member">メンバー</span> <span data-i18n="thread.duration.minutes" data-i18n-options="{&#34;n&#34;:45}">45 分</span></span>"#,
         r#"<span class="held"><span data-i18n="thread.idle">誰も持っていない</span> <span data-i18n="thread.duration.minutes" data-i18n-options="{&#34;n&#34;:10}">10 分</span></span>"#,
     ] {
         assert!(page.contains(part), "{part}: {page}");
@@ -325,7 +325,7 @@ async fn 返事の無い頼みは_待ちの棒が今まで伸び_課題の様子
     let app = start(records, &["K-1"]).await;
     let page = app.html("/messages/tasks/K-1").await;
     common::check_i18n("thread waiting", &page);
-    // 返事待ちが 2 つ（依頼書は担当、確認は PM）。課題の様子には、帯と同じ順で前の者（PM）を出す。
+    // 返事待ちが 2 つ（依頼書はメンバー、確認は PM）。課題の様子には、帯と同じ順で前の者（PM）を出す。
     assert!(page.contains(r#"<span class="status h-pm" data-i18n="thread.status.waiting" data-i18n-options="{&#34;who&#34;:{&#34;$t&#34;:&#34;thread.holder.pm&#34;}}">PM の返事待ち</span>"#), "{page}");
     let ask = row(&page, "q1");
     assert!(
@@ -342,10 +342,10 @@ async fn 返事の無い頼みは_待ちの棒が今まで伸び_課題の様子
     // 軸は今まで（記録は 2026 年。今はそれより後なので、依頼書の棒は左の端から右の端まで）。
     assert!(
         row(&page, "b1")
-            .contains(r#"<rect class="bar h-seat open" x="0" y="4" width="1000" height="12"/>"#),
+            .contains(r#"<rect class="bar h-member open" x="0" y="4" width="1000" height="12"/>"#),
         "{page}"
     );
-    // 候補に無くても、課題の Key と Staff のアクターの Key は聞く。
+    // 候補に無くても、課題の Key と Staff のセッションの Key は聞く。
     let app = start(Vec::new(), &[]).await;
     let (status, _, body) = app.send(get("/messages/tasks/K-1")).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
@@ -435,7 +435,7 @@ async fn 返事の先の無い古い記録は_棒にせず_数を注に出す_�
     let app = start(records.clone(), &["K-1"]).await;
     let page = app.html("/messages/tasks/K-1").await;
     assert!(
-        row(&page, "b1").contains(r#"class="bar h-seat open""#),
+        row(&page, "b1").contains(r#"class="bar h-member open""#),
         "{page}"
     );
     assert!(page.contains(r#"<p class="thread-note" data-i18n="thread.unlinked" data-i18n-options="{&#34;n&#34;:1}">返事の先の無い古い記録が 1 通あります（頼みとつながらないので、棒にしていません）</p>"#), "{page}");
@@ -455,7 +455,7 @@ async fn 返事の先の無い古い記録は_棒にせず_数を注に出す_�
     assert_eq!(shown(&page), ["b1", "d1"]);
     assert!(
         row(&page, "b1").contains(r#"<rect class="mark""#)
-            && !page.contains("class=\"bar h-seat open\""),
+            && !page.contains("class=\"bar h-member open\""),
         "{page}"
     );
     assert!(page.contains(r#"<span data-i18n="thread.summary" data-i18n-options="{&#34;exchanges&#34;:0,&#34;n&#34;:2}">2 通・往復 0</span>"#), "{page}");
@@ -469,20 +469,20 @@ async fn 返事の先の無い古い記録は_棒にせず_数を注に出す_�
 
 #[tokio::test]
 async fn 古い課題の注は_名指した_key_が候補の_100_個に入らなかった時だけ出す() {
-    // 候補がちょうど 100 個で、課題がその中に在る: アクターの Key は読めているので、注は出さない。
+    // 候補がちょうど 100 個で、課題がその中に在る: セッションの Key は読めているので、注は出さない。
     let mut keys: Vec<String> = (0..99).map(|n| format!("Z-{n}")).collect();
     keys.push("K-1".to_owned());
     let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
     let app = start(records(), &refs).await;
     let page = app.html("/messages/tasks/K-1").await;
     assert!(!page.contains("thread.partial"), "{page}");
-    // 100 個に入らず、後ろに足された時（101 個）: アクターの Key が漏れているかもしれないので、注を出す。
+    // 100 個に入らず、後ろに足された時（101 個）: セッションの Key が漏れているかもしれないので、注を出す。
     let mut keys: Vec<String> = (0..100).map(|n| format!("Z-{n}")).collect();
     keys.push("K-1".to_owned());
     let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
     let app = start(records(), &refs).await;
     let page = app.html("/messages/tasks/K-1").await;
-    assert!(page.contains(r#"<p class="thread-note" data-i18n="thread.partial">古い課題のため、課題の担当とレビューのアクターの記録だけを出しています</p>"#), "{page}");
+    assert!(page.contains(r#"<p class="thread-note" data-i18n="thread.partial">古い課題のため、課題のメンバーとレビューのセッションの記録だけを出しています</p>"#), "{page}");
 }
 
 #[tokio::test]

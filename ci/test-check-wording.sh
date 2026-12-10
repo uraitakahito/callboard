@@ -33,7 +33,9 @@ expect_hit "$here/testdata/bad-usage.md" 3
 expect_hit "$here/testdata/bad-context.md" 3
 expect_hit "$here/testdata/bad-agent-type.md" 3
 expect_hit "$here/testdata/bad-agent-type.md" 5
-expect_hit "$here/testdata/bad-actor.md" 3
+expect_hit "$here/testdata/bad-seat.md" 3
+expect_hit "$here/testdata/bad-old-names.md" 3
+expect_hit "$here/testdata/bad-old-names.md" 5
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -61,7 +63,7 @@ fresh_repo() {
   cp "$here/check-wording.sh" "$repo/ci/"
   printf '# 試し\n\nmacOS でも動く。\n' >"$repo/README.md"
   # CHANGELOG.md の前の節には「費え」「席」が残ってよい。
-  printf '# 変わったこと\n\n費え の画面を足した。いちばん長い文脈の列を足した。席ごとの帯を足した。\n' >"$repo/CHANGELOG.md"
+  printf '# 変わったこと\n\n費え の画面を足した。いちばん長い文脈の列を足した。席ごとの帯を足した。アクターの表と担当の色を足した。\n' >"$repo/CHANGELOG.md"
   printf '# 本\n\nラベルで絞り込む。\n' >"$repo/docs/src/index.md"
   printf '<p>稼働中</p>\n' >"$repo/templates/index.html"
   printf '{"state": "稼働中"}\n' >"$repo/static/locales/ja.json"
@@ -89,6 +91,12 @@ fresh_repo "$repo"
 printf 'fn main() {\n    // 席ごとの帯\n}\n' >"$repo/crates/server/src/main.rs"
 expect_hit "$repo/crates/server/src/main.rs" 2 "$repo/ci/check-wording.sh"
 fresh_repo "$repo"
+printf 'const a = "アクターの表";\n' >"$repo/static/app.js"
+expect_hit "$repo/static/app.js" 1 "$repo/ci/check-wording.sh"
+fresh_repo "$repo"
+printf '{"holder": "担当"}\n' >"$repo/static/locales/ja.json"
+expect_hit "$repo/static/locales/ja.json" 1 "$repo/ci/check-wording.sh"
+fresh_repo "$repo"
 printf '{"limit": "20 万"}\n' >"$repo/static/locales/ja.json"
 expect_hit "$repo/static/locales/ja.json" 1 "$repo/ci/check-wording.sh"
 # 名指した ja.json も見る（万の字の無い数は通す）。
@@ -104,6 +112,10 @@ done
 # 当たらない file は exit 0。
 printf '# 見張りの試し\n\nmacOS でも動く。ラベルで絞り込む。\n' >"$tmp/good.md"
 "$here/check-wording.sh" "$tmp/good.md" >/dev/null 2>&1 || fail "当たらない file で落ちた"
+# 前の名「アクター」「担当」を「」で包んで名指す文は通す（locale が C でも）。
+"$here/check-wording.sh" "$here/testdata/good-old-names.md" >/dev/null 2>&1 || fail "「」で包んだ前の名で落ちた"
+LC_ALL=C "$here/check-wording.sh" "$here/testdata/good-old-names.md" >/dev/null 2>&1 || fail "locale が C の時、「」で包んだ前の名で落ちた"
+LC_ALL=C expect_hit "$here/testdata/bad-old-names.md" 3
 
 # 見る path が無ければ exit 1（ほかの path が在っても）。
 status=0
@@ -132,4 +144,4 @@ if [ "$(id -u)" -ne 0 ]; then
   [ "$status" -eq 1 ] || fail "中を読めない folder で exit 1 でない（${status}）"
 fi
 
-echo "ok: 字の見張りは、悪い例と、空白を含む path（名指した file・folder・clone した repo の既定の見る所）を当て、当たらない file を通し、無い path と読めない file・folder で落ちる"
+echo "ok: 字の見張りは、悪い例（「」で包まない前の名「アクター」「担当」も）と、空白を含む path（名指した file・folder・clone した repo の既定の見る所）を当て、当たらない file と「」で包んだ前の名を通し、無い path と読めない file・folder で落ちる"

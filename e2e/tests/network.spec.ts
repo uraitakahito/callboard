@@ -4,14 +4,14 @@
 // どの試験も、console の誤り・page の誤り・CSP の違反が 1 つも無いことを、終わりに見る。
 //
 // 見本（直近 24 時間に、みな稼働した）: 課題の筋は 2 本（t-23zs: se.1・se.2、t-99: other.1）、真ん中の軸は 2 つ（人の pm.1、
-// TPM 担当の tpm.1。名の決まりで役割 tpm）。線は 4 本（起動した 3・引き継いだ 1）。
+// TPM メンバーの tpm.1。名の決まりで役割 tpm）。線は 4 本（起動した 3・引き継いだ 1）。
 import { expect, test, type Page } from '@playwright/test';
 
 type Span = { start: number; end: number; open: boolean; inferred: boolean };
-type Actor = { id: string; name: string; kind: string; lane: string | null; axis: boolean; present: boolean; spans: Span[] };
+type Session = { id: string; name: string; kind: string; lane: string | null; axis: boolean; present: boolean; spans: Span[] };
 type Lanes = {
-  lanes: { key: string; live: boolean; actors: string[] }[];
-  actors: Actor[];
+  lanes: { key: string; live: boolean; sessions: string[] }[];
+  sessions: Session[];
   edges: { id: string; type: string; from: string; to: string }[];
   unplaced: number;
 };
@@ -23,10 +23,10 @@ async function lanes(page: Page, query = ''): Promise<Lanes> {
   return response.json();
 }
 
-function byName(answer: Lanes, name: string): Actor {
-  const actor = answer.actors.find((a) => a.name === name);
-  expect(actor, `${name} が無い`).toBeTruthy();
-  return actor!;
+function byName(answer: Lanes, name: string): Session {
+  const session = answer.sessions.find((a) => a.name === name);
+  expect(session, `${name} が無い`).toBeTruthy();
+  return session!;
 }
 
 /**
@@ -60,15 +60,15 @@ async function open(page: Page, path = '/graph/network', state = 'ready'): Promi
   await expect(page.locator('#network')).toHaveAttribute('data-state', state);
 }
 
-type Counts = { lanes: number; actors: number; edges: number; visibleActors: number; visibleEdges: number };
+type Counts = { lanes: number; sessions: number; edges: number; visibleSessions: number; visibleEdges: number };
 
-/** 描いた筋・アクター・線の数（network.js が window.callboardNetwork に置く）。 */
+/** 描いた筋・セッション・線の数（network.js が window.callboardNetwork に置く）。 */
 function counts(page: Page): Promise<Counts> {
   return page.evaluate(() => (window as unknown as { callboardNetwork: { counts: () => Counts } }).callboardNetwork.counts());
 }
 
 /**
- * 点（アクターの id か `lane:<Key>`）を押す。library は、ポインタを動かした後の描く回で重なった点を決め、押した時はその点を使うので、
+ * 点（セッションの id か `lane:<Key>`）を押す。library は、ポインタを動かした後の描く回で重なった点を決め、押した時はその点を使うので、
  * 重なりが決まる（容れ物に pointing が付く）のを待ってから押す。
  */
 async function press(page: Page, id: string): Promise<void> {
@@ -88,7 +88,7 @@ async function press(page: Page, id: string): Promise<void> {
     });
 }
 
-/** 点（アクターの id か `lane:<Key>`）の、page の中の位置。 */
+/** 点（セッションの id か `lane:<Key>`）の、page の中の位置。 */
 async function point(page: Page, id: string): Promise<{ x: number; y: number }> {
   return page.evaluate((nodeId) => {
     const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
@@ -108,34 +108,34 @@ test.afterEach(async () => {
   expect(await check()).toEqual([]);
 });
 
-test('筋は課題の数、アクターはアクターの数、線は線の数だけ描き、人と TPM 担当は真ん中の軸', async ({ page }) => {
+test('筋は課題の数、セッションはセッションの数、線は線の数だけ描き、人と TPM メンバーは真ん中の軸', async ({ page }) => {
   const answer = await lanes(page);
   expect(answer.lanes.map((l) => l.key).sort()).toEqual(['t-23zs', 't-99']);
-  expect(answer.actors.filter((a) => a.axis).map((a) => a.name).sort()).toEqual(['pm.1', 'tpm.1']);
-  expect(answer.actors).toHaveLength(5);
+  expect(answer.sessions.filter((a) => a.axis).map((a) => a.name).sort()).toEqual(['pm.1', 'tpm.1']);
+  expect(answer.sessions).toHaveLength(5);
   expect(answer.edges.map((e) => e.type).sort()).toEqual(['continued', 'launched', 'launched', 'launched']);
   await open(page);
-  expect(await counts(page)).toEqual({ lanes: 2, actors: 5, edges: 4, visibleActors: 5, visibleEdges: 4 });
-  // 軸のアクターは真ん中（x = 0）、筋のアクターは筋の上（真ん中から離れた所）。奥行きは時刻で、期間の中（手前が 0、奥が負）。
+  expect(await counts(page)).toEqual({ lanes: 2, sessions: 5, edges: 4, visibleSessions: 5, visibleEdges: 4 });
+  // 軸のセッションは真ん中（x = 0）、筋のセッションは筋の上（真ん中から離れた所）。奥行きは時刻で、期間の中（手前が 0、奥が負）。
   const placed = await page.evaluate(() => {
     const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
-    return net.actors.map((a: any) => ({ name: a.name, r: Math.hypot(a.fx, a.fy), z: a.fz }));
+    return net.sessions.map((a: any) => ({ name: a.name, r: Math.hypot(a.fx, a.fy), z: a.fz }));
   });
   for (const p of placed) {
-    // 軸のアクターは真ん中の近く（人は少し上）。
+    // 軸のセッションは真ん中の近く（人は少し上）。
     if (['pm.1', 'tpm.1'].includes(p.name)) expect(p.r).toBeLessThan(70);
     else expect(p.r).toBeGreaterThan(300);
     expect(p.z).toBeLessThanOrEqual(0);
     expect(p.z).toBeGreaterThanOrEqual(-1400);
   }
-  await expect(page.locator('#network-status')).toContainText('2 の課題・5 のアクター・4 の線');
+  await expect(page.locator('#network-status')).toContainText('2 の課題・5 のセッション・4 の線');
   // カメラの釦が出る。
   await expect(page.locator('#network-views button')).toHaveText(['横から', '正面から', '動いている課題へ']);
 });
 
-test('筋のアクターごとに、稼働した間を帯に描く。停止と再入で 2 本に切れ、推しの幕引きで終わった帯は印を持つ。軸のアクターは帯を持たない', async ({ page }) => {
+test('筋のセッションごとに、稼働した間を帯に描く。停止と再入で 2 本に切れ、推しの幕引きで終わった帯は印を持つ。軸のセッションは帯を持たない', async ({ page }) => {
   const answer = await lanes(page);
-  for (const a of answer.actors) {
+  for (const a of answer.sessions) {
     if (a.axis) expect(a.spans, a.name).toEqual([]);
     else expect(a.spans.length, a.name).toBeGreaterThan(0);
   }
@@ -151,7 +151,7 @@ test('筋のアクターごとに、稼働した間を帯に描く。停止と�
   const shape = (b: Span & { id: string }) => ({ id: b.id, start: b.start, end: b.open ? 'now' : b.end, open: b.open, inferred: b.inferred });
   const drawn = await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.bands());
   expect(drawn.every((b: { visible: boolean }) => b.visible)).toBe(true);
-  expect(drawn.map(shape)).toEqual(answer.actors.flatMap((a) => a.spans.map((s) => shape({ id: a.id, ...s }))));
+  expect(drawn.map(shape)).toEqual(answer.sessions.flatMap((a) => a.spans.map((s) => shape({ id: a.id, ...s }))));
 });
 
 test('帯に重ねると、名と、帯の初めと終わりの日本時間を出す。稼働中の帯は「稼働中」、推しで終わった帯は「停止（推し）」', async ({ page }) => {
@@ -204,9 +204,9 @@ test('絵は空でない（WebGL で描けている）。横から・24 時間�
   await info.attach('相関図（横から・直近 24 時間）', { body: await page.locator('#network').screenshot(), contentType: 'image/png' });
 });
 
-test('アクターの色は model の系統で決まり、明るい色と暗い色で site.css の色に替わる', async ({ page }) => {
+test('セッションの色は model の系統で決まり、明るい色と暗い色で site.css の色に替わる', async ({ page }) => {
   const tpm = byName(await lanes(page), 'tpm.1');
-  // 稼働中のアクター（暗くしない）の球の色と、site.css の色（CSSOM で rgb の字に直す。inline の style の属性は使わない）。
+  // 稼働中のセッション（暗くしない）の球の色と、site.css の色（CSSOM で rgb の字に直す。inline の style の属性は使わない）。
   const colours = () =>
     page.evaluate((id) => {
       const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
@@ -230,36 +230,36 @@ test('アクターの色は model の系統で決まり、明るい色と暗い�
   expect(dark.got).toEqual(dark.want);
 });
 
-/** すぐ選ぶ期間の link が持ち回す actor（link ごと。無ければ null）。 */
-async function quickActors(page: Page): Promise<(string | null)[]> {
+/** すぐ選ぶ期間の link が持ち回す session（link ごと。無ければ null）。 */
+async function quickSessions(page: Page): Promise<(string | null)[]> {
   const hrefs = await page.locator('p.quick a').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href));
   expect(hrefs.length).toBeGreaterThan(0);
-  return hrefs.map((href) => new URL(href).searchParams.get('actor'));
+  return hrefs.map((href) => new URL(href).searchParams.get('session'));
 }
 
-test('アクターを押すと、図の横にそのアクターの盤を出し、URL に actor と期間を足す。戻ると盤を閉じる', async ({ page }) => {
-  // 筋の上の稼働中のアクター（軸のアクターと重ならない所）。
+test('セッションを押すと、図の横にそのセッションの盤を出し、URL に session と期間を足す。戻ると盤を閉じる', async ({ page }) => {
+  // 筋の上の稼働中のセッション（軸のセッションと重ならない所）。
   const se2 = byName(await lanes(page), 'se.2');
   await open(page);
   await press(page, se2.id);
-  const panel = page.locator('#actor-panel');
-  await expect(panel).toHaveAttribute('data-actor', se2.id);
-  await expect(panel.locator('#actor-panel-name')).toContainText('se.2');
+  const panel = page.locator('#session-panel');
+  await expect(panel).toHaveAttribute('data-session', se2.id);
+  await expect(panel.locator('#session-panel-name')).toContainText('se.2');
   // 中身は前のプロフィールと同じ部品（事実の表）。
   await expect(panel.locator('dl.facts').first()).toBeVisible();
   await expect(page.locator('#network-main')).toHaveClass(/with-panel/);
-  // 頁は替わらず、URL が actor と、描いた図の期間を持つ。
+  // 頁は替わらず、URL が session と、描いた図の期間を持つ。
   const url = new URL(page.url());
   expect(url.pathname).toBe('/graph/network');
-  expect(url.searchParams.get('actor')).toBe(se2.id);
+  expect(url.searchParams.get('session')).toBe(se2.id);
   expect(url.searchParams.get('from')).toBeTruthy();
   expect(url.searchParams.get('to')).toBeTruthy();
   expect(await page.evaluate(() => (window as unknown as { callboardNetwork: { selected: () => string | null } }).callboardNetwork.selected())).toBe(se2.id);
-  // 図と下の表の絞りの form も、選んだアクターを持ち回す。
-  await expect(page.locator('form.filters input[name="actor"]')).toHaveCount(2);
-  for (const field of await page.locator('form.filters input[name="actor"]').all()) await expect(field).toHaveValue(se2.id);
+  // 図と下の表の絞りの form も、選んだセッションを持ち回す。
+  await expect(page.locator('form.filters input[name="session"]')).toHaveCount(2);
+  for (const field of await page.locator('form.filters input[name="session"]').all()) await expect(field).toHaveValue(se2.id);
   // すぐ選ぶ期間の link も持ち回す。
-  expect(new Set(await quickActors(page))).toEqual(new Set([se2.id]));
+  expect(new Set(await quickSessions(page))).toEqual(new Set([se2.id]));
   // 選んでいる点をもう 1 度押しても、履歴を積まない（盤が出て図の幅が替わったのを、図が受けてから押す）。
   await expect
     .poll(() =>
@@ -278,80 +278,80 @@ test('アクターを押すと、図の横にそのアクターの盤を出し�
   await expect(page).toHaveURL('/graph/network');
   await expect(panel).toHaveCount(0);
   await expect(page.locator('#network-main')).not.toHaveClass(/with-panel/);
-  await expect(page.locator('form.filters input[name="actor"]')).toHaveCount(0);
-  expect(new Set(await quickActors(page))).toEqual(new Set([null]));
-  await expect(page.locator('#actors form a[href]')).not.toHaveAttribute('href', /actor=/);
+  await expect(page.locator('form.filters input[name="session"]')).toHaveCount(0);
+  expect(new Set(await quickSessions(page))).toEqual(new Set([null]));
+  await expect(page.locator('#sessions form a[href]')).not.toHaveAttribute('href', /session=/);
   // 進むと、また開く。
   await page.goForward();
-  await expect(panel).toHaveAttribute('data-actor', se2.id);
+  await expect(panel).toHaveAttribute('data-session', se2.id);
 });
 
-test('?actor= で開くと、盤を出したまま描く。閉じる link で盤を閉じ、URL から actor を外す', async ({ page }) => {
+test('?session= で開くと、盤を出したまま描く。閉じる link で盤を閉じ、URL から session を外す', async ({ page }) => {
   const se2 = byName(await lanes(page), 'se.2');
-  await open(page, `/graph/network?actor=${se2.id}`);
-  const panel = page.locator('#actor-panel');
-  await expect(panel.locator('#actor-panel-name')).toContainText('se.2');
+  await open(page, `/graph/network?session=${se2.id}`);
+  const panel = page.locator('#session-panel');
+  await expect(panel.locator('#session-panel-name')).toContainText('se.2');
   await panel.getByRole('link', { name: '閉じる' }).click();
   await expect(panel).toHaveCount(0);
   const url = new URL(page.url());
   expect(url.pathname).toBe('/graph/network');
-  expect(url.searchParams.get('actor')).toBeNull();
-  // 閉じた後のすぐ選ぶ期間の link は、前のアクターを持ち回さない（server が頁を組んだ時は持っていた）。
-  expect(new Set(await quickActors(page))).toEqual(new Set([null]));
+  expect(url.searchParams.get('session')).toBeNull();
+  // 閉じた後のすぐ選ぶ期間の link は、前のセッションを持ち回さない（server が頁を組んだ時は持っていた）。
+  expect(new Set(await quickSessions(page))).toEqual(new Set([null]));
 });
 
-test('盤の中の、ほかのアクターへの link は、頁を読み直さずに盤を替える', async ({ page }) => {
+test('盤の中の、ほかのセッションへの link は、頁を読み直さずに盤を替える', async ({ page }) => {
   const answer = await lanes(page);
   const se2 = byName(answer, 'se.2');
-  await open(page, `/graph/network?actor=${se2.id}`);
-  const panel = page.locator('#actor-panel');
-  await expect(panel).toHaveAttribute('data-actor', se2.id);
+  await open(page, `/graph/network?session=${se2.id}`);
+  const panel = page.locator('#session-panel');
+  await expect(panel).toHaveAttribute('data-session', se2.id);
   // 読み直したら消える印を置いておく。
   await page.evaluate(() => ((window as unknown as { __same: boolean }).__same = true));
-  const other = panel.locator('a[href*="actor="]').first();
+  const other = panel.locator('a[href*="session="]').first();
   const href = await other.getAttribute('href');
-  const id = new URL(href!, page.url()).searchParams.get('actor')!;
+  const id = new URL(href!, page.url()).searchParams.get('session')!;
   expect(id).not.toBe(se2.id);
   await other.click();
-  await expect(panel).toHaveAttribute('data-actor', id);
-  expect(new URL(page.url()).searchParams.get('actor')).toBe(id);
+  await expect(panel).toHaveAttribute('data-session', id);
+  expect(new URL(page.url()).searchParams.get('session')).toBe(id);
   expect(await page.evaluate(() => (window as unknown as { __same?: boolean }).__same)).toBe(true);
-  // 選び替えた後のすぐ選ぶ期間の link は、新しいアクターを持ち回す。
-  expect(new Set(await quickActors(page))).toEqual(new Set([id]));
+  // 選び替えた後のすぐ選ぶ期間の link は、新しいセッションを持ち回す。
+  expect(new Set(await quickSessions(page))).toEqual(new Set([id]));
 });
 
-test('下のアクターの表の名を押すと、頁を読み直さずに図の横にそのアクターの盤を出し、図の所へ戻る', async ({ page }) => {
+test('下のセッションの表の名を押すと、頁を読み直さずに図の横にそのセッションの盤を出し、図の所へ戻る', async ({ page }) => {
   const se2 = byName(await lanes(page), 'se.2');
   await open(page);
   await page.evaluate(() => ((window as unknown as { __same: boolean }).__same = true));
-  const name = page.locator('#actors table.actors a.name', { hasText: 'se.2' });
+  const name = page.locator('#sessions table.sessions a.name', { hasText: 'se.2' });
   await name.scrollIntoViewIfNeeded();
   await name.click();
-  await expect(page.locator('#actor-panel')).toHaveAttribute('data-actor', se2.id);
-  expect(new URL(page.url()).searchParams.get('actor')).toBe(se2.id);
+  await expect(page.locator('#session-panel')).toHaveAttribute('data-session', se2.id);
+  expect(new URL(page.url()).searchParams.get('session')).toBe(se2.id);
   expect(await page.evaluate(() => (window as unknown as { __same?: boolean }).__same)).toBe(true);
   await expect(page.locator('#network')).toBeInViewport();
 });
 
-test('釦「動いている課題へ」は、筋の上の動いているアクターだけへ寄り、それらを画面に入れる', async ({ page }) => {
+test('釦「動いている課題へ」は、筋の上の動いているセッションだけへ寄り、それらを画面に入れる', async ({ page }) => {
   await open(page);
   await page.locator('#network-views button[data-view="live"]').click();
-  // 見る先（カメラの向く点）が、筋の上の動いているアクター（見本では se.2 だけ）の真ん中になる。軸の TPM 担当（tpm.1）は入れない。
+  // 見る先（カメラの向く点）が、筋の上の動いているセッション（見本では se.2 だけ）の真ん中になる。軸の TPM メンバー（tpm.1）は入れない。
   const where = () =>
     page.evaluate(() => {
       const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
-      const on = net.actors.filter((a: any) => a.live && a.lane);
+      const on = net.sessions.filter((a: any) => a.live && a.lane);
       const t = net.graph.controls().target;
       const m = on.reduce((s: any, a: any) => ({ x: s.x + a.fx / on.length, y: s.y + a.fy / on.length, z: s.z + a.fz / on.length }), { x: 0, y: 0, z: 0 });
       return { names: on.map((a: any) => a.name), gap: Math.hypot(t.x - m.x, t.y - m.y, t.z - m.z) };
     });
   await expect.poll(async () => (await where()).gap).toBeLessThan(1);
   expect((await where()).names).toEqual(['se.2']);
-  // そのアクターは、画面（絵の容れ物）の中に映る（カメラが動き終わるのを待つ）。
+  // そのセッションは、画面（絵の容れ物）の中に映る（カメラが動き終わるのを待つ）。
   const inside = () => page.evaluate(() => {
     const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
     const box = document.getElementById('network')!.getBoundingClientRect();
-    return net.actors
+    return net.sessions
       .filter((a: any) => a.live && a.lane)
       .every((a: any) => {
         const p = net.screen(a.id);
@@ -361,19 +361,19 @@ test('釦「動いている課題へ」は、筋の上の動いているアク�
   await expect.poll(inside, { timeout: 5000 }).toBe(true);
 });
 
-test('釦「動いている課題へ」は、離れた筋のアクターがいくつも動いていても、みなを画面に入れる', async ({ page }) => {
+test('釦「動いている課題へ」は、離れた筋のセッションがいくつも動いていても、みなを画面に入れる', async ({ page }) => {
   await open(page);
-  // 見本で動いている筋のアクターは 1 つなので、離れた筋（t-99）のアクターも、図の中で動いていることにする（寄る先は押す時に読む）。
+  // 見本で動いている筋のセッションは 1 つなので、離れた筋（t-99）のセッションも、図の中で動いていることにする（寄る先は押す時に読む）。
   await page.evaluate(() => {
     const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
-    for (const a of net.actors) if (a.lane) a.live = true;
+    for (const a of net.sessions) if (a.lane) a.live = true;
   });
   await page.locator('#network-views button[data-view="live"]').click();
   const outside = () =>
     page.evaluate(() => {
       const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
       const box = document.getElementById('network')!.getBoundingClientRect();
-      return net.actors
+      return net.sessions
         .filter((a: any) => a.live && a.lane)
         .filter((a: any) => {
           const p = net.screen(a.id);
@@ -381,9 +381,9 @@ test('釦「動いている課題へ」は、離れた筋のアクターがい�
         })
         .map((a: any) => a.name);
     });
-  // カメラが動き終わるのを待って、どのアクターも外に出ていない。
+  // カメラが動き終わるのを待って、どのセッションも外に出ていない。
   await expect.poll(outside, { timeout: 5000 }).toEqual([]);
-  expect(await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.actors.filter((a: any) => a.live && a.lane).length)).toBe(3);
+  expect(await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.sessions.filter((a: any) => a.live && a.lane).length)).toBe(3);
 });
 
 test('課題の名を押すと、その課題の筋の画面へ行く', async ({ page }) => {
@@ -395,7 +395,7 @@ test('課題の名を押すと、その課題の筋の画面へ行く', async ({
   check = async () => (await prior()).filter((p) => !p.includes('status of 404'));
 });
 
-test('アクターに重ねた時の説明は、人にだけ種類（人）を付け、状態は稼働中・停止・停止（推し）と書く', async ({ page }) => {
+test('セッションに重ねた時の説明は、人にだけ種類（人）を付け、状態は稼働中・停止・停止（推し）と書く', async ({ page }) => {
   const answer = await lanes(page);
   await open(page);
   // library の重ねた時の知らせ（onNodeHover）を、描いた点で呼ぶ。説明の字を、行ごとに返す。
@@ -421,23 +421,23 @@ test('説明の字は字のまま置き、HTML として読まない', async ({ 
   await open(page);
   const got = await page.evaluate(() => {
     const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
-    net.graph.onNodeHover()({ kind_: 'actor', id: 'x', name: '<b>x</b><img src=x>', kind: 'ai', model: null, present: false, inferred: false });
+    net.graph.onNodeHover()({ kind_: 'session', id: 'x', name: '<b>x</b><img src=x>', kind: 'ai', model: null, present: false, inferred: false });
     const el = document.getElementById('network-tip')!;
     return { text: el.children[0].textContent, tags: el.querySelectorAll('b, img').length };
   });
   expect(got).toEqual({ text: '<b>x</b><img src=x>', tags: 0 });
 });
 
-test('model と effort の絞りは、合わないアクターとその線を隠し、外すと戻す', async ({ page }) => {
+test('model と effort の絞りは、合わないセッションとその線を隠し、外すと戻す', async ({ page }) => {
   await open(page);
   // 出てくる model（短い名）と effort が選べる。
   await expect(page.locator('#f-model option')).toHaveText(['すべて', 'haiku-5', 'opus-5-5', 'sonnet-5', '記録なし']);
   await expect(page.locator('#f-effort option')).toHaveText(['すべて', 'high', 'low', '記録なし']);
 
   await page.selectOption('#f-model', 'haiku-5');
-  expect(await counts(page)).toMatchObject({ actors: 5, edges: 4, visibleActors: 1, visibleEdges: 0 });
-  await expect(page.locator('#network-status')).toContainText('見えているのは 1 の課題・1 のアクター');
-  // アクターがみな隠れた筋（t-23zs）は、名の札も隠れる。アクターの残る筋（t-99）の札は見える。
+  expect(await counts(page)).toMatchObject({ sessions: 5, edges: 4, visibleSessions: 1, visibleEdges: 0 });
+  await expect(page.locator('#network-status')).toContainText('見えているのは 1 の課題・1 のセッション');
+  // セッションがみな隠れた筋（t-23zs）は、名の札も隠れる。セッションの残る筋（t-99）の札は見える。
   const tags = () =>
     page.evaluate(() => {
       const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
@@ -453,33 +453,33 @@ test('model と effort の絞りは、合わないアクターとその線を隠
   await page.selectOption('#f-model', '');
   await page.selectOption('#f-effort', 'high');
   // tpm.1・se.1・se.2 と、その間の線（tpm.1 → se.1・se.1 → se.2）。
-  expect(await counts(page)).toMatchObject({ visibleActors: 3, visibleEdges: 2 });
+  expect(await counts(page)).toMatchObject({ visibleSessions: 3, visibleEdges: 2 });
 
   await page.selectOption('#f-model', 'opus-5-5');
-  expect(await counts(page)).toMatchObject({ visibleActors: 2, visibleEdges: 0 });
+  expect(await counts(page)).toMatchObject({ visibleSessions: 2, visibleEdges: 0 });
 
   await page.selectOption('#f-model', '-');
   await page.selectOption('#f-effort', '-');
   // 記録なし: 人の pm.1 だけ。
-  expect(await counts(page)).toMatchObject({ visibleActors: 1, visibleEdges: 0 });
+  expect(await counts(page)).toMatchObject({ visibleSessions: 1, visibleEdges: 0 });
 
   await page.selectOption('#f-model', '');
   await page.selectOption('#f-effort', '');
-  expect(await counts(page)).toMatchObject({ visibleActors: 5, visibleEdges: 4 });
+  expect(await counts(page)).toMatchObject({ visibleSessions: 5, visibleEdges: 4 });
 });
 
 test('ラベルの絞りは材料の道に渡し、その答えだけを描く', async ({ page }) => {
   const answer = await lanes(page, '?label=tpm.key:t-99');
   // other.1 だけ（ListActors のラベルの絞り。起こした tpm.1 は別の Key なので入らず、線も無い）。
-  expect(answer.actors.map((a) => a.name)).toEqual(['other.1']);
+  expect(answer.sessions.map((a) => a.name)).toEqual(['other.1']);
   await open(page, '/graph/network?label=tpm.key:t-99&from=&to=');
-  expect(await counts(page)).toEqual({ lanes: 1, actors: 1, edges: 0, visibleActors: 1, visibleEdges: 0 });
+  expect(await counts(page)).toEqual({ lanes: 1, sessions: 1, edges: 0, visibleSessions: 1, visibleEdges: 0 });
   await expect(page.locator('form[action="/graph/network"] input[name="label"]')).toHaveValue('tpm.key:t-99');
 });
 
-test('期間に稼働したアクターがいなければ、そう書く', async ({ page }) => {
+test('期間に稼働したセッションがなければ、そう書く', async ({ page }) => {
   await open(page, '/graph/network?from=9000-01-01T00:00:00Z', 'empty');
-  await expect(page.locator('#network-status')).toContainText('この期間に稼働したアクターはいません');
+  await expect(page.locator('#network-status')).toContainText('この期間に稼働したセッションはありません');
   await expect(page.locator('#network-views')).toBeHidden();
 });
 
@@ -492,25 +492,25 @@ test('材料は callboard の道から引き、browser は castlist に直には
   expect(asked.filter((u) => u.includes('/api/'))).toEqual([`${origin}/api/network/lanes?label=tpm.key:t-99`]);
 });
 
-test('相関図から、頭の link と下の表で行き来できる。前のアクターの頁への link は無い。前のタイムラインの道は相関図へ送る', async ({ page }) => {
+test('相関図から、頭の link と下の表で行き来できる。前のセッションの頁への link は無い。前のタイムラインの道は相関図へ送る', async ({ page }) => {
   await open(page);
-  // 頭の link: castlist の画面は、みな callboard の中。アクターの一覧とプロフィールは、下の表と盤にした（t-q7bu）ので、頭にも
+  // 頭の link: castlist の画面は、みな callboard の中。セッションの一覧とプロフィールは、下の表と盤にした（t-q7bu）ので、頭にも
   // 見出しにも、前の頁への link は無い。
   const nav = page.locator('header nav');
   await expect(nav.getByRole('link', { name: '相関図' })).toHaveAttribute('href', '/graph/network');
-  await expect(nav.getByRole('link', { name: 'アクター' })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'セッション' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '一覧へ' })).toHaveCount(0);
   await expect(page.locator('a[href^="/actors"]')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'タイムラインへ' })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'タイムライン' })).toHaveCount(0);
-  const name = page.locator('#actors table.actors').getByRole('link', { name: 'se.2' });
+  const name = page.locator('#sessions table.sessions').getByRole('link', { name: 'se.2' });
   await name.scrollIntoViewIfNeeded();
   await name.click();
-  await expect(page.locator('#actor-panel-name')).toHaveText('se.2');
+  await expect(page.locator('#session-panel-name')).toHaveText('se.2');
   await page.getByRole('link', { name: 'callboard', exact: true }).click();
   await expect(page).toHaveURL('/');
   await expect(page.locator('#castlist')).toContainText('つながっています');
-  // 入口も、前のアクターの頁を指さない。
+  // 入口も、前のセッションの頁を指さない。
   await expect(page.locator('a[href^="/actors"]')).toHaveCount(0);
   await page.locator('#castlist').getByRole('link', { name: '相関図' }).click();
   await expect(page).toHaveURL('/graph/network');
@@ -518,7 +518,7 @@ test('相関図から、頭の link と下の表で行き来できる。前の�
   await page.goto('/graph/timeline?label=tpm.key:t-99&kind=ai');
   await expect(page).toHaveURL('/graph/network?label=tpm.key:t-99');
   await expect(page.locator('#network')).toHaveAttribute('data-state', 'ready');
-  expect((await counts(page)).actors).toBeGreaterThan(0);
+  expect((await counts(page)).sessions).toBeGreaterThan(0);
 });
 
 test('見張りは、CSP の違反を本当に当てる', async ({ page }) => {
@@ -537,20 +537,20 @@ test('見張りは、CSP の違反を本当に当てる', async ({ page }) => {
 test.describe('JavaScript を切った browser', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('下のアクターの表を使うよう書き、図の絞りの欄は出さない', async ({ page }) => {
+  test('下のセッションの表を使うよう書き、図の絞りの欄は出さない', async ({ page }) => {
     await page.goto('/graph/network?label=tpm.key:t-23zs&from=2026-11-22T13:00&to=2026-11-22T15:00');
     const note = page.locator('.noscript');
     await expect(note).toBeVisible();
     await expect(note).toContainText('JavaScript と WebGL');
-    await expect(note.locator('a[href="#actors"]')).toBeVisible();
-    await expect(page.locator('#actors')).toBeVisible();
+    await expect(note.locator('a[href="#sessions"]')).toBeVisible();
+    await expect(page.locator('#sessions')).toBeVisible();
     await expect(page.locator('#network-controls')).toBeHidden();
     await expect(page.locator('#network-views')).toBeHidden();
   });
 });
 
 test.describe('WebGL の無い browser', () => {
-  test('3D を描かず、WebGL が使えないことと、下のアクターの表への link を書く。表の名から盤を読める', async ({ page }) => {
+  test('3D を描かず、WebGL が使えないことと、下のセッションの表への link を書く。表の名から盤を読める', async ({ page }) => {
     // WebGL の無い browser に見せる（canvas が WebGL の文脈を返さない。launch の旗は describe の中で替えられないので、page の前に替える）。
     await page.addInitScript(() => {
       const original = HTMLCanvasElement.prototype.getContext;
@@ -562,13 +562,13 @@ test.describe('WebGL の無い browser', () => {
     const note = page.locator('#network-nowebgl');
     await expect(note).toBeVisible();
     await expect(note).toContainText('WebGL が使えません');
-    await expect(note.locator('a[href="#actors"]')).toBeVisible();
+    await expect(note.locator('a[href="#sessions"]')).toBeVisible();
     await expect(page.locator('#network')).toBeHidden();
     await expect(page.locator('#network-controls')).toBeHidden();
     // 表と盤は WebGL に依らない。
-    const name = page.locator('#actors table.actors a.name', { hasText: 'se.2' });
+    const name = page.locator('#sessions table.sessions a.name', { hasText: 'se.2' });
     await expect(name).toBeVisible();
     await name.click();
-    await expect(page.locator('#actor-panel #actor-panel-name')).toContainText('se.2');
+    await expect(page.locator('#session-panel #session-panel-name')).toContainText('se.2');
   });
 });

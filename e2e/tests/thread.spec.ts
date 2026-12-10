@@ -6,7 +6,7 @@ import { collectProblems, messageRow, putMessage, type Message } from './helpers
 
 const PROJECT = 'thr-1';
 const message = (heading: string, from: string, to: string, at: string, text: string, change: Partial<Message> = {}): Message => ({
-  // 記録の Key は、担当の Key（TPM 担当が送った物は、受け手の Key）。
+  // 記録の Key は、メンバーの Key（TPM メンバーが送った物は、受け手の Key）。
   key: from === 'tpm' ? to : from,
   heading,
   from,
@@ -87,13 +87,13 @@ test('英語にすると、種類・持ち手・長さ・課題の様子が英�
   await expect(page).toHaveTitle('Thread of TH-1 ・ Message log ・ callboard');
   await expect(page.locator('.thread-key .status')).toHaveText('Done');
   await expect(rows(page).locator('.kind')).toHaveText(['Brief', 'Review', 'merged', 'Wrap-up']);
-  await expect(row(page, 'b1').locator('.took')).toHaveText('Assignee 30 min');
+  await expect(row(page, 'b1').locator('.took')).toHaveText('Member 30 min');
   await expect(page.locator('#fresh')).toBeHidden();
   // ほかの課題の記録（点の前の字が違う Key。TH-1 で始まる別の課題も）では、印を出さない。
   await putMessage(request, PROJECT, 'o1', message('notify', 'tpm', 'TH-10', '04:05:00', 'ほかの課題の知らせ'));
   await putMessage(request, PROJECT, 'o2', message('notify', 'tpm', 'OTHER-1', '04:06:00', 'ほかの課題の知らせ'));
-  // 知らせが browser に届くのを待つ（同じ流れで、後から置いたこの課題のアクターの記録で印が出るのを待てば、前の 2 つは届いている）。
-  await putMessage(request, PROJECT, 'n0', message('review', 'TH-1.staff', 'TH-1', '04:07:00', 'アクターの記録', { key: 'TH-1.staff' }));
+  // 知らせが browser に届くのを待つ（同じ流れで、後から置いたこの課題のセッションの記録で印が出るのを待てば、前の 2 つは届いている）。
+  await putMessage(request, PROJECT, 'n0', message('review', 'TH-1.staff', 'TH-1', '04:07:00', 'セッションの記録', { key: 'TH-1.staff' }));
   await expect(page.locator('#fresh')).toBeVisible();
   const again = page.waitForResponse((r) => r.url().endsWith('/api/events') && r.status() === 200);
   await page.reload();

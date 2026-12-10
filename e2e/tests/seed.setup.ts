@@ -3,7 +3,7 @@
 //   se.1 ─引き継いだ→ se.2（opus-5-5 · high）
 //   tpm.1 ─起動した→ other.1（別の Key の t-99。haiku-5 · low。退いた）
 // 点は 5 つ、線は 4 本（起動した 3・引き継いだ 1）。
-// 時刻ずれ（送り手の時刻が 10 分前。castlist は 5 分より離れた行に印を立てる）は、出どころごとに別のアクターに 1 つずつ:
+// 時刻ずれ（送り手の時刻が 10 分前。castlist は 5 分より離れた行に印を立てる）は、出どころごとに別のセッションに 1 つずつ:
 //   pm.1 は登録・tpm.1 は出来事（登場）・other.1 は model と effort（実際の値）。se.1 と se.2 には無い。
 // トークンの使用量の行（castlist 2.1.0 から。使用量の画面 /usage/ が読む）は 4 つ: se.1 の main（Opus。3 リクエスト・$1.50）と
 // subagent 2 つ（どちらも Opus。Explore 1 リクエスト・$0.10 と general-purpose 1 リクエスト・$0.15。計は 2 リクエスト・$0.25）、other.1 の main
@@ -26,7 +26,7 @@ async function send(request: APIRequestContext, method: 'post' | 'put', url: str
   return response.json();
 }
 
-function seat(prefix: string, session: string, key: string, model: string, effort: string): Record<string, unknown> {
+function sessionBody(prefix: string, session: string, key: string, model: string, effort: string): Record<string, unknown> {
   return {
     issuer: 'tpm',
     kind: 'ai',
@@ -85,10 +85,10 @@ setup('見本の記録を置く', async ({ request }) => {
     sentAt: late(),
   });
   await send(request, 'put', '/api/events/e-pm-in', event(PM, 'entered'));
-  await send(request, 'post', '/api/actors', seat('tpm', 's-tpm', 't-23zs', 'claude-opus-5-5', 'high'));
+  await send(request, 'post', '/api/actors', sessionBody('tpm', 's-tpm', 't-23zs', 'claude-opus-5-5', 'high'));
   await send(request, 'put', '/api/links/l-pm-tpm', line('launched', PM, TPM));
   await send(request, 'put', '/api/events/e-tpm-in', { ...event(TPM, 'entered'), sentAt: late() });
-  await send(request, 'post', '/api/actors', seat('se', 's-se1', 't-23zs', 'claude-opus-5-5', 'high'));
+  await send(request, 'post', '/api/actors', sessionBody('se', 's-se1', 't-23zs', 'claude-opus-5-5', 'high'));
   await send(request, 'put', '/api/links/l-tpm-se1', line('launched', TPM, SE1));
   await send(request, 'put', '/api/events/e-se1-in', event(SE1, 'entered'));
   await send(request, 'put', '/api/settings/t-se1-sonnet', {
@@ -107,13 +107,13 @@ setup('見本の記録を置く', async ({ request }) => {
   expect(compacted.receivedAt, JSON.stringify(compacted)).toEqual(expect.any(String));
   const hour = hourOf(compacted.receivedAt as string);
   await send(request, 'put', '/api/events/e-se1-clear', event(SE1, 'cleared'));
-  await send(request, 'post', '/api/actors', seat('se', 's-se2', 't-23zs', 'claude-opus-5-5', 'high'));
+  await send(request, 'post', '/api/actors', sessionBody('se', 's-se2', 't-23zs', 'claude-opus-5-5', 'high'));
   await send(request, 'put', '/api/links/l-se1-se2', line('continued', SE1, SE2));
   await send(request, 'put', '/api/events/e-se2-in', event(SE2, 'entered'));
-  await send(request, 'post', '/api/actors', seat('other', 's-other', 't-99', 'claude-haiku-5', 'low'));
+  await send(request, 'post', '/api/actors', sessionBody('other', 's-other', 't-99', 'claude-haiku-5', 'low'));
   await send(request, 'put', '/api/links/l-tpm-other', line('launched', TPM, OTHER));
   await send(request, 'put', '/api/events/e-other-in', event(OTHER, 'entered'));
-  // other.1 は 1 度退いて、また来た（相関図のアクターごとの帯が、停止と再入で 2 本に切れる）。
+  // other.1 は 1 度退いて、また来た（相関図のセッションごとの帯が、停止と再入で 2 本に切れる）。
   await send(request, 'put', '/api/events/e-other-exit', event(OTHER, 'exited'));
   await send(request, 'put', '/api/events/e-other-back', event(OTHER, 'reentered'));
   // castlist は、最新と同じ値の行を足さない。値を 1 度替えて（時刻ずれの行）、すぐ戻す（最新は haiku-5 · low のまま）。
