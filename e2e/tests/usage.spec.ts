@@ -1,7 +1,7 @@
 // 使用量（/usage/）を、本物の castlist（2.1.0 から）を相手に、本物の browser で見る。数の行は seed.setup.ts が castlist の API
 // （PutUsage）で置く: se.1 の main（Opus。3 リクエスト・$1.50。段 1 に 1 リクエスト・段 9 に 2 リクエスト）と subagent（Opus。Explore 1 リクエスト・$0.10 と
-// general-purpose 1 リクエスト・$0.15）、other.1 の main（Haiku。1 リクエスト・$0.01）。アクターの最新の effort は se.1 が high・other.1 が low。
-// 見本のアクターに役割のラベル（tpm.role）は無いので、役割は「（無し）」の 1 行。課題は tpm.key（t-23zs・t-99）。
+// general-purpose 1 リクエスト・$0.15）、other.1 の main（Haiku。1 リクエスト・$0.01）。セッションの最新の effort は se.1 が high・other.1 が low。
+// 見本のセッションに役割のラベル（tpm.role）は無いので、役割は「（無し）」の 1 行。課題は tpm.key（t-23zs・t-99）。
 import { expect, test, type Page } from '@playwright/test';
 import { collectProblems } from './helpers';
 
@@ -20,17 +20,17 @@ test('使用量は、見本の数の行を、全体・役割ごと・課題ご�
   await expect(page).toHaveURL(/\/usage\/$/);
   await expect(page).toHaveTitle('使用量 ・ callboard');
   await expect(page.locator('#window')).toContainText('期間が無いので、直近 7 日');
-  // 全体: アクター・リクエスト・額・1 リクエストあたりの額（$1.76 ÷ 6）・subagent のリクエスト。下に「API リクエスト」の説明 1 行（t-jyst の B2）。
+  // 全体: セッション・リクエスト・額・1 リクエストあたりの額（$1.76 ÷ 6）・subagent のリクエスト。下に「API リクエスト」の説明 1 行（t-jyst の B2）。
   await expect(page.locator('#total dd')).toHaveText(['2', '6', '$1.76', '$0.293', '2（額 $0.25。全体の額の 14.2%）']);
   await expect(page.locator('#total p.legend')).toContainText('API リクエスト: Claude Code が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です。');
-  // 役割ごとは 2 つの表（t-jyst の W3）。上: アクター・リクエスト（main）・額（main）・比・1 リクエストあたり（main。$1.51 ÷ 4）・subagent の額。
+  // 役割ごとは 2 つの表（t-jyst の W3）。上: セッション・リクエスト（main）・額（main）・比・1 リクエストあたり（main。$1.51 ÷ 4）・subagent の額。
   await expect(page.locator('#roles tbody tr')).toHaveCount(1);
   await expect(cells(page, 'roles', '（無し）')).toHaveText(['2', '4', '$1.51', '85.8%', '$0.378', '$0.25']);
   // 下: 中央・上から 1 割・最大の total input tokens・200k 以上のリクエスト・その割合・200k 以上のリクエストの額・その割合。
   // main の段は 0 に 1 リクエスト・1 に 1 リクエスト・9 に 2 リクエスト（subagent の段は混ぜない）。2 番目は段 1、4 番目は段 9。200k 以上は段 9 の 2 リクエスト・$1.00。
   await expect(page.locator('#role-contexts tbody tr')).toHaveCount(1);
   await expect(cells(page, 'role-contexts', '（無し）')).toHaveText(['25k〜', '225k〜', '230k', '2', '50.0%', '$1.00', '66.2%']);
-  // 課題ごと（額の大きい順）: アクター・リクエスト（main と subagent）・額・1 リクエストあたり・最大の total input tokens。
+  // 課題ごと（額の大きい順）: セッション・リクエスト（main と subagent）・額・1 リクエストあたり・最大の total input tokens。
   await expect(page.locator('#subjects tbody tr td:first-child')).toHaveText(['t-23zs', 't-99']);
   await expect(cells(page, 'subjects', 't-23zs')).toHaveText(['1', '5', '$1.75', '$0.350', '230k']);
   await expect(cells(page, 'subjects', 't-99')).toHaveText(['1', '1', '$0.01', '$0.010', '10k']);
@@ -64,11 +64,11 @@ test('使用量の画面に図と幅の欄は無く（script も使わない）�
   await expect(page.locator('select[name="step"]')).toHaveCount(0);
   expect(await page.locator('body script').count()).toBe(0);
 
-  // 相関図の下の表の行の、額と最大の total input tokens。数の無いアクターは「—」。表の既定の期間（直近 24 時間）は、見本の数の行
+  // 相関図の下の表の行の、額と最大の total input tokens。数の無いセッションは「—」。表の既定の期間（直近 24 時間）は、見本の数の行
   // （seed.setup.ts が置いた時の行）を含む。
   await page.goto('/graph/network?label=tpm.key:t-23zs');
   await expect(page.locator('#network')).toHaveAttribute('data-state', 'ready');
-  const table = page.locator('#actors table.actors');
+  const table = page.locator('#sessions table.sessions');
   const row = (name: string) => table.locator('tbody tr').filter({ has: page.locator('a.name', { hasText: new RegExp(`^${name.replace('.', '\\.')}$`) }) });
   await expect(row('se.1').locator('td.num')).toHaveText(['$1.75', '230k']);
   await expect(row('se.2').locator('td.num')).toHaveText(['—', '—']);
@@ -77,8 +77,8 @@ test('使用量の画面に図と幅の欄は無く（script も使わない）�
   // castlist が受けた時刻で、図の横は数の行の在る時だけなので、試験の中で置くと、seed との間に UTC の時が替わった回だけ印が図の外に
   // 出る（AI-67）。
   await row('se.1').locator('a.name').click();
-  const panel = page.locator('#actor-panel');
-  await expect(panel.locator('#actor-panel-name')).toHaveText('se.1');
+  const panel = page.locator('#session-panel');
+  await expect(panel.locator('#session-panel-name')).toHaveText('se.1');
   const usage = panel.locator('#usage');
   await expect(usage.locator('h2')).toHaveText('使用量（直近 31 日）');
   await expect(usage.locator('dd').first()).toHaveText('$1.75（main $1.50・subagent $0.25）');
@@ -90,8 +90,8 @@ test('使用量の画面に図と幅の欄は無く（script も使わない）�
   expect(problems).toEqual([]);
 });
 
-// 絞りの候補（t-nd3w）: 役割と課題は選ぶ一覧、ほかのラベルは候補付きの欄。候補は、表示と同じ期間に稼働したアクター（castlist の
-// ListActors）のラベルから作る。見本のアクターのラベルは project と tpm.key だけなので、役割と課題の一覧は「すべて」だけ。
+// 絞りの候補（t-nd3w）: 役割と課題は選ぶ一覧、ほかのラベルは候補付きの欄。候補は、表示と同じ期間に稼働したセッション（castlist の
+// ListActors）のラベルから作る。見本のセッションのラベルは project と tpm.key だけなので、役割と課題の一覧は「すべて」だけ。
 test('ラベルの絞りは、役割と課題の一覧と、候補付きの欄で選べる（script は使わない）', async ({ page }) => {
   const problems = collectProblems(page);
   await page.goto('/usage/');
@@ -99,14 +99,14 @@ test('ラベルの絞りは、役割と課題の一覧と、候補付きの欄�
   const subject = page.getByLabel('課題');
   await expect(role.locator('option')).toHaveText(['すべて']);
   await expect(subject.locator('option')).toHaveText(['すべて']);
-  // ほかのラベルの欄の候補: アクターの多い順（pm.1・tpm.1・se.1・se.2・other.1 の 5 アクターが project:castlist、t-23zs は 3 アクター）。
+  // ほかのラベルの欄の候補: セッションの多い順（pm.1・tpm.1・se.1・se.2・other.1 の 5 セッションが project:castlist、t-23zs は 3 セッション）。
   const field = page.getByLabel('ほかのラベル');
   await expect(field).toHaveAttribute('list', 'label-choices');
   const choices = page.locator('datalist#label-choices option');
   expect(await choices.evaluateAll((os) => os.map((o) => [(o as HTMLOptionElement).value, o.textContent]))).toEqual([
-    ['project:castlist', 'project:castlist（5 アクター）'],
-    ['tpm.key:t-23zs', 'tpm.key:t-23zs（3 アクター）'],
-    ['tpm.key:t-99', 'tpm.key:t-99（1 アクター）'],
+    ['project:castlist', 'project:castlist（5 セッション）'],
+    ['tpm.key:t-23zs', 'tpm.key:t-23zs（3 セッション）'],
+    ['tpm.key:t-99', 'tpm.key:t-99（1 セッション）'],
   ]);
   // 候補の値を欄に入れて送ると絞れる（castlist が絞る）。絞っても候補は減らない。
   await field.fill('tpm.key:t-99');
@@ -128,7 +128,7 @@ test('ラベルの絞りは、役割と課題の一覧と、候補付きの欄�
   expect(problems).toEqual([]);
 });
 
-test('英語の画面では、絞りの欄の名と「すべて」とアクターの数を英語で出す', async ({ browser }) => {
+test('英語の画面では、絞りの欄の名と「すべて」とセッションの数を英語で出す', async ({ browser }) => {
   const context = await browser.newContext({ locale: 'en-US', baseURL: test.info().project.use.baseURL });
   const page = await context.newPage();
   const problems = collectProblems(page);
@@ -140,9 +140,9 @@ test('英語の画面では、絞りの欄の名と「すべて」とアクタ�
   await expect(page.getByLabel('Other label')).toHaveAttribute('list', 'label-choices');
   // 数は 1 と 2 以上で言い分ける。値（ラベル）は訳さない。
   await expect(page.locator('datalist#label-choices option')).toHaveText([
-    'project:castlist (5 actors)',
-    'tpm.key:t-23zs (3 actors)',
-    'tpm.key:t-99 (1 actor)',
+    'project:castlist (5 sessions)',
+    'tpm.key:t-23zs (3 sessions)',
+    'tpm.key:t-99 (1 session)',
   ]);
   expect(problems).toEqual([]);
   await context.close();
@@ -166,7 +166,7 @@ test('model と役割ごとの行列は、役割と agent type を行に、model
   await expect(page.locator('#models h2')).toHaveText('model と役割ごと');
   expect(await grid(page, 'thead')).toEqual([['役割・agent type', 'claude-opus-5-5', 'claude-haiku-5-5', '計']]);
   expect(await grid(page, 'tbody')).toEqual([
-    ['（無し） high（1 アクター）・low（1 アクター）', '$1.50 3 リクエスト', '$0.01 1 リクエスト', '$1.51'],
+    ['（無し） high（1 セッション）・low（1 セッション）', '$1.50 3 リクエスト', '$0.01 1 リクエスト', '$1.51'],
     ['subagent: general-purpose', '$0.15 1 リクエスト', '—', '$0.15'],
     ['subagent: Explore', '$0.10 1 リクエスト', '—', '$0.10'],
   ]);
@@ -216,7 +216,7 @@ test('行列の地の色は、明るい色と暗い色の両方で、site.css �
   expect(dark.got).toEqual(dark.want);
 });
 
-test('英語の画面では、行列の見出しと行の名と下の行と effort のアクターの数を英語で出す', async ({ browser }) => {
+test('英語の画面では、行列の見出しと行の名と下の行と effort のセッションの数を英語で出す', async ({ browser }) => {
   const context = await browser.newContext({ locale: 'en-US', baseURL: test.info().project.use.baseURL });
   const page = await context.newPage();
   const problems = collectProblems(page);
@@ -225,7 +225,7 @@ test('英語の画面では、行列の見出しと行の名と下の行と effo
   await expect(page.locator('#models h2')).toHaveText('By model and role');
   await expect.poll(() => grid(page, 'thead')).toEqual([['Role / agent type', 'claude-opus-5-5', 'claude-haiku-5-5', 'Total']]);
   await expect.poll(() => grid(page, 'tbody')).toEqual([
-    ['(none) high (1 actor), low (1 actor)', '$1.50 3 requests', '$0.01 1 request', '$1.51'],
+    ['(none) high (1 session), low (1 session)', '$1.50 3 requests', '$0.01 1 request', '$1.51'],
     ['Subagent: general-purpose', '$0.15 1 request', '—', '$0.15'],
     ['Subagent: Explore', '$0.10 1 request', '—', '$0.10'],
   ]);
@@ -237,7 +237,7 @@ test('英語の画面では、行列の見出しと行の名と下の行と effo
   await expect(page.locator('#models tbody td.heat-3')).toHaveAttribute('title', '$0.500 per request');
   await expect(page.locator('#models tbody .helper', { hasText: 'general-purpose' })).toHaveAttribute(
     'title',
-    'A catch-all subagent the main session hands research or multi-step work to. The bigger the task handed over, the bigger the cost.',
+    'A catch-all subagent the main agent hands research or multi-step work to. The bigger the task handed over, the bigger the cost.',
   );
   expect(problems).toEqual([]);
   await context.close();

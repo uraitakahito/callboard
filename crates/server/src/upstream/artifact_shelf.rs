@@ -99,8 +99,8 @@ pub struct PageSearch {
     pub reply: Option<String>,
     pub on: Option<String>,
     pub verdict: Option<String>,
-    /// 送り手（castlist のアクターの id）。
-    pub actor: Option<String>,
+    /// 送り手（castlist のセッションの id）。
+    pub session: Option<String>,
     /// 古い順に並べるか。
     pub oldest: bool,
     /// 前の頁の答えの `nextToken`。
@@ -135,7 +135,7 @@ impl ArtifactShelf {
             .set_reply(search.reply.clone())
             .set_on(search.on.clone())
             .set_verdict(search.verdict.clone())
-            .set_actor(search.actor.clone())
+            .set_actor(search.session.clone())
             .set_sort(search.oldest.then(|| "createdAt".to_owned()))
             .set_next_token(search.after.clone())
             .max_results(search.limit)
@@ -201,7 +201,7 @@ impl ArtifactShelf {
 
     /// 画面の form が上げた file を、artifact-shelf に置く（CreateFile。`POST /api/projects/{project}/keys/{key}/files`）。
     /// - 役割は [`UPLOAD_ROLE`] に決める。browser からは名（`name`）・中身の種類・中身だけを渡し、workspace・番号・時刻・
-    ///   付随する id は渡さない（browser から担当を名乗らせない・取り込ませない。分ける前の pagetray の画面の form と同じ決まり）。
+    ///   付随する id は渡さない（browser からメンバーを名乗らせない・取り込ませない。分ける前の pagetray の画面の form と同じ決まり）。
     /// - `project`・`key` は、呼ぶ側が形（URL の 1 段になる字）を見てある。
     /// - 返すのは、artifact-shelf の答えの状態・本文の型・誤りの型の名・本文（置いた記録か、断った訳）。artifact-shelf が要求の `Host` から
     ///   組んだ URL の header（`Location`）は返さない。聞けなければ（つながらない・答えを読み終えるまで [`TIMEOUT`]）503。

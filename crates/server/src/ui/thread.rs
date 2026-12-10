@@ -1,6 +1,6 @@
 //! 課題の筋（`GET /messages/tasks/{key}`）: 課題 1 つのメッセージを、頼みから返事までの往復の棒で、時間の上に並べる。
 //!
-//! - 課題は、Key の点の前の字でまとめる（`<Key>.staff`・`<Key>.<repo のアクター>` は、親の課題へ）。記録は pagetray の API で読む:
+//! - 課題は、Key の点の前の字でまとめる（`<Key>.staff`・`<Key>.<repo のセッション>` は、親の課題へ）。記録は pagetray の API で読む:
 //!   絞り込みの候補（GetMessageFacets の keys）から `<Key>` と `<Key>.` で始まる Key を選び、Key の完全一致（ListMessages の `key`）で読む。
 //!   候補（新しい 100 個）に無い古い課題は、`<Key>` と `<Key>.staff` だけを読む。
 //! - 往復の作り方は [`super::exchanges`]。ここは、字と位置にして出す。
@@ -62,7 +62,7 @@ pub fn task_of(key: &str) -> &str {
     key.split('.').next().unwrap_or(key)
 }
 
-/// 課題の Key の形か（英数字と `-`・`_`。点は、アクターの Key を分ける字なので入らない）。
+/// 課題の Key の形か（英数字と `-`・`_`。点は、セッションの Key を分ける字なので入らない）。
 pub fn is_task_key(key: &str) -> bool {
     !key.is_empty()
         && key.len() <= 128
@@ -331,7 +331,7 @@ pub(super) async fn read(
         .filter(|k| k == task || k.starts_with(&prefix))
         .collect();
     // 候補は新しい 100 個まで。名指した Key がその中に無い時だけ、pagetray が後ろに 1 つ足す（101 個になる）。その時は、古い課題で、
-    // アクターの Key が候補から漏れているかもしれない（Staff のアクターの分は、名が決まっているので読む）。
+    // セッションの Key が候補から漏れているかもしれない（Staff のセッションの分は、名が決まっているので読む）。
     let mut partial = facets.keys.len() > 100;
     for known in [task.to_owned(), format!("{task}.staff")] {
         if !keys.contains(&known) {
@@ -587,7 +587,7 @@ async fn page<'a>(
     };
     let total = (whole.to - whole.from).max(0);
     let idle = total - spans.iter().map(|s| s.to - s.from).sum::<i64>();
-    // 返事待ちがいくつもあれば、球の持ち手の帯と同じ順（PM・Staff・TPM・担当）で、前の者を出す。
+    // 返事待ちがいくつもあれば、球の持ち手の帯と同じ順（PM・Staff・TPM・メンバー）で、前の者を出す。
     let status = status(
         built
             .exchanges

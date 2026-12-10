@@ -6,7 +6,7 @@
 //!   読んで出す。ページの本文と file の中身は、browser が artifact-shelf から直に読む
 //!   （本文の枠の `<iframe>` と図の `src` は、artifact-shelf の link の頭で組む。この画面の CSP だけが、それを許す）。
 //! - 絞り込み・並べ替え・検索は link と form で動き、条件は URL に出る。引数の名と値は pagetray の画面と同じ
-//!   （`project`・`key`・`kind`・`role`・`workspace`・`q`・`reply`・`on`・`verdict`・`actor`・`sort=created_at`・`at`（続きの印。
+//!   （`project`・`key`・`kind`・`role`・`workspace`・`q`・`reply`・`on`・`verdict`・`session`・`sort=created_at`・`at`（続きの印。
 //!   ListPages の `nextToken`）・`open`（本文の枠に出すページの path））。空の値・知らない値は、書かないのと同じ
 //!   （workspace だけは、空も条件）。値の形は pagetray が確かめる（断られたら、pagetray の訳を書いた 400 の画面）。
 //! - 待ちの数と絞り込みの候補は、絞りに関わらず置き場の全部（GetPageFacets の答えのまま）。
@@ -73,8 +73,8 @@ struct View {
     on: Option<String>,
     /// レビューの判定。
     verdict: Option<String>,
-    /// 送り手（castlist のアクターの id）。
-    actor: Option<String>,
+    /// 送り手（castlist のセッションの id）。
+    session: Option<String>,
     /// `created_at`（古い順）か、無い（新しい順）。
     sort: Option<String>,
     /// 並びの続きの印（前の頁の答えの `nextToken`）。
@@ -96,7 +96,7 @@ impl View {
             ("reply", &mut self.reply),
             ("on", &mut self.on),
             ("verdict", &mut self.verdict),
-            ("actor", &mut self.actor),
+            ("session", &mut self.session),
             ("sort", &mut self.sort),
             ("at", &mut self.at),
             ("open", &mut self.open),
@@ -261,7 +261,7 @@ struct ReviewView {
 struct SenderView {
     /// castlist の名。castlist の答えが無ければ「未確認」。
     name: Text,
-    /// そのアクターを選んだ相関図（`/graph/network?actor=<id>`）。castlist の答えが無ければ無い。
+    /// そのセッションを選んだ相関図（`/graph/network?session=<id>`）。castlist の答えが無ければ無い。
     href: Option<String>,
     /// 付随する id。
     reference: String,
@@ -270,9 +270,9 @@ struct SenderView {
 fn sender_view(sender: Option<Sender>) -> Option<SenderView> {
     let sender = sender?;
     let (name, href) = match sender.actor {
-        Some(actor) => (
-            Text::plain(actor.name),
-            Some(format!("/graph/network?actor={}", strict(&actor.id))),
+        Some(session) => (
+            Text::plain(session.name),
+            Some(format!("/graph/network?session={}", strict(&session.id))),
         ),
         None => (Text::new("pages.unconfirmed"), None),
     };
@@ -373,6 +373,13 @@ pub async fn pages(
     State(app): State<Arc<App>>,
     q: Result<Query<Pairs>, QueryRejection>,
 ) -> Response {
+    // 送り手の前の引数の名（`actor`）で来たら、`session` に替えた URL へ送る（相関図の頁と同じ決まり。t-2gjz）。
+    if let Ok(Query(pairs)) = &q
+        && let Some(to) =
+            params::renamed_link(PATH, pairs, super::network::OLD_SESSION_PARAM, "session")
+    {
+        return axum::response::Redirect::permanent(&to).into_response();
+    }
     match page(&app, q).await {
         Ok(page) => match page.render() {
             Ok(html) => (
@@ -389,8 +396,17 @@ pub async fn pages(
     }
 }
 
-/// `GET /pages`: 一覧（`/pages/`）へ送る。引数は、そのまま運ぶ。
-pub async fn redirect(axum::extract::RawQuery(query): axum::extract::RawQuery) -> Response {
+/// `GET /pages`: 一覧（`/pages/`）へ送る。引数は、そのまま運ぶ（送り手の前の名 `actor` だけは `session` に替え、1 度で送る）。
+pub async fn redirect(
+    axum::extract::RawQuery(query): axum::extract::RawQuery,
+    q: Result<Query<Pairs>, QueryRejection>,
+) -> Response {
+    if let Ok(Query(pairs)) = &q
+        && let Some(to) =
+            params::renamed_link(PATH, pairs, super::network::OLD_SESSION_PARAM, "session")
+    {
+        return axum::response::Redirect::permanent(&to).into_response();
+    }
     let to = match query {
         Some(query) => format!("{PATH}?{query}"),
         None => PATH.to_owned(),
@@ -456,7 +472,7 @@ async fn page(
         reply: view.reply.clone(),
         on: view.on.clone(),
         verdict: view.verdict.clone(),
-        actor: view.actor.clone(),
+        session: view.session.clone(),
         oldest: oldest_first,
         after: view.at.clone(),
         limit: PAGE_SIZE,
@@ -637,7 +653,7 @@ async fn page(
             &view.q,
             &view.reply,
             &view.verdict,
-            &view.actor,
+            &view.session,
         ]
         .iter()
         .any(|v| v.is_some()),
@@ -682,7 +698,7 @@ async fn page(
             group(
                 "filters.sender",
                 facets.senders,
-                |v| &mut v.actor,
+                |v| &mut v.session,
                 |c| {
                     (
                         Text::plain(c.note.clone().unwrap_or_default()),

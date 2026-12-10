@@ -1,4 +1,4 @@
-//! アクターの表: 相関図の下（`GET /graph/network` の `id="actors"`）に出す部品（t-q7bu。前のアクターの一覧 `/actors/` は 5.0.0 で消し、
+//! セッションの表: 相関図の下（`GET /graph/network` の `id="sessions"`）に出す部品（t-q7bu。前のセッションの一覧 `/actors/` は 5.0.0 で消し、
 //! 相関図の表へ送る）。
 //!
 //! 絞りは、castlist の API の `ListActors`（監査の検索）と同じ条件を、画面の引数の名（snake_case。`activeFrom` は `active_from`、
@@ -12,17 +12,17 @@ use aws_smithy_types::date_time::Format;
 use castlist_client::types::ActorRow;
 use time::OffsetDateTime;
 
-use super::actor_panel::Hrefs;
-use super::actor_panel::event_name;
 use super::i18n::{Text, filters};
 use super::kind_name;
 use super::params::{self, BINDING_SHAPE, LABEL_SHAPE, PageError, Pairs, Params, bad_request};
+use super::session_panel::Hrefs;
+use super::session_panel::event_name;
 use super::time::{Time, local, stamp, time};
 use super::usage::{self, MAX_DAYS, Misfit};
-use super::usage_summary::{self as summary, Seat};
+use super::usage_summary::{self as summary, SessionCost};
 use crate::App;
 use crate::upstream::Failure;
-use crate::upstream::castlist::ActorSearch;
+use crate::upstream::castlist::SessionSearch;
 
 /// 表の 1 頁の数（引数の `limit` が無い時）と、上限。
 const PAGE_SIZE: &str = "100";
@@ -46,6 +46,7 @@ pub const PARAMS: &[&str] = &[
 ];
 
 /// 表の頁の印（`after`）の頭（castlist の ListActors の nextToken の形: 種類・sort・order・並べる値・seq を改行で繋いだ 16 進）。
+/// castlist の印の字なので、呼び名を「セッション」に替えた後（t-2gjz）も `actors` のまま（castlist 4.1.0 の ListSessions も同じ印を返す）。
 const TOKEN_KIND: &str = "actors";
 
 /// 16 進を戻し、改行で分ける。崩れていれば（空の物も）None（castlist の `token::decode` と同じ）。
@@ -81,7 +82,7 @@ pub fn defaults(pairs: &mut Pairs) {
 
 /// 表の引数を確かめ、castlist の API（ListActors）に渡す条件にする。誤りの字は、castlist の画面と同じ。稼働した期間は
 /// ここでは入れない（相関図が、図の期間を後で入れる）。
-pub fn search(p: &Params) -> Result<ActorSearch, PageError> {
+pub fn search(p: &Params) -> Result<SessionSearch, PageError> {
     let api_time = |name: &str| -> Result<Option<DateTime>, PageError> {
         Ok(p.time(name)?
             .and_then(|t| DateTime::from_str(&t, Format::DateTime).ok()))
@@ -133,7 +134,7 @@ pub fn search(p: &Params) -> Result<ActorSearch, PageError> {
                 })?,
         ),
     };
-    Ok(ActorSearch {
+    Ok(SessionSearch {
         labels,
         binding,
         at,
@@ -169,13 +170,13 @@ struct Row {
     first_entered: Option<Time>,
     last_exited: Option<Time>,
     skewed: bool,
-    /// 表の期間の、アクターの額（main と subagent の計）と、最大の total input tokens（main）。数が無ければ無い（「—」）。
+    /// 表の期間の、セッションの額（main と subagent の計）と、最大の total input tokens（main）。数が無ければ無い（「—」）。
     cost: Option<String>,
     context: Option<Text>,
 }
 
-fn row(item: &ActorRow, seats: &BTreeMap<String, Seat>, hrefs: &Hrefs) -> Row {
-    let seat = seats.get(&item.id);
+fn row(item: &ActorRow, sessions: &BTreeMap<String, SessionCost>, hrefs: &Hrefs) -> Row {
+    let session = sessions.get(&item.id);
     Row {
         href: hrefs.of(&item.id),
         name: item.name.clone(),
@@ -192,15 +193,15 @@ fn row(item: &ActorRow, seats: &BTreeMap<String, Seat>, hrefs: &Hrefs) -> Row {
         first_entered: item.first_entered_at.as_ref().map(time),
         last_exited: item.last_exited_at.as_ref().map(time),
         skewed: item.skewed.unwrap_or(false),
-        cost: seat.map(|s| usage::dollars(s.cost)),
-        context: seat.and_then(|s| usage::longest(s.peak_total_input_tokens)),
+        cost: session.map(|s| usage::dollars(s.cost)),
+        context: session.and_then(|s| usage::longest(s.peak_total_input_tokens)),
     }
 }
 
-/// 表の額の列: 数を聞いた期間（時の境に揃えた物）と、アクターごとの数か、出さない訳。
+/// 表の額の列: 数を聞いた期間（時の境に揃えた物）と、セッションごとの数か、出さない訳。
 struct Costs {
     window: Option<(Time, Time)>,
-    seats: BTreeMap<String, Seat>,
+    sessions: BTreeMap<String, SessionCost>,
     /// 列を空けた訳（表の下の注）。
     note: Option<Text>,
 }
@@ -212,18 +213,18 @@ fn time_of(t: OffsetDateTime) -> Time {
     }
 }
 
-/// 表の、使用量を待つ長さ（使用量の画面とアクターの頁は、castlist の口の期限のまま）。
+/// 表の、使用量を待つ長さ（使用量の画面とセッションの頁は、castlist の口の期限のまま）。
 const COST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1);
 
-/// 表の期間（castlist に渡す `active_from`・`active_to`）を時の境に揃え、アクターごとの額を聞く（ListUsage を 1 度。頁はみな引く）。
+/// 表の期間（castlist に渡す `active_from`・`active_to`）を時の境に揃え、セッションごとの額を聞く（ListUsage を 1 度。頁はみな引く）。
 /// 聞けない・期間が長すぎる時は、列を空ける（表は出す）。
-async fn costs(app: &App, search: &ActorSearch, now: OffsetDateTime) -> Costs {
+async fn costs(app: &App, search: &SessionSearch, now: OffsetDateTime) -> Costs {
     let at = |t: Option<DateTime>| {
         t.and_then(|t| OffsetDateTime::from_unix_timestamp_nanos(t.as_nanos()).ok())
     };
     let empty = |note: Option<Text>| Costs {
         window: None,
-        seats: BTreeMap::new(),
+        sessions: BTreeMap::new(),
         note,
     };
     let window = match usage::align(at(search.active_from), at(search.active_to), now) {
@@ -247,24 +248,24 @@ async fn costs(app: &App, search: &ActorSearch, now: OffsetDateTime) -> Costs {
     let Ok(found) = found else {
         return Costs {
             window: shown,
-            seats: BTreeMap::new(),
+            sessions: BTreeMap::new(),
             note: Some(Text::new("list.costNote.slow")),
         };
     };
     match found {
         Ok(answer) if usage::cut(&answer) => Costs {
             window: shown,
-            seats: BTreeMap::new(),
+            sessions: BTreeMap::new(),
             note: Some(Text::new("list.costNote.tooMany")),
         },
         Ok(answer) => Costs {
             window: shown,
-            seats: summary::by_seat(&usage::rows_of(answer.rows)),
+            sessions: summary::by_session(&usage::rows_of(answer.rows)),
             note: None,
         },
         Err(e) => Costs {
             window: shown,
-            seats: BTreeMap::new(),
+            sessions: BTreeMap::new(),
             note: Some(
                 Text::new("list.costNote.unreadable").with_text("why", &usage::unreadable(e)),
             ),
@@ -272,10 +273,10 @@ async fn costs(app: &App, search: &ActorSearch, now: OffsetDateTime) -> Costs {
     }
 }
 
-/// 表（`templates/actor_table.html`。頁の中に `|safe` で埋める）。
+/// 表（`templates/session_table.html`。頁の中に `|safe` で埋める）。
 #[derive(Template)]
-#[template(path = "actor_table.html")]
-pub struct ActorTable {
+#[template(path = "session_table.html")]
+pub struct SessionTable {
     rows: Vec<Row>,
     next: Option<String>,
     /// 額の列を出した期間（時の境に揃えた物）と、列を空けた訳。
@@ -285,7 +286,7 @@ pub struct ActorTable {
     failed: Option<Text>,
 }
 
-impl ActorTable {
+impl SessionTable {
     /// castlist に聞けなかった表（訳だけを書く）。
     pub fn failed(why: Text) -> Self {
         Self {
@@ -298,17 +299,17 @@ impl ActorTable {
     }
 }
 
-/// 表を castlist から引く（ListActors と、アクターごとの額の ListUsage を一緒に）。`effective` は次の頁の link に書く引数
+/// 表を castlist から引く（ListActors と、セッションごとの額の ListUsage を一緒に）。`effective` は次の頁の link に書く引数
 /// （`after` を除いて書き直す）、`next` はその引数の字から link を組む。名の link の行き先は `hrefs`。
 pub async fn load(
     app: &App,
-    search: &ActorSearch,
+    search: &SessionSearch,
     effective: &Pairs,
     next: impl Fn(String) -> String,
     hrefs: &Hrefs,
     now: OffsetDateTime,
-) -> Result<ActorTable, Failure> {
-    let (answer, costs) = tokio::join!(app.castlist.actors(search), costs(app, search, now));
+) -> Result<SessionTable, Failure> {
+    let (answer, costs) = tokio::join!(app.castlist.sessions(search), costs(app, search, now));
     let answer = answer?;
     let next = answer.next_token.as_ref().map(|after| {
         let mut pairs: Pairs = effective
@@ -319,11 +320,11 @@ pub async fn load(
         pairs.push(("after".to_owned(), after.clone()));
         next(params::query(&pairs))
     });
-    Ok(ActorTable {
+    Ok(SessionTable {
         rows: answer
             .actors
             .iter()
-            .map(|a| row(a, &costs.seats, hrefs))
+            .map(|a| row(a, &costs.sessions, hrefs))
             .collect(),
         next,
         cost_window: costs.window,

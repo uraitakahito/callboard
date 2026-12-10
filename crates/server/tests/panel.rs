@@ -1,4 +1,4 @@
-//! 相関図の盤の中身（断片の道 `GET /graph/network/actor/{id}` と、相関図の頁の `?actor=<id>`）。前のプロフィール（`GET /actors/{id}`。
+//! 相関図の盤の中身（断片の道 `GET /graph/network/session/{id}` と、相関図の頁の `?session=<id>`）。前のプロフィール（`GET /actors/{id}`。
 //! 5.0.0 で消し、相関図へ 308 で送る）の試験を、同じ中身を出す盤に移した物。castlist の画面の試験（castlist の tests/ui.rs の
 //! 「プロフィール」）を、castlist の API の答え（偽の castlist）から組む形に移したのが元。
 mod common;
@@ -15,9 +15,9 @@ async fn start() -> App {
     start_with(se1_actor(), se1_lineage()).await
 }
 
-async fn start_with(actor: serde_json::Value, lineage: serde_json::Value) -> App {
+async fn start_with(session: serde_json::Value, lineage: serde_json::Value) -> App {
     App::start_with(
-        common::castlist::routes(actor, lineage),
+        common::castlist::routes(session, lineage),
         common::pagetray_routes(),
         callboard::Config::default(),
     )
@@ -26,7 +26,7 @@ async fn start_with(actor: serde_json::Value, lineage: serde_json::Value) -> App
 
 /// `id` の盤の断片の道（今の絞りの無い物）。
 fn fragment(id: &str) -> String {
-    format!("/graph/network/actor/{id}")
+    format!("/graph/network/session/{id}")
 }
 
 /// `id` の `<section>` の中身。
@@ -51,7 +51,7 @@ async fn 盤は_名_id_issuer_ラベル_今の状態を出す() {
     common::check_i18n("panel.rs:44", &body);
     // 盤の見出しは名（AI には種類の印を付けない）。
     assert!(
-        body.contains("<h2 id=\"actor-panel-name\">se.1</h2>"),
+        body.contains("<h2 id=\"session-panel-name\">se.1</h2>"),
         "{body}"
     );
     assert!(body.contains(&format!("<dt>id</dt><dd><code>{SE1}</code></dd>")));
@@ -138,14 +138,14 @@ async fn 盤の外部の_id_は_受けた順に出し_鍵と今の物に印を�
 }
 
 #[tokio::test]
-async fn 盤は_起動した人を人の起点まで_起動したアクター_引き継ぎを出し_ほかのアクターへは今の絞りの相関図の盤で行く()
+async fn 盤は_起動した人を人の起点まで_起動したセッション_引き継ぎを出し_ほかのセッションへは今の絞りの相関図の盤で行く()
  {
     let app = start().await;
     let body = app
         .html(&format!("{}?label=tpm.key:AI-47", fragment(SE1)))
         .await;
-    // ほかのアクターへの link は、今の絞りのままの相関図の盤（HTML の属性の `&` は `&#38;`）。
-    let to = |id: &str| format!("/graph/network?label=tpm.key:AI-47&#38;actor={id}");
+    // ほかのセッションへの link は、今の絞りのままの相関図の盤（HTML の属性の `&` は `&#38;`）。
+    let to = |id: &str| format!("/graph/network?label=tpm.key:AI-47&#38;session={id}");
     assert!(!body.contains("href=\"/actors/"), "{body}");
     let chain = section(&body, "launched-by");
     let pm = format!(
@@ -183,29 +183,29 @@ async fn 盤は_起動した人を人の起点まで_起動したアクター_�
 }
 
 #[tokio::test]
-async fn 起点のアクターは_起動した人が無いと書き_人には種類の印を付ける() {
+async fn 起点のセッションは_起動した人が無いと書き_人には種類の印を付ける() {
     // pm.1（人。起点）。辿った先は自分だけ。
-    let mut actor = se1_actor();
-    actor["id"] = json!(SE1);
-    actor["name"] = json!("pm.1");
-    actor["kind"] = json!("human");
-    actor["linksIn"] = json!([]);
-    actor["linksOut"] = json!([]);
-    actor["settings"] = json!([]);
-    actor.as_object_mut().unwrap().remove("currentSettings");
-    actor["events"] = json!([]);
-    actor["state"] = json!({"present": false, "inferred": false});
+    let mut session = se1_actor();
+    session["id"] = json!(SE1);
+    session["name"] = json!("pm.1");
+    session["kind"] = json!("human");
+    session["linksIn"] = json!([]);
+    session["linksOut"] = json!([]);
+    session["settings"] = json!([]);
+    session.as_object_mut().unwrap().remove("currentSettings");
+    session["events"] = json!([]);
+    session["state"] = json!({"present": false, "inferred": false});
     let mut me = common::castlist::row(SE1, "pm.1", "human");
     me["present"] = json!(false);
     me.as_object_mut().unwrap().remove("presence");
     let lineage = json!({
         "asOf": "2026-11-22T06:00:00Z", "actorId": SE1, "nodes": [me], "edges": [],
     });
-    let app = start_with(actor, lineage).await;
+    let app = start_with(session, lineage).await;
     let body = app.html(&fragment(SE1)).await;
     assert!(
         body.contains(
-            "<h2 id=\"actor-panel-name\">pm.1 <span class=\"kind\" data-i18n=\"common.kind.human\">人</span></h2>"
+            "<h2 id=\"session-panel-name\">pm.1 <span class=\"kind\" data-i18n=\"common.kind.human\">人</span></h2>"
         ),
         "{body}"
     );
@@ -328,12 +328,12 @@ async fn 時刻ずれの印と_稼働を替えた出来事は_辿った先の自
 
 #[tokio::test]
 async fn 推しの幕引きで終わった者は_停止_推しと書く() {
-    let mut actor = se1_actor();
-    actor["state"] = json!({"presence": "closed", "present": false, "inferred": true});
+    let mut session = se1_actor();
+    session["state"] = json!({"presence": "closed", "present": false, "inferred": true});
     let mut lineage = se1_lineage();
     lineage["nodes"][2]["inferred"] = json!(true);
     lineage["nodes"][2]["presence"] = json!("closed");
-    let app = start_with(actor, lineage).await;
+    let app = start_with(session, lineage).await;
     let body = app.html(&fragment(SE1)).await;
     let state = section(&body, "state");
     assert!(
@@ -350,11 +350,11 @@ async fn 推しの幕引きで終わった者は_停止_推しと書く() {
 
 #[tokio::test]
 async fn 稼働中の者は_稼働中と書く() {
-    let mut actor = se1_actor();
-    actor["state"] = json!({"presence": "entered", "present": true, "inferred": false});
+    let mut session = se1_actor();
+    session["state"] = json!({"presence": "entered", "present": true, "inferred": false});
     let mut lineage = se1_lineage();
     lineage["nodes"][2]["present"] = json!(true);
-    let app = start_with(actor, lineage).await;
+    let app = start_with(session, lineage).await;
     let body = app.html(&fragment(SE1)).await;
     assert!(
         section(&body, "state")
@@ -363,7 +363,7 @@ async fn 稼働中の者は_稼働中と書く() {
 }
 
 #[tokio::test]
-async fn 名を引けないアクターは_id_のまま出す() {
+async fn 名を引けないセッションは_id_のまま出す() {
     // 辿った先に、線の向こうの端がいない（2 つの読みの間に足された線）。
     let mut lineage = se1_lineage();
     lineage["nodes"]
@@ -374,21 +374,23 @@ async fn 名を引けないアクターは_id_のまま出す() {
     let body = app.html(&fragment(SE1)).await;
     let children = section(&body, "children");
     assert!(
-        children.contains(&format!("<a href=\"/graph/network?actor={SUB}\">{SUB}</a>")),
+        children.contains(&format!(
+            "<a href=\"/graph/network?session={SUB}\">{SUB}</a>"
+        )),
         "{children}"
     );
 }
 
 #[tokio::test]
 async fn 利用者の字は_html_で逃がす() {
-    let mut actor = se1_actor();
-    actor["issuer"] = json!("<i>x</i>");
-    actor["events"][1]["detail"] = json!({"reason": "<script>alert(1)</script>", "x": "<b>"});
-    actor["bindings"][0]["value"] = json!("<img src=x>");
+    let mut session = se1_actor();
+    session["issuer"] = json!("<i>x</i>");
+    session["events"][1]["detail"] = json!({"reason": "<script>alert(1)</script>", "x": "<b>"});
+    session["bindings"][0]["value"] = json!("<img src=x>");
     let mut lineage = se1_lineage();
     lineage["nodes"][2]["name"] = json!("<u>se</u>.1");
     lineage["nodes"][1]["name"] = json!("<u>tpm</u>.1");
-    let app = start_with(actor, lineage).await;
+    let app = start_with(session, lineage).await;
     // 断片の道は盤だけ（頁の頭の script も無い）。
     let body = app.html(&fragment(SE1)).await;
     for raw in ["<script", "<b>", "<i>", "<u>", "<img"] {
@@ -412,13 +414,15 @@ async fn 盤は_inline_の_script_と_style_が無く_断片は頁の枠を持�
     }
     assert!(headers.get(header::CONTENT_SECURITY_POLICY).is_some());
     assert!(
-        body.trim_start().starts_with("<aside id=\"actor-panel\""),
+        body.trim_start().starts_with("<aside id=\"session-panel\""),
         "{body}"
     );
     assert!(!body.contains("<html") && !body.contains("<nav"), "{body}");
 
-    // 相関図の頁の ?actor= は、頭の link と nav のある頁に盤を出す。
-    let (status, headers, body) = app.send(get(&format!("/graph/network?actor={SE1}"))).await;
+    // 相関図の頁の ?session= は、頭の link と nav のある頁に盤を出す。
+    let (status, headers, body) = app
+        .send(get(&format!("/graph/network?session={SE1}")))
+        .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     // script は src で読む物だけ（数と行き先は network.rs の試験が見る）。
     let page = common::without_i18n_scripts(&body);
@@ -434,7 +438,7 @@ async fn 盤は_inline_の_script_と_style_が無く_断片は頁の枠を持�
     assert!(body.contains("<a class=\"home\" href=\"/\">callboard</a>"));
     assert!(body.contains("<nav"), "{body}");
     assert!(
-        body.contains("<h2 id=\"actor-panel-name\">se.1</h2>"),
+        body.contains("<h2 id=\"session-panel-name\">se.1</h2>"),
         "{body}"
     );
 }
@@ -475,20 +479,20 @@ async fn castlist_には_host_127_0_0_1_で_3_つを聞き_browser_の_header_�
 
 #[tokio::test]
 async fn 知らない_id_の盤は_断片の道は_404_で訳を書き_頁は_200_で盤に訳を書く() {
-    let not_found = "<p class=\"error\" data-i18n=\"profile.notFound\">そのアクターは無い</p>";
+    let not_found = "<p class=\"error\" data-i18n=\"profile.notFound\">そのセッションは無い</p>";
     let app = start().await;
     let (status, _, body) = app.send(get(&fragment(MISSING))).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
     assert!(
-        body.trim_start().starts_with("<aside id=\"actor-panel\""),
+        body.trim_start().starts_with("<aside id=\"session-panel\""),
         "{body}"
     );
     assert!(body.contains(not_found), "{body}");
-    // アクター 1 つ・辿った先・数の 3 つを、一緒に聞く。
+    // セッション 1 つ・辿った先・数の 3 つを、一緒に聞く。
     assert_eq!(app.castlist.seen().len(), 3);
 
     // 相関図の頁は 200 で、盤に訳を書く。
-    let body = app.html(&format!("/graph/network?actor={MISSING}")).await;
+    let body = app.html(&format!("/graph/network?session={MISSING}")).await;
     assert!(body.contains(not_found), "{body}");
 
     // id の形でない物は、castlist に聞かずに 404。
@@ -511,7 +515,7 @@ async fn 辿った先に自分がいなければ_断片の道は_404() {
     let app = start_with(se1_actor(), lineage).await;
     let (status, _, body) = app.send(get(&fragment(SE1))).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
-    assert!(body.contains("そのアクターは無い"), "{body}");
+    assert!(body.contains("そのセッションは無い"), "{body}");
 }
 
 #[tokio::test]
@@ -527,7 +531,7 @@ async fn castlist_に聞けなければ_断片の道は_503_で盤に訳を書�
         "text/html; charset=utf-8"
     );
     assert!(
-        body.trim_start().starts_with("<aside id=\"actor-panel\""),
+        body.trim_start().starts_with("<aside id=\"session-panel\""),
         "{body}"
     );
     assert!(
@@ -560,7 +564,7 @@ async fn castlist_に聞けなければ_断片の道は_503_で盤に訳を書�
     );
     assert!(!body.contains("秘密の訳"), "{body}");
     // 相関図の頁は 200 で、盤に同じ訳を書く。
-    let body = app.html(&format!("/graph/network?actor={SE1}")).await;
+    let body = app.html(&format!("/graph/network?session={SE1}")).await;
     assert!(
         body.contains("castlist に聞けません（500 が返りました）"),
         "{body}"
@@ -568,7 +572,7 @@ async fn castlist_に聞けなければ_断片の道は_503_で盤に訳を書�
     assert!(!body.contains("秘密の訳"), "{body}");
 }
 
-// --- 節「使用量」（castlist の ListUsage。直近 31 日の、そのアクターの行） ---
+// --- 節「使用量」（castlist の ListUsage。直近 31 日の、そのセッションの行） ---
 
 use common::castlist::{usage_actor, usage_buckets, usage_page, usage_row, with_usage};
 
@@ -613,16 +617,19 @@ fn usage() -> serde_json::Value {
 }
 
 /// 要約の出来事（03:00）の detail に、要約の前と後のトークンを足した se.1。
-fn compacted_actor() -> serde_json::Value {
-    let mut actor = se1_actor();
-    actor["events"][1]["detail"]["preTokens"] = json!(180_000);
-    actor["events"][1]["detail"]["postTokens"] = json!(30_000);
-    actor
+fn compacted_session() -> serde_json::Value {
+    let mut session = se1_actor();
+    session["events"][1]["detail"]["preTokens"] = json!(180_000);
+    session["events"][1]["detail"]["postTokens"] = json!(30_000);
+    session
 }
 
-async fn start_with_usage(actor: serde_json::Value, usage: serde_json::Value) -> App {
+async fn start_with_usage(session: serde_json::Value, usage: serde_json::Value) -> App {
     App::start_with(
-        with_usage(common::castlist::routes(actor, se1_lineage()), vec![usage]),
+        with_usage(
+            common::castlist::routes(session, se1_lineage()),
+            vec![usage],
+        ),
         common::pagetray_routes(),
         callboard::Config::default(),
     )
@@ -640,8 +647,8 @@ fn fact<'a>(section: &'a str, name: &str) -> &'a str {
 }
 
 #[tokio::test]
-async fn 使用量の節は_直近_31_日の_そのアクターの額とリクエストと_最大を出す() {
-    let app = start_with_usage(compacted_actor(), usage()).await;
+async fn 使用量の節は_直近_31_日の_そのセッションの額とリクエストと_最大を出す() {
+    let app = start_with_usage(compacted_session(), usage()).await;
     let body = app.html(&fragment(SE1)).await;
     common::check_i18n("panel.rs:580", &body);
     let usage = section(&body, "usage");
@@ -661,7 +668,7 @@ async fn 使用量の節は_直近_31_日の_そのアクターの額とリク�
         fact(usage, "最大の total input tokens"),
         common::tokens("230")
     );
-    // castlist には、そのアクターの行を、今を時の境に切り上げた時刻までの 31 日で聞く。
+    // castlist には、そのセッションの行を、今を時の境に切り上げた時刻までの 31 日で聞く。
     let seen = app.castlist.seen();
     let usage_uri = seen
         .iter()
@@ -705,7 +712,7 @@ async fn 使用量の節は_直近_31_日の_そのアクターの額とリク�
 
 #[tokio::test]
 async fn 使用量の節の線は_時ごとの_main_の最大の_total_input_tokens_の段々で_圧縮の印を立てる() {
-    let app = start_with_usage(compacted_actor(), usage()).await;
+    let app = start_with_usage(compacted_session(), usage()).await;
     let body = app.html(&fragment(SE1)).await;
     common::check_i18n("panel.rs:640", &body);
     let usage = section(&body, "usage");
@@ -823,7 +830,7 @@ async fn 数を聞けなくても_盤は_200_で出し_使用量の節だけに�
     );
     assert!(!body.contains("秘密の訳"), "{body}");
     assert!(
-        body.contains("<h2 id=\"actor-panel-name\">se.1</h2>"),
+        body.contains("<h2 id=\"session-panel-name\">se.1</h2>"),
         "{body}"
     );
 }

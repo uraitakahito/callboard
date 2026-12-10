@@ -1,4 +1,4 @@
-//! 偽の castlist の答え（アクター 1 つ・辿った先・図・トークンの使用量）。形は castlist の API（restJson1。欄は camelCase）の答えと同じ。
+//! 偽の castlist の答え（セッション 1 つ・辿った先・図・トークンの使用量）。形は castlist の API（restJson1。欄は camelCase）の答えと同じ。
 //!
 //! 見本:
 //!   pm.1（人）─起動した→ tpm.1 ─起動した→ se.1 ─引き継いだ→ se.2
@@ -18,7 +18,7 @@ pub const TPM: &str = "019a0000-0000-7000-8000-000000000002";
 pub const SE1: &str = "019a0000-0000-7000-8000-000000000003";
 pub const SE2: &str = "019a0000-0000-7000-8000-000000000004";
 pub const SUB: &str = "019a0000-0000-7000-8000-000000000005";
-/// castlist に無いアクター。
+/// castlist に無いセッション。
 pub const MISSING: &str = "019a0000-0000-7000-8000-0000000000ff";
 
 /// 辿った先の行（ActorRow）。
@@ -140,10 +140,10 @@ pub fn error(status: StatusCode, kind: &'static str, message: &str) -> Response 
 }
 
 pub fn not_found() -> Response {
-    error(StatusCode::NOT_FOUND, "NotFound", "アクターは無い")
+    error(StatusCode::NOT_FOUND, "NotFound", "セッションは無い")
 }
 
-/// アクター 1 つと辿った先を、決めた答えで返す偽の castlist の道。`actor`・`lineage` は se.1 の答え（ほかの id は 404）。
+/// セッション 1 つと辿った先を、決めた答えで返す偽の castlist の道。`actor`・`lineage` は se.1 の答え（ほかの id は 404）。
 pub fn routes(actor: Value, lineage: Value) -> Router {
     super::castlist_routes()
         .route(
@@ -206,7 +206,7 @@ pub fn usage_buckets(buckets: &[(i32, i64, i64)]) -> Value {
         .collect()
 }
 
-/// 行に出てきたアクター（UsageActor）。
+/// 行に出てきたセッション（UsageActor）。
 pub fn usage_actor(id: &str, name: &str, labels: Value) -> Value {
     json!({"id": id, "name": name, "labels": labels})
 }
@@ -261,7 +261,7 @@ pub fn usage_routes(pages: Vec<Value>) -> Router {
     with_usage(super::castlist_routes(), pages)
 }
 
-/// ほかの道（一覧・アクター 1 つ）に、ListUsage の道（[`usage_routes`] と同じ答え）を足す。
+/// ほかの道（一覧・セッション 1 つ）に、ListUsage の道（[`usage_routes`] と同じ答え）を足す。
 pub fn with_usage(routes: Router, pages: Vec<Value>) -> Router {
     routes.route(
         "/api/usage",
@@ -293,7 +293,7 @@ pub fn with_usage(routes: Router, pages: Vec<Value>) -> Router {
     )
 }
 
-/// 期間に稼働したアクター（ListActors の行）。ラベルだけを替える。
+/// 期間に稼働したセッション（ListActors の行）。ラベルだけを替える。
 pub fn actor_row(id: &str, name: &str, labels: Value) -> Value {
     let mut row = row(id, name, "ai");
     row["labels"] = labels;
@@ -312,7 +312,7 @@ pub fn with_actors(routes: Router, actors: Vec<Value>) -> Router {
     )
 }
 
-/// [`with_actors`] と同じだが、答えに次の頁の印（`nextToken`）を付ける（期間に稼働したアクターが、1 頁の上限より多い castlist）。
+/// [`with_actors`] と同じだが、答えに次の頁の印（`nextToken`）を付ける（期間に稼働したセッションが、1 頁の上限より多い castlist）。
 pub fn with_actors_more(routes: Router, actors: Vec<Value>) -> Router {
     let page = json!({"asOf": "2026-11-22T06:00:00Z", "actors": actors, "nextToken": "more"});
     routes.route(

@@ -321,7 +321,7 @@ test('同じ名の引数を 2 度書いた物と、値の形が違う引数は�
   const twice = await request.get('/pages/?kind=a&kind=b');
   expect(twice.status()).toBe(400);
   expect(await twice.text()).toContain('引数を読めません（kind を 2 度書いています）');
-  for (const query of ['?project=a%2Fb', '?kind=Plan', '?at=zz', '?actor=not-a-uuid']) {
+  for (const query of ['?project=a%2Fb', '?kind=Plan', '?at=zz', '?session=not-a-uuid']) {
     const now = await request.get(`/pages/${query}`);
     expect(now.status(), query).toBe(400);
     expect(await now.text(), query).toContain('artifact-shelf が引数を断りました');

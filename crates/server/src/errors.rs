@@ -133,10 +133,10 @@ mod tests {
     fn 呼ぶ先の_code_は信じず_upstream_code_に移す() {
         let value = json(with_code(
             Some("Forbidden"),
-            br#"{"message":"x","code":"nav.actors","values":{"a":1}}"#,
+            br#"{"message":"x","code":"nav.sessions","values":{"a":1}}"#,
         ));
         assert_eq!(value["code"], "errors.kind.forbidden");
-        assert_eq!(value["upstreamCode"], "nav.actors");
+        assert_eq!(value["upstreamCode"], "nav.sessions");
         assert_eq!(value["values"], serde_json::json!({"detail": "x"}));
     }
 
@@ -145,10 +145,10 @@ mod tests {
         // 訳が無いので鍵は足さないが、呼ぶ先の code を残すと、browser がそれを字の鍵として組んでしまう。
         let value = json(with_code(
             Some("ValidationException"),
-            br#"{"code":"nav.actors","values":{"a":1}}"#,
+            br#"{"code":"nav.sessions","values":{"a":1}}"#,
         ));
         assert_eq!(value.get("code"), None);
-        assert_eq!(value["upstreamCode"], "nav.actors");
+        assert_eq!(value["upstreamCode"], "nav.sessions");
         assert_eq!(value["values"], serde_json::json!({"a": 1}));
     }
 

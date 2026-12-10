@@ -17,7 +17,7 @@
   --warn-bg: #fff4dc;
   --bad: #b3261e;
   --bad-bg: #fde8e7;
-  /* model の色（相関図のアクターと帯・使用量の図の線）。 */
+  /* model の色（相関図のセッションと帯・使用量の図の線）。 */
   --m-opus: #2a78d6;
   --m-sonnet: #eb6834;
   --m-haiku: #1baf7a;
@@ -167,7 +167,7 @@ section {
 /* 表 */
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; background: var(--card); }
-.actors, .usage { border: 1px solid var(--line); border-radius: 8px; }
+.sessions, .usage { border: 1px solid var(--line); border-radius: 8px; }
 /* 数の欄（使用量の表）: 右に寄せ、桁を揃える。 */
 th.num, td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* 使用量の表は列が多いので、名の欄（役割・課題）を折らない（狭い画面では、表ごと横に送る: .scroll）。 */
@@ -275,9 +275,9 @@ ul.plain { margin: 2px 0 0; padding-left: 1.2em; }
   overflow: hidden;
 }
 .network.pointing { cursor: pointer; }
-/* 選んだアクターの盤（t-q7bu）。広い画面では図の右に、狭い画面では図の下に。中身はプロフィールと同じ部品で、長ければ盤の中で巻く。 */
+/* 選んだセッションの盤（t-q7bu）。広い画面では図の右に、狭い画面では図の下に。中身はプロフィールと同じ部品で、長ければ盤の中で巻く。 */
 .network-main.with-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 28rem); gap: 12px; align-items: start; }
-.actor-panel {
+.session-panel {
   max-height: 72vh;
   min-height: 440px;
   overflow: auto;
@@ -285,13 +285,13 @@ ul.plain { margin: 2px 0 0; padding-left: 1.2em; }
   border: 1px solid var(--line);
   border-radius: 8px;
 }
-.actor-panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.actor-panel-head p { flex-basis: 100%; margin: 0; font-size: 0.8rem; }
-.actor-panel-head h2 { margin: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
-.actor-panel h2 { font-size: 1.05rem; }
+.session-panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.session-panel-head p { flex-basis: 100%; margin: 0; font-size: 0.8rem; }
+.session-panel-head h2 { margin: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
+.session-panel h2 { font-size: 1.05rem; }
 @media (max-width: 900px) {
   .network-main.with-panel { grid-template-columns: minmax(0, 1fr); }
-  .actor-panel { max-height: none; min-height: 0; }
+  .session-panel { max-height: none; min-height: 0; }
 }
 /* 点に重ねた時の説明（network.js が字を textContent で置き、位置だけを替える）。 */
 .network-tip {
@@ -495,7 +495,7 @@ body.fill footer { padding: 4px 16px; border-top: 1px solid var(--line); }
 
 /* 課題の筋（/messages/tasks/<Key>）: 頼みから返事までの往復の棒。棒の位置と幅は、行ごとの SVG の属性（x・width）で決め、
    色はここで決める。SVG は横にだけ伸び縮みする（preserveAspectRatio が none）ので、字は SVG に入れず、行の左の列に書く。
-   球の持ち手の色: 担当は --accent、Staff（レビュー）は --m-other、PM は --warn、TPM は --m-none。 */
+   球の持ち手の色: メンバーは --accent、Staff（レビュー）は --m-other、PM は --warn、TPM は --m-none。 */
 .thread .thread-body { min-height: 0; overflow: auto; padding: 12px 16px; }
 .thread .thread-key { font-size: 1.05rem; margin: 0 0 2px; }
 .thread .thread-sum, .thread .thread-note { margin: 0 0 4px; font-size: 0.85rem; color: var(--muted); }
@@ -503,7 +503,7 @@ body.fill footer { padding: 4px 16px; border-top: 1px solid var(--line); }
 .thread .status { padding: 0 8px; border: 1px solid; border-radius: 999px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; color: var(--muted); }
 .thread .status.h-pm { color: var(--warn); background: var(--warn-bg); }
 .thread .status.h-staff { color: var(--m-other); }
-.thread .status.h-tpm, .thread .status.h-seat { color: var(--accent); }
+.thread .status.h-tpm, .thread .status.h-member { color: var(--accent); }
 .thread .status.done { color: var(--on); }
 .thread .latest { border: 1px solid var(--accent); border-radius: 6px; background: var(--card); padding: 6px 10px; margin: 8px 0; }
 .thread .meta { margin: 0 0 2px; font-size: 0.8rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
@@ -511,7 +511,7 @@ body.fill footer { padding: 4px 16px; border-top: 1px solid var(--line); }
 .thread .name, .thread .kind { color: var(--accent); }
 .thread pre { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
 .thread .legend .keys { font-size: 0.8rem; color: var(--muted); }
-.thread .swatch.h-seat { border-color: var(--accent); background: var(--accent); }
+.thread .swatch.h-member { border-color: var(--accent); background: var(--accent); }
 .thread .swatch.h-staff { border-color: var(--m-other); background: var(--m-other); }
 .thread .swatch.h-pm { border-color: var(--warn); background: var(--warn); }
 .thread .swatch.h-tpm { border-color: var(--m-none); background: var(--m-none); }
@@ -532,7 +532,7 @@ body.fill footer { padding: 4px 16px; border-top: 1px solid var(--line); }
 .thread svg.trk { display: block; width: 100%; height: 20px; }
 .thread .xrow.ball svg.trk { background: var(--head); border-radius: 4px; }
 .thread .bar { stroke-width: 0; }
-.thread .bar.h-seat { fill: var(--accent); stroke: var(--accent); }
+.thread .bar.h-member { fill: var(--accent); stroke: var(--accent); }
 .thread .bar.h-staff { fill: var(--m-other); stroke: var(--m-other); }
 .thread .bar.h-pm { fill: var(--warn); stroke: var(--warn); }
 .thread .bar.h-tpm { fill: var(--m-none); stroke: var(--m-none); }
@@ -558,7 +558,7 @@ body.fill footer { padding: 4px 16px; border-top: 1px solid var(--line); }
 .tasks .status { padding: 0 8px; border: 1px solid; border-radius: 999px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; color: var(--muted); }
 .tasks .status.h-pm { color: var(--warn); background: var(--warn-bg); }
 .tasks .status.h-staff { color: var(--m-other); }
-.tasks .status.h-tpm, .tasks .status.h-seat { color: var(--accent); }
+.tasks .status.h-tpm, .tasks .status.h-member { color: var(--accent); }
 .tasks .status.done { color: var(--on); }
 .tasks .rows .span { margin-left: auto; font-variant-numeric: tabular-nums; }
 .tasks .latest-line { font-size: 0.85rem; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

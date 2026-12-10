@@ -1,7 +1,7 @@
 {
   "nav": {
     "label": "画面",
-    "actors": "アクター",
+    "sessions": "セッション",
     "network": "相関図",
     "usage": "使用量",
     "fourKeys": "Four Keys",
@@ -65,7 +65,7 @@
   },
   "home": {
     "title": "入口 ・ callboard",
-    "legend": "アクターの台帳（castlist）、ページの置き場（artifact-shelf）、メッセージの記録（pagetray）、開発の 4 つの数（four-keys）の画面の入口です。",
+    "legend": "セッションの台帳（castlist）、ページの置き場（artifact-shelf）、メッセージの記録（pagetray）、開発の 4 つの数（four-keys）の画面の入口です。",
     "connected": "つながっています",
     "version": "版",
     "unreachable": "届きません",
@@ -102,7 +102,7 @@
     "filters": {
       "skewed": "時刻ずれあり"
     },
-    "empty": "条件に合うアクターはいません。",
+    "empty": "条件に合うセッションはありません。",
     "col": {
       "name": "名前",
       "kind": "種類",
@@ -116,12 +116,12 @@
     "costs": {
       "before": "額は、額を数えた期間（時の境に揃えた ",
       "middle": " から ",
-      "after": " まで）の、アクターの額（main と subagent の計。使った量を API の値段に直した目安で、払う額ではありません）。最大の total input tokens は、main の API リクエストだけで出します。"
+      "after": " まで）の、セッションの額（main と subagent の計。使った量を API の値段に直した目安で、払う額ではありません）。最大の total input tokens は、main の API リクエストだけで出します。"
     },
     "errors": {
       "brokenAfter": "after が読めない（前の答えの next を、そのまま渡す）",
       "atWithoutBinding": "at は binding と一緒に付ける（稼働した期間で探すなら from・to）",
-      "foreignAfter": "after が読めない（actors の検索の next ではない）",
+      "foreignAfter": "after が読めない（sessions の検索の next ではない）",
       "afterOrder": "after は、同じ sort と order の答えの next を渡す",
       "limit": "limit は 1 から {{max}} までの数"
     },
@@ -157,7 +157,7 @@
       "prompt": "人の入力の時",
       "maxDeliveries": "渡し直しの上限を超えた",
       "ttl": "期限で消えた",
-      "closed": "アクターを閉じた"
+      "closed": "セッションを閉じた"
     },
     "freshPaged": "● 新しい記録（読み直す）"
   },
@@ -170,7 +170,7 @@
     "summary": "{{n}} 通・往復 {{exchanges}}",
     "singles": "・片道 {{n}}",
     "unlinked": "返事の先の無い古い記録が {{n}} 通あります（頼みとつながらないので、棒にしていません）",
-    "partial": "古い課題のため、課題の担当とレビューのアクターの記録だけを出しています",
+    "partial": "古い課題のため、課題のメンバーとレビューのセッションの記録だけを出しています",
     "projects": "いくつもの project の記録が混ざっています。project を選んでください:",
     "latest": "最新の 1 通",
     "ball": "球の持ち手",
@@ -182,7 +182,7 @@
       "single": "片道の知らせ"
     },
     "holder": {
-      "seat": "担当",
+      "member": "メンバー",
       "staff": "Staff（レビュー）",
       "pm": "PM",
       "tpm": "TPM"
@@ -235,7 +235,7 @@
     },
     "noscript": {
       "before": "この画面は JavaScript と WebGL で 3D に描きます。JavaScript を切っている時は、同じ期間に稼働した",
-      "link": "下のアクターの表",
+      "link": "下のセッションの表",
       "after": "をお使いください（JavaScript を使いません）。"
     },
     "nowebgl": {
@@ -245,14 +245,14 @@
     "controls": {
       "legend": "表示する点を選ぶ"
     },
-    "legend": "奥行きは時刻で、手前が期間の終わり（今）、奥ほど古い時刻です。周りに並ぶ細い線は課題の筋で、課題のアクターが初めに登場してから最後に停止するまで伸び、手前の端に課題の名を書きます。筋に沿う細い管は、アクターごとの稼働した間で、停止の後にまた登場すれば切れます。真ん中の軸には、人と、課題をまたぐアクター（TPM 担当・Auditor・DevOps Engineer 担当）を置きます。点は 1 つのアクターで、色は最新の model です。点か細い管を押すと、そのアクターの盤（今のプロフィールと同じ中身）を図の横に、課題の名を押すと課題の筋を、点にマウスを重ねると model · effort と状態を、細い管に重ねると稼働した時刻を表示します。ドラッグで回し、ホイールで寄れます。",
+    "legend": "奥行きは時刻で、手前が期間の終わり（今）、奥ほど古い時刻です。周りに並ぶ細い線は課題の筋で、課題のセッションが初めに登場してから最後に停止するまで伸び、手前の端に課題の名を書きます。筋に沿う細い管は、セッションごとの稼働した間で、停止の後にまた登場すれば切れます。真ん中の軸には、人と、課題をまたぐセッション（TPM メンバー・Auditor・DevOps Engineer メンバー）を置きます。点は 1 つのセッションで、色は最新の model です。点か細い管を押すと、そのセッションの盤（今のプロフィールと同じ中身）を図の横に、課題の名を押すと課題の筋を、点にマウスを重ねると model · effort と状態を、細い管に重ねると稼働した時刻を表示します。ドラッグで回し、ホイールで寄れます。",
     "keys": {
       "otherModel": "ほかの model",
       "human": "八面体: 人",
-      "live": "緑の輪と光: 稼働中のアクター・課題",
-      "launched": "緑の線と粒子: 起動した（稼働中のアクターへ）",
+      "live": "緑の輪と光: 稼働中のセッション・課題",
+      "launched": "緑の線と粒子: 起動した（稼働中のセッションへ）",
       "continued": "紫の線: 引き継いだ（/clear の交代・fork の分身）",
-      "band": "細い管: アクターの稼働した間（色は model。薄いのは推しの停止）"
+      "band": "細い管: セッションの稼働した間（色は model。薄いのは推しの停止）"
     },
     "views": {
       "side": "横から",
@@ -260,7 +260,7 @@
       "live": "動いている課題へ"
     },
     "panel": {
-      "label": "選んだアクター",
+      "label": "選んだセッション",
       "close": "閉じる"
     },
     "js": {
@@ -269,14 +269,14 @@
       "span": "{{start}} から {{end}} まで",
       "spanOpen": "{{start}} から（稼働中）",
       "spanOpenPast": "{{start}} から（{{end}} の後も稼働）",
-      "total": "{{lanes}} の課題・{{actors}} のアクター・{{edges}} の線（{{at}} の時点）",
-      "shown": "{{total}}。見えているのは {{lanes}} の課題・{{actors}} のアクター・{{edges}} の線",
-      "unplaced": "。課題に乗らないアクターが {{count}}（図には出していません）",
-      "truncated": "。アクターが多いので、初めの 10000 だけを描いています",
-      "empty": "この期間に稼働したアクターはいません。期間を広げるか、条件を消してください。",
+      "total": "{{lanes}} の課題・{{sessions}} のセッション・{{edges}} の線（{{at}} の時点）",
+      "shown": "{{total}}。見えているのは {{lanes}} の課題・{{sessions}} のセッション・{{edges}} の線",
+      "unplaced": "。課題に乗らないセッションが {{count}}（図には出していません）",
+      "truncated": "。セッションが多いので、初めの 10000 だけを描いています",
+      "empty": "この期間に稼働したセッションはありません。期間を広げるか、条件を消してください。",
       "failed": "相関図を表示できません: {{why}}",
       "nolib": "相関図を描く library（network3d）を読めません。ページを読み直してください。",
-      "panelFailed": "アクターの盤を読めませんでした（{{why}}）"
+      "panelFailed": "セッションの盤を読めませんでした（{{why}}）"
     },
     "errors": {
       "notAfter": "「稼働した期間（まで）」は、「稼働した期間（から）」より後にしてください。",
@@ -284,7 +284,7 @@
     },
     "firstLabel": "ラベルを重ねた時、図は初めのラベルだけで絞ります（下の表は、みなのラベルで絞ります）。",
     "table": {
-      "heading": "アクターの表",
+      "heading": "セッションの表",
       "legend": "表の絞り",
       "slow": "castlist の答えが時間内に無かったので、表を出していません。頁を読み直してください。"
     }
@@ -361,14 +361,14 @@
     "counter": {
       "waiting": "Product Manager の返事を待っているページだけに絞る",
       "reviewWaiting": "レビューの判定を待っている依頼書だけに絞る",
-      "escalated": "判定を受けずに TPM 担当へ上げ、まだ決まっていないレビューだけに絞る"
+      "escalated": "判定を受けずに TPM メンバーへ上げ、まだ決まっていないレビューだけに絞る"
     },
     "unconfirmed": "未確認",
     "unknown": "（不明）",
     "filters": {
       "reply": "返事",
       "verdict": "判定",
-      "role": "担当者（役割）"
+      "role": "メンバー（役割）"
     },
     "targets": {
       "seen": "見た物",
@@ -416,7 +416,7 @@
       "none": "ありません（起点）。"
     },
     "children": {
-      "heading": "起動したアクター"
+      "heading": "起動したセッション"
     },
     "continued": {
       "heading": "引き継ぎ",
@@ -444,7 +444,7 @@
       "requested": "指定",
       "observed": "実際"
     },
-    "notFound": "そのアクターは無い",
+    "notFound": "そのセッションは無い",
     "chain": {
       "launched": "起動した",
       "continued": "引き継がせた"
@@ -460,7 +460,7 @@
       "role": "役割",
       "subject": "課題",
       "otherLabel": "ほかのラベル",
-      "choice_other": "{{name}}（{{count}} アクター）"
+      "choice_other": "{{name}}（{{count}} セッション）"
     },
     "window": {
       "after": " まで（日本時間。期間を時の境に揃えています）。",
@@ -470,7 +470,7 @@
     "tooSlow": "時間内に、全部を読めませんでした（{{read}} 行まで読みました）。下の数は、読めた分だけの数です。期間を狭めてください。",
     "total": {
       "heading": "全体",
-      "seats": "アクター",
+      "sessions": "セッション",
       "helperRequests": "subagent のリクエスト",
       "helperCost": "（額 {{cost}}）",
       "helperCostShare": "（額 {{cost}}。全体の額の {{share}}）",
@@ -484,10 +484,10 @@
       "apiRequestCount": "{{apiRequestCount}} リクエスト",
       "perRequest": "1 リクエストあたり {{cost}}",
       "perRequestRow": "1 リクエストあたり",
-      "effortSeats": "{{effort}}（{{count}} アクター）",
+      "effortSessions": "{{effort}}（{{count}} セッション）",
       "legend": "地の色は、升の額の、全体の額に対する比です（濃い: {{high}}% 以上・中ほど: {{low}}% 以上 {{high}}% 未満・薄い: {{low}}% 未満）。升にマウスを重ねると、1 リクエストあたりの額を表示します。点線の下線の付いた役割・agent type の名にマウスを重ねると、何をする物かの説明を表示します。",
       "effortUnread": "effort を引けませんでした（ほかの数は出しています）。",
-      "effortPartial": "effort は、新しく登場した {{seats}} アクターの分だけです（期間に稼働したアクターが、それより多い）。",
+      "effortPartial": "effort は、新しく登場した {{sessions}} セッションの分だけです（期間に稼働したセッションが、それより多い）。",
       "key": {
         "high": "濃い: {{high}}% 以上",
         "mid": "中ほど: {{low}}% 以上 {{high}}% 未満",
@@ -498,7 +498,7 @@
       "helper": "subagent",
       "sum": "計",
       "role": "役割",
-      "seats": "アクター",
+      "sessions": "セッション",
       "mainRequests": "リクエスト（main）",
       "mainCost": "額（main）",
       "share": "全体の額に対する比",
@@ -536,9 +536,9 @@
       },
       "context": "total input tokens（中央・上から 1 割・最大・200k 以上のリクエスト）は、main の API リクエストだけで出します（subagent のリクエストは、自分の短い文脈で動くので混ぜません）。",
       "bands": "中央と上から 1 割は、{{width}} 刻みの段から出した近い値です（そのリクエストが入る段の下の端。「225k〜」は、225k 以上 250k 未満）。",
-      "delay": "稼働中のアクターの数は、長くて 1 時間ほど遅れて出ます。",
-      "effort": "effort は、役割の行のアクターの今の値（最新）です。期間の内に effort を替えたアクターも、今の値で数えます。subagent の effort は記録にありません。",
-      "helperModel": "subagent の model は、agent type の決まりで決まる物と、起こした main の model を受け継ぐ物があります。どの役割のアクターの subagent かは、役割で絞り込むと見られます。"
+      "delay": "稼働中のセッションの数は、長くて 1 時間ほど遅れて出ます。",
+      "effort": "effort は、役割の行のセッションの今の値（最新）です。期間の内に effort を替えたセッションも、今の値で数えます。subagent の effort は記録にありません。",
+      "helperModel": "subagent の model は、agent type の決まりで決まる物と、起こした main の model を受け継ぐ物があります。どの役割のセッションの subagent かは、役割で絞り込むと見られます。"
     },
     "empty": "この期間に、数の記録はありません。",
     "foot": "時刻は日本時間（UTC+9）です。時刻にマウスを重ねると ISO 8601 の形で表示します。",
@@ -555,13 +555,13 @@
     "about": {
       "none": "説明はまだありません",
       "role": {
-        "tpm": "Product Manager の相手。課題を担当に振り、担当からの知らせを受けて伝える。アクターは 1 つだが、ずっと起きていて知らせのたびに回るので、リクエストが多い。",
-        "softwareEngineer": "課題 1 つを受け持ち、調べ・提案・計画・実装・試験をする。アクターがいちばん多く、長い文脈で実装と試験を回すので、額が大きくなりやすい。",
-        "staffEngineer": "課題の担当が頼んだ計画・提案・PR をレビューし、判定を返す（直さない）。effort が高く、差分を深く読むので、1 リクエストの額が高めになりやすい。",
-        "techLead": "いくつもの repo に渡る課題をまとめる。計画と repo の境の取り決めを書き、repo ごとのアクターを起こして、その計画と PR をレビューする。",
+        "tpm": "Product Manager の相手。課題をメンバーに振り、メンバーからの知らせを受けて伝える。セッションは 1 つだが、ずっと起きていて知らせのたびに回るので、リクエストが多い。",
+        "softwareEngineer": "課題 1 つを受け持ち、調べ・提案・計画・実装・試験をする。セッションがいちばん多く、長い文脈で実装と試験を回すので、額が大きくなりやすい。",
+        "staffEngineer": "課題のメンバーが頼んだ計画・提案・PR をレビューし、判定を返す（直さない）。effort が高く、差分を深く読むので、1 リクエストの額が高めになりやすい。",
+        "techLead": "いくつもの repo に渡る課題をまとめる。計画と repo の境の取り決めを書き、repo ごとのセッションを起こして、その計画と PR をレビューする。",
         "devopsEngineer": "共有の環境（container・ページの置き場・callboard など）のビルド・デプロイ・整備をする。頼まれた時だけ動く。",
         "sustainingEngineer": "Dependabot の PR 1 本を受け持ち、公開からの時間の確かめと CI の直しをして、merge を頼む。",
-        "auditor": "担当の仕組みを証拠で調べ、Product Manager に勧告する（直さない・決めない）。Product Manager が起こした時だけ動く。"
+        "auditor": "メンバーの仕組みを証拠で調べ、Product Manager に勧告する（直さない・決めない）。Product Manager が起こした時だけ動く。"
       },
       "helper": {
         "generalPurpose": "main が、調べ物や数段の作業をまとめて任せる何でも屋の subagent。任せた仕事が大きいと額も大きい。",

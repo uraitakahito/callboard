@@ -1,7 +1,7 @@
 //! 使用量（トークンの数と額）の行を、全体・役割ごと・課題ごとにまとめる計算。外に触らない純な計算（DB も HTTP も触らない）。
 //!
-//! - 行は、castlist の `ListUsage` の行（アクター 1 人の、同じ種類の API リクエストのまとめ。区間は UTC の時の内で、長さは送り手が決める:
-//!   roster は UTC の 10 分の枠ごと。前の行は 1 時間の枠ごと）。同じアクター・同じ枠・同じ種類の行は 2 つ以上在りうるので、数は足し、最大の total input tokens は大きい方を取り、段は番号ごとに足す。
+//! - 行は、castlist の `ListUsage` の行（セッション 1 人の、同じ種類の API リクエストのまとめ。区間は UTC の時の内で、長さは送り手が決める:
+//!   roster は UTC の 10 分の枠ごと。前の行は 1 時間の枠ごと）。同じセッション・同じ枠・同じ種類の行は 2 つ以上在りうるので、数は足し、最大の total input tokens は大きい方を取り、段は番号ごとに足す。
 //! - main の API リクエスト（`agent` が無い）と、subagent のリクエスト（`agent` が agent type）を分ける。total input tokens の数（中央・上から 1 割・最大の total input tokens・
 //!   200k 以上のリクエスト）は、main の API リクエストだけで出す（subagent は自分の短い文脈で動くので、混ぜると中央が下がる）。
 //! - 中央と上から 1 割は、段（25k 刻み）から出す近い値: リクエストを total input tokens の小さい順に並べた時の、その順位のリクエストが入る段の下の端。
@@ -32,7 +32,7 @@ pub struct Bucket {
 /// 数の 1 行。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
-    pub actor_id: String,
+    pub session_id: String,
     /// 区間の始めの時刻（castlist の `fromAt`。行にまとめたリクエストの、初めのリクエストの時刻。UNIX の時からの秒。秒より下は切り捨て）。
     pub from_at: i64,
     /// 区間の終わりの時刻（castlist の `toAt`。行にまとめたリクエストの、終わりのリクエストの時刻。UNIX の時からの秒。秒より下は切り捨て）。
@@ -56,9 +56,9 @@ impl Row {
     }
 }
 
-/// 行に出てきたアクター（役割と課題は、ラベルから読む）。
+/// 行に出てきたセッション（役割と課題は、ラベルから読む）。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Actor {
+pub struct Session {
     pub id: String,
     pub labels: HashMap<String, String>,
 }
@@ -76,8 +76,8 @@ pub struct Summary {
 /// 全体。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Total {
-    /// 行のあるアクターの数。
-    pub seats: usize,
+    /// 行のあるセッションの数。
+    pub sessions: usize,
     /// リクエストの数と額（main と subagent の計）。
     pub api_request_count: i64,
     pub cost: i64,
@@ -90,7 +90,7 @@ pub struct Total {
 pub struct Role {
     /// 役割の名。ラベルが無ければ無い。
     pub name: Option<String>,
-    pub seats: usize,
+    pub sessions: usize,
     /// main の API リクエストの数と額。
     pub api_request_count: i64,
     pub cost: i64,
@@ -113,7 +113,7 @@ pub struct Role {
 pub struct Subject {
     /// 課題の名。どちらのラベルも無ければ無い。
     pub name: Option<String>,
-    pub seats: usize,
+    pub sessions: usize,
     /// リクエストの数と額（main と subagent の計）。
     pub api_request_count: i64,
     pub cost: i64,
@@ -127,7 +127,7 @@ type Buckets = BTreeMap<i32, (i64, i64)>;
 /// 役割ごとに足していく物。
 #[derive(Default)]
 struct RoleSum<'a> {
-    seats: BTreeSet<&'a str>,
+    sessions: BTreeSet<&'a str>,
     api_request_count: i64,
     cost: i64,
     peak_total_input_tokens: i64,
@@ -139,7 +139,7 @@ struct RoleSum<'a> {
 /// 課題ごとに足していく物。
 #[derive(Default)]
 struct SubjectSum<'a> {
-    seats: BTreeSet<&'a str>,
+    sessions: BTreeSet<&'a str>,
     api_request_count: i64,
     cost: i64,
     peak_total_input_tokens: i64,
@@ -173,29 +173,31 @@ fn by_cost<T>(items: &mut [T], cost: impl Fn(&T) -> i64, name: impl Fn(&T) -> &O
     });
 }
 
-/// 行とアクターから、全体・役割ごと・課題ごとの数を出す。`actors` に無いアクターの行は、役割も課題も「無し」に入れる。
-pub fn summarize(rows: &[Row], actors: &[Actor]) -> Summary {
-    let labels: HashMap<&str, &HashMap<String, String>> =
-        actors.iter().map(|a| (a.id.as_str(), &a.labels)).collect();
-    let mut seats = BTreeSet::new();
+/// 行とセッションから、全体・役割ごと・課題ごとの数を出す。`sessions` に無いセッションの行は、役割も課題も「無し」に入れる。
+pub fn summarize(rows: &[Row], sessions: &[Session]) -> Summary {
+    let labels: HashMap<&str, &HashMap<String, String>> = sessions
+        .iter()
+        .map(|a| (a.id.as_str(), &a.labels))
+        .collect();
+    let mut sessions = BTreeSet::new();
     let mut total = Total::default();
     let mut roles: BTreeMap<Option<&str>, RoleSum> = BTreeMap::new();
     let mut subjects: BTreeMap<Option<&str>, SubjectSum> = BTreeMap::new();
     for row in rows {
-        let id = row.actor_id.as_str();
+        let id = row.session_id.as_str();
         let label = |key: &str| labels.get(id).and_then(|l| l.get(key)).map(String::as_str);
-        seats.insert(id);
+        sessions.insert(id);
         total.api_request_count = total
             .api_request_count
             .saturating_add(row.api_request_count);
         total.cost = total.cost.saturating_add(row.cost);
 
         let role = roles.entry(label(ROLE)).or_default();
-        role.seats.insert(id);
+        role.sessions.insert(id);
         let subject = subjects
             .entry(label(SUBJECT).or_else(|| label(KEY)))
             .or_default();
-        subject.seats.insert(id);
+        subject.sessions.insert(id);
         subject.api_request_count = subject
             .api_request_count
             .saturating_add(row.api_request_count);
@@ -226,7 +228,7 @@ pub fn summarize(rows: &[Row], actors: &[Actor]) -> Summary {
             sum.1 = sum.1.saturating_add(b.cost);
         }
     }
-    total.seats = seats.len();
+    total.sessions = sessions.len();
 
     let mut roles: Vec<Role> = roles
         .into_iter()
@@ -245,7 +247,7 @@ pub fn summarize(rows: &[Row], actors: &[Actor]) -> Summary {
             let (over_requests, over_cost) = add(OVER_BUCKET);
             Role {
                 name: name.map(str::to_owned),
-                seats: sum.seats.len(),
+                sessions: sum.sessions.len(),
                 api_request_count: sum.api_request_count,
                 cost: sum.cost,
                 median: quantile(&sum.buckets, 1, 2),
@@ -264,7 +266,7 @@ pub fn summarize(rows: &[Row], actors: &[Actor]) -> Summary {
         .into_iter()
         .map(|(name, sum)| Subject {
             name: name.map(str::to_owned),
-            seats: sum.seats.len(),
+            sessions: sum.sessions.len(),
             api_request_count: sum.api_request_count,
             cost: sum.cost,
             peak_total_input_tokens: sum.peak_total_input_tokens,
@@ -278,23 +280,23 @@ pub fn summarize(rows: &[Row], actors: &[Actor]) -> Summary {
     }
 }
 
-/// アクター 1 つの数。
+/// セッション 1 つの数。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Seat {
+pub struct SessionCost {
     /// 額（main と subagent の計）。
     pub cost: i64,
     /// main の API リクエストの、最大の total input tokens（main の API リクエストが無ければ 0）。
     pub peak_total_input_tokens: i64,
 }
 
-/// アクターごとの、額（main と subagent の計）と最大の total input tokens（main の API リクエストだけ）。
-pub fn by_seat(rows: &[Row]) -> BTreeMap<String, Seat> {
-    let mut out: BTreeMap<String, Seat> = BTreeMap::new();
+/// セッションごとの、額（main と subagent の計）と最大の total input tokens（main の API リクエストだけ）。
+pub fn by_session(rows: &[Row]) -> BTreeMap<String, SessionCost> {
+    let mut out: BTreeMap<String, SessionCost> = BTreeMap::new();
     for row in rows {
-        let seat = out.entry(row.actor_id.clone()).or_default();
-        seat.cost = seat.cost.saturating_add(row.cost);
+        let session = out.entry(row.session_id.clone()).or_default();
+        session.cost = session.cost.saturating_add(row.cost);
         if !row.helper() {
-            seat.peak_total_input_tokens = seat
+            session.peak_total_input_tokens = session
                 .peak_total_input_tokens
                 .max(row.peak_total_input_tokens);
         }
@@ -332,10 +334,10 @@ pub struct MatrixRow {
     pub cells: Vec<Option<Cell>>,
     /// 行の計。
     pub total: Cell,
-    /// 上の組だけ: その行の main の API リクエストを持つアクターの、最新の effort ごとのアクターの数（アクターの多い順、同じなら名の順）。effort の分からないアクターは数えない。
+    /// 上の組だけ: その行の main の API リクエストを持つセッションの、最新の effort ごとのセッションの数（セッションの多い順、同じなら名の順）。effort の分からないセッションは数えない。
     pub efforts: Vec<(String, usize)>,
-    /// 上の組だけ: その行の main の API リクエストを持つアクターの数（effort の分からないアクターも入れる）。下の組は 0。
-    pub seats: usize,
+    /// 上の組だけ: その行の main の API リクエストを持つセッションの数（effort の分からないセッションも入れる）。下の組は 0。
+    pub sessions: usize,
 }
 
 /// 「役割（main）と agent type」×「model」の行列。
@@ -368,10 +370,12 @@ pub fn heat(cost: i64, whole: i64) -> Option<u8> {
     })
 }
 
-/// 行とアクターと、アクターの id ごとの最新の effort から、行列を作る。`actors` に無いアクターの行は、役割「無し」に入れる。
-pub fn by_model(rows: &[Row], actors: &[Actor], efforts: &HashMap<String, String>) -> Matrix {
-    let labels: HashMap<&str, &HashMap<String, String>> =
-        actors.iter().map(|a| (a.id.as_str(), &a.labels)).collect();
+/// 行とセッションと、セッションの id ごとの最新の effort から、行列を作る。`sessions` に無いセッションの行は、役割「無し」に入れる。
+pub fn by_model(rows: &[Row], sessions: &[Session], efforts: &HashMap<String, String>) -> Matrix {
+    let labels: HashMap<&str, &HashMap<String, String>> = sessions
+        .iter()
+        .map(|a| (a.id.as_str(), &a.labels))
+        .collect();
     let mut total = Cell::default();
     let mut columns: BTreeMap<&str, Cell> = BTreeMap::new();
     let mut roles: BTreeMap<Option<&str>, LineSum> = BTreeMap::new();
@@ -383,11 +387,11 @@ pub fn by_model(rows: &[Row], actors: &[Actor], efforts: &HashMap<String, String
             Some(agent) => helpers.entry(agent.as_str()).or_default(),
             None => {
                 let role = labels
-                    .get(row.actor_id.as_str())
+                    .get(row.session_id.as_str())
                     .and_then(|l| l.get(ROLE))
                     .map(String::as_str);
                 let line = roles.entry(role).or_default();
-                line.seats.insert(row.actor_id.as_str());
+                line.sessions.insert(row.session_id.as_str());
                 line
             }
         };
@@ -406,15 +410,15 @@ pub fn by_model(rows: &[Row], actors: &[Actor], efforts: &HashMap<String, String
         name: name.map(str::to_owned),
         cells: order.iter().map(|m| sum.cells.get(m).copied()).collect(),
         total: sum.total,
-        seats: sum.seats.len(),
+        sessions: sum.sessions.len(),
         efforts,
     };
 
     let mut role_rows: Vec<MatrixRow> = roles
         .into_iter()
         .map(|(name, sum)| {
-            let seats = count_efforts(&sum.seats, efforts);
-            line(name, sum, seats)
+            let sessions = count_efforts(&sum.sessions, efforts);
+            line(name, sum, sessions)
         })
         .collect();
     by_cost(&mut role_rows, |r| r.total.cost, |r| &r.name);
@@ -444,17 +448,17 @@ struct LineSum<'a> {
     /// model ごとの升。
     cells: BTreeMap<&'a str, Cell>,
     total: Cell,
-    /// 行のリクエストを持つアクター（上の組だけ使う）。
-    seats: BTreeSet<&'a str>,
+    /// 行のリクエストを持つセッション（上の組だけ使う）。
+    sessions: BTreeSet<&'a str>,
 }
 
-/// アクターの、最新の effort ごとの数（アクターの多い順、同じなら名の順）。effort の分からないアクターは数えない。
+/// セッションの、最新の effort ごとの数（セッションの多い順、同じなら名の順）。effort の分からないセッションは数えない。
 fn count_efforts(
-    seats: &BTreeSet<&str>,
+    sessions: &BTreeSet<&str>,
     efforts: &HashMap<String, String>,
 ) -> Vec<(String, usize)> {
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    for effort in seats.iter().filter_map(|id| efforts.get(*id)) {
+    for effort in sessions.iter().filter_map(|id| efforts.get(*id)) {
         *counts.entry(effort.as_str()).or_default() += 1;
     }
     let mut out: Vec<(String, usize)> = counts
@@ -470,8 +474,8 @@ fn count_efforts(
 mod tests {
     use super::*;
 
-    fn actor(id: &str, labels: &[(&str, &str)]) -> Actor {
-        Actor {
+    fn session(id: &str, labels: &[(&str, &str)]) -> Session {
+        Session {
             id: id.to_owned(),
             labels: labels
                 .iter()
@@ -481,9 +485,9 @@ mod tests {
     }
 
     /// main の API リクエストの行。額は、段の額の計。
-    fn main(actor_id: &str, peak_total_input_tokens: i64, buckets: &[(i32, i64, i64)]) -> Row {
+    fn main(session_id: &str, peak_total_input_tokens: i64, buckets: &[(i32, i64, i64)]) -> Row {
         Row {
-            actor_id: actor_id.to_owned(),
+            session_id: session_id.to_owned(),
             from_at: 0,
             to_at: 0,
             model: "claude-opus-5-5".to_owned(),
@@ -502,61 +506,61 @@ mod tests {
         }
     }
 
-    fn helper(actor_id: &str, peak_total_input_tokens: i64, buckets: &[(i32, i64, i64)]) -> Row {
+    fn helper(session_id: &str, peak_total_input_tokens: i64, buckets: &[(i32, i64, i64)]) -> Row {
         Row {
             agent: Some("Explore".to_owned()),
-            ..main(actor_id, peak_total_input_tokens, buckets)
+            ..main(session_id, peak_total_input_tokens, buckets)
         }
     }
 
     #[test]
     fn 行が無ければ_どの数も_0_で_表は空() {
         assert_eq!(summarize(&[], &[]), Summary::default());
-        // アクターだけ在って行が無くても、数えない。
-        let summary = summarize(&[], &[actor("a", &[("tpm.role", "se")])]);
+        // セッションだけ在って行が無くても、数えない。
+        let summary = summarize(&[], &[session("a", &[("tpm.role", "se")])]);
         assert_eq!(summary, Summary::default());
     }
 
     #[test]
     fn 中央と上から_1_割は_その順位のリクエストが入る段の下の端() {
-        let actors = [actor("a", &[("tpm.role", "se")])];
+        let sessions = [session("a", &[("tpm.role", "se")])];
         // 10 リクエスト: 段 0 に 1・段 1 に 1・段 2 に 2・段 4 に 4・段 9 に 2。5 番目は段 4、9 番目は段 9。
         let rows = [
             main("a", 60_000, &[(0, 1, 10), (1, 1, 10), (2, 2, 20)]),
             main("a", 230_000, &[(4, 4, 40), (9, 2, 20)]),
         ];
-        let role = &summarize(&rows, &actors).roles[0];
+        let role = &summarize(&rows, &sessions).roles[0];
         assert_eq!(role.median, Some(100_000));
         assert_eq!(role.p90, Some(225_000));
         // 1 リクエストだけなら、どちらもそのリクエストの段。段 40（1,000k 以上）の下の端は 1,000k。
-        let role = &summarize(&[main("a", 1_200_000, &[(40, 1, 5)])], &actors).roles[0];
+        let role = &summarize(&[main("a", 1_200_000, &[(40, 1, 5)])], &sessions).roles[0];
         assert_eq!(role.median, Some(1_000_000));
         assert_eq!(role.p90, Some(1_000_000));
         // 2 リクエストなら、中央は下のリクエスト（1 番目）、上から 1 割は上のリクエスト（2 番目）。
-        let role = &summarize(&[main("a", 60_000, &[(0, 1, 5), (2, 1, 5)])], &actors).roles[0];
+        let role = &summarize(&[main("a", 60_000, &[(0, 1, 5), (2, 1, 5)])], &sessions).roles[0];
         assert_eq!(role.median, Some(0));
         assert_eq!(role.p90, Some(50_000));
         // 段は、行に並んだ順でなく番号の順に見る。
-        let role = &summarize(&[main("a", 60_000, &[(2, 1, 5), (0, 2, 5)])], &actors).roles[0];
+        let role = &summarize(&[main("a", 60_000, &[(2, 1, 5), (0, 2, 5)])], &sessions).roles[0];
         assert_eq!(role.median, Some(0));
         assert_eq!(role.p90, Some(50_000));
     }
 
     #[test]
     fn 同じ時の行は_数を足し_最大の_total_input_tokens_は大きい方_段は番号ごとに足す() {
-        let actors = [actor("a", &[("tpm.role", "se"), ("tpm.key", "t-1")])];
+        let sessions = [session("a", &[("tpm.role", "se"), ("tpm.key", "t-1")])];
         let rows = [
             main("a", 61_000, &[(1, 1, 500), (2, 2, 1_000)]),
             main("a", 230_000, &[(2, 1, 300), (9, 2, 700)]),
             main("a", 40_000, &[(1, 1, 100)]),
         ];
-        let summary = summarize(&rows, &actors);
-        assert_eq!(summary.total.seats, 1);
+        let summary = summarize(&rows, &sessions);
+        assert_eq!(summary.total.sessions, 1);
         assert_eq!(summary.total.api_request_count, 7);
         assert_eq!(summary.total.cost, 2_600);
         let role = &summary.roles[0];
         assert_eq!(
-            (role.seats, role.api_request_count, role.cost),
+            (role.sessions, role.api_request_count, role.cost),
             (1, 7, 2_600)
         );
         assert_eq!(role.peak_total_input_tokens, 230_000);
@@ -568,20 +572,20 @@ mod tests {
 
     #[test]
     fn 二十万を越えたリクエストは_段_8_からのリクエストの数と額() {
-        let actors = [actor("a", &[("tpm.role", "se")])];
+        let sessions = [session("a", &[("tpm.role", "se")])];
         // 段 7（175k〜200k）は越えていない。段 8（200k〜）から。
         let rows = [main(
             "a",
             990_000,
             &[(0, 5, 50), (7, 2, 200), (8, 1, 300), (39, 2, 450)],
         )];
-        let role = &summarize(&rows, &actors).roles[0];
+        let role = &summarize(&rows, &sessions).roles[0];
         assert_eq!((role.bucket_requests, role.over_requests), (10, 3));
         assert_eq!((role.bucket_cost, role.over_cost), (1_000, 750));
         // 0〜40 の外の段は数えない。
         let role = &summarize(
             &[main("a", 10, &[(41, 3, 30), (-1, 1, 10), (0, 1, 5)])],
-            &actors,
+            &sessions,
         )
         .roles[0];
         assert_eq!((role.bucket_requests, role.over_requests), (1, 0));
@@ -590,17 +594,17 @@ mod tests {
 
     #[test]
     fn main_と_subagent_を分け_total_input_tokens_の数は_main_だけで出す() {
-        let actors = [actor("a", &[("tpm.role", "se"), ("tpm.key", "t-1")])];
+        let sessions = [session("a", &[("tpm.role", "se"), ("tpm.key", "t-1")])];
         let rows = [
             main("a", 120_000, &[(4, 2, 2_000)]),
             // subagent は短い文脈で多くリクエストを送る。混ぜると、中央は段 0 になる。
             helper("a", 900_000, &[(0, 8, 800), (36, 1, 200)]),
         ];
-        let summary = summarize(&rows, &actors);
+        let summary = summarize(&rows, &sessions);
         assert_eq!(
             summary.total,
             Total {
-                seats: 1,
+                sessions: 1,
                 api_request_count: 11,
                 cost: 3_000,
                 helper_requests: 9,
@@ -622,9 +626,12 @@ mod tests {
         assert_eq!(subject.peak_total_input_tokens, 120_000);
 
         // subagent のリクエストだけの役割は、total input tokens の数が無い。
-        let summary = summarize(&[helper("a", 30_000, &[(1, 4, 400)])], &actors);
+        let summary = summarize(&[helper("a", 30_000, &[(1, 4, 400)])], &sessions);
         let role = &summary.roles[0];
-        assert_eq!((role.seats, role.api_request_count, role.cost), (1, 0, 0));
+        assert_eq!(
+            (role.sessions, role.api_request_count, role.cost),
+            (1, 0, 0)
+        );
         assert_eq!(
             (role.median, role.p90, role.peak_total_input_tokens),
             (None, None, 0)
@@ -634,8 +641,8 @@ mod tests {
 
     #[test]
     fn 役割と課題はラベルで分け_課題は_tpm_subject_を先に見て_額の大きい順に並べる() {
-        let actors = [
-            actor(
+        let sessions = [
+            session(
                 "se1",
                 &[
                     ("tpm.role", "se"),
@@ -643,24 +650,24 @@ mod tests {
                     ("tpm.key", "t-old"),
                 ],
             ),
-            actor("se2", &[("tpm.role", "se"), ("tpm.key", "t-key")]),
-            actor("tpm", &[("tpm.role", "tpm")]),
-            actor("pm", &[]),
+            session("se2", &[("tpm.role", "se"), ("tpm.key", "t-key")]),
+            session("tpm", &[("tpm.role", "tpm")]),
+            session("pm", &[]),
         ];
         let rows = [
             main("se1", 10, &[(0, 1, 100)]),
             main("se2", 10, &[(0, 1, 200)]),
             main("tpm", 10, &[(0, 1, 5_000)]),
             main("pm", 10, &[(0, 1, 10)]),
-            // actors に無いアクターの行は、役割も課題も「無し」。
+            // sessions に無いセッションの行は、役割も課題も「無し」。
             main("gone", 10, &[(0, 1, 20)]),
         ];
-        let summary = summarize(&rows, &actors);
-        assert_eq!(summary.total.seats, 5);
+        let summary = summarize(&rows, &sessions);
+        assert_eq!(summary.total.sessions, 5);
         let roles: Vec<(Option<&str>, usize, i64)> = summary
             .roles
             .iter()
-            .map(|r| (r.name.as_deref(), r.seats, r.cost))
+            .map(|r| (r.name.as_deref(), r.sessions, r.cost))
             .collect();
         assert_eq!(
             roles,
@@ -669,7 +676,7 @@ mod tests {
         let subjects: Vec<(Option<&str>, usize, i64)> = summary
             .subjects
             .iter()
-            .map(|s| (s.name.as_deref(), s.seats, s.cost))
+            .map(|s| (s.name.as_deref(), s.sessions, s.cost))
             .collect();
         assert_eq!(
             subjects,
@@ -683,17 +690,17 @@ mod tests {
 
     #[test]
     fn 額が同じなら_名の順で_無しを後ろに() {
-        let actors = [
-            actor("b", &[("tpm.role", "b"), ("tpm.key", "k-b")]),
-            actor("a", &[("tpm.role", "a"), ("tpm.key", "k-a")]),
-            actor("n", &[]),
+        let sessions = [
+            session("b", &[("tpm.role", "b"), ("tpm.key", "k-b")]),
+            session("a", &[("tpm.role", "a"), ("tpm.key", "k-a")]),
+            session("n", &[]),
         ];
         let rows = [
             main("n", 10, &[(0, 1, 100)]),
             main("b", 10, &[(0, 1, 100)]),
             main("a", 10, &[(0, 1, 100)]),
         ];
-        let summary = summarize(&rows, &actors);
+        let summary = summarize(&rows, &sessions);
         let roles: Vec<Option<&str>> = summary.roles.iter().map(|r| r.name.as_deref()).collect();
         assert_eq!(roles, [Some("a"), Some("b"), None]);
         let subjects: Vec<Option<&str>> =
@@ -710,31 +717,31 @@ mod tests {
     }
 
     #[test]
-    fn アクターごとの数は_額が_main_と_subagent_の計_最大の_total_input_tokens_は_main_だけ() {
+    fn セッションごとの数は_額が_main_と_subagent_の計_最大の_total_input_tokens_は_main_だけ() {
         let rows = [
             main("a", 120_000, &[(4, 2, 10)]),
             main("a", 230_000, &[(9, 1, 20)]),
             helper("a", 900_000, &[(36, 1, 5)]),
             helper("b", 30_000, &[(1, 4, 7)]),
         ];
-        let seats = by_seat(&rows);
-        assert_eq!(seats.len(), 2);
+        let sessions = by_session(&rows);
+        assert_eq!(sessions.len(), 2);
         assert_eq!(
-            seats["a"],
-            Seat {
+            sessions["a"],
+            SessionCost {
                 cost: 35,
                 peak_total_input_tokens: 230_000
             }
         );
-        // subagent のリクエストだけのアクターは、最大の total input tokens が無い（0）。
+        // subagent のリクエストだけのセッションは、最大の total input tokens が無い（0）。
         assert_eq!(
-            seats["b"],
-            Seat {
+            sessions["b"],
+            SessionCost {
                 cost: 7,
                 peak_total_input_tokens: 0
             }
         );
-        assert!(by_seat(&[]).is_empty());
+        assert!(by_session(&[]).is_empty());
     }
 
     #[test]
@@ -756,7 +763,7 @@ mod tests {
 
     /// model と agent type を決めた 1 行（段は 0 に、リクエストの数と額をみな入れる）。
     fn of(
-        actor_id: &str,
+        session_id: &str,
         model: &str,
         agent: Option<&str>,
         api_request_count: i64,
@@ -765,7 +772,7 @@ mod tests {
         Row {
             model: model.to_owned(),
             agent: agent.map(str::to_owned),
-            ..main(actor_id, 0, &[(0, api_request_count, cost)])
+            ..main(session_id, 0, &[(0, api_request_count, cost)])
         }
     }
 
@@ -783,8 +790,8 @@ mod tests {
     #[test]
     fn 行が無ければ_行列は空() {
         assert_eq!(by_model(&[], &[], &no_efforts()), Matrix::default());
-        let actors = [actor("a", &[("tpm.role", "se")])];
-        assert_eq!(by_model(&[], &actors, &no_efforts()), Matrix::default());
+        let sessions = [session("a", &[("tpm.role", "se")])];
+        assert_eq!(by_model(&[], &sessions, &no_efforts()), Matrix::default());
     }
 
     #[test]
@@ -792,10 +799,10 @@ mod tests {
         const OPUS: &str = "claude-opus-5-5";
         const FABLE: &str = "claude-fable-5-2";
         const HAIKU: &str = "claude-haiku-5-5";
-        let actors = [
-            actor("a", &[("tpm.role", "se")]),
-            actor("b", &[("tpm.role", "tpm")]),
-            actor("c", &[]),
+        let sessions = [
+            session("a", &[("tpm.role", "se")]),
+            session("b", &[("tpm.role", "tpm")]),
+            session("c", &[]),
         ];
         let rows = [
             of("a", OPUS, None, 3, 300),
@@ -807,7 +814,7 @@ mod tests {
             of("b", OPUS, Some("general-purpose"), 1, 10),
             of("a", HAIKU, Some("Explore"), 5, 5),
         ];
-        let matrix = by_model(&rows, &actors, &no_efforts());
+        let matrix = by_model(&rows, &sessions, &no_efforts());
         // 列の計: opus 850・fable 400・haiku 105。
         assert_eq!(
             matrix.models,
@@ -910,14 +917,14 @@ mod tests {
 
     #[test]
     fn 列の額が同じなら_model_の名の順_subagent_の額が同じなら種類の名の順() {
-        let actors = [actor("a", &[("tpm.role", "se")])];
+        let sessions = [session("a", &[("tpm.role", "se")])];
         let rows = [
             of("a", "m-b", None, 1, 100),
             of("a", "m-a", None, 1, 100),
             of("a", "m-a", Some("z"), 1, 7),
             of("a", "m-a", Some("y"), 1, 7),
         ];
-        let matrix = by_model(&rows, &actors, &no_efforts());
+        let matrix = by_model(&rows, &sessions, &no_efforts());
         let models: Vec<_> = matrix.models.iter().map(|(m, _)| m.as_str()).collect();
         assert_eq!(models, ["m-a", "m-b"]);
         let helpers: Vec<_> = matrix.helpers.iter().map(|r| r.name.as_deref()).collect();
@@ -925,10 +932,10 @@ mod tests {
     }
 
     #[test]
-    fn 同じアクター_同じ時_同じ_model_の行は足す() {
-        let actors = [actor("a", &[("tpm.role", "se")])];
+    fn 同じセッション_同じ時_同じ_model_の行は足す() {
+        let sessions = [session("a", &[("tpm.role", "se")])];
         let rows = [of("a", "m", None, 3, 300), of("a", "m", None, 2, 200)];
-        let matrix = by_model(&rows, &actors, &no_efforts());
+        let matrix = by_model(&rows, &sessions, &no_efforts());
         assert_eq!(matrix.roles.len(), 1);
         assert_eq!(matrix.roles[0].cells, vec![cell(5, 500)]);
         assert_eq!(
@@ -959,23 +966,24 @@ mod tests {
     }
 
     #[test]
-    fn effort_は_行の_main_のリクエストを持つアクターを_effort_ごとに数え_多い順_同じなら名の順() {
-        let actors = [
-            actor("a", &[("tpm.role", "se")]),
-            actor("b", &[("tpm.role", "se")]),
-            actor("c", &[("tpm.role", "se")]),
-            actor("d", &[("tpm.role", "se")]),
-            actor("e", &[("tpm.role", "tpm")]),
+    fn effort_は_行の_main_のリクエストを持つセッションを_effort_ごとに数え_多い順_同じなら名の順()
+    {
+        let sessions = [
+            session("a", &[("tpm.role", "se")]),
+            session("b", &[("tpm.role", "se")]),
+            session("c", &[("tpm.role", "se")]),
+            session("d", &[("tpm.role", "se")]),
+            session("e", &[("tpm.role", "tpm")]),
         ];
         let rows = [
             of("a", "m", None, 1, 1),
-            // 同じアクターの行が 2 つでも、アクターは 1 つ。
+            // 同じセッションの行が 2 つでも、セッションは 1 つ。
             of("a", "m2", None, 1, 1),
             of("b", "m", None, 1, 1),
             of("c", "m", None, 1, 1),
-            // effort の分からないアクター（d）は数えない。
+            // effort の分からないセッション（d）は数えない。
             of("d", "m", None, 1, 1),
-            // subagent のリクエストだけのアクター（e）は、上の組の行を持たない。
+            // subagent のリクエストだけのセッション（e）は、上の組の行を持たない。
             of("e", "m", Some("Explore"), 1, 1),
         ];
         let efforts: HashMap<String, String> = [
@@ -987,24 +995,24 @@ mod tests {
         .into_iter()
         .map(|(id, e)| (id.to_owned(), e.to_owned()))
         .collect();
-        let matrix = by_model(&rows, &actors, &efforts);
+        let matrix = by_model(&rows, &sessions, &efforts);
         assert_eq!(matrix.roles.len(), 1);
         assert_eq!(
             matrix.roles[0].efforts,
             vec![("medium".to_owned(), 2), ("low".to_owned(), 1)]
         );
-        // 行のアクターの数は、effort の分からないアクター（d）も入れる（画面が、数えたアクターが足りないと分かるように）。
-        assert_eq!(matrix.roles[0].seats, 4);
-        assert_eq!(matrix.helpers[0].seats, 0);
+        // 行のセッションの数は、effort の分からないセッション（d）も入れる（画面が、数えたセッションが足りないと分かるように）。
+        assert_eq!(matrix.roles[0].sessions, 4);
+        assert_eq!(matrix.helpers[0].sessions, 0);
         // 下の組は effort を持たない。
         assert!(matrix.helpers.iter().all(|r| r.efforts.is_empty()));
 
-        // アクターの数が同じなら、名の順。
+        // セッションの数が同じなら、名の順。
         let tie: HashMap<String, String> = [("a", "medium"), ("b", "high")]
             .into_iter()
             .map(|(id, e)| (id.to_owned(), e.to_owned()))
             .collect();
-        let matrix = by_model(&rows[..3], &actors, &tie);
+        let matrix = by_model(&rows[..3], &sessions, &tie);
         assert_eq!(
             matrix.roles[0].efforts,
             vec![("high".to_owned(), 1), ("medium".to_owned(), 1)]
@@ -1013,8 +1021,8 @@ mod tests {
 
     #[test]
     fn 額が_0_でも_リクエストの在る升は出す() {
-        let actors = [actor("a", &[("tpm.role", "se")])];
-        let matrix = by_model(&[of("a", "m", None, 2, 0)], &actors, &no_efforts());
+        let sessions = [session("a", &[("tpm.role", "se")])];
+        let matrix = by_model(&[of("a", "m", None, 2, 0)], &sessions, &no_efforts());
         assert_eq!(matrix.roles[0].cells, vec![cell(2, 0)]);
         assert_eq!(
             matrix.total,

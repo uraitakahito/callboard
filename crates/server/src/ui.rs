@@ -1,5 +1,5 @@
 //! 画面: 入口（`/`）・
-//! 相関図（`/graph/network`。前のタイムライン `/graph/timeline` と、前のアクターの一覧 `/actors/`・プロフィール `/actors/{id}` は、ここへ送る）・使用量（`/usage/`）・Four Keys（`/four-keys/`）・メッセージの一覧（`/messages`）・課題の一覧（`/messages/tasks`）・課題の筋（`/messages/tasks/{key}`）・
+//! 相関図（`/graph/network`。前のタイムライン `/graph/timeline` と、前のセッションの一覧 `/actors/`・プロフィール `/actors/{id}` は、ここへ送る）・使用量（`/usage/`）・Four Keys（`/four-keys/`）・メッセージの一覧（`/messages`）・課題の一覧（`/messages/tasks`）・課題の筋（`/messages/tasks/{key}`）・
 //! ページの一覧（`/pages/`）と、それが読む CSS（`/static/site.css`）と script（`/static/network.js` と束ねた network3d、
 //! `/static/messages.js`、`/static/tasks.js`、`/static/pages.js`、取り込んだ i18next）。
 //!
@@ -8,8 +8,6 @@
 //! - CSP（[`crate::CSP`]）が inline の script と style を断るので、style は callboard が配る CSS の file だけ。
 //! - ページの本文と file の中身は pagetray が持つ。ページの一覧の、本文の枠と file の link は、pagetray の link の頭
 //!   （[`crate::config`]）で組む（[`pages`]）。
-mod actor_panel;
-mod actor_table;
 mod exchanges;
 mod four_keys;
 mod four_keys_summary;
@@ -20,6 +18,8 @@ mod network_lanes;
 mod pages;
 mod params;
 mod presence;
+mod session_panel;
+mod session_table;
 mod tasks;
 mod thread;
 mod ticks;
@@ -210,7 +210,7 @@ async fn network_js() -> Response {
 
 // --- 画面に出す形 ---
 
-/// 種類の印。人（Product Manager）にだけ「人」を付け、AI には付けない（アクターはほとんど AI なので。Product Manager の頼み）。
+/// 種類の印。人（Product Manager）にだけ「人」を付け、AI には付けない（セッションはほとんど AI なので。Product Manager の頼み）。
 fn kind_name(kind: &str) -> Option<Text> {
     (kind == "human").then(|| Text::new("common.kind.human"))
 }
@@ -231,7 +231,7 @@ pub struct Nav {
 impl Nav {
     pub fn new(apps: &crate::config::Apps) -> Self {
         Self {
-            // 相関図は callboard に移した。アクターの一覧とプロフィールは、相関図の下の表と盤にした（t-q7bu。前の道は相関図へ送る）。
+            // 相関図は callboard に移した。セッションの一覧とプロフィールは、相関図の下の表と盤にした（t-q7bu。前の道は相関図へ送る）。
             network: "/graph/network".to_owned(),
             // 使用量（トークンの数と額。castlist 2.1.0 の ListUsage から）。
             usage: usage::PATH.to_owned(),
@@ -357,6 +357,7 @@ pub fn routes(app: Arc<App>) -> Router {
         .route("/graph/timeline", get(network::old_timeline))
         .route("/graph/network", get(network::network))
         .route(network::PANEL_ROUTE, get(network::panel))
+        .route(network::OLD_PANEL_ROUTE, get(network::old_panel))
         .route(network::LANES_PATH, get(network::lanes))
         .route(usage::PATH, get(usage::usage))
         .route(four_keys::PATH, get(four_keys::four_keys))
@@ -405,7 +406,7 @@ async fn home(State(app): State<Arc<App>>) -> Response {
     let services = vec![
         Service::new(
             "castlist",
-            "nav.actors",
+            "nav.sessions",
             castlist,
             vec![("nav.network", &nav.network), ("nav.usage", &nav.usage)],
         ),

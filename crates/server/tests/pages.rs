@@ -14,7 +14,7 @@ use axum::routing::{get as route_get, post as route_post};
 use common::{ARTIFACT_SHELF_LINK, App, error_type, get};
 use serde_json::{Value, json};
 
-const ACTOR: &str = "019a0000-0000-7000-8000-00000000000a";
+const SESSION: &str = "019a0000-0000-7000-8000-00000000000a";
 
 /// ページの記録 1 件（要る欄だけ）。
 fn page(project: &str, key: &str, kind: &str, n: u32) -> Value {
@@ -40,7 +40,7 @@ fn count(value: &str, count: i64) -> Value {
 fn facets() -> Value {
     json!({
         "waiting": 2, "answered": 1, "reviewWaiting": 3, "escalated": 0,
-        "senders": [{ "value": ACTOR, "count": 2, "note": "t-1.swe.1" }],
+        "senders": [{ "value": SESSION, "count": 2, "note": "t-1.swe.1" }],
         "roles": [count("software-engineer", 3), count("tpm", 1)],
         "workspaces": [{ "value": "workspace:1", "count": 3, "note": "A-1, B-2" }, count("", 1)],
         "kinds": [count("plan", 2)],
@@ -168,7 +168,7 @@ async fn 行は_記録と印を出す() {
             "createdAt": "2026-11-24T15:30:00.5Z",
             "askedAt": "2026-11-24T16:00:00Z", "waitsOn": "tpm", "verdict": "concerns",
             "targets": ["/p/A-1/plan-1.html", "/p/B-2/plan-3.html", "/q/Z-9/brief-2.html", "https://github.com/o/r/pull/191", "https://example.com/x"],
-            "sender": { "issuer": "tpm", "ref": "claude.session:a", "actor": { "id": ACTOR, "name": "t-1.swe.1", "kind": "ai" }, "resolvedAt": "2026-11-24T15:30:01Z" },
+            "sender": { "issuer": "tpm", "ref": "claude.session:a", "actor": { "id": SESSION, "name": "t-1.swe.1", "kind": "ai" }, "resolvedAt": "2026-11-24T15:30:01Z" },
         })),
         with(page("p", "A-1", "plan", 1), json!({ "sender": { "issuer": "tpm", "ref": "claude.session:b" } })),
         with(page("p", "A-1", "confirm", 2), json!({ "askedAt": "2026-11-24T01:00:00Z", "answeredAt": "2026-11-24T02:00:00Z" })),
@@ -190,7 +190,7 @@ async fn 行は_記録と印を出す() {
             "/p/A-1/brief-1.html"
         ]
     );
-    // レビューのページ: TPM 担当に上げた（待ちの相手の印）・判定・見た物（同じ Key・同じ project・ほかの project・PR・ほかの URL）。
+    // レビューのページ: TPM メンバーに上げた（待ちの相手の印）・判定・見た物（同じ Key・同じ project・ほかの project・PR・ほかの URL）。
     let line = row(&html, "/p/A-1/review-1.html");
     assert!(
         line.starts_with(r#"<li data-path="/p/A-1/review-1.html" data-at="2026-11-24T15:30:00.500Z" data-reply="waiting" data-on="tpm" data-verdict="concerns">"#),
@@ -204,7 +204,7 @@ async fn 行は_記録と印を出す() {
         r#"<span class="title" data-i18n="pages.untitled">（題なし）</span><span class="who">staff-engineer</span></a>"#,
         r#"<span class="links targets"><span data-i18n="pages.targets.seen">見た物</span>: <a href="/pages/?kind=x&#38;open=%2Fp%2FA-1%2Fplan-1.html">plan-1</a> <a href="/pages/?kind=x&#38;open=%2Fp%2FB-2%2Fplan-3.html">B-2/plan-3</a> <a href="/pages/?kind=x&#38;open=%2Fq%2FZ-9%2Fbrief-2.html">q/Z-9/brief-2</a> <a href="https://github.com/o/r/pull/191" target="_blank" rel="noopener">r#191</a> <a href="https://example.com/x" target="_blank" rel="noopener">https://example.com/x</a></span>"#,
         // 送り手: castlist の名（callboard のプロフィールへ）と、付随する id。
-        r#"<span class="sender"><a class="actor" href="/graph/network?actor=019a0000-0000-7000-8000-00000000000a" target="_blank" rel="noopener">t-1.swe.1</a><small>claude.session:a</small></span>"#,
+        r#"<span class="sender"><a class="session" href="/graph/network?session=019a0000-0000-7000-8000-00000000000a" target="_blank" rel="noopener">t-1.swe.1</a><small>claude.session:a</small></span>"#,
     ] {
         assert!(line.contains(part), "{part}: {line}");
     }
@@ -272,12 +272,12 @@ async fn 引数を_一覧の問いに渡す() {
     );
 
     let app = start(json!({ "pages": [] })).await;
-    app.html("/pages/?project=p&kind=plan&role=tpm&workspace=&q=%E3%81%BF%E3%81%8B%E3%82%93&reply=waiting&on=review&verdict=approve&actor=019a0000-0000-7000-8000-00000000000a&sort=created_at&at=6d65")
+    app.html("/pages/?project=p&kind=plan&role=tpm&workspace=&q=%E3%81%BF%E3%81%8B%E3%82%93&reply=waiting&on=review&verdict=approve&session=019a0000-0000-7000-8000-00000000000a&sort=created_at&at=6d65")
         .await;
     assert_eq!(
         asked(&app, "/api/pages"),
         pairs([
-            ("actor", ACTOR),
+            ("actor", SESSION),
             ("kind", "plan"),
             ("maxResults", "200"),
             ("nextToken", "6d65"),
@@ -324,7 +324,7 @@ async fn 操作の帯と_絞り込みの列を出す() {
         r#"<a class="btn" id="waiting" href="/pages/?reply=waiting" title="Product Manager の返事を待っているページだけに絞る" data-i18n-attr="title:pages.counter.waiting"><span data-i18n="pages.reply.waiting">返事待ち</span> <span data-i18n="pages.count" data-i18n-options="{&#34;n&#34;:2}">2 件</span></a>"#,
         r#"<a class="btn" id="review-waiting" href="/pages/?reply=waiting&#38;on=review" title="レビューの判定を待っている依頼書だけに絞る" data-i18n-attr="title:pages.counter.reviewWaiting"><span data-i18n="pages.reply.reviewWaiting">レビュー待ち</span> <span data-i18n="pages.count" data-i18n-options="{&#34;n&#34;:3}">3 件</span></a>"#,
         // 0 件の釦は隠す。
-        r#"id="escalated" href="/pages/?reply=waiting&#38;on=tpm" title="判定を受けずに TPM 担当へ上げ、まだ決まっていないレビューだけに絞る" data-i18n-attr="title:pages.counter.escalated" hidden><span data-i18n="pages.reply.escalated">上げた</span> <span data-i18n="pages.count" data-i18n-options="{&#34;n&#34;:0}">0 件</span></a>"#,
+        r#"id="escalated" href="/pages/?reply=waiting&#38;on=tpm" title="判定を受けずに TPM メンバーへ上げ、まだ決まっていないレビューだけに絞る" data-i18n-attr="title:pages.counter.escalated" hidden><span data-i18n="pages.reply.escalated">上げた</span> <span data-i18n="pages.count" data-i18n-options="{&#34;n&#34;:0}">0 件</span></a>"#,
         r#"<a class="btn" id="fresh" href="/pages/" hidden data-i18n="common.tray.fresh">● 新着</a>"#,
         r#"<h2 data-i18n="pages.filters.reply">返事</h2>"#,
         r#"<a href="/pages/?reply=waiting"><span><span data-i18n="pages.reply.waiting">返事待ち</span></span><span class="n">2</span></a>"#,
@@ -333,8 +333,8 @@ async fn 操作の帯と_絞り込みの列を出す() {
         r#"<h2 data-i18n="pages.filters.verdict">判定</h2>"#,
         r#"<a href="/pages/?verdict=concerns"><span><span data-i18n="pages.verdict.concerns">気になる所あり</span></span><span class="n">1</span></a>"#,
         r#"<h2 data-i18n="filters.sender">送り手</h2>"#,
-        r#"<a href="/pages/?actor=019a0000-0000-7000-8000-00000000000a"><span><span>t-1.swe.1</span></span><span class="n">2</span></a>"#,
-        r#"<h2 data-i18n="pages.filters.role">担当者（役割）</h2>"#,
+        r#"<a href="/pages/?session=019a0000-0000-7000-8000-00000000000a"><span><span>t-1.swe.1</span></span><span class="n">2</span></a>"#,
+        r#"<h2 data-i18n="pages.filters.role">メンバー（役割）</h2>"#,
         r#"<a href="/pages/?role=tpm"><span><span>tpm</span></span><span class="n">1</span></a>"#,
         r#"<h2 data-i18n="filters.workspace">workspace</h2>"#,
         // workspace には、その ID で置かれた Key を添える。空の値は「（不明）」。
@@ -477,7 +477,7 @@ async fn key_の画面は_file_の枠と上げる枠を出す() {
           "role": "product-manager", "workspace": "", "createdAt": "2026-11-24T00:00:00Z", "path": "/p/A-1/files/shot-2.png" },
         { "project": "p", "key": "A-1", "name": "notes", "ext": "txt", "n": "1", "type": "text/plain; charset=utf-8", "size": 512, "sha256": "cd",
           "role": "tpm", "workspace": "workspace:1", "createdAt": "2026-11-23T15:00:00Z", "path": "/p/A-1/files/notes-1.txt",
-          "sender": { "issuer": "tpm", "ref": "claude.session:a", "actor": { "id": ACTOR, "name": "t-1.swe.1", "kind": "ai" } } },
+          "sender": { "issuer": "tpm", "ref": "claude.session:a", "actor": { "id": SESSION, "name": "t-1.swe.1", "kind": "ai" } } },
     ]});
     let app = start_with(json!({ "pages": [] }), json!({ "reviews": [] }), files).await;
     let html = app.html("/pages/?project=p&key=A-1").await;
@@ -497,7 +497,7 @@ async fn key_の画面は_file_の枠と上げる枠を出す() {
         r#"<span class="who">47.1 KiB ・ product-manager ・ <time datetime="2026-11-24T00:00:00.000Z" title="2026-11-24T00:00:00.000Z">11-24 09:00</time></span><code class="ref">files/shot-2.png</code>"#.to_owned(),
         format!(r#"aria-hidden="true">txt</a><span class="meta"><a class="name" href="{ARTIFACT_SHELF_LINK}/p/A-1/files/notes-1.txt""#),
         r#"<span class="who">512 B ・ tpm ・ <time datetime="2026-11-23T15:00:00.000Z" title="2026-11-23T15:00:00.000Z">11-24 00:00</time></span>"#.to_owned(),
-        r#"<span class="sender"><a class="actor" href="/graph/network?actor=019a0000-0000-7000-8000-00000000000a" target="_blank" rel="noopener">t-1.swe.1</a><small>claude.session:a</small></span>"#.to_owned(),
+        r#"<span class="sender"><a class="session" href="/graph/network?session=019a0000-0000-7000-8000-00000000000a" target="_blank" rel="noopener">t-1.swe.1</a><small>claude.session:a</small></span>"#.to_owned(),
         // 上げる枠: 送る先は callboard の中継の道。受ける種類と上限は、pagetray の答え。
         r#"<div id="upload" class="box" role="region" aria-label="上げる枠" data-i18n-attr="aria-label:pages.upload.label" data-project="p" data-key="A-1" data-types="[[&#34;png&#34;,&#34;image/png&#34;],[&#34;txt&#34;,&#34;text/plain; charset=utf-8&#34;]]" data-max="16777216" data-upload="/api/artifact-shelf/projects/p/keys/A-1/files">"#.to_owned(),
         r#"<input type="file" accept=".png,.txt">"#.to_owned(),
@@ -556,6 +556,24 @@ async fn 画面の間の_link() {
     let (status, headers, _) = app.send(get("/pages")).await;
     assert_eq!(status, StatusCode::PERMANENT_REDIRECT);
     assert_eq!(headers[header::LOCATION], "/pages/");
+    // 送り手の前の引数の名（actor）は、session に替えて送る（ほかの引数は並びを保つ。両方あれば session を取る）。
+    for (from, to) in [
+        ("/pages/?actor=019a", "/pages/?session=019a"),
+        (
+            "/pages/?project=p&actor=019a&kind=plan",
+            "/pages/?project=p&session=019a&kind=plan",
+        ),
+        ("/pages/?actor=x&session=019a", "/pages/?session=019a"),
+        // 後ろに / の無い道でも、1 度で今の名の一覧へ送る。
+        (
+            "/pages?project=p&actor=019a",
+            "/pages/?project=p&session=019a",
+        ),
+    ] {
+        let (status, headers, _) = app.send(get(from)).await;
+        assert_eq!(status, StatusCode::PERMANENT_REDIRECT, "{from}");
+        assert_eq!(headers[header::LOCATION], to, "{from}");
+    }
 }
 
 /// 同じ名の引数を 2 度書いた物は 400 の画面。pagetray が引数を断れば、その訳を書いた 400 の画面。聞けなければ 503 の画面。

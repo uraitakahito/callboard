@@ -197,7 +197,7 @@ async fn 新しい_1000_通を_1_回読み_課題ごとに_最新の順で出す
         "{page}"
     );
 
-    // K-2: 依頼書（担当）と確認（PM）が返事待ち。前の者は PM。いつから（確認を送った時刻）と、ほかの返事待ちの数。
+    // K-2: 依頼書（メンバー）と確認（PM）が返事待ち。前の者は PM。いつから（確認を送った時刻）と、ほかの返事待ちの数。
     let waiting = row(&page, "K-2");
     for part in [
         r#"<a class="key" href="/messages/tasks/K-2">K-2</a>"#,
@@ -211,7 +211,7 @@ async fn 新しい_1000_通を_1_回読み_課題ごとに_最新の順で出す
     ] {
         assert!(waiting.contains(part), "{part}: {waiting}");
     }
-    // K-1: 済み。Staff のアクターの記録も、同じ課題に数える（4 + 1 + 1 = 6 通）。返事待ちの行は出さない。
+    // K-1: 済み。Staff のセッションの記録も、同じ課題に数える（4 + 1 + 1 = 6 通）。返事待ちの行は出さない。
     let done = row(&page, "K-1");
     assert!(
         done.contains(r#"<span class="status done" data-i18n="thread.status.done">済み</span>"#),
