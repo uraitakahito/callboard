@@ -5,12 +5,11 @@ use castlist_client::Client;
 use castlist_client::config::retry::RetryConfig;
 use castlist_client::config::timeout::TimeoutConfig;
 use castlist_client::config::{BehaviorVersion, Config};
-use castlist_client::operation::get_actor::GetActorOutput;
-use castlist_client::operation::get_lineage::GetLineageOutput;
-use castlist_client::operation::get_timeline::GetTimelineOutput;
-use castlist_client::operation::list_actors::ListActorsOutput;
+use castlist_client::operation::get_session::GetSessionOutput;
+use castlist_client::operation::get_session_lineage::GetSessionLineageOutput;
+use castlist_client::operation::list_sessions::ListSessionsOutput;
 use castlist_client::operation::list_usage::ListUsageOutput;
-use castlist_client::types::{Usage, UsageActor};
+use castlist_client::types::{GraphNode, Link, TimelineEvent, Usage, UsageSession};
 
 use super::{Failure, Health, SLOW, TIMEOUT, ask, http_client, reason, unreadable, within};
 use crate::ui::i18n::Text;
@@ -18,7 +17,7 @@ use crate::ui::i18n::Text;
 /// 記録に書く、呼ぶ先の名。
 const NAME: &str = "castlist";
 
-/// セッションを探す条件（ListActors の引数。画面が確かめた物）。
+/// セッションを探す条件（ListSessions の引数。画面が確かめた物）。
 #[derive(Clone, Debug, Default)]
 pub struct SessionSearch {
     /// `鍵:値`。重ねれば、どれも持つセッション。
@@ -58,11 +57,33 @@ pub struct UsageSearch {
 pub struct UsageAnswer {
     /// castlist が、初めの頁を読み始めた時刻。
     pub as_of: aws_smithy_types::DateTime,
-    pub rows: Vec<Usage>,
+    pub rows: Vec<SessionUsage>,
     /// 行に出てきたセッション（頁をまたいで、id で 1 つにした物）。
-    pub sessions: Vec<UsageActor>,
+    pub sessions: Vec<UsageSession>,
     /// 途中で止めた（`rows` は、そこまでの分）。訳は [`Cut`]。
     pub truncated: Option<Cut>,
+}
+
+/// 使用量の行 1 つと、そのセッションの id（castlist 4.1.0 の `sessionId`。無い答えは読めない物にした後の値）。
+#[derive(Clone, Debug)]
+pub struct SessionUsage {
+    pub session_id: String,
+    pub usage: Usage,
+}
+
+/// 図の点と線と、点の出来事（GetTimeline の答えのうち、使う物）。
+#[derive(Clone, Debug)]
+pub struct Timeline {
+    pub nodes: Vec<GraphNode>,
+    pub edges: Vec<Link>,
+    pub events: Vec<SessionEvent>,
+}
+
+/// 点の出来事 1 つと、そのセッションの id（castlist 4.1.0 の `sessionId`。無い答えは読めない物にした後の値）。
+#[derive(Clone, Debug)]
+pub struct SessionEvent {
+    pub session_id: String,
+    pub event: TimelineEvent,
 }
 
 /// 頁を引くのを、途中で止めた訳。
@@ -127,11 +148,20 @@ impl Castlist {
         .await
     }
 
-    /// セッション 1 つ（GetActor）。
-    pub async fn session(&self, id: &str) -> Result<GetActorOutput, Failure> {
+    /// castlist 4.1.0 で足した、新しい名のセッションの id の欄（`@required @clientOptional`。生成した client では Option）の値。
+    /// 生成した client は、答えに無い `@required` の欄を、`@clientOptional` でも既定の値（`Some` の空の字）で埋めるので、
+    /// 空の字も無い物とし、読めない答えにする（GetHealth の答えの欠けと同じ扱い。既定の値のまま使わない）。
+    fn session_id(&self, value: Option<String>) -> Result<String, Failure> {
+        value
+            .filter(|id| !id.is_empty())
+            .ok_or_else(|| Failure::Unavailable(unreadable(NAME, &self.api)))
+    }
+
+    /// セッション 1 つ（GetSession）。
+    pub async fn session(&self, id: &str) -> Result<GetSessionOutput, Failure> {
         self.client
-            .get_actor()
-            .actor_id(id)
+            .get_session()
+            .session_id(id)
             .customize()
             .mutate_request(ask())
             .send()
@@ -142,11 +172,11 @@ impl Castlist {
             })
     }
 
-    /// セッションから、起こした・継いだ線を上り下りした先（GetLineage。上は人の根まで、下は 1 段）。
-    pub async fn lineage(&self, id: &str) -> Result<GetLineageOutput, Failure> {
+    /// セッションから、起こした・継いだ線を上り下りした先（GetSessionLineage。上は人の根まで、下は 1 段）。
+    pub async fn lineage(&self, id: &str) -> Result<GetSessionLineageOutput, Failure> {
         self.client
-            .get_lineage()
-            .actor_id(id)
+            .get_session_lineage()
+            .session_id(id)
             .customize()
             .mutate_request(ask())
             .send()
@@ -157,10 +187,10 @@ impl Castlist {
             })
     }
 
-    /// セッションを探す（ListActors。監査の検索）。条件は、画面が確かめた物。
-    pub async fn sessions(&self, search: &SessionSearch) -> Result<ListActorsOutput, Failure> {
+    /// セッションを探す（ListSessions。監査の検索）。条件は、画面が確かめた物。
+    pub async fn sessions(&self, search: &SessionSearch) -> Result<ListSessionsOutput, Failure> {
         self.client
-            .list_actors()
+            .list_sessions()
             .set_label((!search.labels.is_empty()).then(|| search.labels.clone()))
             .set_binding(search.binding.clone())
             .set_at(search.at)
@@ -220,12 +250,21 @@ impl Castlist {
         };
         let mut seen = HashSet::new();
         for asked in 1.. {
-            answer.rows.extend(page.usage);
-            answer.sessions.extend(
-                page.actors
-                    .into_iter()
-                    .filter(|a| seen.insert(a.id.clone())),
-            );
+            // 行に出てきたセッション（4.1.0 の sessions）。答えに無ければ、生成した client が空の並びで埋めるので、行が在るのに
+            // 空なら読めない答えとする。
+            let Some(sessions) = page
+                .sessions
+                .filter(|s| !s.is_empty() || page.usage.is_empty())
+            else {
+                return Err(Failure::Unavailable(unreadable(NAME, &self.api)));
+            };
+            for mut usage in page.usage {
+                let session_id = self.session_id(usage.session_id.take())?;
+                answer.rows.push(SessionUsage { session_id, usage });
+            }
+            answer
+                .sessions
+                .extend(sessions.into_iter().filter(|s| seen.insert(s.id.clone())));
             let Some(token) = page.next_token else { break };
             if asked == USAGE_MAX_PAGES {
                 answer.truncated = Some(Cut::Pages);
@@ -263,7 +302,7 @@ impl Castlist {
             .from(search.from)
             .to(search.to)
             .set_label((!search.labels.is_empty()).then(|| search.labels.clone()))
-            .set_actor_id(search.session_id.clone())
+            .set_session_id(search.session_id.clone())
             .max_results(USAGE_PAGE_SIZE)
             .set_next_token(next)
             .customize()
@@ -282,13 +321,15 @@ impl Castlist {
 
     /// 図の点と線と、点の出来事（GetTimeline）を、時刻の窓で読む（相関図の期間の筋が、線とセッションごとの帯を引くのに使う）。
     /// `label` は `鍵:値`（画面が確かめた物）、`from`・`to` は登録を受けた時刻の窓。castlist が引数を断れば [`Failure::Rejected`]。
+    /// 出来事に `sessionId` の無い答えは、読めない物とする。
     pub async fn timeline_of(
         &self,
         label: Option<&str>,
         from: aws_smithy_types::DateTime,
         to: aws_smithy_types::DateTime,
-    ) -> Result<GetTimelineOutput, Failure> {
-        self.client
+    ) -> Result<Timeline, Failure> {
+        let output = self
+            .client
             .get_timeline()
             .set_label(label.map(str::to_owned))
             .from(from)
@@ -302,6 +343,19 @@ impl Castlist {
                     Failure::Rejected(e.meta().message().unwrap_or_default().to_owned())
                 }
                 _ => Failure::Unavailable(reason(NAME, &self.api, &e)),
+            })?;
+        let events = output
+            .events
+            .into_iter()
+            .map(|mut event| {
+                let session_id = self.session_id(event.session_id.take())?;
+                Ok(SessionEvent { session_id, event })
             })
+            .collect::<Result<_, Failure>>()?;
+        Ok(Timeline {
+            nodes: output.nodes,
+            edges: output.edges,
+            events,
+        })
     }
 }

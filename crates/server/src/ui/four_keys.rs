@@ -514,8 +514,8 @@ async fn read(app: &App, four_keys: &FourKeys, window: Window, now: i64, recorde
                 .rows
                 .iter()
                 .map(|r| summary::Cost {
-                    to_at: r.to_at.secs(),
-                    micro_usd: r.cost_micro_usd,
+                    to_at: r.usage.to_at.secs(),
+                    micro_usd: r.usage.cost_micro_usd,
                 })
                 .collect();
             (Some(costs), note)

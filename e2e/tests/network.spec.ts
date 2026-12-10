@@ -470,7 +470,7 @@ test('model と effort の絞りは、合わないセッションとその線を
 
 test('ラベルの絞りは材料の道に渡し、その答えだけを描く', async ({ page }) => {
   const answer = await lanes(page, '?label=tpm.key:t-99');
-  // other.1 だけ（ListActors のラベルの絞り。起こした tpm.1 は別の Key なので入らず、線も無い）。
+  // other.1 だけ（ListSessions のラベルの絞り。起こした tpm.1 は別の Key なので入らず、線も無い）。
   expect(answer.sessions.map((a) => a.name)).toEqual(['other.1']);
   await open(page, '/graph/network?label=tpm.key:t-99&from=&to=');
   expect(await counts(page)).toEqual({ lanes: 1, sessions: 1, edges: 0, visibleSessions: 1, visibleEdges: 0 });

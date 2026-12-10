@@ -56,7 +56,7 @@ castlist・artifact-shelf・pagetray が生きているか（「つながって�
 
 - 前の一覧の URL に期間の端が 1 つも無ければ、直近 7 日（今まで）を `from`・`to` に明示して付ける（条件の無い一覧の既定と同じ組。相関図の既定は 24 時間なので）。この時、次の頁の `after` は落とす。期間を書かずにラベルなどで絞った一覧は期間を切らなかったが、図は窓が要るので、7 日に縮む。
 - 期間の端が片方だけなら、その端だけを運び、無い方は相関図の決まりで埋める（`active_to` だけなら、その 24 時間前から。`active_from` だけなら、今まで（そこから今までが 24 時間に満たなければ、`active_from` から 24 時間）。前の一覧は、無い方の端では切らなかった）。
-- 登場の記録が無いセッション（登録だけのセッション）は、表に出ない（表は、いつも期間で castlist の `ListActors` に聞き、castlist は期間で聞くと登場していないセッションを返さない）。前の一覧は、期間を書かずにラベルなどで絞った時に出していた。盤は、id で今も開ける。
+- 登場の記録が無いセッション（登録だけのセッション）は、表に出ない（表は、いつも期間で castlist の `ListSessions` に聞き、castlist は期間で聞くと登場していないセッションを返さない）。前の一覧は、期間を書かずにラベルなどで絞った時に出していた。盤は、id で今も開ける。
 - `/actors/{id}` は、無いセッションでも castlist に聞けない時も、相関図の頁（200）に着き、盤に訳を書く（前のプロフィールは 404・503 の頁）。
 - 308 は browser が覚えるので、`/actors` の道の名（`/actors/`・`/actors`・`/actors/{id}`）は、別の物に使い直さない。
 
@@ -71,7 +71,7 @@ Claude Code の session 1 つの呼び名を「アクター」（英語の画面
 | `/pages/?…&actor=<id>`・`/pages?…&actor=<id>` | 同じ決まりで、`actor` を `session` に替えたページの一覧 `/pages/?…&session=<id>`（送り手の絞り。後ろに / の無い道も 1 度で送る） |
 
 - 前の一覧とプロフィールの道（上の `/actors/`・`/actors`・`/actors/{id}`）は、今の名（`#sessions`・`?session=<id>`）へじかに送る（2 度送らない）。
-- castlist・artifact-shelf の API の名（`ListActors`・`actorId`・送り手の `actor` など）と、生成した client の型と操作の名は替えていない（呼ぶ先の名のため）。
+- castlist の API は、castlist 4.1.0 で足したセッションの名の操作と欄（`ListSessions`・`GetSession`・`GetSessionLineage`、`sessionId`・`sessions`）を呼ぶ。前の名（`ListActors`・`actorId`・`actors` など。castlist では @deprecated）は読まない（server の crate の lint `deprecated = "deny"` で止める）。新しい名の欄の無い答えは、読めない答えとする（「castlist に聞けません（答えを読めません）」）。artifact-shelf の API の名（送り手の `actor` など）は替えていない（呼ぶ先の名のため）。
 - 308 は browser が覚えるので、前の名の道（`/graph/network/actor/{id}`）は、別の物に使い直さない。
 
 ## `GET /graph/timeline` 前のタイムライン（4.0.0 で消した）
@@ -89,9 +89,9 @@ Claude Code のセッションが使ったトークンの数と額を、全体�
 - **行**: castlist の 1 行は、セッション 1 人の、同じ種類（model・agent type・速さ・service tier）の API リクエストのまとめ。行の区間（`fromAt`〜`toAt`。まとめたリクエストの初めと終わりの時刻）は、同じ UTC の時の内に収まる（castlist の決まり）。どの長さでまとめるかは送り手が決める: roster は、UTC の 10 分の枠ごとにまとめて送る（roster の PR #302 から。その前の行は、1 時間の枠ごと）。同じセッション・同じ枠・同じ種類の行は 2 つ以上在りうるので、数は足し、最大の total input tokens は大きい方を取り、total input tokens の段は番号ごとに足す。
 - **引数**: `label`（`鍵:値`。何度でも。重ねれば、どれも持つセッションの行）・`from`・`to`（期間。「期間の欄」と同じ欄と、期間をすぐ選ぶ link）。form は空の欄も送るので、空の値は付けなかったのと同じにする。
 - **ラベルの欄**（t-nd3w）: ラベルを覚えていなくても選べるように、form は「役割」（`tpm.role`）と「課題」（`tpm.subject`）を選ぶ一覧（`<select>`）にし、ほかのラベルは「ほかのラベル」の欄（`<input list>`）に打つ。一覧の値も欄の値も、引数の名は `label`（値は `鍵:値`。一覧の「すべて」は空の値）なので、URL と castlist への渡し方は欄だけの時と同じ。
-  - **候補**: 表示と同じ期間（揃えた後）に稼働したセッションを、castlist の `ListActors`（`activeFrom`・`activeTo`・`sort=entered`・`order=desc`・`maxResults=1000`。ラベルの絞りは付けない）で、`ListUsage` と並べて聞き、セッションのラベルから作る。絞っても候補は減らない。1 頁だけ読むので、期間に稼働したセッションが 1,000 を越えると、古く登場したセッションのラベルは候補に出ない（log に 1 行書く）。一覧の option は「software-engineer（72 セッション）」、欄の候補（`<datalist>`）は値と「tpm.key:t-nd3w（1 セッション）」（字にも値を書く。Firefox は候補に値の代わりに字を出すため）。並びはセッションの多い順、同じなら字の順。`tpm.launch`（起こした回の id）は候補にしない。作る計算は `crates/server/src/ui/usage_labels.rs`（外に触らない純な計算で、単体の試験を持つ）。
+  - **候補**: 表示と同じ期間（揃えた後）に稼働したセッションを、castlist の `ListSessions`（`activeFrom`・`activeTo`・`sort=entered`・`order=desc`・`maxResults=1000`。ラベルの絞りは付けない）で、`ListUsage` と並べて聞き、セッションのラベルから作る。絞っても候補は減らない。1 頁だけ読むので、期間に稼働したセッションが 1,000 を越えると、古く登場したセッションのラベルは候補に出ない（log に 1 行書く）。一覧の option は「software-engineer（72 セッション）」、欄の候補（`<datalist>`）は値と「tpm.key:t-nd3w（1 セッション）」（字にも値を書く。Firefox は候補に値の代わりに字を出すため）。並びはセッションの多い順、同じなら字の順。`tpm.launch`（起こした回の id）は候補にしない。作る計算は `crates/server/src/ui/usage_labels.rs`（外に触らない純な計算で、単体の試験を持つ）。
   - **今の値**: URL の `label` のうち、初めの `tpm.role:…` を役割の一覧で、初めの `tpm.subject:…` を課題の一覧で選んでおき、残りは「ほかのラベル」の欄に URL の順に出す（その後に空の欄を 1 つ）。一覧で選んだ値が候補に無ければ（期間の外のセッションなど）、セッションの数を付けずに一覧に足す（送り直しても条件が消えない）。
-  - **待つ長さ**: 候補は 1 秒（`CANDIDATE_TIMEOUT`。相関図のセッションの表の額の列と同じ）で切る。候補は飾りで、使用量の数は `ListUsage` だけで決まるので、候補のために画面を待たせない。候補を引けない時（castlist が `ListActors` に答えない・断った・1 秒を過ぎた）も、使用量の画面は出す（一覧は今の値だけ、欄は候補無し。log に 1 行）。
+  - **待つ長さ**: 候補は 1 秒（`CANDIDATE_TIMEOUT`。相関図のセッションの表の額の列と同じ）で切る。候補は飾りで、使用量の数は `ListUsage` だけで決まるので、候補のために画面を待たせない。候補を引けない時（castlist が `ListSessions` に答えない・断った・1 秒を過ぎた）も、使用量の画面は出す（一覧は今の値だけ、欄は候補無し。log に 1 行）。
   - **課題の一覧は `tpm.subject` だけ**: 「課題ごと」の表は `tpm.subject` が無ければ `tpm.key` で分けるが、課題の一覧は `tpm.subject` だけから作る（絞りはラベルのどれも持つセッションなので、「`tpm.subject` か `tpm.key`」をまとめて選ぶ形は作れない）。`tpm.key` だけのセッション（表の「devops」など）は、「ほかのラベル」の欄で `tpm.key:…` を選ぶ。
   - 候補の数は、稼働したセッションの数で、使用量の行の無いセッションも入る。そのラベルを選ぶと、表が空になることがある。相関図のセッションの表の「ラベル」の欄は、手で打つ欄のまま。
 - **期間**: 時の境に揃えてから castlist に送る（始めは時の初めに切り下げ、終わりは時の境に切り上げる。日本時間と UTC は、時の境が同じ）。行が期間に入るかは、行の終わりの時刻で決まるので、時の途中で切ると、端の 1 時間の行が欠けたり余ったりするため。**送った期間（揃えた後）を、日本時間で画面に書く**（「集めた期間」）。form の欄には、入れたとおりの値を出す。
@@ -129,7 +129,7 @@ Claude Code のセッションが使ったトークンの数と額を、全体�
 - **升**: 額（ドルの小数 2 桁）とリクエストの数。その組の行が無ければ「—」。マウスを重ねると、1 リクエストあたりの額（ドルの小数 3 桁。`title`）。
 - **下の行**: model ごとの計・全体の額に対する比・1 リクエストあたり（右の端は全体）。
 - **地の色**: 升の額の、全体の額（絞った後）に対する比で 3 段（10% 以上・1% 以上・0 より大きい）。段の境は `usage_summary.rs` の `HEAT` の 1 か所で、凡例の字は境の数を値で受ける。class（`heat-1`〜`heat-3`）で塗り、色は `site.css` の `--heat-1`〜`--heat-3`（明るい色と暗い色）。CSP は替えない。全体の額が 0 なら、どの升も塗らない。
-- **effort**: 役割の行の名の下に、その行の main のリクエストを持つセッションの、最新の effort（1 種類なら名だけ、2 種類以上なら「medium（76 セッション）・low（1 セッション）」とセッションの多い順）。使用量の行に effort は無いので、絞りの候補と同じ `ListActors` の答え（セッションの最新の `effort`）から引く（castlist への問いは増やさない）。期間の内に effort を替えたセッションも今の値で数え、subagent の effort は記録に無い（表の下の注）。候補を引けない時（1 秒を過ぎた・断られた）は effort を出さず、表の下に「effort を、時間内に引けませんでした」と書く。セッションが 1,000 を越えた時（答えに次の頁の印が在る時）は、新しく登場したセッションの分だけなので、そう書く。
+- **effort**: 役割の行の名の下に、その行の main のリクエストを持つセッションの、最新の effort（1 種類なら名だけ、2 種類以上なら「medium（76 セッション）・low（1 セッション）」とセッションの多い順）。使用量の行に effort は無いので、絞りの候補と同じ `ListSessions` の答え（セッションの最新の `effort`）から引く（castlist への問いは増やさない）。期間の内に effort を替えたセッションも今の値で数え、subagent の effort は記録に無い（表の下の注）。候補を引けない時（1 秒を過ぎた・断られた）は effort を出さず、表の下に「effort を、時間内に引けませんでした」と書く。セッションが 1,000 を越えた時（答えに次の頁の印が在る時）は、新しく登場したセッションの分だけなので、そう書く。
 - 行列の計算（`by_model`・`heat`）も、`usage_summary.rs` の純な計算で、単体の試験を持つ。
 
 まとめる計算（`crates/server/src/ui/usage_summary.rs`）は、外に触らない純な計算で、単体の試験を持つ。まとめる計算と HTML を組むのは、`tokio::task::spawn_blocking` の糸で行う。
@@ -188,7 +188,7 @@ Claude Code のセッションが使ったトークンの数と額を、全体�
 
 ### セッションの盤
 
-相関図で選んだセッションの中身を、図の横（狭い画面では図の下）に表示する（t-q7bu。4.2.0 から）。中身（`templates/session_panel.html`・`crates/server/src/ui/session_panel.rs`。事実・起こした系譜・使用量・出来事）は、4.2.0 ではプロフィール（`/actors/{id}`）の本文と同じ部品で、5.0.0 でプロフィールの頁を消してからは、この盤だけが出す（前の道は、そのセッションを選んだ相関図へ送る。上の「前のセッションの一覧とプロフィール」）。callboard が castlist の API の 2 つの答え（セッション 1 つ `GetActor` と、起動した・引き継いだ線を辿った先 `GetLineage`。上は人の起点まで、下は 1 段）から組んで、HTML で返す。
+相関図で選んだセッションの中身を、図の横（狭い画面では図の下）に表示する（t-q7bu。4.2.0 から）。中身（`templates/session_panel.html`・`crates/server/src/ui/session_panel.rs`。事実・起こした系譜・使用量・出来事）は、4.2.0 ではプロフィール（`/actors/{id}`）の本文と同じ部品で、5.0.0 でプロフィールの頁を消してからは、この盤だけが出す（前の道は、そのセッションを選んだ相関図へ送る。上の「前のセッションの一覧とプロフィール」）。callboard が castlist の API の 2 つの答え（セッション 1 つ `GetSession` と、起動した・引き継いだ線を辿った先 `GetSessionLineage`。上は人の起点まで、下は 1 段）から組んで、HTML で返す。
 
 - 選んだセッションは URL の `session=<id>` が持つ。点か帯を押すと、script が URL に `session` と、描いた図の期間（`from`・`to`。既定の 24 時間でも明示する）を足して履歴に積み、盤を出す（頁は読み直さない）。戻る・進むで盤も替わる。図と表の絞りの form（隠した欄）と、「すぐ選ぶ期間」・表の次の頁・表の絞りを消す link は `session` を持ち回し、script が選び替える・閉じるたびに書き替える。無いセッションは持ち回さない（castlist に聞けなかった時は持ち回す）。選んでいる点をもう 1 度押しても、履歴は積まない。描き終える前に盤の中の link を押した時の期間は、材料の道（`data-src`）の物。
 - 期間を書かずに `?session=<id>` で開くと、そのセッションの稼働した間から窓を決める: 終わりは、稼働中か退場が無ければ今、退場していれば最後の退場（今より後にはしない）。始めは最初の登場（無ければ登録）。窓は 24 時間から 7 日に収め、長ければ終わりから 7 日、短ければ終わりの 24 時間前から（登場が無く今は稼働していないセッションは、終わりが今になるので、登録が 7 日より前なら窓は今までの 7 日になり、図にそのセッションが出ないことがある）。決めた窓（秒に丸めた日本時間）を、材料の道と頭の link に明示する。
@@ -219,17 +219,17 @@ Claude Code のセッションが使ったトークンの数と額を、全体�
 
 #### 節「使用量」
 
-castlist の `ListUsage` を、セッションの 2 つの問いと一緒に、3 つ目として聞く（`actorId` で、そのセッションの行だけ。期間は、今を時の境に切り上げた時刻までの 31 日）。
+castlist の `ListUsage` を、セッションの 2 つの問いと一緒に、3 つ目として聞く（`sessionId` で、そのセッションの行だけ。期間は、今を時の境に切り上げた時刻までの 31 日）。
 
 - **3 つ目が落ちても、盤は出す**: 数の問いが落ちた時（castlist が 2.1.0 より古い 404・503・時間切れ）は、この節だけを「数を読めません（訳）。」にする。セッションの 2 つの問いのどちらかが落ちた時は、今までどおり盤ごと「そのセッションは無い」か、聞けない訳（断片の道は 404 か 503）。
 - 行が無ければ「この 31 日に、数の記録はありません。」。
 - **total input tokens の段々の線**: 横は時刻（日本時間。目盛りの決め方は `crates/server/src/ui/ticks.rs`。前はタイムラインと共有）、縦は total input tokens。1 時間（UTC の時。行の区間の終わりの時刻 `toAt` で決める）ごとの、main の API リクエストの最大の total input tokens を、その時の初めから終わりまでの横の線にし、続く時は縦の線でつなぐ。記録の無い時は線を切る。200k に横の点線（縦の目盛りは、いつも 200k を含める）。横の幅は、数の記録の在る時の内だけ（その外の圧縮の印は描かない）。時にマウスを重ねると、時と値。横の範囲は、記録の在る初めの時から終わりの時まで（圧縮の印がその外なら、印まで延ばす）。main の API リクエストが無ければ、線の図は出さない。
-- **圧縮の印**: このセッションの出来事のうち、期間の内の要約（`compacted`）の受け取った時刻に、縦の点線。マウスを重ねると、出来事の名と時刻と、`detail` に `preTokens`・`postTokens` が在れば「（180k → 30k）」の形で要約の前と後のトークン（Claude Code が付けた別の数なので、total input tokens とは呼ばない）。出来事は、盤がもう読んでいる `GetActor` の答えから取る。
+- **圧縮の印**: このセッションの出来事のうち、期間の内の要約（`compacted`）の受け取った時刻に、縦の点線。マウスを重ねると、出来事の名と時刻と、`detail` に `preTokens`・`postTokens` が在れば「（180k → 30k）」の形で要約の前と後のトークン（Claude Code が付けた別の数なので、total input tokens とは呼ばない）。出来事は、盤がもう読んでいる `GetSession` の答えから取る。
 - **図の作り**: サーバーで座標を出し、template が `<svg>` の中に `rect`・`line`・`path`・`text` を並べる（script は使わない）。座標の計算（縦の目盛り・段々の線の path）は `crates/server/src/ui/usage_chart.rs`（外に触らない純な計算で、単体の試験を持つ）、SVG は `templates/macros.html` の `chart`。幅 720 px・高さ 220 px の決まった大きさ（左に 64 px の縦の目盛りの字、下に 28 px の横の目盛りの字）。狭い画面では、図ごと横に送る。縦の目盛りは 0 から、1・2・5 × 10 の冪の刻みで 4 つほど（10k より細かくしない。字は「100k」）。字は SVG の `text`、図に `role="img"` と `aria-label`、マウスを重ねた時の字は `<title>`。線の色は `site.css` の `--chart-main`（model の色 `--m-opus` を借りるので、明るい色と暗い色の両方で替わる。点線は `--warn`）。CSP は替えない（`style=""` を使わない）。
 
 ### セッションの表
 
-相関図の下（`<section id="sessions">`）に、図と同じラベルと同じ「稼働した期間」で絞ったセッションを、最初の登場の新しい順に表で出す（t-q7bu。4.2.0 から）。表（`templates/session_table.html`・`crates/server/src/ui/session_table.rs`。列・額の列・次の頁）は、4.2.0 ではセッションの一覧（`/actors/`）と同じ部品で、5.0.0 で一覧の頁を消してからは、この表だけが出す（前の道は、この表へ送る。上の「前のセッションの一覧とプロフィール」）。callboard が castlist の `ListActors` に 1 度聞いて組む。script も WebGL も使わない。
+相関図の下（`<section id="sessions">`）に、図と同じラベルと同じ「稼働した期間」で絞ったセッションを、最初の登場の新しい順に表で出す（t-q7bu。4.2.0 から）。表（`templates/session_table.html`・`crates/server/src/ui/session_table.rs`。列・額の列・次の頁）は、4.2.0 ではセッションの一覧（`/actors/`）と同じ部品で、5.0.0 で一覧の頁を消してからは、この表だけが出す（前の道は、この表へ送る。上の「前のセッションの一覧とプロフィール」）。callboard が castlist の `ListSessions` に 1 度聞いて組む。script も WebGL も使わない。
 
 | 列 | 中身 |
 |---|---|
@@ -242,7 +242,7 @@ castlist の `ListUsage` を、セッションの 2 つの問いと一緒に、3
 | 時刻ずれ | セッション・出来事・model と effort のどれかに、送り手の時計がずれた行がある |
 | 額・最大の total input tokens | 表の期間の、そのセッションの額（main と subagent の計）と、最大の total input tokens（main の API リクエスト）。数の無いセッションは「—」（下の「額の列」） |
 
-絞り込みは、castlist の監査の検索 `ListActors`（`GET /api/actors`）と同じ条件を、画面の引数の名（snake_case。`launchedBy` は `launched_by`、`maxResults` は `limit`、`nextToken` は `after`）で URL に置く。引数は callboard が確かめ（`crates/server/src/ui/session_table.rs`・`ui/params.rs`）、確かめた物を castlist の API に渡す（稼働した期間は、図の `from`・`to` を `activeFrom`・`activeTo` にして渡す）。表の form には `label`（2 つ目から。何度でも）・`active`（状態: すべて・稼働中・停止）・`kind`（種類: すべて・人。人を探す道として残す。AI だけに絞る選び肢は無いが、URL の `kind=ai` は今と同じく AI だけに絞る）・`model`・`effort`・`skewed`（時刻ずれあり）の欄がある。ほかの引数（`binding`・`at`・`launched_by`・`sort`・`order`・`limit`）も URL に書けば効き、form を送り直しても残る。
+絞り込みは、castlist の監査の検索 `ListSessions`（`GET /api/sessions`）と同じ条件を、画面の引数の名（snake_case。`launchedBy` は `launched_by`、`maxResults` は `limit`、`nextToken` は `after`）で URL に置く。引数は callboard が確かめ（`crates/server/src/ui/session_table.rs`・`ui/params.rs`）、確かめた物を castlist の API に渡す（稼働した期間は、図の `from`・`to` を `activeFrom`・`activeTo` にして渡す）。表の form には `label`（2 つ目から。何度でも）・`active`（状態: すべて・稼働中・停止）・`kind`（種類: すべて・人。人を探す道として残す。AI だけに絞る選び肢は無いが、URL の `kind=ai` は今と同じく AI だけに絞る）・`model`・`effort`・`skewed`（時刻ずれあり）の欄がある。ほかの引数（`binding`・`at`・`launched_by`・`sort`・`order`・`limit`）も URL に書けば効き、form を送り直しても残る。
 
 - 絞りは前の一覧と同じ名（`label`・`binding`・`at`・`kind`・`model`・`effort`・`active`・`launched_by`・`skewed`・`sort`・`order`・`limit`・`after`）で、期間だけが相関図の `from`・`to`（書かなければ直近 24 時間。5.0.0 から、前の一覧の既定（条件が無ければ「この 7 日に稼働したセッション」）と、そう書く注は無い。`?session=` で開いた時は、そのセッションから決めた窓）。表の絞りの form は、期間と選んだセッションと、図の絞りの初めの `label` を隠した欄で持ち（初めの `label` は図の form で替える。表の欄は 2 つ目からの `label`）、`/graph/network#sessions` へ送る。消す link は、図の絞りと選んだセッションを残して表の絞りを外す。図の form も、表の絞りを隠した欄で持つ（次の頁の `after` は、どちらの form も落とす）。
 - 名の link は、今の絞りと期間のまま、そのセッションを選んだ相関図（`/graph/network?…&session=<id>`）。script は、修飾の鍵の無い左の押しを受け、頁を読み直さずに盤を出して図の所へ戻る（WebGL が無くても同じ）。
@@ -256,7 +256,7 @@ castlist の `ListUsage` を、セッションの 2 つの問いと一緒に、3
 
 #### 額の列
 
-表の行の「額」と「最大の total input tokens」は、castlist の `ListUsage`（castlist 2.1.0 から）を 1 度（頁はみな引く）聞いて、callboard がセッションごとに足した物。表の問い（`ListActors`）と一緒に聞く。
+表の行の「額」と「最大の total input tokens」は、castlist の `ListUsage`（castlist 2.1.0 から）を 1 度（頁はみな引く）聞いて、callboard がセッションごとに足した物。表の問い（`ListSessions`）と一緒に聞く。
 
 - **期間**: 表の期間（図の `from`・`to`）を、[使用量](#get-usage-使用量)と同じく時の境に揃えた物。ラベル（`label`）も同じ物で絞る。表の下に、揃えた期間を書く。
 - **中身**: 額は main と subagent の API リクエストの計。最大の total input tokens は main の API リクエストだけ（同じ時の行が 2 つ以上あれば、大きい方）。数の行の無いセッションは「—」。
@@ -271,7 +271,7 @@ castlist の `ListUsage` を、セッションの 2 つの問いと一緒に、3
 相関図を「期間の筋」（3D の時のトンネル。AI-47）にするための材料を、callboard が castlist から組んで返す道（JSON）。並べ方の計算は純な関数（`crates/server/src/ui/network_lanes.rs`。セッションごとの帯の決め方は `crates/server/src/ui/presence.rs`。前のタイムラインの決め方を移した物）で、描くのは script。
 
 - 引数: `label`（`鍵:値`）・`from`・`to`（稼働した期間の窓。RFC 3339 か、画面の日時の欄の形）。期間を書かなければ直近 24 時間。`from` だけなら今まで（24 時間に満たなければ `from` から 24 時間）、`to` だけなら `to` の 24 時間前から。`from` が `to` より後なら 400（`network.errors.notAfter`）、24 時間の足し引きが扱える時刻（9999 年まで）を越えれば 400（`network.errors.range`）。
-- セッション: castlist の `ListActors` を `activeFrom`・`activeTo`（最初の登場から最後の退場まで、退場が無ければ今まで、が窓に掛かるセッション）で、1000 ずつ頁をみな引く（10 頁まで。越えたら `truncated` が真）。castlist の稼働の窓は、稼働中のセッションを先の窓（今より後）にも入れるので、稼働した間（稼働中なら今まで）が窓に掛からないセッションは落とす。人のセッションは、登場の出来事を持たないと稼働の窓に入らないので、下の `GetTimeline` が線の端として返す点（`kind` が `human`）のうち、期間に稼働したセッションと線で結ばれた人だけを足す。
+- セッション: castlist の `ListSessions` を `activeFrom`・`activeTo`（最初の登場から最後の退場まで、退場が無ければ今まで、が窓に掛かるセッション）で、1000 ずつ頁をみな引く（10 頁まで。越えたら `truncated` が真）。castlist の稼働の窓は、稼働中のセッションを先の窓（今より後）にも入れるので、稼働した間（稼働中なら今まで）が窓に掛からないセッションは落とす。人のセッションは、登場の出来事を持たないと稼働の窓に入らないので、下の `GetTimeline` が線の端として返す点（`kind` が `human`）のうち、期間に稼働したセッションと線で結ばれた人だけを足す。
 - 置き場: 人と、課題をまたぐセッション（ラベル `tpm.role` が `tpm`・`auditor`・`devops-engineer`）は真ん中の軸（`axis`）。ほかのセッションは、課題の Key（ラベル `tpm.subject`、無ければ `tpm.key`）の筋（`lane`）。Staff Engineer メンバーのセッションは `tpm.subject`（親の課題）を持つので、メンバーと同じ筋に入る。ラベルの無いセッションだけ、名の決まり `<Key>-<役>.<番号>` を控えに使う。Key も役割も取れないセッションは、数（`unplaced`）だけを返す。
 - 筋: 期間に稼働したセッションを 1 人でも持つ課題。Key の大小はそろえて 1 つにまとめ（名の決まりから取った `ai-47` とラベルの `AI-47`）、見せる字はラベルの物を先に使う。`tpm.subject` の無い前の版のセッションの `tpm.key`（`t-m4pw.staff`）は `.` の前を取る。始めと終わりは、その課題のセッションの最初の登場と最後の退場（稼働中のセッションがあれば今）で、終わりは窓の終わりで切る。筋は始めの順（同じなら Key の字の順）。
 - セッションごとの帯（筋のセッションの `spans`）: 下の `GetTimeline` の、そのセッションの出来事から、前のタイムラインと同じ決め方で作る（登場・再登場・分身で始まり、交代・退場・幕引きで終わる。居る間の登場と居ない間の退場は何もしない）。停止の後にまた来れば帯は別。終わりの無い帯は今まで（セッションが今は止まっていれば最後の退場まで）で、セッションが稼働中なら `open` が真。推しの幕引き（`closed` で `inferred`）で終わった帯は `inferred` が真。窓の外の帯は落とし、窓の端で切る。GetTimeline の出来事は、点のセッション（窓に登録された組と、組に触れる線の向こうの端）の出来事の全部で、窓で切られない。点に無い筋のセッション（線と出来事を引く窓の始めより前に登録され、窓の中のセッションと線で結ばれないセッション）は出来事が無く、最初の登場から最後の退場まで（稼働中なら今まで）の 1 本。軸のセッションの `spans` は空。
@@ -323,7 +323,7 @@ id は英語のまま（castlist の API）。名は画面だけで、字は訳�
 - **サーバーは日本語の字だけを組む。** 英語の字は組まない（英語の字は、ブラウザーが同じ鍵と値で組む）。 template は字を書く要素に鍵を付け（`<a href="/graph/network" data-i18n="nav.network">{{ "nav.network"|t }}</a>`）、filter `t`（`crates/server/src/ui/i18n.rs`）が `ja.json` から日本語の字を引く。JavaScript を切っても日本語で読め、日本語の人には開いた時の字の空きが無い。属性は `data-i18n-attr="aria-label:<鍵>;title:<鍵>"`、差し込む値は `data-i18n-options='{"n":3}'`。
 - **英語はブラウザーで差し替える。** どの画面も `<head>` で、取り込んだ i18next・`/static/locales/ja.js`・`/static/locales/en.js`・`/static/i18n.js` の順に、`defer` を付けずに読む。訳の中身を同期の script で読むので、i18next は同期で起き、本文の script は起きた時から `window.callboardT(鍵, 値)` で字を引ける。
 - **言語の選び**: cookie `callboard-lang`（`ja` か `en` のほかの値は無い物とみなす）→ ブラウザーの言語の並びの初めの 1 つ（`en-US` は `en` に寄せる）→ 日本語。`ja`・`en` のほかは日本語。頭の帯の右の「日本語 / English」で選び直せ、選んだ物は cookie（1 年・`SameSite=Lax`）に残る。切り替えは JavaScript が出す（JavaScript が無い時は出さない）。選んだ言語の訳が届かなければ日本語のまま。i18next が届かない時も日本語のままで、`callboardT` は日本語の字を返す（本文の script が止まらないように、`i18n.js` が i18next を起こす前に出す仮の物。`{{名}}` に値を入れるだけ）。
-- **呼ぶ先に頼む言語**: castlist・pagetray が断った訳の字（誤りの `message`）は、呼ぶ先が言語を見て文にする（castlist 2.2.0・pagetray 2.1.0 から。それより前の版は、頭を読まずに日本語で返す）。callboard のサーバーは、画面の言語を上の「言語の選び」と同じ順（cookie `callboard-lang` → browser の `Accept-Language` の初めの 1 つ → 日本語。重み `;q=` は見ない）で決め、呼ぶ先へのどの頼みにも `Accept-Language: ja` か `Accept-Language: en` を付ける（`crates/server/src/lang.rs`。付ける所は `upstream.rs` の `ask`（相関図の材料の道の ListActors・GetTimeline もこれ）と、手で組む頼み: file を上げる中継）。browser の header の字は、そのままでは渡さない。新着の知らせの中継（SSE）は、訳の字を運ばないので付けない。callboard は、ここでも英語を組まない（呼ぶ先の字を、値 `detail` として運ぶだけ）。JavaScript を切った英語の browser と、英語の訳（`/static/locales/en.js`）が届かなかった英語の browser では、日本語の画面に、呼ぶ先の英語の訳が入ることがある（サーバーは、browser が日本語に戻したことを知れない）。
+- **呼ぶ先に頼む言語**: castlist・pagetray が断った訳の字（誤りの `message`）は、呼ぶ先が言語を見て文にする（castlist 2.2.0・pagetray 2.1.0 から。それより前の版は、頭を読まずに日本語で返す）。callboard のサーバーは、画面の言語を上の「言語の選び」と同じ順（cookie `callboard-lang` → browser の `Accept-Language` の初めの 1 つ → 日本語。重み `;q=` は見ない）で決め、呼ぶ先へのどの頼みにも `Accept-Language: ja` か `Accept-Language: en` を付ける（`crates/server/src/lang.rs`。付ける所は `upstream.rs` の `ask`（相関図の材料の道の ListSessions・GetTimeline もこれ）と、手で組む頼み: file を上げる中継）。browser の header の字は、そのままでは渡さない。新着の知らせの中継（SSE）は、訳の字を運ばないので付けない。callboard は、ここでも英語を組まない（呼ぶ先の字を、値 `detail` として運ぶだけ）。JavaScript を切った英語の browser と、英語の訳（`/static/locales/en.js`）が届かなかった英語の browser では、日本語の画面に、呼ぶ先の英語の訳が入ることがある（サーバーは、browser が日本語に戻したことを知れない）。
 - **英語の時**: `<head>` の内に `<html>` へ `i18n-wait` を付けて本文を隠し、読み終えたら `[data-i18n]` と `[data-i18n-attr]` を差し替え、`lang="en"` にして外す。差し替えは `textContent` と属性でだけする（`innerHTML` は使わない）。途中で止まっても、`site.css` の守り（CSS だけで効く）が 1.5 秒で本文を日本語のまま見せる。
 - **JavaScript の決まり**: 新着で server の HTML を読み直す script は、比べと差し替えの前に `window.callboardLocalize(読み直した木)` で訳す。JavaScript は、起きた時に DOM の字を読まない（本文の終わりの script は差し替えより先に動くので、日本語を取る）。字は `callboardT` で引く。
 - **鍵を付ける要素の決まり**: `data-i18n` は、子の要素を持たない要素にだけ付ける（英語の時は字を丸ごと替えるので、子の link・強め・数の要素は消える）。字の中に link や時刻がある文は、その前と後で鍵を分け、それぞれを `<span>` に入れる。

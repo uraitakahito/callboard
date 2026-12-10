@@ -9,6 +9,7 @@
   - **道と引数**: 盤の断片の道を `/graph/network/actor/{id}` から `/graph/network/session/{id}` に、相関図とページの一覧の選んだセッション（送り手）の引数を `actor` から `session` に替えた。前の道と引数は今の名へ 308 で送る（ほかの引数は並びを保ち、両方あれば `session` を取る）。前の一覧とプロフィールの道（`/actors/`・`/actors`・`/actors/{id}`）は、`#sessions`・`?session=<id>` へじかに送る。ページの一覧の送り手の link は `?session=<id>`。相関図の材料の道（`/api/network/lanes`）の答えの `actors` は `sessions` に替えた（読むのは callboard の script だけ）。
   - **訳の鍵**: `nav.actors` を `nav.sessions`、`thread.holder.seat` を `thread.holder.member`、`usage.col.seats`・`usage.total.seats` を `usage.col.sessions`・`usage.total.sessions`、`usage.models.effortSeats_*` を `usage.models.effortSessions_*` に替えた。HTML の id と class も替えた（`#actors` は `#sessions`、`actor-panel` は `session-panel`、`h-seat` は `h-member`）。
   - 呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の API の名と、生成した client は替えていない。
+- **castlist の呼び**: castlist の client を castlist 4.1.0 の定義で作り直し、セッションの名の操作と欄（`ListSessions`・`GetSession`・`GetSessionLineage`、`ListUsage` の `sessionId`・`sessions`、`GetTimeline` の出来事の `sessionId`）を呼ぶようにした。前の名（`ListActors`・`GetActor`・`GetLineage`・`actorId`・`actors`）は読まず、server の crate の lint `deprecated = "deny"` で読み残しを止める。新しい名の欄の無い答えは、読めない答え（503「答えを読めません」）とする。**castlist は 4.1.0 から**要る（t-2gjz）。
 
 ## 5.0.0
 

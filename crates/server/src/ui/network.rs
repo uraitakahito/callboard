@@ -28,7 +28,7 @@ use super::{
 };
 use crate::App;
 use crate::errors::reply;
-use crate::upstream::castlist::SessionSearch;
+use crate::upstream::castlist::{SessionEvent, SessionSearch};
 
 /// 下の表を待つ長さ。表は図の脇なので短く待ち、過ぎたら表の所に訳を書く（頁は出す）。盤を先に待った時は、盤と合わせて
 /// [`crate::upstream::TIMEOUT`] の内に収める（callboard 自身の時間切れ [`crate::REQUEST_TIMEOUT`] より先に頁を返す）。
@@ -555,7 +555,7 @@ async fn lanes_answer(
         for _ in 0..LANES_MAX_PAGES {
             let page = app.castlist.sessions(&search).await?;
             as_of.get_or_insert(page.as_of);
-            rows.extend(page.actors);
+            rows.extend(page.sessions);
             match page.next_token {
                 Some(next) => search.after = Some(next),
                 None => return Ok((rows, as_of, false)),
@@ -608,10 +608,14 @@ async fn lanes_answer(
     // 結ばれないセッション）は出来事が無く、帯は最初の登場から最後の退場までの 1 本。
     let mut events: std::collections::HashMap<&str, Vec<(i64, Presence)>> =
         std::collections::HashMap::new();
-    for e in &lines.events {
+    for SessionEvent {
+        session_id,
+        event: e,
+    } in &lines.events
+    {
         if let Some(p) = presence::of_event(&e.r#type, e.inferred) {
             events
-                .entry(e.actor_id.as_str())
+                .entry(session_id.as_str())
                 .or_default()
                 .push((smithy_millis(&e.received_at), p));
         }
