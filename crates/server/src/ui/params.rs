@@ -1,7 +1,7 @@
 //! 画面の URL の引数を読む所（castlist の画面の `ui/params.rs` と、期間の欄の所を移した物）。
 //!
 //! - 引数の名は snake_case。知らない名・1 つだけの名の重なり・読めない値は、引数の名を書いた 400 の画面。
-//! - 期間の欄は browser の日時の欄（`datetime-local`）。送られた字は日本時間として RFC 3339 にしてから読む（[`period`]）。
+//! - 期間の欄は browser の日時の欄（`datetime-local`）。送られた字は日本時間として RFC 3339 にしてから読む（[`period_named`]）。
 //!   欄の横に、期間をすぐ選ぶ link（[`quick_links`]）を置く。
 use axum::extract::Query;
 use axum::extract::rejection::QueryRejection;
@@ -384,7 +384,7 @@ fn encode(s: &str) -> String {
 mod tests {
     use super::*;
 
-    /// 相関図の期間の欄の名（[`super::period`] と [`super::quick_links`] の試験に使う）。
+    /// 相関図の期間の欄の名（[`super::period_named`] と [`super::quick_links`] の試験に使う）。
     const GRAPH_PERIOD: [&str; 2] = ["from", "to"];
 
     fn at(iso: &str) -> OffsetDateTime {

@@ -43,7 +43,7 @@ test('相関図の表の次のページを辿ると、穴も重なりも無く�
     seen.push(...names(html));
     pages += 1;
     // 次のページは、同じ期間の相関図の表（#actors）を指す。
-    const next = /rel="next" href="\/graph\/network(\?[^"#]+)#actors"/.exec(html);
+    const next = /rel="next" href="\/graph\/network(\?[^"]+?)#actors"/.exec(html);
     query = next?.[1].replaceAll('&#38;', '&');
   }
   expect(pages).toBe(3);
