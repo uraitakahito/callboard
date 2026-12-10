@@ -2,7 +2,9 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
-## Unreleased
+## 5.1.0
+
+Claude Code の session 1 つの呼び名を「アクター」から「セッション」に替え、呼ぶ先の castlist・artifact-shelf・pagetray を、それぞれが新旧を並べた版で足したセッションの名で呼ぶ版（t-2gjz）。前の道と引数は今の名へ 308 で送るので、外の URL は開き続ける。呼ぶ先の新しい名を使うので、**castlist は 4.1.0 から、artifact-shelf は 1.1.0 から、pagetray は 3.1.0 から**要る。動かし方（設定）は 5.0.0 と同じ（先に castlist・artifact-shelf・pagetray を上げてから、image を `ghcr.io/uraitakahito/callboard:v5.1.0` にして起こし直す）。
 
 - **docs**: 5.0.0 の節と [画面](docs/src/ui.md) の、`/actors/` の転送の期間の字を直した。`active_from` だけの時、`active_from` から今までが 24 時間に満たなければ、終わりは今でなく `active_from` の 24 時間後（相関図の期間の決まり）。挙動は替えていない（t-v4ps。t-q7bu の review-11 の提案）。
 - **呼び名**: 画面と docs の、Claude Code の session 1 つの呼び名を「アクター」から「セッション」（英語の画面は Session）に、課題を受け持つ者の呼び名を「担当」から「メンバー」（Member）に替えた。Claude Code が付ける id は「Claude Code の session id」と書く。英語の画面の「main session」は「main agent」に替えた（t-2gjz）。字の見張り（`ci/check-wording.sh`）は、「」で包まない「アクター」「担当」も当てる。
