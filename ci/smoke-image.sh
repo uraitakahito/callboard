@@ -152,8 +152,8 @@ fi
 scripts_are "$tmp/network.html" 相関図 '<script src="/static/vendor/network3d.min.js">' '<script src="/static/network.js">'
 grep -qE '<link rel="stylesheet" href="/static/vendor/network3d\.css\?v=[0-9a-f]+">' "$tmp/network.html"
 grep -qF 'data-src="/api/network/lanes"' "$tmp/network.html"
-# 図の下のアクターの表（t-q7bu）: 本物の castlist（空の台帳）に聞いた答えを出す。表の引数の誤りは 400。
-grep -qF '条件に合うアクターはいません' "$tmp/network.html"
+# 図の下のセッションの表（t-q7bu）: 本物の castlist（空の台帳）に聞いた答えを出す。表の引数の誤りは 400。
+grep -qF '条件に合うセッションはありません' "$tmp/network.html"
 test "$(code "$url/graph/network?nope=1")" = 400
 # 相関図の script・字の差し替えの script と、取り込んだ i18next: JavaScript の型で、static/ の物と同じ字。
 for path in static/network.js static/i18n.js static/vendor/i18next-27.2.9.min.js; do
@@ -197,18 +197,18 @@ for lic in i18next-LICENSE network3d-LICENSES.txt; do
   grep -qF "href=\"/licenses/$lic\"" "$tmp/index.html"
 done
 test "$(code "$url/licenses/musl-COPYRIGHT")" = 404
-# 相関図の材料の道: 本物の castlist の ListActors と GetTimeline に聞いて組んだ答え（空の台帳なので、筋もアクターも線も無い）。
+# 相関図の材料の道: 本物の castlist の ListActors と GetTimeline に聞いて組んだ答え（空の台帳なので、筋もセッションも線も無い）。
 curl -fsS -D "$tmp/lanes-head.txt" -o "$tmp/lanes.json" "$url/api/network/lanes"
 tr -d '\r' <"$tmp/lanes-head.txt" | grep -qix 'content-type: application/json'
-jq -e '.lanes == [] and .actors == [] and .edges == [] and (.window.to - .window.from == 86400000) and (.ticks | length > 0)' "$tmp/lanes.json" >/dev/null
+jq -e '.lanes == [] and .sessions == [] and .edges == [] and (.window.to - .window.from == 86400000) and (.ticks | length > 0)' "$tmp/lanes.json" >/dev/null
 # 誤った引数は、誤りの JSON（型の名と訳の鍵）で断る。中継の道（/api/castlist/graph）はもう無い。
 test "$(curl -s -D "$tmp/lanes-head.txt" -o "$tmp/lanes.json" -w '%{http_code}' "$url/api/network/lanes?label=x")" = 400
 tr -d '\r' <"$tmp/lanes-head.txt" | grep -qix 'x-amzn-errortype: ValidationException'
 jq -e '.code == "params.pair"' "$tmp/lanes.json" >/dev/null
 test "$(code "$url/api/castlist/graph")" = 404
-# 前のアクターの一覧とプロフィール（t-q7bu の 5.0.0 で消した）は、相関図の表と盤へ 308 で送る。
-test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$url/actors/?label=tpm.key:x&active_from=2026-11-22T13:00&active_to=2026-11-22T15:00&nope=1")" = "308 $url/graph/network?label=tpm.key:x&from=2026-11-22T13:00&to=2026-11-22T15:00#actors"
-test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$url/actors/019a0000-0000-7000-8000-0000000000ff")" = "308 $url/graph/network?actor=019a0000-0000-7000-8000-0000000000ff"
+# 前のセッションの一覧とプロフィール（t-q7bu の 5.0.0 で消した）は、相関図の表と盤へ 308 で送る。
+test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$url/actors/?label=tpm.key:x&active_from=2026-11-22T13:00&active_to=2026-11-22T15:00&nope=1")" = "308 $url/graph/network?label=tpm.key:x&from=2026-11-22T13:00&to=2026-11-22T15:00#sessions"
+test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$url/actors/019a0000-0000-7000-8000-0000000000ff")" = "308 $url/graph/network?session=019a0000-0000-7000-8000-0000000000ff"
 # 前のタイムライン（AI-47 で消した）は、相関図へ 308 で送る。
 test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$url/graph/timeline?label=tpm.key:x")" = "308 $url/graph/network?label=tpm.key:x"
 # 使用量: 同じ CSP が付き、inline の script と style が無く、本物の castlist（2.1.0 からの ListUsage。空の台帳）に聞いた答えを出す。
@@ -237,9 +237,9 @@ if grep -qF '聞けません' "$tmp/page.html"; then
   exit 1
 fi
 test "$(code "$url/four-keys/?recorded=1")" = 400
-# アクターの盤の断片: castlist に無いアクターは 404 で、訳を盤に書く（castlist に聞いた答え）。
-test "$(curl -s -o "$tmp/panel.html" -w '%{http_code}' "$url/graph/network/actor/019a0000-0000-7000-8000-0000000000ff")" = 404
-grep -qF 'そのアクターは無い' "$tmp/panel.html"
+# セッションの盤の断片: castlist に無いセッションは 404 で、訳を盤に書く（castlist に聞いた答え）。
+test "$(curl -s -o "$tmp/panel.html" -w '%{http_code}' "$url/graph/network/session/019a0000-0000-7000-8000-0000000000ff")" = 404
+grep -qF 'そのセッションは無い' "$tmp/panel.html"
 # メッセージの一覧: 同じ CSP が付き、inline の style が無く、script は callboard が配る 1 つを src で読むだけ。本物の pagetray（空の置き場）の
 # API（ListMessages と、1.2.0 からの GetMessageFacets）に聞いた答えを出す。
 curl -fsS -D "$tmp/messages-head.txt" -o "$tmp/messages.html" "$url/messages"

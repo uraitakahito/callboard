@@ -1,7 +1,7 @@
-//! 使用量（`GET /usage/`）: アクターごとのトークンの数と額を、全体・model と役割ごと・役割ごと・課題ごとの表で出す。
-//! 一覧の額の列とアクターの頁の節「使用量」（total input tokens の段々の線の図。座標は [`super::usage_chart`]）も、ここの決め方（期間・数の字）を使う。
+//! 使用量（`GET /usage/`）: セッションごとのトークンの数と額を、全体・model と役割ごと・役割ごと・課題ごとの表で出す。
+//! 一覧の額の列とセッションの頁の節「使用量」（total input tokens の段々の線の図。座標は [`super::usage_chart`]）も、ここの決め方（期間・数の字）を使う。
 //!
-//! castlist の API の `ListUsage`（castlist 2.1.0 から。アクター 1 人の、同じ種類の API リクエストのまとめの行。区間は UTC の時の内で、長さは送り手が
+//! castlist の API の `ListUsage`（castlist 2.1.0 から。セッション 1 人の、同じ種類の API リクエストのまとめの行。区間は UTC の時の内で、長さは送り手が
 //! 決める: roster は UTC の 10 分の枠ごと。roster の PR #302 より前の行は 1 時間の枠ごと）を、
 //! 期間の内でみな引き、まとめる計算（[`super::usage_summary`]。外に触らない純な計算）で数を出す。script は使わない。
 //!
@@ -32,7 +32,7 @@ use super::usage_summary::{self as summary, BUCKET_WIDTH, HEAT, Matrix, OVER_BUC
 use super::{CSS_HREF, Nav, error_page, render};
 use crate::App;
 use crate::upstream::Failure;
-use crate::upstream::castlist::{ActorSearch, Cut, UsageAnswer, UsageSearch};
+use crate::upstream::castlist::{Cut, SessionSearch, UsageAnswer, UsageSearch};
 
 /// 使用量の道。
 pub const PATH: &str = "/usage/";
@@ -117,25 +117,25 @@ fn window(
     })
 }
 
-/// 直近 [`MAX_DAYS`] 日（今を時の境に切り上げた時刻まで。アクターの頁の節「使用量」）。
+/// 直近 [`MAX_DAYS`] 日（今を時の境に切り上げた時刻まで。セッションの頁の節「使用量」）。
 pub(super) fn recent(now: OffsetDateTime) -> (OffsetDateTime, OffsetDateTime) {
     let to = ceil_hour(now);
     (to - time::Duration::days(MAX_DAYS), to)
 }
 
-/// 絞りの候補を作るアクターの条件: 期間に稼働したアクターを、新しく登場した順に 1 頁（[`CANDIDATE_LIMIT`] まで）。ラベルの絞りは付けない。
-fn candidates((from, to): (OffsetDateTime, OffsetDateTime)) -> ActorSearch {
-    ActorSearch {
+/// 絞りの候補を作るセッションの条件: 期間に稼働したセッションを、新しく登場した順に 1 頁（[`CANDIDATE_LIMIT`] まで）。ラベルの絞りは付けない。
+fn candidates((from, to): (OffsetDateTime, OffsetDateTime)) -> SessionSearch {
+    SessionSearch {
         active_from: Some(DateTime::from_secs(from.unix_timestamp())),
         active_to: Some(DateTime::from_secs(to.unix_timestamp())),
         sort: "entered".to_owned(),
         order: "desc".to_owned(),
         limit: Some(CANDIDATE_LIMIT),
-        ..ActorSearch::default()
+        ..SessionSearch::default()
     }
 }
 
-/// 絞りの候補を作るアクターの数の上限（castlist の 1 頁の上限）。越えた分の、古く登場したアクターのラベルは候補に出ない（log に 1 行）。
+/// 絞りの候補を作るセッションの数の上限（castlist の 1 頁の上限）。越えた分の、古く登場したセッションのラベルは候補に出ない（log に 1 行）。
 const CANDIDATE_LIMIT: i32 = 1000;
 
 /// 絞りの候補を待つ長さ。候補は飾りで、使用量の数は ListUsage だけで決まるので、一覧の額の列と同じく短く切る。
@@ -145,13 +145,13 @@ const CANDIDATE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1)
 pub(super) fn search(
     (from, to): (OffsetDateTime, OffsetDateTime),
     labels: Vec<String>,
-    actor_id: Option<String>,
+    session_id: Option<String>,
 ) -> UsageSearch {
     UsageSearch {
         from: DateTime::from_secs(from.unix_timestamp()),
         to: DateTime::from_secs(to.unix_timestamp()),
         labels,
-        actor_id,
+        session_id,
     }
 }
 
@@ -160,7 +160,7 @@ pub(super) fn cut(answer: &UsageAnswer) -> bool {
     answer.truncated.is_some()
 }
 
-/// 数を読めなかった訳（一覧の列とアクターの頁の節に、頁を落とさずに書く）。
+/// 数を読めなかった訳（一覧の列とセッションの頁の節に、頁を落とさずに書く）。
 pub(super) fn unreadable(failure: Failure) -> Text {
     match failure {
         Failure::Rejected(message) => Text::new("errors.rejected")
@@ -237,7 +237,7 @@ pub(super) fn longest(tokens: i64) -> Option<Text> {
 
 /// 全体の数。
 struct TotalView {
-    seats: String,
+    sessions: String,
     api_request_count: String,
     cost: String,
     /// 1 リクエストあたりの額（main と subagent の額 ÷ リクエストの数。リクエストが無ければ無い）。
@@ -255,7 +255,7 @@ struct RoleView {
     /// 説明を書いた名か（点線の下線を引く）。
     described: bool,
     name: Option<String>,
-    seats: String,
+    sessions: String,
     api_request_count: String,
     cost: String,
     /// main の額の、全体の額に対する比。
@@ -276,7 +276,7 @@ struct RoleView {
 /// 課題ごとの表の行。
 struct SubjectView {
     name: Option<String>,
-    seats: String,
+    sessions: String,
     api_request_count: String,
     cost: String,
     /// 1 リクエストあたりの額（main と subagent の額 ÷ リクエストの数）。
@@ -295,7 +295,7 @@ struct CellView {
     per_request: Text,
 }
 
-/// 役割の名（castlist のアクターのラベル `tpm.role`）と、その説明の鍵（t-3jkq）。役割を足したら、ここと訳の file（ja・en）に足す。
+/// 役割の名（castlist のセッションのラベル `tpm.role`）と、その説明の鍵（t-3jkq）。役割を足したら、ここと訳の file（ja・en）に足す。
 const ROLE_ABOUT: &[(&str, &str)] = &[
     ("tpm", "usage.about.role.tpm"),
     ("software-engineer", "usage.about.role.softwareEngineer"),
@@ -342,7 +342,7 @@ struct MatrixRowView {
     described: bool,
     helper: Option<Text>,
     role: Option<String>,
-    /// アクターの最新の effort（1 種類なら名だけ、2 種類以上なら「medium（76 アクター）」の形を、アクターの多い順に）。
+    /// セッションの最新の effort（1 種類なら名だけ、2 種類以上なら「medium（76 セッション）」の形を、セッションの多い順に）。
     efforts: Vec<Text>,
     cells: Vec<Option<CellView>>,
     total: String,
@@ -367,9 +367,9 @@ struct MatrixView {
     effort_note: Option<Text>,
 }
 
-/// アクターの最新の effort を引けたか（絞りの候補と同じ `ListActors` の答えから）。
+/// セッションの最新の effort を引けたか（絞りの候補と同じ `ListActors` の答えから）。
 pub(super) enum Efforts {
-    /// 引けた。`partial` は、アクターが 1 頁の上限を越え、新しく登場したアクターの分だけの時。
+    /// 引けた。`partial` は、セッションが 1 頁の上限を越え、新しく登場したセッションの分だけの時。
     Read {
         efforts: std::collections::HashMap<String, String>,
         partial: bool,
@@ -397,13 +397,13 @@ fn matrix(matrix: Matrix, efforts: &Efforts) -> MatrixView {
         ),
     };
     let row = |r: summary::MatrixRow, helper: bool| MatrixRowView {
-        // 1 種類で、行のアクターがみな数えられた時だけ名だけにする（effort の分からないアクターがあれば、数を添える）。
+        // 1 種類で、行のセッションがみな数えられた時だけ名だけにする（effort の分からないセッションがあれば、数を添える）。
         efforts: match r.efforts.as_slice() {
-            [(effort, n)] if *n == r.seats => vec![Text::plain(effort.clone())],
+            [(effort, n)] if *n == r.sessions => vec![Text::plain(effort.clone())],
             many => many
                 .iter()
                 .map(|(effort, n)| {
-                    Text::new("usage.models.effortSeats")
+                    Text::new("usage.models.effortSessions")
                         .with("effort", effort)
                         .with_num("count", *n)
                 })
@@ -466,7 +466,7 @@ fn matrix(matrix: Matrix, efforts: &Efforts) -> MatrixView {
             Efforts::Read { partial: false, .. } => None,
             Efforts::Read { partial: true, .. } => Some(
                 Text::new("usage.models.effortPartial")
-                    .with("seats", count(i64::from(CANDIDATE_LIMIT))),
+                    .with("sessions", count(i64::from(CANDIDATE_LIMIT))),
             ),
             Efforts::Unread => Some(Text::new("usage.models.effortUnread")),
         },
@@ -482,10 +482,10 @@ struct Tables {
 
 fn tables(summary: Summary, matrix: MatrixView) -> Tables {
     let whole = summary.total.cost;
-    let seats = |n: usize| count(i64::try_from(n).unwrap_or(i64::MAX));
+    let sessions = |n: usize| count(i64::try_from(n).unwrap_or(i64::MAX));
     Tables {
         total: TotalView {
-            seats: seats(summary.total.seats),
+            sessions: sessions(summary.total.sessions),
             api_request_count: count(summary.total.api_request_count),
             cost: dollars(whole),
             per_request: per_request(whole, summary.total.api_request_count),
@@ -498,7 +498,7 @@ fn tables(summary: Summary, matrix: MatrixView) -> Tables {
             .roles
             .into_iter()
             .map(|r| RoleView {
-                seats: seats(r.seats),
+                sessions: sessions(r.sessions),
                 api_request_count: count(r.api_request_count),
                 cost: dollars(r.cost),
                 share: percent(r.cost, whole),
@@ -520,7 +520,7 @@ fn tables(summary: Summary, matrix: MatrixView) -> Tables {
             .subjects
             .into_iter()
             .map(|s| SubjectView {
-                seats: seats(s.seats),
+                sessions: sessions(s.sessions),
                 api_request_count: count(s.api_request_count),
                 cost: dollars(s.cost),
                 per_request: per_request(s.cost, s.api_request_count),
@@ -538,7 +538,7 @@ pub(super) fn rows_of(usage: Vec<Usage>) -> Vec<summary::Row> {
         .map(|u| summary::Row {
             from_at: u.from_at.secs(),
             to_at: u.to_at.secs(),
-            actor_id: u.actor_id,
+            session_id: u.actor_id,
             model: u.model,
             agent: u.agent,
             api_request_count: u.api_request_count,
@@ -558,10 +558,10 @@ pub(super) fn rows_of(usage: Vec<Usage>) -> Vec<summary::Row> {
 }
 
 /// castlist の答えを、まとめる。
-fn actors_of(answer_actors: Vec<castlist_client::types::UsageActor>) -> Vec<summary::Actor> {
-    answer_actors
+fn sessions_of(answer_sessions: Vec<castlist_client::types::UsageActor>) -> Vec<summary::Session> {
+    answer_sessions
         .into_iter()
-        .map(|a| summary::Actor {
+        .map(|a| summary::Session {
             id: a.id,
             labels: a.labels,
         })
@@ -765,7 +765,7 @@ impl Form {
 /// 一覧と欄の候補 1 つ（値・字・選んであるか）。
 struct ChoiceView {
     value: String,
-    /// 一覧では「名（N アクター）」、欄の候補では「鍵:値（N アクター）」。アクターの数が無ければ（候補に無かった今の値）名だけ。
+    /// 一覧では「名（N セッション）」、欄の候補では「鍵:値（N セッション）」。セッションの数が無ければ（候補に無かった今の値）名だけ。
     text: Text,
     selected: bool,
 }
@@ -784,7 +784,7 @@ impl ChoicesView {
             list.into_iter()
                 .map(|c| ChoiceView {
                     selected: chosen.as_deref() == Some(c.value.as_str()),
-                    text: match c.seats {
+                    text: match c.sessions {
                         Some(n) => Text::new("usage.filters.choice")
                             .with("name", &c.name)
                             .with_num("count", n),
@@ -804,7 +804,7 @@ impl ChoicesView {
                 .map(|c| ChoiceView {
                     text: Text::new("usage.filters.choice")
                         .with("name", &c.value)
-                        .with_num("count", c.seats.unwrap_or(0)),
+                        .with_num("count", c.sessions.unwrap_or(0)),
                     value: c.value,
                     selected: false,
                 })
@@ -819,7 +819,7 @@ struct UsagePage<'a> {
     css: &'static str,
     nav: &'a Nav,
     form: Form,
-    /// 絞りの候補（表示と同じ期間に稼働したアクターのラベル）。
+    /// 絞りの候補（表示と同じ期間に稼働したセッションのラベル）。
     choices: ChoicesView,
     /// 期間をすぐ選ぶ link（名と URL）。
     quick: Vec<(Text, String)>,
@@ -881,22 +881,22 @@ async fn usage_page(
     let form = Form::new(&pairs);
     let quick = params::quick_links(PATH, &pairs, PERIOD, now);
     let search = search((from, to), labels, None);
-    // 絞りの候補は、同じ期間に稼働したアクターから（ラベルの絞りは付けない。絞っても候補が減らないように）。使用量の行と並べて聞く。
+    // 絞りの候補は、同じ期間に稼働したセッションから（ラベルの絞りは付けない。絞っても候補が減らないように）。使用量の行と並べて聞く。
     let active = candidates((from, to));
     let (answer, active) = tokio::join!(
         app.castlist.usage(&search),
-        tokio::time::timeout(CANDIDATE_TIMEOUT, app.castlist.actors(&active))
+        tokio::time::timeout(CANDIDATE_TIMEOUT, app.castlist.sessions(&active))
     );
     // castlist が引数を断った時（callboard の確かめを通った物なので、ふつうは起きない）は、castlist の訳を、そのまま書く。
     let answer = answer.map_err(|e| params::failed("castlist", e))?;
     // 候補を引けなくても（断られた・期限を過ぎた）、使用量の数は出す（一覧は今の値だけ、欄は候補無し）。
-    // 同じ答えから、行列の役割の行のアクターの最新の effort も引く（castlist への問いは増やさない）。
+    // 同じ答えから、行列の役割の行のセッションの最新の effort も引く（castlist への問いは増やさない）。
     let (choices, efforts) = match active {
         Ok(Ok(output)) => {
             let partial = output.next_token.is_some();
             if partial {
                 tracing::warn!(
-                    "使用量の絞りの候補と effort は、新しく登場した {CANDIDATE_LIMIT} アクターの分だけです（期間に稼働したアクターが、それより多い）"
+                    "使用量の絞りの候補と effort は、新しく登場した {CANDIDATE_LIMIT} セッションの分だけです（期間に稼働したセッションが、それより多い）"
                 );
             }
             let efforts = output
@@ -929,18 +929,18 @@ async fn usage_page(
         let too_slow = answer.truncated == Some(Cut::Time);
         let read = count(i64::try_from(answer.rows.len()).unwrap_or(i64::MAX));
         let rows = rows_of(answer.rows);
-        let actors = actors_of(answer.actors);
+        let sessions = sessions_of(answer.sessions);
         let tables = (!rows.is_empty()).then(|| {
             let by_model = summary::by_model(
                 &rows,
-                &actors,
+                &sessions,
                 match &efforts {
                     Efforts::Read { efforts, .. } => efforts,
                     Efforts::Unread => &no_efforts,
                 },
             );
             tables(
-                summary::summarize(&rows, &actors),
+                summary::summarize(&rows, &sessions),
                 matrix(by_model, &efforts),
             )
         });
@@ -1009,7 +1009,7 @@ mod tests {
         );
         assert_eq!(
             about("software-engineer", false),
-            "課題 1 つを受け持ち、調べ・提案・計画・実装・試験をする。アクターがいちばん多く、長い文脈で実装と試験を回すので、額が大きくなりやすい。"
+            "課題 1 つを受け持ち、調べ・提案・計画・実装・試験をする。セッションがいちばん多く、長い文脈で実装と試験を回すので、額が大きくなりやすい。"
         );
         assert_eq!(about("Explore", true).key(), "usage.about.helper.explore");
         // 書いていない名・大文字と小文字の違う名・役割の名を agent type として引いた時は、説明が無い。

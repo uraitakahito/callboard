@@ -1,4 +1,4 @@
-//! callboard の server: castlist（アクターの台帳）・artifact-shelf（ページの置き場）・pagetray（メッセージの記録）・
+//! callboard の server: castlist（セッションの台帳）・artifact-shelf（ページの置き場）・pagetray（メッセージの記録）・
 //! four-keys（開発の 4 つの数。任意）の画面をまとめる。
 //!
 //! - castlist・artifact-shelf・pagetray・four-keys は API を通して使う（[`upstream`]。Smithy の定義から作った client）。DB は持たない。

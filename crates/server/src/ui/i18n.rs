@@ -463,7 +463,7 @@ mod tests {
 
     #[test]
     fn 入れ子の鍵を平らにして引く() {
-        assert_eq!(text("nav.actors"), "アクター");
+        assert_eq!(text("nav.sessions"), "セッション");
         assert_eq!(text("無い.鍵"), "無い.鍵");
     }
 
@@ -498,7 +498,7 @@ mod tests {
         let values = [("id", "007".to_arg()), ("n", 7_u64.to_arg())];
         assert_eq!(options(&values), r#"{"id":"007","n":7}"#);
         assert_eq!(fill("{{id}}・{{n}}", &values), "007・7");
-        let text = Text::new("nav.actors").with("id", "007").with_num("n", 7);
+        let text = Text::new("nav.sessions").with("id", "007").with_num("n", 7);
         assert_eq!(text.values(), serde_json::json!({"id": "007", "n": 7}));
     }
 
@@ -592,7 +592,7 @@ mod tests {
         let choice = Text::new("usage.filters.choice")
             .with("name", "tpm")
             .with_num("count", 1);
-        assert_eq!(choice.to_string(), "tpm（1 アクター）");
+        assert_eq!(choice.to_string(), "tpm（1 セッション）");
         assert_eq!(choice.values()["count"], 1);
         // 鍵の無い字は、そのまま書き、属性を付けない。
         let plain = Text::plain("$2");

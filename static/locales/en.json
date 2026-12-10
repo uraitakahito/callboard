@@ -1,7 +1,7 @@
 {
   "nav": {
     "label": "Screens",
-    "actors": "Actors",
+    "sessions": "Sessions",
     "network": "Network",
     "usage": "Usage",
     "fourKeys": "Four Keys",
@@ -65,7 +65,7 @@
   },
   "home": {
     "title": "Home · callboard",
-    "legend": "The entry to the screens of the actor ledger (castlist), the page store (artifact-shelf), the message log (pagetray) and the four development metrics (four-keys).",
+    "legend": "The entry to the screens of the session ledger (castlist), the page store (artifact-shelf), the message log (pagetray) and the four development metrics (four-keys).",
     "connected": "Connected",
     "version": "Version",
     "unreachable": "Unreachable",
@@ -102,7 +102,7 @@
     "filters": {
       "skewed": "With clock skew"
     },
-    "empty": "No actors match the filters.",
+    "empty": "No sessions match the filters.",
     "col": {
       "name": "Name",
       "kind": "Kind",
@@ -114,14 +114,14 @@
       "context": "Max total input tokens"
     },
     "costs": {
-      "before": "Cost is each actor's cost over the counted window (aligned to the hour, from ",
+      "before": "Cost is each session's cost over the counted window (aligned to the hour, from ",
       "middle": " to ",
-      "after": "): the main session plus subagents, an estimate of usage at API prices, not an amount paid. Max total input tokens counts the main session's API requests only."
+      "after": "): the main agent plus subagents, an estimate of usage at API prices, not an amount paid. Max total input tokens counts the main agent's API requests only."
     },
     "errors": {
       "brokenAfter": "Cannot read after (pass the previous answer's next as is)",
       "atWithoutBinding": "Give at together with binding (to search by active period, use from and to)",
-      "foreignAfter": "Cannot read after (it is not a next from the actors search)",
+      "foreignAfter": "Cannot read after (it is not a next from the sessions search)",
       "afterOrder": "Pass as after the next of an answer with the same sort and order",
       "limit": "limit must be a number from 1 to {{max}}"
     },
@@ -153,11 +153,11 @@
     },
     "viaName": {
       "gate": "after the gate stopped it",
-      "wake": "woke the actor",
+      "wake": "woke the session",
       "prompt": "at human input",
       "maxDeliveries": "exceeded the redelivery limit",
       "ttl": "expired by TTL",
-      "closed": "the actor was closed"
+      "closed": "the session was closed"
     },
     "freshPaged": "● New records (reload)"
   },
@@ -170,7 +170,7 @@
     "summary": "{{n}} messages ・ {{exchanges}} exchanges",
     "singles": "・ {{n}} one-way",
     "unlinked": "{{n}} older records have no reply target (they are not linked to a request, so they are not drawn as bars)",
-    "partial": "This is an old task; only the records of the assignee and the review actor are shown",
+    "partial": "This is an old task; only the records of the issue's member and the review session are shown",
     "projects": "Records of several projects are mixed. Choose a project:",
     "latest": "Latest message",
     "ball": "Who held the ball",
@@ -182,7 +182,7 @@
       "single": "One-way notice"
     },
     "holder": {
-      "seat": "Assignee",
+      "member": "Member",
       "staff": "Staff (review)",
       "pm": "PM",
       "tpm": "TPM"
@@ -235,7 +235,7 @@
     },
     "noscript": {
       "before": "This screen is drawn in 3D with JavaScript and WebGL. With JavaScript turned off, use the ",
-      "link": "actor table below",
+      "link": "session table below",
       "after": " (it does not use JavaScript)."
     },
     "nowebgl": {
@@ -245,14 +245,14 @@
     "controls": {
       "legend": "Choose nodes to show"
     },
-    "legend": "Depth is time: the near end is the end of the period (now), and the farther back, the older. Each thin line around the edge is an issue lane: it runs from the first time an actor of that issue entered to the last time one stopped, with the issue name at its near end. The thin tubes along a lane are each actor's running spans; a span breaks when the actor stops and enters again. The center axis holds humans and the actors that span issues (TPM, Auditor, DevOps Engineer). Each node is an actor, colored by its latest model. Click a node or a thin tube to show that actor's panel (the same contents as its profile) beside the view, click an issue name to open its thread, and hover over a node to see model · effort and state, or over a thin tube to see when it ran. Drag to rotate; scroll to zoom.",
+    "legend": "Depth is time: the near end is the end of the period (now), and the farther back, the older. Each thin line around the edge is an issue lane: it runs from the first time a session of that issue entered to the last time one stopped, with the issue name at its near end. The thin tubes along a lane are each session's running spans; a span breaks when the session stops and enters again. The center axis holds humans and the sessions that span issues (TPM, Auditor, DevOps Engineer). Each node is a session, colored by its latest model. Click a node or a thin tube to show that session's panel (the same contents as its profile) beside the view, click an issue name to open its thread, and hover over a node to see model · effort and state, or over a thin tube to see when it ran. Drag to rotate; scroll to zoom.",
     "keys": {
       "otherModel": "Other model",
       "human": "Octahedron: human",
-      "live": "Green ring and glow: running actor or issue",
-      "launched": "Green line with particles: launched (to a running actor)",
+      "live": "Green ring and glow: running session or issue",
+      "launched": "Green line with particles: launched (to a running session)",
       "continued": "Purple line: continued (/clear handoff or fork)",
-      "band": "Thin tube: an actor's running span (colored by model; faint if the stop was inferred)"
+      "band": "Thin tube: a session's running span (colored by model; faint if the stop was inferred)"
     },
     "views": {
       "side": "Side",
@@ -260,7 +260,7 @@
       "live": "Go to running issues"
     },
     "panel": {
-      "label": "Selected actor",
+      "label": "Selected session",
       "close": "Close"
     },
     "js": {
@@ -269,14 +269,14 @@
       "span": "{{start}} to {{end}}",
       "spanOpen": "from {{start}} (running)",
       "spanOpenPast": "from {{start}} (still running after {{end}})",
-      "total": "Issues: {{lanes}}, actors: {{actors}}, edges: {{edges}} (as of {{at}})",
-      "shown": "{{total}}. Showing issues: {{lanes}}, actors: {{actors}}, edges: {{edges}}",
-      "unplaced": ". {{count}} actors are not on any issue (not drawn)",
-      "truncated": ". There are many actors; only the first 10000 are drawn",
-      "empty": "No actors were active in this period. Widen the period or clear the filters.",
+      "total": "Issues: {{lanes}}, sessions: {{sessions}}, edges: {{edges}} (as of {{at}})",
+      "shown": "{{total}}. Showing issues: {{lanes}}, sessions: {{sessions}}, edges: {{edges}}",
+      "unplaced": ". {{count}} sessions are not on any issue (not drawn)",
+      "truncated": ". There are many sessions; only the first 10000 are drawn",
+      "empty": "No sessions were active in this period. Widen the period or clear the filters.",
       "failed": "Cannot show the network: {{why}}",
       "nolib": "Cannot load the library that draws the network (network3d). Reload the page.",
-      "panelFailed": "Could not load the actor panel ({{why}})"
+      "panelFailed": "Could not load the session panel ({{why}})"
     },
     "errors": {
       "notAfter": "Make \"Active period (to)\" later than \"Active period (from)\".",
@@ -284,7 +284,7 @@
     },
     "firstLabel": "With several labels, the graph is filtered by the first label only (the table below uses all of them).",
     "table": {
-      "heading": "Actor table",
+      "heading": "Session table",
       "legend": "Filter the table",
       "slow": "castlist did not answer in time, so the table is not shown. Reload the page."
     }
@@ -389,12 +389,12 @@
       "helperRequests": " (subagents {{n}})",
       "truncated": "There were too many records to read them all. The numbers and chart above cover only what was read.",
       "keys": {
-        "context": "Line: max total input tokens of the main session's API requests per hour (broken where there are no records)",
+        "context": "Line: max total input tokens of the main agent's API requests per hour (broken where there are no records)",
         "compact": "Vertical dotted line: compaction. Hover to see the time and the tokens before / after compaction"
       },
       "empty": "No usage records in the last 31 days.",
       "window": {
-        "after": " (aligned to the hour). Cost is an estimate of usage at API prices, not an amount paid. Max total input tokens and the line count the main session's API requests only. "
+        "after": " (aligned to the hour). Cost is an estimate of usage at API prices, not an amount paid. Max total input tokens and the line count the main agent's API requests only. "
       },
       "toUsage": "Usage screen"
     },
@@ -416,7 +416,7 @@
       "none": "None (origin)."
     },
     "children": {
-      "heading": "Launched actors"
+      "heading": "Launched sessions"
     },
     "continued": {
       "heading": "Continuation",
@@ -444,7 +444,7 @@
       "requested": "Requested",
       "observed": "Observed"
     },
-    "notFound": "No such actor",
+    "notFound": "No such session",
     "chain": {
       "launched": "launched",
       "continued": "handed over"
@@ -460,8 +460,8 @@
       "role": "Role",
       "subject": "Issue",
       "otherLabel": "Other label",
-      "choice_one": "{{name}} ({{count}} actor)",
-      "choice_other": "{{name}} ({{count}} actors)"
+      "choice_one": "{{name}} ({{count}} session)",
+      "choice_other": "{{name}} ({{count}} sessions)"
     },
     "window": {
       "after": " (Japan time; the period is aligned to the hour).",
@@ -471,7 +471,7 @@
     "tooSlow": "Could not read all records in time (read {{read}} rows). The numbers below cover only what was read. Narrow the period.",
     "total": {
       "heading": "Overall",
-      "seats": "Actors",
+      "sessions": "Sessions",
       "helperRequests": "Subagent requests",
       "helperCost": " (cost {{cost}})",
       "helperCostShare": " (cost {{cost}}; {{share}} of the total cost)",
@@ -486,11 +486,11 @@
       "apiRequestCount_other": "{{apiRequestCount}} requests",
       "perRequest": "{{cost}} per request",
       "perRequestRow": "Per request",
-      "effortSeats_one": "{{effort}} ({{count}} actor)",
-      "effortSeats_other": "{{effort}} ({{count}} actors)",
+      "effortSessions_one": "{{effort}} ({{count}} session)",
+      "effortSessions_other": "{{effort}} ({{count}} sessions)",
       "legend": "Cell shading shows the cell's share of the total cost (dark: {{high}}% or more; medium: {{low}}% to under {{high}}%; light: under {{low}}%). Hover over a cell to see the cost per request. Hover over a role or agent type name with a dotted underline to see what it does.",
       "effortUnread": "Could not read effort (the other numbers are shown).",
-      "effortPartial": "Effort covers only the {{seats}} most recently entered actors (more actors were active in the period).",
+      "effortPartial": "Effort covers only the {{sessions}} most recently entered sessions (more sessions were active in the period).",
       "key": {
         "high": "Dark: {{high}}% or more",
         "mid": "Medium: {{low}}% to under {{high}}%",
@@ -501,7 +501,7 @@
       "helper": "Subagents",
       "sum": "Total",
       "role": "Role",
-      "seats": "Actors",
+      "sessions": "Sessions",
       "mainRequests": "Requests (main)",
       "mainCost": "Cost (main)",
       "share": "Share of total cost",
@@ -523,7 +523,7 @@
       "heading": "By role"
     },
     "roleContexts": {
-      "heading": "total input tokens by role (main session)"
+      "heading": "total input tokens by role (main agent)"
     },
     "noName": "(none)",
     "subjects": {
@@ -537,16 +537,16 @@
         "fallback": " (or ",
         "after": " if missing)."
       },
-      "context": "total input tokens (median, top 10%, max, requests ≥ 200k) count the main session's API requests only (subagent requests run in their own short contexts, so they are left out).",
+      "context": "total input tokens (median, top 10%, max, requests ≥ 200k) count the main agent's API requests only (subagent requests run in their own short contexts, so they are left out).",
       "bands": "The median and top 10% are approximations from bands of {{width}} (the lower edge of the band the request falls in; \"225k–\" means at least 225k and under 250k).",
-      "delay": "Numbers for running actors can lag by up to about an hour.",
-      "effort": "Effort is the current (latest) value of the actors in the role's row. Actors that changed effort during the period are counted with their current value. Subagent effort is not recorded.",
-      "helperModel": "A subagent's model is set either by the agent type's own setting or inherited from the main session that started it. Filter by role to see which role's actors the subagents belong to."
+      "delay": "Numbers for running sessions can lag by up to about an hour.",
+      "effort": "Effort is the current (latest) value of the sessions in the role's row. Sessions that changed effort during the period are counted with their current value. Subagent effort is not recorded.",
+      "helperModel": "A subagent's model is set either by the agent type's own setting or inherited from the main agent that started it. Filter by role to see which role's sessions the subagents belong to."
     },
     "empty": "No usage records in this period.",
     "foot": "Times are Japan time (UTC+9). Hover over a time to see it in ISO 8601.",
     "line": {
-      "chartLabel": "Step line of total input tokens (max total input tokens of main session API requests per hour). Horizontal: time (Japan time); vertical: total input tokens. Dotted line at 200k. Max total input tokens {{max}}.",
+      "chartLabel": "Step line of total input tokens (max total input tokens of main agent API requests per hour). Horizontal: time (Japan time); vertical: total input tokens. Dotted line at 200k. Max total input tokens {{max}}.",
       "hit": "{{from}}–{{to}}: {{value}}"
     },
     "errors": {
@@ -558,16 +558,16 @@
     "about": {
       "none": "No description yet",
       "role": {
-        "tpm": "Works with the Product Manager: assigns issues to actors and relays their messages. There is only one actor, but it stays up and runs on every message, so it has many requests.",
-        "softwareEngineer": "Owns one issue: investigates, proposes, plans, implements and tests. It has the most actors and runs implementation and tests over long contexts, so its cost tends to be large.",
-        "staffEngineer": "Reviews the plans, proposals and PRs the issue's actor asks for and returns a verdict (does not fix). Its effort is high and it reads diffs deeply, so each request tends to cost more.",
-        "techLead": "Coordinates an issue that spans several repositories: writes the plan and the agreements between repositories, starts an actor per repository, and reviews their plans and PRs.",
+        "tpm": "Works with the Product Manager: assigns issues to sessions and relays their messages. There is only one session, but it stays up and runs on every message, so it has many requests.",
+        "softwareEngineer": "Owns one issue: investigates, proposes, plans, implements and tests. It has the most sessions and runs implementation and tests over long contexts, so its cost tends to be large.",
+        "staffEngineer": "Reviews the plans, proposals and PRs the issue's session asks for and returns a verdict (does not fix). Its effort is high and it reads diffs deeply, so each request tends to cost more.",
+        "techLead": "Coordinates an issue that spans several repositories: writes the plan and the agreements between repositories, starts a session per repository, and reviews their plans and PRs.",
         "devopsEngineer": "Builds, deploys and maintains the shared environments (containers, the page store, callboard and so on). Runs only when asked.",
         "sustainingEngineer": "Owns one Dependabot PR: checks the time since the release, fixes CI, and asks for the merge.",
-        "auditor": "Examines how the actors work, with evidence, and makes recommendations to the Product Manager (does not fix or decide). Runs only when the Product Manager starts it."
+        "auditor": "Examines how the sessions work, with evidence, and makes recommendations to the Product Manager (does not fix or decide). Runs only when the Product Manager starts it."
       },
       "helper": {
-        "generalPurpose": "A catch-all subagent the main session hands research or multi-step work to. The bigger the task handed over, the bigger the cost.",
+        "generalPurpose": "A catch-all subagent the main agent hands research or multi-step work to. The bigger the task handed over, the bigger the cost.",
         "explore": "A read-only subagent that searches files and text and returns where things are, with excerpts. It repeats searches many times, so its requests tend to be many.",
         "plan": "A read-only subagent that drafts implementation plans.",
         "webFetch": "A subagent that fetches and reads web pages and returns a summarized answer.",

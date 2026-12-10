@@ -453,7 +453,7 @@ async fn read(app: &App, four_keys: &FourKeys, window: Window, now: i64, recorde
         from,
         to,
         labels: Vec::new(),
-        actor_id: None,
+        session_id: None,
     };
     let (default, recorded_only, changes, incidents, gaps, synced, usage) = tokio::join!(
         four_keys.metrics(from, to, false),

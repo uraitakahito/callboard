@@ -1,15 +1,15 @@
 // 相関図（/graph/network）を「期間の筋」の時のトンネルとして描く（AI-47）。callboard が /static/network.js で配る（CSP の script-src 'self'）。
 // - 材料は、#network の data-src（同じ絞りの /api/network/lanes。callboard が castlist から組む。connect-src 'self'）から引く。
-//   課題ごとの筋・真ん中の軸のアクター・目盛り・線は、callboard（crates/server/src/ui/network_lanes.rs）が決める。ここは 3D に置いて描くだけ。
+//   課題ごとの筋・真ん中の軸のセッション・目盛り・線は、callboard（crates/server/src/ui/network_lanes.rs）が決める。ここは 3D に置いて描くだけ。
 // - 奥行きは時刻: 手前（z = 0）が期間の終わり（今）、奥（z = -DEPTH）が期間の始め。奥ほど古い。
-// - 筋は周りに等しく並べ（角は筋の順）、課題の始めから終わりまでを細い案内の線にする。アクターは、筋の上の、最初の登場の時刻の所。
-// - 筋のアクターごとに、稼働した間（callboard が返す spans。停止と再入で切れる）を細い管（帯）にする。同じ筋のアクターは、役割の位置から
-//   少しずつ外へずらし、4 段を超えたら内へ折り返して畳む（アクターの多い筋が壁にならないように）。帯に重ねると、名と初めと終わりの時刻。
+// - 筋は周りに等しく並べ（角は筋の順）、課題の始めから終わりまでを細い案内の線にする。セッションは、筋の上の、最初の登場の時刻の所。
+// - 筋のセッションごとに、稼働した間（callboard が返す spans。停止と再入で切れる）を細い管（帯）にする。同じ筋のセッションは、役割の位置から
+//   少しずつ外へずらし、4 段を超えたら内へ折り返して畳む（セッションの多い筋が壁にならないように）。帯に重ねると、名と初めと終わりの時刻。
 // - 描くのは、束ねた 3D の library（static/vendor/network3d.min.js。window.CallboardNetwork3D）。WebGL が無ければ描かず、文を出す。
 // - 色は site.css の色（--m-opus など）を読む。明るい色と暗い色が替われば、塗り直す。地はいつも暗い（光が映えるように）。
 // - 字は DOM の textContent でだけ置く（innerHTML は使わない）。点に重ねた時の説明も、library の nodeLabel（innerHTML に入る）を使わない。
-// - 点か帯を押すと、図の横に選んだアクターの盤（プロフィールと同じ中身。t-q7bu）を出す。盤は callboard が HTML の断片で返す
-//   （/graph/network/actor/<id>。DOMParser で読み、要素ごと差し替える）。URL は ?actor=<id> と今の期間を持ち、戻る・進むで盤も替わる。
+// - 点か帯を押すと、図の横に選んだセッションの盤（プロフィールと同じ中身。t-q7bu）を出す。盤は callboard が HTML の断片で返す
+//   （/graph/network/session/<id>。DOMParser で読み、要素ごと差し替える）。URL は ?session=<id> と今の期間を持ち、戻る・進むで盤も替わる。
 (() => {
   'use strict';
 
@@ -33,34 +33,34 @@
   const RING = RADIUS + 60;
   /** 地の色（明るい画面でも暗い。光が映えるように）。 */
   const BACKGROUND = '#020308';
-  /** 動いている筋とアクターの色・粒子の色・後を継いだ線の色・止まった筋の色。 */
+  /** 動いている筋とセッションの色・粒子の色・後を継いだ線の色・止まった筋の色。 */
   const LIVE = '#6fd3a0';
   const SPARK = '#d6ffe9';
   const CONTINUED = '#9085e9';
   const LANE = '#2a4f75';
   const TICK = '#1b3550';
   const TICK_TEXT = '#6f9cc8';
-  /** 選んだアクターの印の色。 */
+  /** 選んだセッションの印の色。 */
   const SELECTED = '#ffffff';
 
   /** model と effort の絞りの「記録なし」の値。 */
   const NONE = '-';
 
-  // --- 選んだアクターの盤 ---
+  // --- 選んだセッションの盤 ---
 
-  const PANEL_PATH = '/graph/network/actor/';
-  /** 選んだアクターの id（無ければ null）。 */
-  let selected = new URL(window.location.href).searchParams.get('actor');
+  const PANEL_PATH = '/graph/network/session/';
+  /** 選んだセッションの id（無ければ null）。 */
+  let selected = new URL(window.location.href).searchParams.get('session');
   /** 描いた図の期間（ミリ秒。描く前は null）と、選んだ点の印を塗り直す手（描いた後に render が置く）。 */
   let drawnWindow = null;
   let repaint = () => {};
 
-  /** 今の頁の絞り（図の label と期間・下の表の絞り。選んだアクターは除く）。期間は描いた図の物を明示する（既定の 24 時間でも、
-   * 読み直して同じ窓になるように）。描く前は、図の材料の道（data-src。server がアクターから決めた窓も、ここにだけ在る）の物を写す。 */
+  /** 今の頁の絞り（図の label と期間・下の表の絞り。選んだセッションは除く）。期間は描いた図の物を明示する（既定の 24 時間でも、
+   * 読み直して同じ窓になるように）。描く前は、図の材料の道（data-src。server がセッションから決めた窓も、ここにだけ在る）の物を写す。 */
   function viewQuery() {
     const src = new URL(container.dataset.src || '', window.location.origin).searchParams;
     const query = new URLSearchParams(window.location.search);
-    query.delete('actor');
+    query.delete('session');
     query.delete('from');
     query.delete('to');
     if (drawnWindow) {
@@ -72,24 +72,24 @@
     return query;
   }
 
-  /** 選んだアクターを持ち回す: 図と表の絞りの form の hidden の欄と、すぐ選ぶ期間・表の次の頁・表の絞りを消す link（null なら外す。
+  /** 選んだセッションを持ち回す: 図と表の絞りの form の hidden の欄と、すぐ選ぶ期間・表の次の頁・表の絞りを消す link（null なら外す。
    * server が頁を組む時と同じ）。 */
   function keep(id) {
-    for (const link of document.querySelectorAll('p.quick a[href], #actors a[rel="next"], #actors form a[href]')) {
+    for (const link of document.querySelectorAll('p.quick a[href], #sessions a[rel="next"], #sessions form a[href]')) {
       const url = new URL(link.href);
       if (url.pathname !== '/graph/network') continue;
-      if (id) url.searchParams.set('actor', id);
-      else url.searchParams.delete('actor');
+      if (id) url.searchParams.set('session', id);
+      else url.searchParams.delete('session');
       link.href = `${url.pathname}${url.search}${url.hash}`;
     }
     for (const form of document.querySelectorAll('form.filters[action^="/graph/network"]')) {
-      let field = form.querySelector('input[name="actor"]');
+      let field = form.querySelector('input[name="session"]');
       if (!id) {
         field?.remove();
         continue;
       }
       if (!field) {
-        field = Object.assign(document.createElement('input'), { type: 'hidden', name: 'actor' });
+        field = Object.assign(document.createElement('input'), { type: 'hidden', name: 'session' });
         form.querySelector('fieldset')?.append(field);
       }
       field.value = id;
@@ -97,14 +97,14 @@
   }
 
   function showPanel(panel) {
-    const old = document.getElementById('actor-panel');
+    const old = document.getElementById('session-panel');
     if (old) old.replaceWith(panel);
     else main?.append(panel);
     main?.classList.add('with-panel');
   }
 
   function closePanel() {
-    document.getElementById('actor-panel')?.remove();
+    document.getElementById('session-panel')?.remove();
     main?.classList.remove('with-panel');
   }
 
@@ -115,25 +115,25 @@
       node.append(...children);
       return node;
     };
-    const panel = el('aside', { id: 'actor-panel', className: 'actor-panel' },
-      el('header', { className: 'actor-panel-head' },
+    const panel = el('aside', { id: 'session-panel', className: 'session-panel' },
+      el('header', { className: 'session-panel-head' },
         el('p', { className: 'muted', textContent: T('network.panel.label') }),
-        el('h2', { id: 'actor-panel-name' }, el('code', { textContent: id })),
-        el('a', { className: 'actor-panel-close', href: close, textContent: T('network.panel.close') })),
+        el('h2', { id: 'session-panel-name' }, el('code', { textContent: id })),
+        el('a', { className: 'session-panel-close', href: close, textContent: T('network.panel.close') })),
       el('p', { className: 'error', textContent: T('network.js.panelFailed', { why }) }));
-    panel.dataset.actor = id;
+    panel.dataset.session = id;
     panel.setAttribute('data-failed', '');
-    panel.setAttribute('aria-labelledby', 'actor-panel-name');
+    panel.setAttribute('aria-labelledby', 'session-panel-name');
     panel.querySelector('a').setAttribute('data-close', '');
     return panel;
   }
 
-  /** アクターを選ぶ（null なら盤を閉じる）。push なら、履歴に URL を足す。 */
+  /** セッションを選ぶ（null なら盤を閉じる）。push なら、履歴に URL を足す。 */
   async function select(id, push) {
     // 選んでいる点をもう 1 度押した: 同じ URL を積まず、盤も引き直さない。
     // 引けなかった訳の盤なら、押し直しで引き直す。
-    const shown = document.getElementById('actor-panel');
-    if (push && id && id === selected && shown?.dataset.actor === id && !shown.hasAttribute('data-failed')) return;
+    const shown = document.getElementById('session-panel');
+    if (push && id && id === selected && shown?.dataset.session === id && !shown.hasAttribute('data-failed')) return;
     selected = id;
     repaint();
     keep(id);
@@ -141,8 +141,8 @@
     if (push) {
       const url = new URL('/graph/network', window.location.origin);
       url.search = query.toString();
-      if (id) url.searchParams.set('actor', id);
-      window.history.pushState({ actor: id }, '', url);
+      if (id) url.searchParams.set('session', id);
+      window.history.pushState({ session: id }, '', url);
     }
     if (!id) {
       closePanel();
@@ -151,23 +151,23 @@
     try {
       const response = await fetch(`${PANEL_PATH}${encodeURIComponent(id)}?${query}`, { headers: { accept: 'text/html' } });
       const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
-      const panel = doc.getElementById('actor-panel');
+      const panel = doc.getElementById('session-panel');
       if (!panel) throw new Error(`${response.status} ${response.statusText}`.trim());
       if (selected !== id) return; // 待つ間に、ほかの点を選んだ。
-      // 無いアクターは持ち回さない（絞りを替えるたびに「見つからない」の盤が出続けないように。server が頁を組む時と同じ）。
+      // 無いセッションは持ち回さない（絞りを替えるたびに「見つからない」の盤が出続けないように。server が頁を組む時と同じ）。
       if (response.status === 404) keep(null);
       const adopted = document.importNode(panel, true);
       window.callboardLocalize(adopted);
       showPanel(adopted);
     } catch (e) {
-      // 訳は盤の所に書く（前のアクターの盤を残さない。図の状態の行は替えない）。
+      // 訳は盤の所に書く（前のセッションの盤を残さない。図の状態の行は替えない）。
       if (selected === id) showPanel(failedPanel(id, e.message, `/graph/network?${query}`));
     }
   }
 
-  // 盤の中の link: 閉じる link と、ほかのアクターの盤への link は、頁を読み直さずに盤だけを替える（修飾の鍵を押した時は、ふつうに開く）。
+  // 盤の中の link: 閉じる link と、ほかのセッションの盤への link は、頁を読み直さずに盤だけを替える（修飾の鍵を押した時は、ふつうに開く）。
   main?.addEventListener('click', (e) => {
-    const link = e.target.closest?.('#actor-panel a[href]');
+    const link = e.target.closest?.('#session-panel a[href]');
     if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (link.hasAttribute('data-close')) {
       e.preventDefault();
@@ -175,24 +175,24 @@
       return;
     }
     const url = new URL(link.href);
-    const id = url.pathname === '/graph/network' ? url.searchParams.get('actor') : null;
+    const id = url.pathname === '/graph/network' ? url.searchParams.get('session') : null;
     if (id) {
       e.preventDefault();
       select(id, true);
     }
   });
-  // 下の表の名: 頁を読み直さずに、図の横にそのアクターの盤を出し、図の所へ戻る（script が無ければ、ふつうに開いて同じ盤になる）。
-  document.getElementById('actors')?.addEventListener('click', (e) => {
+  // 下の表の名: 頁を読み直さずに、図の横にそのセッションの盤を出し、図の所へ戻る（script が無ければ、ふつうに開いて同じ盤になる）。
+  document.getElementById('sessions')?.addEventListener('click', (e) => {
     const link = e.target.closest?.('a.name[href]');
     if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const id = new URL(link.href).searchParams.get('actor');
+    const id = new URL(link.href).searchParams.get('session');
     if (!id) return;
     e.preventDefault();
     select(id, true);
     main?.scrollIntoView({ block: 'start' });
   });
   window.addEventListener('popstate', () => {
-    select(new URL(window.location.href).searchParams.get('actor'), false);
+    select(new URL(window.location.href).searchParams.get('session'), false);
   });
 
   /** model の名から、色の class（タイムラインと同じ決め方。記録が無ければ m-none）。 */
@@ -244,24 +244,24 @@
   }
 
   /** 帯に重ねた時の説明（名前・初めと終わりの日本時間。稼働中の帯は「稼働中」、推しの幕引きで終わった帯は「停止（推し）」）。 */
-  function describeSpan(actor, span) {
+  function describeSpan(session, span) {
     // 稼働中の帯: 窓が今まで届いていれば「（稼働中）」、過去の窓なら、窓の終わりで切っただけで、その後も稼働していると書く。
-    const when = span.open && actor.live
+    const when = span.open && session.live
       ? T('network.js.spanOpen', { start: local(span.start) })
       : span.open
         ? T('network.js.spanOpenPast', { start: local(span.start), end: local(span.end) })
         : T('network.js.span', { start: local(span.start), end: local(span.end) });
-    const lines = [actor.name, when];
+    const lines = [session.name, when];
     if (span.inferred) lines.push(T('common.state.stoppedInferred'));
     return lines;
   }
 
   /** 名前に重ねた時の説明（名前・種類・model · effort・状態。推しの幕引きで終わった者は「停止（推し）」）。 */
-  function describe(actor) {
-    const kind = actor.kind === 'human' ? T('network.js.human') : '';
-    const setting = actor.model ? `${shortModel(actor.model)} · ${actor.effort ?? NONE}` : T('network.js.noModel');
-    const state = T(actor.present ? 'common.state.running' : actor.inferred ? 'common.state.stoppedInferred' : 'common.state.stopped');
-    return [`${actor.name}${kind}`, setting, state];
+  function describe(session) {
+    const kind = session.kind === 'human' ? T('network.js.human') : '';
+    const setting = session.model ? `${shortModel(session.model)} · ${session.effort ?? NONE}` : T('network.js.noModel');
+    const state = T(session.present ? 'common.state.running' : session.inferred ? 'common.state.stoppedInferred' : 'common.state.stopped');
+    return [`${session.name}${kind}`, setting, state];
   }
 
   function fillSelect(select, values) {
@@ -274,8 +274,8 @@
   }
 
   /** 選べる値（名の順。記録なしは終わりに）。 */
-  function choices(actors, key) {
-    const values = new Set(actors.map((a) => a[key]));
+  function choices(sessions, key) {
+    const values = new Set(sessions.map((a) => a[key]));
     const named = [...values].filter((v) => v !== NONE).sort();
     return values.has(NONE) ? [...named, NONE] : named;
   }
@@ -295,7 +295,7 @@
     return Object.assign(node, { fx: x, fy: y, fz: z, x, y, z });
   }
 
-  /** 答えを、3D に置いた点（アクターと、筋の名の札）と線にする。 */
+  /** 答えを、3D に置いた点（セッションと、筋の名の札）と線にする。 */
   function layout(answer) {
     const { from, to } = answer.window;
     const span = Math.max(to - from, 1);
@@ -305,9 +305,9 @@
       return { ...lane, angle, x: RADIUS * Math.cos(angle), y: RADIUS * Math.sin(angle), z0: z(lane.start), z1: z(lane.end) };
     });
     const byKey = new Map(lanes.map((l) => [l.key, l]));
-    // 筋の上のアクターは、役割で半径を少しずらす（担当は筋の上、レビューのアクターは外、ほかは内）。同じ筋・同じ役割の位置のアクターは、そこから
+    // 筋の上のセッションは、役割で半径を少しずらす（メンバーは筋の上、レビューのセッションは外、ほかは内）。同じ筋・同じ役割の位置のセッションは、そこから
     // 1 段ずつ外へずらし、4 段（0〜3）を超えたら内へ折り返す（0, 1, 2, 3, 2, 1, 0, …）。段の幅の合計（3 × 3 = 9）は役割の位置の
-    // 間（14）より狭くし、隣の役割のアクターの帯（幅 3.6）と重ならないようにする。
+    // 間（14）より狭くし、隣の役割のセッションの帯（幅 3.6）と重ならないようにする。
     const shift = (role) => (role === 'staff-engineer' ? 14 : role === 'software-engineer' || role === null ? 0 : -14);
     const STEP = 3;
     const fold = (k) => {
@@ -321,18 +321,18 @@
       seen.set(key, k + 1);
       return shift(a.role) + fold(k);
     };
-    // 軸のアクターは、役割で真ん中から少しずらす（TPM 担当は真ん中、人は少し上、DevOps Engineer 担当は下、Auditor は上）。
-    const axisY = (actor) =>
-      actor.kind === 'human' ? 60 : actor.role === 'devops-engineer' ? -60 : actor.role === 'auditor' ? 120 : 0;
-    const nodes = answer.actors.map((a) => {
-      const actor = { ...a, kind_: 'actor', model: a.model ? shortModel(a.model) : null, modelKey: a.model ? shortModel(a.model) : NONE, effortKey: a.effort ?? NONE };
+    // 軸のセッションは、役割で真ん中から少しずらす（TPM メンバーは真ん中、人は少し上、DevOps Engineer メンバーは下、Auditor は上）。
+    const axisY = (session) =>
+      session.kind === 'human' ? 60 : session.role === 'devops-engineer' ? -60 : session.role === 'auditor' ? 120 : 0;
+    const nodes = answer.sessions.map((a) => {
+      const session = { ...a, kind_: 'session', model: a.model ? shortModel(a.model) : null, modelKey: a.model ? shortModel(a.model) : NONE, effortKey: a.effort ?? NONE };
       const lane = a.lane ? byKey.get(a.lane) : null;
       const zAt = z(a.start);
       if (lane) {
         const r = RADIUS + offset(a);
-        return pin({ ...actor, id: a.id }, r * Math.cos(lane.angle), r * Math.sin(lane.angle), zAt);
+        return pin({ ...session, id: a.id }, r * Math.cos(lane.angle), r * Math.sin(lane.angle), zAt);
       }
-      return pin({ ...actor, id: a.id }, 0, axisY(a), zAt);
+      return pin({ ...session, id: a.id }, 0, axisY(a), zAt);
     });
     // 筋の名の札（押すと課題の筋の画面へ）。管の手前の端の少し外。
     const tags = lanes.map((l) =>
@@ -350,13 +350,13 @@
   function render(answer) {
     const { ForceGraph3D, THREE, SpriteText, UnrealBloomPass } = lib;
     const drawn = layout(answer);
-    const actors = drawn.nodes;
-    // 光らせるアクター: 窓が今まで届いていて、今稼働中のアクター（callboard が live で返す。過去の窓では光らない）。
-    const present = new Set(actors.filter((a) => a.live).map((a) => a.id));
+    const sessions = drawn.nodes;
+    // 光らせるセッション: 窓が今まで届いていて、今稼働中のセッション（callboard が live で返す。過去の窓では光らない）。
+    const present = new Set(sessions.filter((a) => a.live).map((a) => a.id));
     let colors = palette();
     const hidden = new Set();
-    /** アクターが 1 つでも見えている筋の Key。 */
-    const shownLanes = () => new Set(actors.filter((a) => a.lane && !hidden.has(a.id)).map((a) => a.lane));
+    /** セッションが 1 つでも見えている筋の Key。 */
+    const shownLanes = () => new Set(sessions.filter((a) => a.lane && !hidden.has(a.id)).map((a) => a.lane));
 
     const width = () => container.clientWidth || 800;
     const height = () => container.clientHeight || 560;
@@ -370,7 +370,7 @@
       .warmupTicks(0)
       .nodeLabel(() => '')
       .linkLabel(() => '')
-      .graphData({ nodes: [...actors, ...drawn.tags], links: drawn.links })
+      .graphData({ nodes: [...sessions, ...drawn.tags], links: drawn.links })
       .nodeVisibility((n) => (n.kind_ === 'lane' ? shownLanes().has(n.key) : !hidden.has(n.id)))
       .linkVisibility((l) => !hidden.has(l.source.id ?? l.source) && !hidden.has(l.target.id ?? l.target))
       .linkColor((l) => (l.type === 'continued' ? CONTINUED : present.has(l.target.id ?? l.target) ? LIVE : '#2f6f9a'))
@@ -380,7 +380,7 @@
       .linkDirectionalParticles((l) => (l.type !== 'continued' && present.has(l.target.id ?? l.target) ? 4 : 0))
       .linkDirectionalParticleWidth(2.6)
       .linkDirectionalParticleColor(() => SPARK)
-      .nodeThreeObject((n) => (n.kind_ === 'lane' ? tagObject(n) : actorObject(n)));
+      .nodeThreeObject((n) => (n.kind_ === 'lane' ? tagObject(n) : sessionObject(n)));
 
     function tagObject(n) {
       const text = new SpriteText(n.key, 11, n.live ? '#d2f5e3' : '#8fb3d6');
@@ -390,10 +390,10 @@
       return text;
     }
 
-    function actorObject(a) {
+    function sessionObject(a) {
       const group = new THREE.Group();
       const r = a.live || a.kind === 'human' ? 8 : a.axis ? 6 : 3.2;
-      // 選んだアクターには、白い輪を 2 つ（どちらから見ても分かるように、向きを替えて）。
+      // 選んだセッションには、白い輪を 2 つ（どちらから見ても分かるように、向きを替えて）。
       if (a.id === selected) {
         for (const turn of [0, Math.PI / 2]) {
           const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 2.4, 0.7, 8, 40), new THREE.MeshBasicMaterial({ color: SELECTED }));
@@ -402,7 +402,7 @@
         }
       }
       const color = new THREE.Color(colors[family(a.model)]);
-      // 止まったアクターは、古いほど暗く（奥の霧の代わり）。
+      // 止まったセッションは、古いほど暗く（奥の霧の代わり）。
       const age = (answer.window.to - Math.max(a.start, answer.window.from)) / Math.max(answer.window.to - answer.window.from, 1);
       const shade = a.live ? 1 : Math.max(0.3, 0.75 - age * 0.45);
       const geometry = a.kind === 'human' ? new THREE.OctahedronGeometry(r * 1.3) : new THREE.SphereGeometry(r, 14, 10);
@@ -419,8 +419,8 @@
       return group;
     }
 
-    // 筋の案内の線と、アクターごとの帯と、目盛りの輪。案内の線は、絞りで筋のアクターがみな隠れたら隠す（筋の名の札も。nodeVisibility）。
-    // 帯は、絞りで隠したアクターの物を隠す。
+    // 筋の案内の線と、セッションごとの帯と、目盛りの輪。案内の線は、絞りで筋のセッションがみな隠れたら隠す（筋の名の札も。nodeVisibility）。
+    // 帯は、絞りで隠したセッションの物を隠す。
     const scene = graph.scene();
     /** 奥行きの間（z0 から z1）を、(x, y) を通る細い管にする。 */
     const tubeAt = (x, y, z0, z1, radius, material) => {
@@ -438,16 +438,16 @@
     const bands = [];
     const paintBands = () => {
       for (const band of bands) {
-        const { actor, span } = band.userData;
-        const live = span.open && actor.live;
-        band.material.color = live ? new THREE.Color(LIVE) : new THREE.Color(colors[family(actor.model)]);
+        const { session, span } = band.userData;
+        const live = span.open && session.live;
+        band.material.color = live ? new THREE.Color(LIVE) : new THREE.Color(colors[family(session.model)]);
         band.material.opacity = span.inferred ? 0.3 : live ? 0.95 : 0.75;
       }
     };
-    for (const actor of actors) {
-      for (const span of actor.spans ?? []) {
-        const band = tubeAt(actor.fx, actor.fy, drawn.z(span.start), drawn.z(span.end), 1.8, new THREE.MeshBasicMaterial({ transparent: true }));
-        band.userData = { actor, span };
+    for (const session of sessions) {
+      for (const span of session.spans ?? []) {
+        const band = tubeAt(session.fx, session.fy, drawn.z(span.start), drawn.z(span.end), 1.8, new THREE.MeshBasicMaterial({ transparent: true }));
+        band.userData = { session, span };
         bands.push(band);
       }
     }
@@ -467,10 +467,10 @@
     const cameras = {
       side: () => [{ x: RING * 3.5, y: RING * 0.9, z: -DEPTH * 0.45 }, { x: 0, y: 0, z: -DEPTH * 0.5 }],
       front: () => [{ x: 0, y: 0, z: RING * 2 }, { x: 0, y: 0, z: -DEPTH * 0.2 }],
-      // 動いている課題へ: 寄る先は、筋の上の動いているアクターだけ（軸のアクターは真ん中に在り、入れると寄る先が真ん中へ引かれ、
-      // 筋が画面の外に出る）。筋の上に動いているアクターが無ければ、軸の動いているアクターへ。どれも無ければ横から。
+      // 動いている課題へ: 寄る先は、筋の上の動いているセッションだけ（軸のセッションは真ん中に在り、入れると寄る先が真ん中へ引かれ、
+      // 筋が画面の外に出る）。筋の上に動いているセッションが無ければ、軸の動いているセッションへ。どれも無ければ横から。
       live: () => {
-        const shown = actors.filter((a) => a.live && !hidden.has(a.id));
+        const shown = sessions.filter((a) => a.live && !hidden.has(a.id));
         const on = shown.some((a) => a.lane) ? shown.filter((a) => a.lane) : shown;
         if (on.length === 0) return cameras.side();
         const m = on.reduce((s, a) => ({ x: s.x + a.fx / on.length, y: s.y + a.fy / on.length, z: s.z + a.fz / on.length }), { x: 0, y: 0, z: 0 });
@@ -481,7 +481,7 @@
         // カメラの右と上（世界の上 y を基に）。
         const right = unit(cross(dir, Math.abs(dir.y) > 0.99 ? { x: 0, y: 0, z: 1 } : { x: 0, y: 1, z: 0 }));
         const up = cross(right, dir);
-        // 遠さ: どのアクターも、縦と横の視野に収まる長さ（アクターの手前までの奥行き × tan(視野の半分) ≥ 横と縦のずれ）。名の札の分、縁を空ける。
+        // 遠さ: どのセッションも、縦と横の視野に収まる長さ（セッションの手前までの奥行き × tan(視野の半分) ≥ 横と縦のずれ）。名の札の分、縁を空ける。
         const camera = graph.camera();
         const tanV = Math.tan(((camera.fov * Math.PI) / 180) / 2) * 0.85;
         const tanH = tanV * camera.aspect;
@@ -503,14 +503,14 @@
     };
     look('side', 0);
 
-    // 数。見えている数は、絞りで隠したアクターを除いて数える。
-    const lanesOf = (ids) => new Set(actors.filter((a) => ids.has(a.id) && a.lane).map((a) => a.lane)).size;
+    // 数。見えている数は、絞りで隠したセッションを除いて数える。
+    const lanesOf = (ids) => new Set(sessions.filter((a) => ids.has(a.id) && a.lane).map((a) => a.lane)).size;
     const at = local(answer.asOf);
     const update = () => {
-      const shown = new Set(actors.filter((a) => !hidden.has(a.id)).map((a) => a.id));
+      const shown = new Set(sessions.filter((a) => !hidden.has(a.id)).map((a) => a.id));
       const edges = drawn.links.filter((l) => shown.has(l.source.id ?? l.source) && shown.has(l.target.id ?? l.target)).length;
-      const total = T('network.js.total', { lanes: drawn.lanes.length, actors: actors.length, edges: drawn.links.length, at });
-      let text = shown.size === actors.length ? total : T('network.js.shown', { total, lanes: lanesOf(shown), actors: shown.size, edges });
+      const total = T('network.js.total', { lanes: drawn.lanes.length, sessions: sessions.length, edges: drawn.links.length, at });
+      let text = shown.size === sessions.length ? total : T('network.js.shown', { total, lanes: lanesOf(shown), sessions: shown.size, edges });
       if (answer.unplaced > 0) text += T('network.js.unplaced', { count: answer.unplaced });
       if (answer.truncated) text += T('network.js.truncated');
       say(text);
@@ -519,11 +519,11 @@
 
     controls.hidden = false;
     views.hidden = false;
-    fillSelect(modelSelect, choices(actors, 'modelKey'));
-    fillSelect(effortSelect, choices(actors, 'effortKey'));
+    fillSelect(modelSelect, choices(sessions, 'modelKey'));
+    fillSelect(effortSelect, choices(sessions, 'effortKey'));
     const apply = () => {
       hidden.clear();
-      for (const a of actors) {
+      for (const a of sessions) {
         const ok = (modelSelect.value === '' || a.modelKey === modelSelect.value) && (effortSelect.value === '' || a.effortKey === effortSelect.value);
         if (!ok) hidden.add(a.id);
       }
@@ -531,7 +531,7 @@
       graph.linkVisibility(graph.linkVisibility());
       const lanes = shownLanes();
       for (const [key, tube] of tubes) tube.visible = lanes.has(key);
-      for (const band of bands) band.visible = !hidden.has(band.userData.actor.id);
+      for (const band of bands) band.visible = !hidden.has(band.userData.session.id);
       update();
     };
     modelSelect.addEventListener('change', apply);
@@ -540,7 +540,7 @@
       button.addEventListener('click', () => look(button.dataset.view, 800));
     }
 
-    // 押した点: アクターは図の横の盤に、筋の名の札は課題の筋の画面へ。
+    // 押した点: セッションは図の横の盤に、筋の名の札は課題の筋の画面へ。
     drawnWindow = answer.window;
     repaint = () => graph.nodeThreeObject(graph.nodeThreeObject());
     const go = (n) => {
@@ -548,9 +548,9 @@
       else select(n.id, true);
     };
     graph.onNodeClick(go);
-    // 帯を押すと、そのアクターの盤を出す（帯は library の点でないので、地を押した時に、重ねている帯を見る）。
+    // 帯を押すと、そのセッションの盤を出す（帯は library の点でないので、地を押した時に、重ねている帯を見る）。
     graph.onBackgroundClick(() => {
-      if (overBand) go(overBand.userData.actor);
+      if (overBand) go(overBand.userData.session);
     });
 
     // 重ねた時の説明（字は textContent で置く）。点は library が見る。帯は、点に重ねていない時に、ここで光線を当てて見る。
@@ -573,7 +573,7 @@
     const hoverBand = () => {
       overBand = bandAt(pointer.x, pointer.y);
       container.classList.toggle('pointing', Boolean(overBand));
-      if (overBand) show(describeSpan(overBand.userData.actor, overBand.userData.span));
+      if (overBand) show(describeSpan(overBand.userData.session, overBand.userData.span));
       else tip.hidden = true;
     };
     container.addEventListener('pointermove', (e) => {
@@ -623,37 +623,37 @@
       graph,
       answer,
       lanes: drawn.lanes,
-      actors,
-      /** 見えているアクター・筋・線の数。 */
+      sessions,
+      /** 見えているセッション・筋・線の数。 */
       counts: () => {
-        const shown = new Set(actors.filter((a) => !hidden.has(a.id)).map((a) => a.id));
+        const shown = new Set(sessions.filter((a) => !hidden.has(a.id)).map((a) => a.id));
         return {
           lanes: drawn.lanes.length,
-          actors: actors.length,
+          sessions: sessions.length,
           edges: drawn.links.length,
-          visibleActors: shown.size,
+          visibleSessions: shown.size,
           visibleEdges: drawn.links.filter((l) => shown.has(l.source.id ?? l.source) && shown.has(l.target.id ?? l.target)).length,
         };
       },
-      /** アクターごとの帯（アクターの id と、帯の初めと終わり）。 */
-      bands: () => bands.map((b) => ({ id: b.userData.actor.id, ...b.userData.span, visible: b.visible })),
-      /** アクターの i 本目の帯の真ん中の、容れ物の中の画面の位置。 */
+      /** セッションごとの帯（セッションの id と、帯の初めと終わり）。 */
+      bands: () => bands.map((b) => ({ id: b.userData.session.id, ...b.userData.span, visible: b.visible })),
+      /** セッションの i 本目の帯の真ん中の、容れ物の中の画面の位置。 */
       bandScreen: (id, i) => {
-        const band = bands.filter((b) => b.userData.actor.id === id)[i];
+        const band = bands.filter((b) => b.userData.session.id === id)[i];
         return band ? graph.graph2ScreenCoords(band.position.x, band.position.y, band.position.z) : null;
       },
-      /** アクターの i 本目の帯に重ねた時の説明の行。 */
+      /** セッションの i 本目の帯に重ねた時の説明の行。 */
       describeBand: (id, i) => {
-        const band = bands.filter((b) => b.userData.actor.id === id)[i];
-        return band ? describeSpan(band.userData.actor, band.userData.span) : null;
+        const band = bands.filter((b) => b.userData.session.id === id)[i];
+        return band ? describeSpan(band.userData.session, band.userData.span) : null;
       },
-      /** 点（アクターの id か `lane:<Key>`）の、容れ物の中の画面の位置。 */
+      /** 点（セッションの id か `lane:<Key>`）の、容れ物の中の画面の位置。 */
       screen: (id) => {
         const n = graph.graphData().nodes.find((x) => x.id === id);
         return n ? graph.graph2ScreenCoords(n.fx, n.fy, n.fz) : null;
       },
       look,
-      /** 選んだアクターの id（無ければ null）。 */
+      /** 選んだセッションの id（無ければ null）。 */
       selected: () => selected,
     };
     container.dataset.state = 'ready';
@@ -685,7 +685,7 @@
       return body;
     })
     .then((answer) => {
-      if (answer.actors.length === 0) {
+      if (answer.sessions.length === 0) {
         container.hidden = true;
         container.dataset.state = 'empty';
         say(T('network.js.empty'));

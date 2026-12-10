@@ -35,7 +35,7 @@
 <section id="total">
 <h2 data-i18n="usage.total.heading">{{ "usage.total.heading"|t }}</h2>
 <dl class="facts">
-<dt data-i18n="usage.total.seats">{{ "usage.total.seats"|t }}</dt><dd>{{ t.total.seats }}</dd>
+<dt data-i18n="usage.total.sessions">{{ "usage.total.sessions"|t }}</dt><dd>{{ t.total.sessions }}</dd>
 <dt data-i18n="common.apiRequestCount">{{ "common.apiRequestCount"|t }}</dt><dd>{{ t.total.api_request_count }}</dd>
 <dt data-i18n="list.col.cost">{{ "list.col.cost"|t }}</dt><dd>{{ t.total.cost }}</dd>
 <dt data-i18n="usage.total.perRequest">{{ "usage.total.perRequest"|t }}</dt><dd>{% call m::maybe(t.total.per_request) %}{% endcall %}</dd>
@@ -72,10 +72,10 @@
 <h2 data-i18n="usage.roles.heading">{{ "usage.roles.heading"|t }}</h2>
 <div class="scroll">
 <table class="usage">
-<thead><tr><th data-i18n="usage.col.role">{{ "usage.col.role"|t }}</th><th class="num" data-i18n="usage.col.seats">{{ "usage.col.seats"|t }}</th><th class="num" data-i18n="usage.col.mainRequests">{{ "usage.col.mainRequests"|t }}</th><th class="num" data-i18n="usage.col.mainCost">{{ "usage.col.mainCost"|t }}</th><th class="num" data-i18n="usage.col.share">{{ "usage.col.share"|t }}</th><th class="num" data-i18n="usage.col.mainPerRequest">{{ "usage.col.mainPerRequest"|t }}</th><th class="num" data-i18n="usage.col.helperCost">{{ "usage.col.helperCost"|t }}</th></tr></thead>
+<thead><tr><th data-i18n="usage.col.role">{{ "usage.col.role"|t }}</th><th class="num" data-i18n="usage.col.sessions">{{ "usage.col.sessions"|t }}</th><th class="num" data-i18n="usage.col.mainRequests">{{ "usage.col.mainRequests"|t }}</th><th class="num" data-i18n="usage.col.mainCost">{{ "usage.col.mainCost"|t }}</th><th class="num" data-i18n="usage.col.share">{{ "usage.col.share"|t }}</th><th class="num" data-i18n="usage.col.mainPerRequest">{{ "usage.col.mainPerRequest"|t }}</th><th class="num" data-i18n="usage.col.helperCost">{{ "usage.col.helperCost"|t }}</th></tr></thead>
 <tbody>
 {% for r in t.roles %}
-<tr><td>{% call role_name(r) %}{% endcall %}</td><td class="num">{{ r.seats }}</td><td class="num">{{ r.api_request_count }}</td><td class="num">{{ r.cost }}</td><td class="num">{% call m::maybe(r.share) %}{% endcall %}</td><td class="num">{% call m::maybe(r.per_request) %}{% endcall %}</td><td class="num">{{ r.helper_cost }}</td></tr>
+<tr><td>{% call role_name(r) %}{% endcall %}</td><td class="num">{{ r.sessions }}</td><td class="num">{{ r.api_request_count }}</td><td class="num">{{ r.cost }}</td><td class="num">{% call m::maybe(r.share) %}{% endcall %}</td><td class="num">{% call m::maybe(r.per_request) %}{% endcall %}</td><td class="num">{{ r.helper_cost }}</td></tr>
 {% endfor %}
 </tbody>
 </table>
@@ -98,10 +98,10 @@
 <h2 data-i18n="usage.subjects.heading">{{ "usage.subjects.heading"|t }}</h2>
 <div class="scroll">
 <table class="usage">
-<thead><tr><th data-i18n="usage.col.subject">{{ "usage.col.subject"|t }}</th><th class="num" data-i18n="usage.col.seats">{{ "usage.col.seats"|t }}</th><th class="num" data-i18n="usage.col.allRequests">{{ "usage.col.allRequests"|t }}</th><th class="num" data-i18n="usage.col.allCost">{{ "usage.col.allCost"|t }}</th><th class="num" data-i18n="usage.col.allPerRequest">{{ "usage.col.allPerRequest"|t }}</th><th class="num" data-i18n="list.col.context">{{ "list.col.context"|t }}</th></tr></thead>
+<thead><tr><th data-i18n="usage.col.subject">{{ "usage.col.subject"|t }}</th><th class="num" data-i18n="usage.col.sessions">{{ "usage.col.sessions"|t }}</th><th class="num" data-i18n="usage.col.allRequests">{{ "usage.col.allRequests"|t }}</th><th class="num" data-i18n="usage.col.allCost">{{ "usage.col.allCost"|t }}</th><th class="num" data-i18n="usage.col.allPerRequest">{{ "usage.col.allPerRequest"|t }}</th><th class="num" data-i18n="list.col.context">{{ "list.col.context"|t }}</th></tr></thead>
 <tbody>
 {% for s in t.subjects %}
-<tr><td>{% if let Some(name) = s.name %}<span class="chip">{{ name }}</span>{% else %}<span class="none" data-i18n="usage.noName">{{ "usage.noName"|t }}</span>{% endif %}</td><td class="num">{{ s.seats }}</td><td class="num">{{ s.api_request_count }}</td><td class="num">{{ s.cost }}</td><td class="num">{% call m::maybe(s.per_request) %}{% endcall %}</td><td class="num">{% call m::maybe_text(s.peak_total_input_tokens) %}{% endcall %}</td></tr>
+<tr><td>{% if let Some(name) = s.name %}<span class="chip">{{ name }}</span>{% else %}<span class="none" data-i18n="usage.noName">{{ "usage.noName"|t }}</span>{% endif %}</td><td class="num">{{ s.sessions }}</td><td class="num">{{ s.api_request_count }}</td><td class="num">{{ s.cost }}</td><td class="num">{% call m::maybe(s.per_request) %}{% endcall %}</td><td class="num">{% call m::maybe_text(s.peak_total_input_tokens) %}{% endcall %}</td></tr>
 {% endfor %}
 </tbody>
 </table>

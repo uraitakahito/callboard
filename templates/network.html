@@ -25,8 +25,8 @@
 {%- if stacked %}
 <p class="note" data-i18n="network.firstLabel">{{ "network.firstLabel"|t }}</p>
 {%- endif %}
-<noscript><p class="noscript note"><span data-i18n="network.noscript.before">{{ "network.noscript.before"|t }}</span><a href="#actors" data-i18n="network.noscript.link">{{ "network.noscript.link"|t }}</a><span data-i18n="network.noscript.after">{{ "network.noscript.after"|t }}</span></p></noscript>
-<p id="network-nowebgl" class="note" hidden><span data-i18n="network.nowebgl.before">{{ "network.nowebgl.before"|t }}</span><a href="#actors" data-i18n="network.noscript.link">{{ "network.noscript.link"|t }}</a><span data-i18n="network.nowebgl.after">{{ "network.nowebgl.after"|t }}</span></p>
+<noscript><p class="noscript note"><span data-i18n="network.noscript.before">{{ "network.noscript.before"|t }}</span><a href="#sessions" data-i18n="network.noscript.link">{{ "network.noscript.link"|t }}</a><span data-i18n="network.noscript.after">{{ "network.noscript.after"|t }}</span></p></noscript>
+<p id="network-nowebgl" class="note" hidden><span data-i18n="network.nowebgl.before">{{ "network.nowebgl.before"|t }}</span><a href="#sessions" data-i18n="network.noscript.link">{{ "network.noscript.link"|t }}</a><span data-i18n="network.nowebgl.after">{{ "network.nowebgl.after"|t }}</span></p>
 <div id="network-controls" class="filters" hidden>
 <fieldset>
 <legend data-i18n="network.controls.legend">{{ "network.controls.legend"|t }}</legend>
@@ -66,9 +66,9 @@
 {%- endif %}
 </div>
 <p id="network-status" class="legend" aria-live="polite"></p>
-<section id="actors">
+<section id="sessions">
 <h2 data-i18n="network.table.heading">{{ "network.table.heading"|t }}</h2>
-<form class="filters" method="get" action="/graph/network#actors">
+<form class="filters" method="get" action="/graph/network#sessions">
 <fieldset>
 <legend data-i18n="network.table.legend">{{ "network.table.legend"|t }}</legend>
 <div class="fields">

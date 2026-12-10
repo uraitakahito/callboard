@@ -6,7 +6,7 @@
 <p class="empty" data-i18n="list.empty">{{ "list.empty"|t }}</p>
 {% else %}
 <div class="scroll">
-<table class="actors">
+<table class="sessions">
 <thead><tr><th data-i18n="list.col.name">{{ "list.col.name"|t }}</th><th data-i18n="list.col.kind">{{ "list.col.kind"|t }}</th><th data-i18n="list.col.state">{{ "list.col.state"|t }}</th><th data-i18n="list.col.keyRole">{{ "list.col.keyRole"|t }}</th><th>model · effort</th><th data-i18n="list.col.firstEntered">{{ "list.col.firstEntered"|t }}</th><th data-i18n="list.col.lastExited">{{ "list.col.lastExited"|t }}</th><th class="num" data-i18n="list.col.cost">{{ "list.col.cost"|t }}</th><th class="num" data-i18n="list.col.context">{{ "list.col.context"|t }}</th><th></th></tr></thead>
 <tbody>
 {% for row in rows %}

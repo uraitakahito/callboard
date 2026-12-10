@@ -1,10 +1,10 @@
 //! 相関図（`GET /graph/network`）と、その script が材料を引く道（`GET /api/network/lanes`）。AI-47 で「期間の筋」の時のトンネル（3D）にした。
 //!
 //! HTML は枠だけで、絵は `static/network.js` が、束ねた 3D の library（`static/vendor/network3d.min.js`）で描く。材料（課題ごとの筋・
-//! 真ん中の軸のアクター・目盛り・線）は、callboard が castlist から組んで [`LANES_PATH`] で返す（browser は castlist に直には聞かない。
+//! 真ん中の軸のセッション・目盛り・線）は、callboard が castlist から組んで [`LANES_PATH`] で返す（browser は castlist に直には聞かない。
 //! CSP の `connect-src 'self'`）。期間は「稼働した期間」（既定は直近 24 時間）。
 //!
-//! 点を押すと、図の横に選んだアクターの盤（[`super::actor_panel`]。プロフィールと同じ中身）を出す（t-q7bu）。頁は `?actor=<id>` で
+//! 点を押すと、図の横に選んだセッションの盤（[`super::session_panel`]。プロフィールと同じ中身）を出す（t-q7bu）。頁は `?session=<id>` で
 //! 盤ごと出し、script は断片の道（[`PANEL_ROUTE`]）から盤だけを引いて差し替える。
 use std::sync::Arc;
 
@@ -16,19 +16,19 @@ use axum::response::{IntoResponse, Response};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use super::actor_panel::{self, ActorPanel, Hrefs, Loaded};
-use super::actor_table::{self, ActorTable, TableForm};
 use super::i18n::{Text, filters};
-use super::network_lanes::{self, Line, Seat};
+use super::network_lanes::{self, Line, Session};
 use super::params::{self, GraphForm, PageError, Pairs, bad_request};
 use super::presence::{self, Presence};
+use super::session_panel::{self, Hrefs, Loaded, SessionPanel};
+use super::session_table::{self, SessionTable, TableForm};
 use super::time::OFFSET;
 use super::{
     CSS_HREF, NETWORK_JS_HREF, NETWORK3D_CSS_HREF, NETWORK3D_JS_HREF, Nav, error_page, render,
 };
 use crate::App;
 use crate::errors::reply;
-use crate::upstream::castlist::ActorSearch;
+use crate::upstream::castlist::SessionSearch;
 
 /// 下の表を待つ長さ。表は図の脇なので短く待ち、過ぎたら表の所に訳を書く（頁は出す）。盤を先に待った時は、盤と合わせて
 /// [`crate::upstream::TIMEOUT`] の内に収める（callboard 自身の時間切れ [`crate::REQUEST_TIMEOUT`] より先に頁を返す）。
@@ -53,19 +53,19 @@ struct NetworkPage<'a> {
     quick: Vec<(Text, String)>,
     /// network.js が材料を引く URL（同じ絞りの [`LANES_PATH`]）。
     data_src: String,
-    /// 図の絞りの form が hidden で持ち回す物: 重ねた 2 つ目からの label・表の絞り・選んだアクター（無いアクターは持ち回さない）。
+    /// 図の絞りの form が hidden で持ち回す物: 重ねた 2 つ目からの label・表の絞り・選んだセッション（無いセッションは持ち回さない）。
     graph_hidden: Pairs,
     /// label を重ねたか（図は初めの 1 つで絞る、の注を出す）。
     stacked: bool,
-    /// 選んだアクターの盤。
+    /// 選んだセッションの盤。
     panel: Option<NetworkPanel>,
-    /// 図の下のアクターの表（3D を描けない browser にも読める。同じラベルと同じ「稼働した期間」で絞る）と、その絞りの form。
-    table: ActorTable,
+    /// 図の下のセッションの表（3D を描けない browser にも読める。同じラベルと同じ「稼働した期間」で絞る）と、その絞りの form。
+    table: SessionTable,
     table_form: TableForm,
     /// 表の form が、欄の前に hidden で持つ図のラベル（初めの label。図の form の欄と対で、表の form では書き替えさせない。
     /// 欄より前に置き、送り直した後も初めの label のままにする）。
     table_graph_label: Option<String>,
-    /// 表の絞りを消す link（図の絞りと選んだアクターは残す）。
+    /// 表の絞りを消す link（図の絞りと選んだセッションは残す）。
     table_clear: String,
 }
 
@@ -76,13 +76,13 @@ struct NetworkPanel {
     id: String,
     /// 閉じる link（今の絞りのままの、盤の無い相関図）。
     close: String,
-    panel: Option<ActorPanel>,
-    /// 盤を出せない訳（無いアクター・castlist に聞けない・引数の誤り）。
+    panel: Option<SessionPanel>,
+    /// 盤を出せない訳（無いセッション・castlist に聞けない・引数の誤り）。
     message: Option<Text>,
 }
 
 impl NetworkPanel {
-    /// 引いた盤から組む。答えの status も返す（盤が在れば 200、無いアクターは 404、聞けなければ 503）。
+    /// 引いた盤から組む。答えの status も返す（盤が在れば 200、無いセッションは 404、聞けなければ 503）。
     fn new(id: &str, pairs: &Pairs, loaded: Loaded) -> (StatusCode, Self) {
         let close = match params::query(pairs) {
             q if q.is_empty() => "/graph/network".to_owned(),
@@ -110,26 +110,32 @@ impl NetworkPanel {
     }
 }
 
-/// `GET /graph/network?label=…&from=…&to=…&actor=…`: 相関図（空の値は付けなかったのと同じ）。
-/// ここでは引数を確かめ（誤りは 400 の画面）、同じ絞りの材料の道の URL を `data-src` に置く。`actor` があれば、そのアクターの盤を
-/// castlist から引いて図の横に出す（無いアクター・castlist に聞けない時は、盤にその訳を書く。頁は 200）。期間を書かずに `actor` を
-/// 名指した時は、期間をそのアクターから決める（[`actor_panel::window`]）。
+/// `GET /graph/network?label=…&from=…&to=…&session=…`: 相関図（空の値は付けなかったのと同じ）。
+/// ここでは引数を確かめ（誤りは 400 の画面）、同じ絞りの材料の道の URL を `data-src` に置く。`session` があれば、そのセッションの盤を
+/// castlist から引いて図の横に出す（無いセッション・castlist に聞けない時は、盤にその訳を書く。頁は 200）。期間を書かずに `session` を
+/// 名指した時は、期間をそのセッションから決める（[`session_panel::window`]）。
 pub async fn network(
     State(app): State<Arc<App>>,
     q: Result<Query<Pairs>, QueryRejection>,
 ) -> Response {
+    if let Ok(Query(pairs)) = &q
+        && let Some(to) =
+            params::renamed_link("/graph/network", pairs, OLD_SESSION_PARAM, "session")
+    {
+        return axum::response::Redirect::permanent(&to).into_response();
+    }
     match network_page(&app, q).await {
         Ok(page) => render(StatusCode::OK, &page),
         Err(PageError(status, message)) => error_page(&app.nav, status, &message),
     }
 }
 
-/// 相関図の頁の引数の名: 図の絞り（材料の道の引数 [`LANES_PARAMS`]）・選んだアクター（`actor`）・表の絞り（[`actor_table::PARAMS`]。
+/// 相関図の頁の引数の名: 図の絞り（材料の道の引数 [`LANES_PARAMS`]）・選んだセッション（`session`）・表の絞り（[`session_table::PARAMS`]。
 /// `label` は両方に在る）。`label` だけ重ねて書け、重ねは表だけに効く（図は初めの 1 つで絞る）。
 fn page_params() -> Vec<&'static str> {
     let mut names: Vec<&str> = LANES_PARAMS.to_vec();
-    names.push("actor");
-    for name in actor_table::PARAMS {
+    names.push("session");
+    for name in session_table::PARAMS {
         if !names.contains(name) {
             names.push(name);
         }
@@ -175,44 +181,44 @@ async fn network_page(
     let nav = &app.nav;
     let started = tokio::time::Instant::now();
     let (mut pairs, p) = graph_pairs(q, &page_params(), &["label"])?;
-    let actor = p.one("actor").map(str::to_owned);
-    // 選んだアクターは盤のための引数で、絞りでない（材料の道・すぐ選ぶ期間の元の引数には付けず、持ち回す時に足す）。
-    pairs.retain(|(n, _)| n != "actor");
+    let session = p.one("session").map(str::to_owned);
+    // 選んだセッションは盤のための引数で、絞りでない（材料の道・すぐ選ぶ期間の元の引数には付けず、持ち回す時に足す）。
+    pairs.retain(|(n, _)| n != "session");
     // 表の引数を、先に確かめる（誤りは 400 の画面。castlist に聞かない）。期間は、図の期間を後で入れる。
     let mut table_pairs = pairs.clone();
-    actor_table::defaults(&mut table_pairs);
-    let mut search = actor_table::search(&params::Params::new(
+    session_table::defaults(&mut table_pairs);
+    let mut search = session_table::search(&params::Params::new(
         table_pairs.clone(),
         &page_params(),
         &["label"],
     )?)?;
     let now = OffsetDateTime::now_utc();
-    let mut loaded = match &actor {
-        Some(id) => Some(actor_panel::load(app, id, Hrefs(pairs.clone())).await),
+    let mut loaded = match &session {
+        Some(id) => Some(session_panel::load(app, id, Hrefs(pairs.clone())).await),
         None => None,
     };
-    // 期間を書かずにアクターを名指した時（前のプロフィールの頁 /actors/<id> から送られて来た時）は、期間をそのアクターから決め、
+    // 期間を書かずにセッションを名指した時（前のプロフィールの頁 /actors/<id> から送られて来た時）は、期間をそのセッションから決め、
     // 明示して付ける（図・form・閉じる link が同じ窓になる）。盤が無ければ、ふだんの既定（直近 24 時間）。
     if p.one("from").is_none()
         && p.one("to").is_none()
         && let Some(Loaded::Found(panel)) = &mut loaded
     {
-        let (from, to) = actor_panel::window(panel.span, now);
+        let (from, to) = session_panel::window(panel.span, now);
         pairs.push(("from".to_owned(), iso_floor(from)));
         pairs.push(("to".to_owned(), iso_ceil(to)));
         panel.hrefs = Hrefs(pairs.clone());
     }
     let names = PERIOD.map(|(name, _)| name);
-    // 期間や絞りを替えても盤は残す（絞りの form の hidden と、すぐ選ぶ期間の link が actor を持ち回す）。無いアクターは持ち回さない
+    // 期間や絞りを替えても盤は残す（絞りの form の hidden と、すぐ選ぶ期間の link が session を持ち回す）。無いセッションは持ち回さない
     // （絞りを替えるたびに「見つからない」の盤が出続けないように。castlist に聞けなかった時は、次に読めるかもしれないので持ち回す）。
     let kept = match &loaded {
         Some(Loaded::NotFound) => None,
-        _ => actor.clone(),
+        _ => session.clone(),
     };
     // すぐ選ぶ期間: 相関図だけ、頭に「直近 24 時間」（既定の期間）を足す（ほかの 4 つは一覧・使用量と同じ）。表の絞りも残し、次の頁の
     // after は落とす。
     let mut linked = pairs.clone();
-    linked.extend(kept.iter().map(|id| ("actor".to_owned(), id.clone())));
+    linked.extend(kept.iter().map(|id| ("session".to_owned(), id.clone())));
     let mut quick = vec![params::recent_link(
         "/graph/network",
         &linked,
@@ -249,32 +255,32 @@ async fn network_page(
     fixed.push(("from".to_owned(), iso(from)));
     fixed.push(("to".to_owned(), iso(to)));
     let mut effective = fixed.clone();
-    actor_table::defaults(&mut effective);
-    effective.extend(kept.iter().map(|id| ("actor".to_owned(), id.clone())));
-    // 表は盤の後に引く（窓を盤のアクターから決めることがあるため）。待つのは TABLE_TIMEOUT まで、盤と合わせて upstream::TIMEOUT
+    session_table::defaults(&mut effective);
+    effective.extend(kept.iter().map(|id| ("session".to_owned(), id.clone())));
+    // 表は盤の後に引く（窓を盤のセッションから決めることがあるため）。待つのは TABLE_TIMEOUT まで、盤と合わせて upstream::TIMEOUT
     // まで。castlist に聞けない・時間内に答えが無くても、頁は出す（表の所に訳を書く。図の材料は別の道）。
     let wait = TABLE_TIMEOUT.min(crate::upstream::TIMEOUT.saturating_sub(started.elapsed()));
     let hrefs = Hrefs(fixed);
-    let load = actor_table::load(
+    let load = session_table::load(
         app,
         &search,
         &effective,
-        |q| format!("/graph/network?{q}#actors"),
+        |q| format!("/graph/network?{q}#sessions"),
         &hrefs,
         now,
     );
     let table = match tokio::time::timeout(wait, load).await {
         Ok(Ok(table)) => table,
-        Ok(Err(e)) => ActorTable::failed(params::failed("castlist", e).1),
-        Err(_) => ActorTable::failed(Text::new("network.table.slow")),
+        Ok(Err(e)) => SessionTable::failed(params::failed("castlist", e).1),
+        Err(_) => SessionTable::failed(Text::new("network.table.slow")),
     };
-    let panel = match (&actor, loaded) {
+    let panel = match (&session, loaded) {
         (Some(id), Some(loaded)) => Some(NetworkPanel::new(id, &pairs, loaded).1),
         _ => None,
     };
     let graph = graph_only(&pairs);
-    // 図の form は、図の絞りのほか（重ねた 2 つ目からの label・表の絞り・選んだアクター）を hidden で持つ。表の form は、表の絞りの
-    // ほか（期間・選んだアクター）を hidden で持つ。どちらも次の頁の after は落とす。
+    // 図の form は、図の絞りのほか（重ねた 2 つ目からの label・表の絞り・選んだセッション）を hidden で持つ。表の form は、表の絞りの
+    // ほか（期間・選んだセッション）を hidden で持つ。どちらも次の頁の after は落とす。
     let mut graph_hidden = linked.clone();
     if let Some(i) = graph_hidden.iter().position(|(n, _)| n == "label") {
         graph_hidden.remove(i);
@@ -287,7 +293,7 @@ async fn network_page(
         .position(|(n, _)| n == "label")
         .map(|i| table_linked.remove(i).1);
     let mut clear = graph.clone();
-    clear.extend(kept.iter().map(|id| ("actor".to_owned(), id.clone())));
+    clear.extend(kept.iter().map(|id| ("session".to_owned(), id.clone())));
     Ok(NetworkPage {
         css: &CSS_HREF,
         nav,
@@ -301,13 +307,13 @@ async fn network_page(
         quick,
         table_form: TableForm::new(&table_linked),
         table_graph_label,
-        table_clear: format!("/graph/network{}#actors", with(&clear)),
+        table_clear: format!("/graph/network{}#sessions", with(&clear)),
         table,
         panel,
     })
 }
 
-/// 盤のアクターから決めた期間の端の字（秒に丸める。始めは切り下げ、終わりは切り上げて、窓を狭めない）。
+/// 盤のセッションから決めた期間の端の字（秒に丸める。始めは切り下げ、終わりは切り上げて、窓を狭めない）。
 fn iso_floor(t: OffsetDateTime) -> String {
     t.truncate_to_second()
         .to_offset(OFFSET)
@@ -326,10 +332,36 @@ fn iso_ceil(t: OffsetDateTime) -> String {
 }
 
 /// 相関図の盤だけを返す道（network.js が点を押した時に引く）。
-pub const PANEL_ROUTE: &str = "/graph/network/actor/{id}";
+pub const PANEL_ROUTE: &str = "/graph/network/session/{id}";
 
-/// `GET /graph/network/actor/{id}?label=…&from=…&to=…`: 選んだアクターの盤（HTML の断片 `<aside id="actor-panel">`）。引数は、
-/// 盤の中の link（ほかのアクター・閉じる）が持ち回す今の図の絞り。盤が在れば 200、無いアクターは 404、castlist に聞けなければ
+/// 前の盤の道（5.0.0 まで。t-2gjz で [`PANEL_ROUTE`] に替えた）。[`old_panel`] が今の道へ送る。308 は browser が覚えるので、
+/// この道の名は別の物に使い直さない。
+pub const OLD_PANEL_ROUTE: &str = "/graph/network/actor/{id}";
+
+/// 選んだセッションの前の引数の名（5.0.0 まで。t-2gjz で `session` に替えた）。相関図の頁（[`network`]）とページの一覧
+/// （`/pages/`）は、この名で来たら `session` に替えた URL へ 308 で送る。
+pub const OLD_SESSION_PARAM: &str = "actor";
+
+/// `GET /graph/network/actor/{id}`（前の盤の道）: 今の盤の道（`/graph/network/session/{id}`）へ 308 で送る。引数は並びを保って
+/// 運び、前の名 `actor` は `session` に替える（両方あれば `session` を取る）。読めない引数は落とす（送り先の盤が残りを確かめる）。
+pub async fn old_panel(
+    Path(id): Path<String>,
+    q: Result<Query<Pairs>, QueryRejection>,
+) -> Response {
+    let path = format!("/graph/network/session/{}", params::strict(&id));
+    let pairs = q.map(|Query(pairs)| pairs).unwrap_or_default();
+    let to =
+        params::renamed_link(&path, &pairs, OLD_SESSION_PARAM, "session").unwrap_or_else(|| {
+            match params::query(&pairs) {
+                q if q.is_empty() => path.clone(),
+                q => format!("{path}?{q}"),
+            }
+        });
+    axum::response::Redirect::permanent(&to).into_response()
+}
+
+/// `GET /graph/network/session/{id}?label=…&from=…&to=…`: 選んだセッションの盤（HTML の断片 `<aside id="session-panel">`）。引数は、
+/// 盤の中の link（ほかのセッション・閉じる）が持ち回す今の図の絞り。盤が在れば 200、無いセッションは 404、castlist に聞けなければ
 /// 503、引数の誤りは 400 で、どれも同じ形の断片に訳を書いて返す（script は status を見ずに差し替える）。
 pub async fn panel(
     State(app): State<Arc<App>>,
@@ -338,7 +370,7 @@ pub async fn panel(
 ) -> Response {
     let (status, panel) = match graph_pairs(q, &page_params(), &["label"]) {
         Ok((pairs, _)) => {
-            let loaded = actor_panel::load(&app, &id, Hrefs(pairs.clone())).await;
+            let loaded = session_panel::load(&app, &id, Hrefs(pairs.clone())).await;
             NetworkPanel::new(&id, &pairs, loaded)
         }
         Err(PageError(status, message)) => {
@@ -368,17 +400,17 @@ pub async fn old_timeline(q: Result<Query<Pairs>, QueryRejection>) -> Response {
     axum::response::Redirect::permanent(&to).into_response()
 }
 
-// --- 前のアクターの頁（t-q7bu の 5.0.0 で消した）。ページ・台帳・前の記録に残る link が開くように、転送は消さずに残す ---
+// --- 前のセッションの頁（t-q7bu の 5.0.0 で消した）。ページ・台帳・前の記録に残る link が開くように、転送は消さずに残す ---
 // 308 は browser が覚えるので、`/actors` の道の名は別の物に使い直さない。
 
-/// 前のアクターの一覧の道。
+/// 前のセッションの一覧の道。
 pub const OLD_LIST_PATH: &str = "/actors/";
 
 /// 前の一覧に期間が無い時に、相関図へ明示して付ける期間の日数（絞りの無い一覧の既定と同じ）。
 const OLD_LIST_DAYS: i64 = 7;
 
-/// `GET /actors/`・`/actors`（前のアクターの一覧）: 相関図の下の表（`/graph/network?…#actors`）へ 308 で送る。`label`（重ねも）と
-/// 表の絞り・並べ・頁の引数（[`actor_table::PARAMS`]）は同じ名で、期間 `active_from`・`active_to` は図の `from`・`to` の名で渡し、
+/// `GET /actors/`・`/actors`（前のセッションの一覧）: 相関図の下の表（`/graph/network?…#sessions`）へ 308 で送る。`label`（重ねも）と
+/// 表の絞り・並べ・頁の引数（[`session_table::PARAMS`]）は同じ名で、期間 `active_from`・`active_to` は図の `from`・`to` の名で渡し、
 /// ほかの引数と空の値は落とす（値は送り先の相関図が確かめる）。期間が無ければ直近 7 日（今まで）を明示して付ける: 絞りの無い一覧の
 /// 既定と同じ組になる（絞りがあって期間の無い一覧は期間を切らなかったが、図は窓が要るので 7 日に縮む。次の頁の `after` は落とす）。
 pub async fn old_list(q: Result<Query<Pairs>, QueryRejection>) -> Response {
@@ -391,14 +423,14 @@ pub async fn old_list(q: Result<Query<Pairs>, QueryRejection>) -> Response {
             let n = match n.as_str() {
                 "active_from" => "from".to_owned(),
                 "active_to" => "to".to_owned(),
-                name if actor_table::PARAMS.contains(&name) => n,
+                name if session_table::PARAMS.contains(&name) => n,
                 _ => return None,
             };
             Some((n, v))
         })
         .collect();
     let to = if kept.iter().any(|(n, _)| n == "from" || n == "to") {
-        format!("/graph/network?{}#actors", params::query(&kept))
+        format!("/graph/network?{}#sessions", params::query(&kept))
     } else {
         let (_, link) = params::recent_link(
             "/graph/network",
@@ -408,17 +440,17 @@ pub async fn old_list(q: Result<Query<Pairs>, QueryRejection>) -> Response {
             Text::plain(""),
             time::Duration::days(OLD_LIST_DAYS),
         );
-        format!("{link}#actors")
+        format!("{link}#sessions")
     };
     axum::response::Redirect::permanent(&to).into_response()
 }
 
-/// `GET /actors/{id}`（前のプロフィール）: そのアクターを選んだ相関図（`/graph/network?actor=<id>`）へ 308 で送る。期間は付けない
-/// （盤がそのアクターの期間を決める。[`actor_panel::window`]）。形の違う id も送る（相関図の盤が「見つからない」と書く）。
+/// `GET /actors/{id}`（前のプロフィール）: そのセッションを選んだ相関図（`/graph/network?session=<id>`）へ 308 で送る。期間は付けない
+/// （盤がそのセッションの期間を決める。[`session_panel::window`]）。形の違う id も送る（相関図の盤が「見つからない」と書く）。
 pub async fn old_profile(Path(id): Path<String>) -> Response {
     let to = format!(
         "/graph/network?{}",
-        params::query(&[("actor".to_owned(), id)])
+        params::query(&[("session".to_owned(), id)])
     );
     axum::response::Redirect::permanent(&to).into_response()
 }
@@ -431,11 +463,11 @@ pub const LANES_PATH: &str = "/api/network/lanes";
 /// 期間の筋の引数の名（どれも 1 つだけ）。期間は「稼働した期間」の窓。
 const LANES_PARAMS: &[&str] = &["label", "from", "to"];
 
-/// アクターを引く 1 頁の数（castlist の上限）と、引く頁の上限。越えたら、そこで止める（答えの `truncated`）。
+/// セッションを引く 1 頁の数（castlist の上限）と、引く頁の上限。越えたら、そこで止める（答えの `truncated`）。
 const LANES_PAGE_SIZE: i32 = 1000;
 const LANES_MAX_PAGES: usize = 10;
 
-/// `GET /api/network/lanes?label=…&from=…&to=…`: 期間に稼働したアクターを、課題ごとの筋と真ん中の軸に分けた物（JSON。
+/// `GET /api/network/lanes?label=…&from=…&to=…`: 期間に稼働したセッションを、課題ごとの筋と真ん中の軸に分けた物（JSON。
 /// 形は [`network_lanes::build`]）。期間を書かなければ直近 24 時間。`from` だけなら今まで（24 時間に満たなければ `from` から
 /// 24 時間）、`to` だけなら `to` の 24 時間前から。
 /// 引数の誤りは 400、castlist に聞けなければ 503（どちらも `reply` の形。browser が `code` で字を組む）。
@@ -508,20 +540,20 @@ async fn lanes_answer(
     let now = OffsetDateTime::now_utc();
     let (from, to) = lanes_window(at("from"), at("to"), now)?;
 
-    let seats = async {
-        let mut search = ActorSearch {
+    let sessions = async {
+        let mut search = SessionSearch {
             labels: label.iter().cloned().collect(),
             active_from: Some(smithy(from)),
             active_to: Some(smithy(to)),
             sort: "entered".to_owned(),
             order: "asc".to_owned(),
             limit: Some(LANES_PAGE_SIZE),
-            ..ActorSearch::default()
+            ..SessionSearch::default()
         };
         let mut rows = Vec::new();
         let mut as_of = None;
         for _ in 0..LANES_MAX_PAGES {
-            let page = app.castlist.actors(&search).await?;
+            let page = app.castlist.sessions(&search).await?;
             as_of.get_or_insert(page.as_of);
             rows.extend(page.actors);
             match page.next_token {
@@ -531,11 +563,11 @@ async fn lanes_answer(
         }
         Ok((rows, as_of, true))
     };
-    let (rows, as_of, truncated) = seats.await.map_err(|e| params::failed("castlist", e))?;
+    let (rows, as_of, truncated) = sessions.await.map_err(|e| params::failed("castlist", e))?;
 
-    let mut seats: Vec<Seat> = rows
+    let mut sessions: Vec<Session> = rows
         .into_iter()
-        .map(|row| Seat {
+        .map(|row| Session {
             id: row.id,
             name: row.name,
             kind: row.kind,
@@ -550,12 +582,12 @@ async fn lanes_answer(
             presence: Vec::new(),
         })
         .collect();
-    // 線と出来事は GetTimeline の「登録の窓」で引く。窓の始めは、筋に置くアクターの最も古い登録（期間より前に登録され、期間の中も動いた
-    // アクターの線と出来事も拾う）。ただし期間の始めの 7 日前より前にしない（GetTimeline は頁を分けないので、窓に登録される組が延びない
-    // ように。答えの大きさは、点のアクターの出来事の全部でも決まるので、長く動く軸のアクターが点に入れば、その歴史の分は延びる）。
-    // 軸のアクター（長く動く TPM 担当など）と人は数えない（軸のアクターと筋のアクターの線は、筋のアクターが窓に入るので拾える）。
+    // 線と出来事は GetTimeline の「登録の窓」で引く。窓の始めは、筋に置くセッションの最も古い登録（期間より前に登録され、期間の中も動いた
+    // セッションの線と出来事も拾う）。ただし期間の始めの 7 日前より前にしない（GetTimeline は頁を分けないので、窓に登録される組が延びない
+    // ように。答えの大きさは、点のセッションの出来事の全部でも決まるので、長く動く軸のセッションが点に入れば、その歴史の分は延びる）。
+    // 軸のセッション（長く動く TPM メンバーなど）と人は数えない（軸のセッションと筋のセッションの線は、筋のセッションが窓に入るので拾える）。
     let lines_from = network_lanes::events_from(
-        seats
+        sessions
             .iter()
             .filter(|s| matches!(network_lanes::place(s), network_lanes::Place::Lane(_)))
             .map(|s| s.received)
@@ -571,9 +603,9 @@ async fn lanes_answer(
         )
         .await
         .map_err(|e| params::failed("castlist", e))?;
-    // アクターごとの帯の出来事（受けた順）。GetTimeline の出来事は、点のアクター（窓に登録された組と、組に触れる線の向こうの端）の
-    // 出来事の全部（窓で切られない）なので、点に在るアクターには、みな与える。点に無いアクター（窓の始めより前に登録され、窓の中のアクターと線で
-    // 結ばれないアクター）は出来事が無く、帯は最初の登場から最後の退場までの 1 本。
+    // セッションごとの帯の出来事（受けた順）。GetTimeline の出来事は、点のセッション（窓に登録された組と、組に触れる線の向こうの端）の
+    // 出来事の全部（窓で切られない）なので、点に在るセッションには、みな与える。点に無いセッション（窓の始めより前に登録され、窓の中のセッションと線で
+    // 結ばれないセッション）は出来事が無く、帯は最初の登場から最後の退場までの 1 本。
     let mut events: std::collections::HashMap<&str, Vec<(i64, Presence)>> =
         std::collections::HashMap::new();
     for e in &lines.events {
@@ -584,17 +616,17 @@ async fn lanes_answer(
                 .push((smithy_millis(&e.received_at), p));
         }
     }
-    for seat in &mut seats {
-        if let Some(p) = events.remove(seat.id.as_str()) {
-            seat.presence = p;
+    for session in &mut sessions {
+        if let Some(p) = events.remove(session.id.as_str()) {
+            session.presence = p;
         }
     }
-    // 人のアクターは、登場の出来事を持たないと稼働の窓に入らない（castlist の決まり）。線の端として GetTimeline が返す点から足す
-    // （期間に稼働したアクターと線で結ばれた人だけを残すのは、[`network_lanes::build`]）。
-    let known: std::collections::HashSet<String> = seats.iter().map(|s| s.id.clone()).collect();
+    // 人のセッションは、登場の出来事を持たないと稼働の窓に入らない（castlist の決まり）。線の端として GetTimeline が返す点から足す
+    // （期間に稼働したセッションと線で結ばれた人だけを残すのは、[`network_lanes::build`]）。
+    let known: std::collections::HashSet<String> = sessions.iter().map(|s| s.id.clone()).collect();
     for node in &lines.nodes {
         if node.kind == "human" && !known.contains(&node.id) {
-            seats.push(Seat {
+            sessions.push(Session {
                 id: node.id.clone(),
                 name: node.name.clone(),
                 kind: node.kind.clone(),
@@ -621,7 +653,7 @@ async fn lanes_answer(
         })
         .collect();
     Ok(network_lanes::build(
-        &seats,
+        &sessions,
         &lines,
         (millis(from), millis(to)),
         millis(now),

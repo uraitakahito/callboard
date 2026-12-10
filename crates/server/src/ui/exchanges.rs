@@ -6,8 +6,8 @@
 //!   見出しを足しても、ここは壊れない）。
 //! - **返事**は、記録の `replyTo`（返事の先の id）でつながる。送る側が、返事を送る命令で付ける。頼みを閉じるのは次の 3 つだけ:
 //!   1. `replyTo` がその頼みを指す、いちばん早い記録（見出しは問わない。前の依頼書を取り消す `brief` のように、頼みが頼みを閉じることもある）。
-//!   2. `dismiss`: そのアクターへの、まだ返事の無い `brief` をみな（取り消した）。
-//!   3. `end`: そのアクターが送った・受けた、まだ返事の無い頼みをみな（返事なしで終わった）。
+//!   2. `dismiss`: そのセッションへの、まだ返事の無い `brief` をみな（取り消した）。
+//!   3. `end`: そのセッションが送った・受けた、まだ返事の無い頼みをみな（返事なしで終わった）。
 //! - **古い記録**: 送る側が `replyTo` を付け始める前の記録は、頼みと返事がつながっていない。`since`（付け始めた時刻。設定
 //!   `CALLBOARD_EXCHANGES_SINCE`）より前に送った頼みは、`replyTo` の返事でつながった時だけ往復にし、ほかは片道として出す
 //!   （返事が無い時も、`dismiss`・`end` が閉じた時も）。見出しで往復を推すことはしない
@@ -29,19 +29,19 @@ pub struct Note {
 /// 往復の間、球を持つ者（頼みの受け手）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Holder {
-    /// Product Manager（`ask-pm`。受け手は TPM 担当でも、答えるのは Product Manager）。
+    /// Product Manager（`ask-pm`。受け手は TPM メンバーでも、答えるのは Product Manager）。
     Pm,
-    /// Staff Engineer 担当のアクター（受け手の名が `.staff` で終わる）。
+    /// Staff Engineer メンバーのセッション（受け手の名が `.staff` で終わる）。
     Staff,
-    /// TPM 担当（受け手の名が `tpm`）。
+    /// TPM メンバー（受け手の名が `tpm`）。
     Tpm,
-    /// 課題の担当（そのほか）。
-    Seat,
+    /// 課題のメンバー（そのほか）。
+    Member,
 }
 
 impl Holder {
     /// 球の持ち手の並び（帯で重なった時は、前の物を塗る）。
-    pub const ALL: [Holder; 4] = [Holder::Pm, Holder::Staff, Holder::Tpm, Holder::Seat];
+    pub const ALL: [Holder; 4] = [Holder::Pm, Holder::Staff, Holder::Tpm, Holder::Member];
 
     fn of(request: &Note) -> Self {
         if request.heading == "ask-pm" {
@@ -51,7 +51,7 @@ impl Holder {
         } else if request.to.ends_with(".staff") {
             Holder::Staff
         } else {
-            Holder::Seat
+            Holder::Member
         }
     }
 
@@ -61,7 +61,7 @@ impl Holder {
             Holder::Pm => "h-pm",
             Holder::Staff => "h-staff",
             Holder::Tpm => "h-tpm",
-            Holder::Seat => "h-seat",
+            Holder::Member => "h-member",
         }
     }
 
@@ -71,7 +71,7 @@ impl Holder {
             Holder::Pm => "thread.holder.pm",
             Holder::Staff => "thread.holder.staff",
             Holder::Tpm => "thread.holder.tpm",
-            Holder::Seat => "thread.holder.seat",
+            Holder::Member => "thread.holder.member",
         })
     }
 }
@@ -331,7 +331,8 @@ mod tests {
     }
 
     #[test]
-    fn dismiss_は_そのアクターへの返事の無い依頼書を取り消し_end_は_そのアクターの残りを閉じる() {
+    fn dismiss_は_そのセッションへの返事の無い依頼書を取り消し_end_は_そのセッションの残りを閉じる()
+    {
         let notes = [
             note("b1", "brief", "tpm", "K", 0, None),
             note("q", "ask-devops", "K", "tpm", 5, None),
@@ -345,7 +346,7 @@ mod tests {
                 ("b1".to_owned(), Close::Cancelled(3)),
                 // 相談は dismiss では閉じず、end で「返事なしで終わった」。
                 ("q".to_owned(), Close::Ended(4)),
-                // ほかのアクターへの依頼書は、どちらも閉じない。
+                // ほかのセッションへの依頼書は、どちらも閉じない。
                 ("o".to_owned(), Close::Waiting),
                 ("x".to_owned(), Close::Replied(4)),
             ]
@@ -450,12 +451,12 @@ mod tests {
         assert_eq!(holder("ask-tpm", "tpm"), Holder::Tpm);
         assert_eq!(holder("ask-devops", "tpm"), Holder::Tpm);
         assert_eq!(holder("ask-review", "K.staff"), Holder::Staff);
-        assert_eq!(holder("brief", "K"), Holder::Seat);
-        assert_eq!(holder("dismiss", "K"), Holder::Seat);
+        assert_eq!(holder("brief", "K"), Holder::Member);
+        assert_eq!(holder("dismiss", "K"), Holder::Member);
     }
 
     #[test]
-    fn 球の持ち手の帯は_重なりを_pm_staff_tpm_担当の順で塗り_隣の同じ持ち手をまとめ_待ちは今まで続く()
+    fn 球の持ち手の帯は_重なりを_pm_staff_tpm_メンバーの順で塗り_隣の同じ持ち手をまとめ_待ちは今まで続く()
      {
         let notes = [
             note("b", "brief", "tpm", "K", 0, None),
@@ -473,9 +474,9 @@ mod tests {
         assert_eq!(
             spans,
             [
-                (0, 10, Holder::Seat),
+                (0, 10, Holder::Member),
                 (10, 20, Holder::Staff),
-                (20, 30, Holder::Seat),
+                (20, 30, Holder::Member),
                 (40, 60, Holder::Pm),
             ]
         );

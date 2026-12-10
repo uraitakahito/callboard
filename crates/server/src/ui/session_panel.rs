@@ -1,9 +1,9 @@
-//! 選んだアクターの盤（t-q7bu）。相関図の盤（`GET /graph/network?actor=<id>` と、断片の道 `GET /graph/network/actor/{id}`）が
+//! 選んだセッションの盤（t-q7bu）。相関図の盤（`GET /graph/network?session=<id>` と、断片の道 `GET /graph/network/session/{id}`）が
 //! 描く（castlist の画面から移した物。前のプロフィール `/actors/{id}` は 5.0.0 で消し、相関図の盤へ送る）。
 //!
-//! castlist の API の 2 つの答えから組む: アクター 1 つ（GetActor）と、起こした・継いだ線を辿った先（GetLineage。
+//! castlist の API の 2 つの答えから組む: セッション 1 つ（GetActor）と、起こした・継いだ線を辿った先（GetLineage。
 //! 上は人の根まで、下は 1 段）。2 つは別々の読みなので、間に記録が足されると、片方にだけ出ることがある（名が引けない
-//! アクターは、id のまま出す）。節「使用量」は 3 つ目の問い（直近 31 日の使用量）で、落ちても盤は出す。
+//! セッションは、id のまま出す）。節「使用量」は 3 つ目の問い（直近 31 日の使用量）で、落ちても盤は出す。
 use std::collections::{BTreeMap, HashSet};
 
 use askama::Template;
@@ -49,28 +49,28 @@ pub fn event_name(kind: &str) -> Text {
         .map_or_else(|| Text::plain(kind), |(_, key)| Text::new(key))
 }
 
-/// 盤と表の中の、アクターへの link の行き先: そのアクターを選んだ相関図（`/graph/network?<引数>&actor=<id>`）。引数は、actor を
+/// 盤と表の中の、セッションへの link の行き先: そのセッションを選んだ相関図（`/graph/network?<引数>&session=<id>`）。引数は、session を
 /// 除いた今の頁の絞りをみな（図の label・from・to と、表の絞り・並べ・頁の引数）。
 pub struct Hrefs(pub Pairs);
 
 impl Hrefs {
     pub fn of(&self, id: &str) -> String {
         let mut pairs = self.0.clone();
-        pairs.push(("actor".to_owned(), id.to_owned()));
+        pairs.push(("session".to_owned(), id.to_owned()));
         format!("/graph/network?{}", params::query(&pairs))
     }
 }
 
-/// アクターを指す link（名と種類。行き先は描く時に [`ActorPanel::hrefs`] で組む）。
-struct ActorLink {
+/// セッションを指す link（名と種類。行き先は描く時に [`SessionPanel::hrefs`] で組む）。
+struct SessionLink {
     id: String,
     name: String,
     kind: Option<Text>,
 }
 
-fn actor_link(id: &str, nodes: &BTreeMap<&str, &ActorRow>) -> ActorLink {
+fn session_link(id: &str, nodes: &BTreeMap<&str, &ActorRow>) -> SessionLink {
     let node = nodes.get(id);
-    ActorLink {
+    SessionLink {
         id: id.to_owned(),
         name: node.map_or_else(|| id.to_owned(), |n| n.name.clone()),
         kind: node.and_then(|n| kind_name(&n.kind)),
@@ -98,30 +98,30 @@ pub struct Me {
 
 /// 盤（プロフィールの頭の名の下の、節のみな）。
 #[derive(Template)]
-#[template(path = "actor_panel.html")]
-pub struct ActorPanel {
+#[template(path = "session_panel.html")]
+pub struct SessionPanel {
     pub id: String,
     issuer: String,
     registered: Time,
     pub me: Me,
     current: Option<CurrentSetting>,
     bindings: Vec<BindingRow>,
-    /// 起こした人（根の人から、このアクターの手前まで）。線の種類の名も。
-    chain: Vec<(ActorLink, Text)>,
-    children: Vec<ActorLink>,
-    before: Vec<ActorLink>,
-    after: Vec<ActorLink>,
+    /// 起こした人（根の人から、このセッションの手前まで）。線の種類の名も。
+    chain: Vec<(SessionLink, Text)>,
+    children: Vec<SessionLink>,
+    before: Vec<SessionLink>,
+    after: Vec<SessionLink>,
     settings: Vec<SettingRow>,
     events: Vec<EventRow>,
     usage: UsageSection,
     pub as_of: Time,
-    /// アクターの居た時（相関図の期間を、盤のアクターから決める時に使う。[`window`]）。
+    /// セッションの居た時（相関図の期間を、盤のセッションから決める時に使う。[`window`]）。
     pub span: Span,
-    /// 盤の中の、ほかのアクターへの link の行き先（相関図は、期間を決めてから替える）。
+    /// 盤の中の、ほかのセッションへの link の行き先（相関図は、期間を決めてから替える）。
     pub hrefs: Hrefs,
 }
 
-/// アクターの稼働した間: 登録・最初の登場・最後の退場と、今稼働中か。
+/// セッションの稼働した間: 登録・最初の登場・最後の退場と、今稼働中か。
 #[derive(Clone, Copy)]
 pub struct Span {
     pub registered: OffsetDateTime,
@@ -130,13 +130,13 @@ pub struct Span {
     pub present: bool,
 }
 
-/// 盤のアクターから決める相関図の期間の、長さの上限と下限。
+/// 盤のセッションから決める相関図の期間の、長さの上限と下限。
 const WINDOW_MAX: time::Duration = time::Duration::days(7);
 const WINDOW_MIN: time::Duration = time::Duration::hours(24);
 
-/// 期間を書かずに盤のアクターだけを名指した時（`/actors/<id>` から来た時）の相関図の期間: 終わりは最後の退場（今居れば今）、
+/// 期間を書かずに盤のセッションだけを名指した時（`/actors/<id>` から来た時）の相関図の期間: 終わりは最後の退場（今居れば今）、
 /// 始めは最初の登場（登場が無ければ登録の時刻）。ただし 7 日より長ければ終わりから 7 日に、24 時間に満たなければ終わりから
-/// 24 時間に広げる（長く居る人や TPM 担当で図が重くならないように。短い者も、前後が見えるように）。
+/// 24 時間に広げる（長く居る人や TPM メンバーで図が重くならないように。短い者も、前後が見えるように）。
 pub fn window(span: Span, now: OffsetDateTime) -> (OffsetDateTime, OffsetDateTime) {
     let end = match (span.present, span.exited) {
         (false, Some(exited)) => exited.min(now),
@@ -149,8 +149,8 @@ pub fn window(span: Span, now: OffsetDateTime) -> (OffsetDateTime, OffsetDateTim
 
 /// 盤を引いた結果。
 pub enum Loaded {
-    Found(Box<ActorPanel>),
-    /// 無いアクター（形の違う id・castlist が知らない・断った）。
+    Found(Box<SessionPanel>),
+    /// 無いセッション（形の違う id・castlist が知らない・断った）。
     NotFound,
     /// castlist に聞けない（訳）。
     Unavailable(Text),
@@ -158,31 +158,31 @@ pub enum Loaded {
 
 /// 盤を castlist から引く（GetActor・GetLineage・31 日の使用量を同時に）。
 pub async fn load(app: &App, id: &str, hrefs: Hrefs) -> Loaded {
-    if !is_actor_id(id) {
+    if !is_session_id(id) {
         return Loaded::NotFound;
     }
     // 節「使用量」の数は 3 つ目の問い。これが落ちても、盤は出す（節にだけ訳を書く）。
     let window = usage::recent(OffsetDateTime::now_utc());
     let search = usage::search(window, Vec::new(), Some(id.to_owned()));
-    let (actor, lineage, found) = tokio::join!(
-        app.castlist.actor(id),
+    let (session, lineage, found) = tokio::join!(
+        app.castlist.session(id),
         app.castlist.lineage(id),
         app.castlist.usage(&search)
     );
-    match (actor, lineage) {
-        (Ok(actor), Ok(lineage)) => {
+    match (session, lineage) {
+        (Ok(session), Ok(lineage)) => {
             match panel(
                 id,
-                &actor,
+                &session,
                 &lineage,
-                usage_section(window, found, &actor),
+                usage_section(window, found, &session),
                 hrefs,
             ) {
                 Some(panel) => Loaded::Found(Box::new(panel)),
                 None => Loaded::NotFound,
             }
         }
-        // castlist が id を断った時（形は先に見てあるので、ふつうは起きない）も、無いアクターと同じに見せる。
+        // castlist が id を断った時（形は先に見てあるので、ふつうは起きない）も、無いセッションと同じに見せる。
         (Err(Failure::NotFound | Failure::Rejected(_)), _)
         | (_, Err(Failure::NotFound | Failure::Rejected(_))) => Loaded::NotFound,
         (Err(e @ Failure::Unavailable(_)), _) | (_, Err(e @ Failure::Unavailable(_))) => {
@@ -192,7 +192,7 @@ pub async fn load(app: &App, id: &str, hrefs: Hrefs) -> Loaded {
     }
 }
 
-/// 節「使用量」（直近 31 日の、このアクターの数）。数を読めなければ `error`、行が無ければ `view` が無い。
+/// 節「使用量」（直近 31 日の、このセッションの数）。数を読めなければ `error`、行が無ければ `view` が無い。
 struct UsageSection {
     from: Time,
     to: Time,
@@ -224,7 +224,7 @@ fn time_of(t: OffsetDateTime) -> Time {
 fn usage_section(
     window: (OffsetDateTime, OffsetDateTime),
     found: Result<UsageAnswer, Failure>,
-    actor: &GetActorOutput,
+    session: &GetActorOutput,
 ) -> UsageSection {
     let mut section = UsageSection {
         from: time_of(window.0),
@@ -246,13 +246,13 @@ fn usage_section(
     let truncated = usage::cut(&answer);
     let rows = usage::rows_of(answer.rows);
     let total = summary::summarize(&rows, &[]).total;
-    let peak_total_input_tokens = summary::by_seat(&rows)
+    let peak_total_input_tokens = summary::by_session(&rows)
         .values()
         .map(|s| s.peak_total_input_tokens)
         .max()
         .unwrap_or(0);
     let (from, to) = (window.0.unix_timestamp(), window.1.unix_timestamp());
-    let marks: Vec<(i64, Text)> = actor
+    let marks: Vec<(i64, Text)> = session
         .events
         .iter()
         .filter(|e| e.r#type == "compacted")
@@ -335,9 +335,9 @@ pub fn source_name(source: &str) -> Text {
     })
 }
 
-/// castlist のアクターの id の形（`ai.common#ActorId`: 小文字の 16 進の UUID の字）。違う形の id は、castlist に聞かずに 404 にする
-/// （castlist の API は形の違う id を 400 で断るが、画面では「無いアクター」と同じに見せる。前の画面と同じ）。
-pub fn is_actor_id(s: &str) -> bool {
+/// castlist のセッションの id の形（`ai.common#ActorId`: 小文字の 16 進の UUID の字）。違う形の id は、castlist に聞かずに 404 にする
+/// （castlist の API は形の違う id を 400 で断るが、画面では「無いセッション」と同じに見せる。前の画面と同じ）。
+pub fn is_session_id(s: &str) -> bool {
     let groups: Vec<&str> = s.split('-').collect();
     groups.len() == 5
         && groups.iter().zip([8, 4, 4, 4, 12]).all(|(g, len)| {
@@ -347,23 +347,23 @@ pub fn is_actor_id(s: &str) -> bool {
 
 fn panel(
     id: &str,
-    actor: &GetActorOutput,
+    session: &GetActorOutput,
     lineage: &GetLineageOutput,
     usage: UsageSection,
     hrefs: Hrefs,
-) -> Option<ActorPanel> {
+) -> Option<SessionPanel> {
     let nodes: BTreeMap<&str, &ActorRow> =
         lineage.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
-    // 辿った先に自分がいなければ（2 つの読みの間に替わった、など）、無いアクターとする。
+    // 辿った先に自分がいなければ（2 つの読みの間に替わった、など）、無いセッションとする。
     let me = nodes.get(id)?;
-    let ends = |links: &[Link], kind: &str, outward: bool| -> Vec<ActorLink> {
+    let ends = |links: &[Link], kind: &str, outward: bool| -> Vec<SessionLink> {
         links
             .iter()
             .filter(|l| l.r#type == kind)
-            .map(|l| actor_link(if outward { &l.to } else { &l.from }, &nodes))
+            .map(|l| session_link(if outward { &l.to } else { &l.from }, &nodes))
             .collect()
     };
-    let current: HashSet<(&str, &str, i128)> = actor
+    let current: HashSet<(&str, &str, i128)> = session
         .current_bindings
         .iter()
         .map(|b| {
@@ -374,7 +374,7 @@ fn panel(
             )
         })
         .collect();
-    let bindings = actor
+    let bindings = session
         .bindings
         .iter()
         .map(|b| BindingRow {
@@ -391,7 +391,7 @@ fn panel(
         .collect();
     // 実際の行を、その前の最新の指定した行と比べる（castlist の監査の検索の mismatch と同じ決め方）。
     let mut requested: Option<(&str, &str)> = None;
-    let settings = actor
+    let settings = session
         .settings
         .iter()
         .map(|s| {
@@ -410,7 +410,7 @@ fn panel(
             }
         })
         .collect();
-    let events = actor
+    let events = session
         .events
         .iter()
         .map(|e| {
@@ -452,15 +452,15 @@ fn panel(
         OffsetDateTime::from_unix_timestamp_nanos(t.as_nanos()).ok()
     };
     let span = Span {
-        registered: at(&actor.received_at).unwrap_or(OffsetDateTime::UNIX_EPOCH),
+        registered: at(&session.received_at).unwrap_or(OffsetDateTime::UNIX_EPOCH),
         entered: me.first_entered_at.as_ref().and_then(at),
         exited: me.last_exited_at.as_ref().and_then(at),
         present: me.present,
     };
-    Some(ActorPanel {
-        id: actor.id.clone(),
-        issuer: actor.issuer.clone(),
-        registered: time(&actor.received_at),
+    Some(SessionPanel {
+        id: session.id.clone(),
+        issuer: session.issuer.clone(),
+        registered: time(&session.received_at),
         me: Me {
             name: me.name.clone(),
             kind: kind_name(&me.kind),
@@ -477,19 +477,19 @@ fn panel(
             last_exited: me.last_exited_at.as_ref().map(time),
             skewed: me.skewed.unwrap_or(false),
         },
-        current: actor.current_settings.as_ref().map(|c| CurrentSetting {
+        current: session.current_settings.as_ref().map(|c| CurrentSetting {
             source: source_name(&c.source),
             received: time(&c.received_at),
         }),
         bindings,
-        children: ends(&actor.links_out, "launched", true),
-        before: ends(&actor.links_in, "continued", false),
-        after: ends(&actor.links_out, "continued", true),
+        children: ends(&session.links_out, "launched", true),
+        before: ends(&session.links_in, "continued", false),
+        after: ends(&session.links_out, "continued", true),
         chain: chain(id, &lineage.edges, &nodes),
         settings,
         events,
         usage,
-        as_of: time(&actor.as_of),
+        as_of: time(&session.as_of),
         span,
         hrefs,
     })
@@ -519,9 +519,9 @@ fn json(document: &Document) -> Value {
     }
 }
 
-/// 起こした人の鎖: このアクターから、起こした・継がせた線を上り、人で止める。根から順に返す。
+/// 起こした人の鎖: このセッションから、起こした・継がせた線を上り、人で止める。根から順に返す。
 /// 両方の線がある時は、起こした（launched）方を辿る。
-fn chain(id: &str, edges: &[Link], nodes: &BTreeMap<&str, &ActorRow>) -> Vec<(ActorLink, Text)> {
+fn chain(id: &str, edges: &[Link], nodes: &BTreeMap<&str, &ActorRow>) -> Vec<(SessionLink, Text)> {
     let mut out = Vec::new();
     let mut seen: HashSet<&str> = HashSet::from([id]);
     let mut current = id;
@@ -539,7 +539,7 @@ fn chain(id: &str, edges: &[Link], nodes: &BTreeMap<&str, &ActorRow>) -> Vec<(Ac
         } else {
             "profile.chain.continued"
         });
-        out.push((actor_link(from, nodes), verb));
+        out.push((session_link(from, nodes), verb));
         if nodes.get(from).is_some_and(|n| n.kind == "human") {
             break;
         }
@@ -554,8 +554,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn アクターの_id_は_小文字の_uuid_の字() {
-        assert!(is_actor_id("019a0000-0000-7000-8000-00000000000a"));
+    fn セッションの_id_は_小文字の_uuid_の字() {
+        assert!(is_session_id("019a0000-0000-7000-8000-00000000000a"));
         for ng in [
             "",
             "019A0000-0000-7000-8000-00000000000a",
@@ -564,7 +564,7 @@ mod tests {
             "../0000-0000-7000-8000-00000000000a",
             "019a00000000-7000-8000-00000000000a",
         ] {
-            assert!(!is_actor_id(ng), "{ng}");
+            assert!(!is_session_id(ng), "{ng}");
         }
     }
 
@@ -654,7 +654,7 @@ mod tests {
     }
 
     #[test]
-    fn 長く居る稼働中のアクターは_今から_7_日() {
+    fn 長く居る稼働中のセッションは_今から_7_日() {
         let s = span(
             at("2026-11-01T00:00:00Z"),
             Some(at("2026-11-01T00:00:00Z")),
@@ -677,7 +677,7 @@ mod tests {
     }
 
     #[test]
-    fn 短く居た停止のアクターは_退場から_24_時間前まで() {
+    fn 短く居た停止のセッションは_退場から_24_時間前まで() {
         let exited = at("2026-12-05T04:00:00Z");
         let s = span(
             at("2026-12-05T01:00:00Z"),
@@ -689,7 +689,7 @@ mod tests {
     }
 
     #[test]
-    fn 登場の無いアクターは_登録の時刻から() {
+    fn 登場の無いセッションは_登録の時刻から() {
         let registered = at("2026-12-07T00:00:00Z");
         let s = span(registered, None, None, false);
         assert_eq!(window(s, now()), (registered, now()));

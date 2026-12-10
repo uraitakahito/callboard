@@ -1,17 +1,17 @@
 //! 使用量の画面（`GET /usage/`）の絞り込みの、ラベルの候補（t-nd3w）。外に触らない純な計算。
 //!
-//! - 候補は、表示と同じ期間に稼働したアクター（castlist の `ListActors`）のラベルから作る。ラベルで絞っても候補は減らない。
+//! - 候補は、表示と同じ期間に稼働したセッション（castlist の `ListActors`）のラベルから作る。ラベルで絞っても候補は減らない。
 //! - `tpm.role`（役割）と `tpm.subject`（課題）は選ぶ一覧（`<select>`）、`tpm.launch`（起こした回の id）は候補にせず、
-//!   ほかの鍵は「ほかのラベル」の欄の候補（`<datalist>`）にする。並びはアクターの多い順、同じなら値の字の順。
+//!   ほかの鍵は「ほかのラベル」の欄の候補（`<datalist>`）にする。並びはセッションの多い順、同じなら値の字の順。
 //! - URL の `label` は、初めの `tpm.role:…` を役割の一覧、初めの `tpm.subject:…` を課題の一覧に入れ、残りを「ほかのラベル」の欄に出す。
-//!   一覧に入れた値が候補に無ければ（期間の外のアクターなど）、アクターの数を付けずに候補に足す（送り直しても条件が消えないように）。
+//!   一覧に入れた値が候補に無ければ（期間の外のセッションなど）、セッションの数を付けずに候補に足す（送り直しても条件が消えないように）。
 use std::collections::HashMap;
 
 /// 役割の鍵。
 pub const ROLE: &str = "tpm.role";
 /// 課題の鍵。
 pub const SUBJECT: &str = "tpm.subject";
-/// 候補にしない鍵（起こした回の id。ほぼ 1 アクターに 1 つで、覚える物でも選ぶ物でもない）。
+/// 候補にしない鍵（起こした回の id。ほぼ 1 セッションに 1 つで、覚える物でも選ぶ物でもない）。
 const SKIPPED: &[&str] = &["tpm.launch"];
 
 /// 候補 1 つ。
@@ -21,8 +21,8 @@ pub struct Choice {
     pub value: String,
     /// 値の部分（一覧に出す名）。
     pub name: String,
-    /// そのラベルを持つアクターの数。候補に無かった今の値は無い。
-    pub seats: Option<usize>,
+    /// そのラベルを持つセッションの数。候補に無かった今の値は無い。
+    pub sessions: Option<usize>,
 }
 
 /// 鍵ごとに分けた候補。
@@ -42,22 +42,22 @@ pub struct Picked {
     pub others: Vec<String>,
 }
 
-/// アクターごとのラベル（鍵 → 値。アクターごとに 1 つずつ）から、候補を作る。
-pub fn choices<'a>(actors: impl IntoIterator<Item = &'a HashMap<String, String>>) -> Choices {
-    let mut seats: HashMap<(&str, &str), usize> = HashMap::new();
-    for labels in actors {
+/// セッションごとのラベル（鍵 → 値。セッションごとに 1 つずつ）から、候補を作る。
+pub fn choices<'a>(sessions: impl IntoIterator<Item = &'a HashMap<String, String>>) -> Choices {
+    let mut counts: HashMap<(&str, &str), usize> = HashMap::new();
+    for labels in sessions {
         for (key, value) in labels {
             if !SKIPPED.contains(&key.as_str()) {
-                *seats.entry((key.as_str(), value.as_str())).or_default() += 1;
+                *counts.entry((key.as_str(), value.as_str())).or_default() += 1;
             }
         }
     }
     let mut out = Choices::default();
-    for ((key, value), n) in seats {
+    for ((key, value), n) in counts {
         let choice = Choice {
             value: format!("{key}:{value}"),
             name: value.to_owned(),
-            seats: Some(n),
+            sessions: Some(n),
         };
         match key {
             ROLE => out.roles.push(choice),
@@ -66,7 +66,11 @@ pub fn choices<'a>(actors: impl IntoIterator<Item = &'a HashMap<String, String>>
         }
     }
     for list in [&mut out.roles, &mut out.subjects, &mut out.others] {
-        list.sort_by(|a, b| b.seats.cmp(&a.seats).then_with(|| a.value.cmp(&b.value)));
+        list.sort_by(|a, b| {
+            b.sessions
+                .cmp(&a.sessions)
+                .then_with(|| a.value.cmp(&b.value))
+        });
     }
     out
 }
@@ -93,7 +97,7 @@ pub fn pick(labels: &[String]) -> Picked {
 }
 
 impl Choices {
-    /// 一覧に入れた今の値が候補に無ければ、アクターの数を付けずに足す。
+    /// 一覧に入れた今の値が候補に無ければ、セッションの数を付けずに足す。
     pub fn keep(&mut self, picked: &Picked) {
         for (list, value) in [
             (&mut self.roles, &picked.role),
@@ -107,7 +111,7 @@ impl Choices {
             list.push(Choice {
                 value: value.clone(),
                 name: name.to_owned(),
-                seats: None,
+                sessions: None,
             });
         }
     }
@@ -124,24 +128,24 @@ mod tests {
             .collect()
     }
 
-    fn choice(value: &str, seats: Option<usize>) -> Choice {
+    fn choice(value: &str, sessions: Option<usize>) -> Choice {
         Choice {
             value: value.to_owned(),
             name: value.split_once(':').unwrap().1.to_owned(),
-            seats,
+            sessions,
         }
     }
 
     fn values(choices: &[Choice]) -> Vec<(&str, Option<usize>)> {
         choices
             .iter()
-            .map(|c| (c.value.as_str(), c.seats))
+            .map(|c| (c.value.as_str(), c.sessions))
             .collect()
     }
 
     #[test]
     fn 役割と課題は一覧に_起こした回の_id_は除き_ほかは欄の候補() {
-        let actors = [
+        let sessions = [
             labels(&[
                 ("tpm.role", "software-engineer"),
                 ("tpm.subject", "t-nd3w"),
@@ -157,7 +161,7 @@ mod tests {
             labels(&[("tpm.role", "software-engineer"), ("project", "castlist")]),
             labels(&[]),
         ];
-        let got = choices(&actors);
+        let got = choices(&sessions);
         assert_eq!(
             values(&got.roles),
             [
@@ -167,7 +171,7 @@ mod tests {
         );
         assert_eq!(got.roles[0].name, "software-engineer");
         assert_eq!(values(&got.subjects), [("tpm.subject:t-nd3w", Some(2))]);
-        // ほかの鍵は、アクターの多い順、同じなら値の字の順（鍵も含めた字の順）。tpm.launch は無い。
+        // ほかの鍵は、セッションの多い順、同じなら値の字の順（鍵も含めた字の順）。tpm.launch は無い。
         assert_eq!(
             values(&got.others),
             [
@@ -179,7 +183,7 @@ mod tests {
     }
 
     #[test]
-    fn アクターの多い順_同じ数なら字の順() {
+    fn セッションの多い順_同じ数なら字の順() {
         let a = labels(&[("tpm.subject", "t-b")]);
         let b = labels(&[("tpm.subject", "t-a")]);
         let c = labels(&[("tpm.subject", "t-c")]);
@@ -231,8 +235,8 @@ mod tests {
 
     #[test]
     fn 一覧に入れた値が候補に無ければ_数を付けずに足す() {
-        let actors = [labels(&[("tpm.role", "tpm")])];
-        let mut got = choices(&actors);
+        let sessions = [labels(&[("tpm.role", "tpm")])];
+        let mut got = choices(&sessions);
         got.keep(&Picked {
             role: Some("tpm.role:auditor".to_owned()),
             subject: Some("tpm.subject:t-old".to_owned()),

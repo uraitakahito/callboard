@@ -345,6 +345,29 @@ impl GraphForm {
     }
 }
 
+/// 前の名の引数（`old`）で来た URL を、今の名（`new`）に替えた URL（`<path>?…`）。ほかの引数は並びを保って残し、両方あれば
+/// `new` を取り `old` を落とす。`old` が無ければ `None`（替える物が無い）。前の名の引数を 308 で送り直す道が使う（t-2gjz）。
+pub fn renamed_link(
+    path: &str,
+    pairs: &[(String, String)],
+    old: &str,
+    new: &str,
+) -> Option<String> {
+    if !pairs.iter().any(|(n, _)| n == old) {
+        return None;
+    }
+    let has_new = pairs.iter().any(|(n, _)| n == new);
+    let kept: Pairs = pairs
+        .iter()
+        .filter(|(n, _)| !(has_new && n == old))
+        .map(|(n, v)| {
+            let n = if n == old { new } else { n.as_str() };
+            (n.to_owned(), v.clone())
+        })
+        .collect();
+    Some(format!("{path}?{}", query(&kept)))
+}
+
 /// URL の引数の字（`名=値&…`。`?` は付けない）。
 pub fn query(pairs: &[(String, String)]) -> String {
     let query: Vec<String> = pairs

@@ -3,7 +3,7 @@
 image は public で、だれでも取って中を見られる。**出すのは release の workflow（`.github/workflows/release.yml`）だけ**で、手元から `push` しない（手元の build には、commit していない file と、自分の home の path が入りうる）。callboard に CLI は無いので、release に付ける file も無い。
 
 1. `Cargo.toml` の `[workspace.package]` の `version` を上げ（`Cargo.lock` の `callboard` の版も替わる）、`CHANGELOG.md` に `## <version>` の節を足し、`README.md` と `docs/src/index.md` の「v<版> を出した」の字を替える PR を merge する（本は release の workflow が image を置けた時に tag の commit から出て、tag は打ち直さないので、tag の前に替える）。節には、呼ぶ先（castlist・pagetray）の要る版を書く。
-2. main のその commit に tag を打って push する: `git tag v<version>` を打ち、別の回に `roster push --tag v<version>` で push する（roster の担当は素の `git push` を打たない。`roster push --tag` は tag の commit が origin の main に在る時だけ push する）。Product Manager が自分の terminal で打つ時は `git push origin v<version>`。
+2. main のその commit に tag を打って push する: `git tag v<version>` を打ち、別の回に `roster push --tag v<version>` で push する（roster のメンバーは素の `git push` を打たない。`roster push --tag` は tag の commit が origin の main に在る時だけ push する）。Product Manager が自分の terminal で打つ時は `git push origin v<version>`。
 3. workflow の `check`（書き込みの権限が無い）が、tag が `Cargo.toml` の初めの `version = "…"` と合い CHANGELOG.md にその節があるか（`ci/check-release-version.sh`）・tag が main の上にあるか・image の中身の一覧・設定・秘密の走査（下の「image に入る物」）・動くか（`ci/smoke-image.sh`）を見る。**1 つでも落ちれば、`push` は動かず、image は出ない。**
 4. `push`（`packages: write` と、release を書くための `contents: write`）が、確かめたその image（作り直さない）を `ghcr.io/uraitakahito/callboard:v<version>` に置き、release に digest と中身の一覧を書く。同じ tag がもう ghcr.io にあれば置かない。
 5. release の中身の一覧が「`callboard-server` と `licenses`（file 7 つ。下の「image に入る物」）だけ」であることを見る（この時、image はもう public。違っていたら、すぐ下の「機微な物が出てしまった時」をする）。
@@ -13,8 +13,8 @@ image は public で、だれでも取って中を見られる。**出すのは 
      - `push` が落ちた時は、run を流し直さない（`push` は「同じ tag がもうある」で必ず落ちる）。本は `gh workflow run docs.yml --ref v<version>` で tag の本を出す（日が経って run を流し直せない時も、これ）。release を書けていなければ、書くのは別の手（Product Manager に知らせる）。
      - GitHub Pages の環境は、`main` と tag `v*` からの公開を許している。`--ref main` で出すと、tag の後に main へ入った文も出る。
    - tag を続けて打つ時は、前の release の run が終わってから打つ（本は release の run の終わりに出るので、先に打った版の run が後で終わると、古い版の本が残る）。
-7. roster で、`.callboard-version` を新しい版にする PR を出す（DevOps Engineer 担当が、この版で起こす。roster の docs の「開発」）。
-8. DevOps Engineer 担当に、[動かす](run.md) の「止める・起こし直す・版を上げる」を頼む（roster では `roster ask devops`）。castlist・pagetray の版も上げる release なら、先に castlist・pagetray を上げてから callboard を上げる（新しい操作を呼ぶ callboard を、古い castlist・pagetray に向けると、その画面が 503 になる）。
+7. roster で、`.callboard-version` を新しい版にする PR を出す（DevOps Engineer メンバーが、この版で起こす。roster の docs の「開発」）。
+8. DevOps Engineer メンバーに、[動かす](run.md) の「止める・起こし直す・版を上げる」を頼む（roster では `roster ask devops`）。castlist・pagetray の版も上げる release なら、先に castlist・pagetray を上げてから callboard を上げる（新しい操作を呼ぶ callboard を、古い castlist・pagetray に向けると、その画面が 503 になる）。
 
 - 出した tag は打ち直さない（digest が変わり、書き留めた値と合わなくなる）。直す時は、次の版を出す。
 - **rc**: tag に `-rc.` の付く物（`v<版>-rc.<n>`。`Cargo.toml` の版も `CHANGELOG.md` の節も `<版>-rc.<n>`）は、GitHub の pre-release にする。作り方と確かめは、ほかの tag と同じ。

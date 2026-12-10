@@ -18,10 +18,10 @@ use crate::ui::i18n::Text;
 /// 記録に書く、呼ぶ先の名。
 const NAME: &str = "castlist";
 
-/// アクターを探す条件（ListActors の引数。画面が確かめた物）。
+/// セッションを探す条件（ListActors の引数。画面が確かめた物）。
 #[derive(Clone, Debug, Default)]
-pub struct ActorSearch {
-    /// `鍵:値`。重ねれば、どれも持つアクター。
+pub struct SessionSearch {
+    /// `鍵:値`。重ねれば、どれも持つセッション。
     pub labels: Vec<String>,
     /// `種類:値`。
     pub binding: Option<String>,
@@ -47,10 +47,10 @@ pub struct UsageSearch {
     /// 区間の終わりの時刻の窓（`from <= toAt < to`）。時の境（UTC）に揃えた物。
     pub from: aws_smithy_types::DateTime,
     pub to: aws_smithy_types::DateTime,
-    /// `鍵:値`。重ねれば、どれも持つアクターの行。
+    /// `鍵:値`。重ねれば、どれも持つセッションの行。
     pub labels: Vec<String>,
-    /// そのアクターの行だけ（アクターの頁）。
-    pub actor_id: Option<String>,
+    /// そのセッションの行だけ（セッションの頁）。
+    pub session_id: Option<String>,
 }
 
 /// 窓の内の、トークンの使用量の行（ListUsage の頁を、みな引いた物）。
@@ -59,8 +59,8 @@ pub struct UsageAnswer {
     /// castlist が、初めの頁を読み始めた時刻。
     pub as_of: aws_smithy_types::DateTime,
     pub rows: Vec<Usage>,
-    /// 行に出てきたアクター（頁をまたいで、id で 1 つにした物）。
-    pub actors: Vec<UsageActor>,
+    /// 行に出てきたセッション（頁をまたいで、id で 1 つにした物）。
+    pub sessions: Vec<UsageActor>,
     /// 途中で止めた（`rows` は、そこまでの分）。訳は [`Cut`]。
     pub truncated: Option<Cut>,
 }
@@ -127,8 +127,8 @@ impl Castlist {
         .await
     }
 
-    /// アクター 1 つ（GetActor）。
-    pub async fn actor(&self, id: &str) -> Result<GetActorOutput, Failure> {
+    /// セッション 1 つ（GetActor）。
+    pub async fn session(&self, id: &str) -> Result<GetActorOutput, Failure> {
         self.client
             .get_actor()
             .actor_id(id)
@@ -142,7 +142,7 @@ impl Castlist {
             })
     }
 
-    /// アクターから、起こした・継いだ線を上り下りした先（GetLineage。上は人の根まで、下は 1 段）。
+    /// セッションから、起こした・継いだ線を上り下りした先（GetLineage。上は人の根まで、下は 1 段）。
     pub async fn lineage(&self, id: &str) -> Result<GetLineageOutput, Failure> {
         self.client
             .get_lineage()
@@ -157,8 +157,8 @@ impl Castlist {
             })
     }
 
-    /// アクターを探す（ListActors。監査の検索）。条件は、画面が確かめた物。
-    pub async fn actors(&self, search: &ActorSearch) -> Result<ListActorsOutput, Failure> {
+    /// セッションを探す（ListActors。監査の検索）。条件は、画面が確かめた物。
+    pub async fn sessions(&self, search: &SessionSearch) -> Result<ListActorsOutput, Failure> {
         self.client
             .list_actors()
             .set_label((!search.labels.is_empty()).then(|| search.labels.clone()))
@@ -215,13 +215,13 @@ impl Castlist {
         let mut answer = UsageAnswer {
             as_of: page.as_of,
             rows: Vec::new(),
-            actors: Vec::new(),
+            sessions: Vec::new(),
             truncated: None,
         };
         let mut seen = HashSet::new();
         for asked in 1.. {
             answer.rows.extend(page.usage);
-            answer.actors.extend(
+            answer.sessions.extend(
                 page.actors
                     .into_iter()
                     .filter(|a| seen.insert(a.id.clone())),
@@ -263,7 +263,7 @@ impl Castlist {
             .from(search.from)
             .to(search.to)
             .set_label((!search.labels.is_empty()).then(|| search.labels.clone()))
-            .set_actor_id(search.actor_id.clone())
+            .set_actor_id(search.session_id.clone())
             .max_results(USAGE_PAGE_SIZE)
             .set_next_token(next)
             .customize()
@@ -280,7 +280,7 @@ impl Castlist {
             })
     }
 
-    /// 図の点と線と、点の出来事（GetTimeline）を、時刻の窓で読む（相関図の期間の筋が、線とアクターごとの帯を引くのに使う）。
+    /// 図の点と線と、点の出来事（GetTimeline）を、時刻の窓で読む（相関図の期間の筋が、線とセッションごとの帯を引くのに使う）。
     /// `label` は `鍵:値`（画面が確かめた物）、`from`・`to` は登録を受けた時刻の窓。castlist が引数を断れば [`Failure::Rejected`]。
     pub async fn timeline_of(
         &self,
