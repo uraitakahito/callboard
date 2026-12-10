@@ -48,14 +48,7 @@ async fn 取り込んだ_script_の許しの文を_text_で返す() {
 async fn どの画面の足にも_許しの文への_link_がある() {
     let app = App::start().await;
     // 足は templates/base.html にあり、どの画面（誤りの画面も）に出る。呼ぶ先の偽の答えに依らず見る（状態は見ない）。
-    for page in [
-        "/",
-        "/actors/",
-        "/graph/network",
-        "/messages",
-        "/pages/",
-        "/no/such",
-    ] {
+    for page in ["/", "/graph/network", "/messages", "/pages/", "/no/such"] {
         let (_, _, body) = app.send(get(page)).await;
         let foot = &body[body
             .find("<footer>")

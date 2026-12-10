@@ -54,7 +54,7 @@ test('使用量は、見本の数の行を、全体・役割ごと・課題ご�
   expect(problems).toEqual([]);
 });
 
-test('使用量の画面に図と幅の欄は無く、一覧の額の列と、プロフィールの使用量の節を出す（script は使わない）', async ({ page }) => {
+test('使用量の画面に図と幅の欄は無く（script も使わない）、相関図の表の額の列と、盤の使用量の節を出す', async ({ page }) => {
   const problems = collectProblems(page);
   // 使用量の画面の「total input tokens の段ごとの額」と「日ごとの額」の図と、幅の欄は外した（t-kd82）。
   await page.goto('/usage/');
@@ -64,17 +64,22 @@ test('使用量の画面に図と幅の欄は無く、一覧の額の列と、�
   await expect(page.locator('select[name="step"]')).toHaveCount(0);
   expect(await page.locator('body script').count()).toBe(0);
 
-  // 一覧の行の、額と最大の total input tokens。数の無いアクターは「—」。
-  await page.goto('/actors/?label=tpm.key:t-23zs');
-  const row = (name: string) => page.locator('table.actors tbody tr').filter({ has: page.locator('a.name', { hasText: new RegExp(`^${name.replace('.', '\\.')}$`) }) });
+  // 相関図の下の表の行の、額と最大の total input tokens。数の無いアクターは「—」。表の既定の期間（直近 24 時間）は、見本の数の行
+  // （seed.setup.ts が置いた時の行）を含む。
+  await page.goto('/graph/network?label=tpm.key:t-23zs');
+  await expect(page.locator('#network')).toHaveAttribute('data-state', 'ready');
+  const table = page.locator('#actors table.actors');
+  const row = (name: string) => table.locator('tbody tr').filter({ has: page.locator('a.name', { hasText: new RegExp(`^${name.replace('.', '\\.')}$`) }) });
   await expect(row('se.1').locator('td.num')).toHaveText(['$1.75', '230k']);
   await expect(row('se.2').locator('td.num')).toHaveText(['—', '—']);
 
-  // プロフィールの使用量の節。要約の出来事（要約の前と後のトークン付き）は seed.setup.ts が置く。印の時刻は castlist が受けた時刻で、
-  // 図の横は数の行の在る時だけなので、試験の中で置くと、seed との間に UTC の時が替わった回だけ印が図の外に出る（AI-67）。
+  // 盤の使用量の節（表の名を押すと、図の横に盤を出す）。要約の出来事（要約の前と後のトークン付き）は seed.setup.ts が置く。印の時刻は
+  // castlist が受けた時刻で、図の横は数の行の在る時だけなので、試験の中で置くと、seed との間に UTC の時が替わった回だけ印が図の外に
+  // 出る（AI-67）。
   await row('se.1').locator('a.name').click();
-  await expect(page).toHaveTitle('se.1 ・ callboard');
-  const usage = page.locator('#usage');
+  const panel = page.locator('#actor-panel');
+  await expect(panel.locator('#actor-panel-name')).toHaveText('se.1');
+  const usage = panel.locator('#usage');
   await expect(usage.locator('h2')).toHaveText('使用量（直近 31 日）');
   await expect(usage.locator('dd').first()).toHaveText('$1.75（main $1.50・subagent $0.25）');
   const line = usage.locator('svg.chart');
@@ -82,7 +87,6 @@ test('使用量の画面に図と幅の欄は無く、一覧の額の列と、�
   await expect(line.locator('path.context')).toHaveCount(1);
   await expect(line.locator('line.compact')).toHaveCount(1);
   await expect(line.locator('line.compact title')).toContainText('（180k → 30k）');
-  expect(await page.locator('body script').count()).toBe(0);
   expect(problems).toEqual([]);
 });
 

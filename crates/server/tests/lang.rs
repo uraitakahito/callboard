@@ -33,7 +33,7 @@ fn en() -> Vec<Option<String>> {
 #[tokio::test]
 async fn 言語の印が無い_browser_には_日本語を頼む() {
     let app = App::start().await;
-    app.send(get("/actors/")).await;
+    app.send(get("/graph/network")).await;
     app.send(get("/pages/")).await;
     assert_eq!(asked(&app.castlist, "/api/actors"), ja());
     assert!(!asked(&app.pagetray, "/api/").is_empty());
@@ -46,7 +46,7 @@ async fn 言語の印が無い_browser_には_日本語を頼む() {
 async fn 英語の_browser_には_英語を頼む() {
     let app = App::start().await;
     app.send(with(
-        get("/actors/"),
+        get("/graph/network"),
         header::ACCEPT_LANGUAGE,
         "en-US,en;q=0.9,ja;q=0.8",
     ))
@@ -58,7 +58,7 @@ async fn 英語の_browser_には_英語を頼む() {
 async fn cookie_で選んだ言語が_browser_の言語より先() {
     let app = App::start().await;
     let request = with(
-        with(get("/actors/"), header::ACCEPT_LANGUAGE, "ja"),
+        with(get("/graph/network"), header::ACCEPT_LANGUAGE, "ja"),
         header::COOKIE,
         "callboard-lang=en",
     );
@@ -82,7 +82,7 @@ async fn cookie_で選んだ言語が_browser_の言語より先() {
 async fn 呼ぶ先には_ja_か_en_だけを渡し_browser_の字はそのまま渡さない() {
     let app = App::start().await;
     app.send(with(
-        get("/actors/"),
+        get("/graph/network"),
         header::ACCEPT_LANGUAGE,
         "fr-CH, fr;q=0.9, en;q=0.8",
     ))

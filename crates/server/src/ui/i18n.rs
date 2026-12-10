@@ -383,11 +383,11 @@ pub(crate) const I18NEXT_JS: &str = include_str!("../../../../static/vendor/i18n
 /// i18next の path。版が名に入るので、中身が替われば path も替わる。
 pub(crate) const I18NEXT_PATH: &str = "/static/vendor/i18next-27.2.9.min.js";
 
-/// template の filter。`{{ "nav.actors"|t }}` で、鍵の日本語の字を書く（字は HTML として逃がす）。
+/// template の filter。`{{ "nav.network"|t }}` で、鍵の日本語の字を書く（字は HTML として逃がす）。
 /// 画面の template を持つ module は、`use super::i18n::filters;` で取り込む。
 ///
 /// 値を差し込む字は、`t1`・`t2` で名と値を渡し、同じ名と値を `opts1`・`opts2` で `data-i18n-options` に書く:
-/// `<p data-i18n="list.defaulted" data-i18n-options="{{ "days"|opts1(days) }}">{{ "list.defaulted"|t1("days", days) }}</p>`
+/// `<span data-i18n="pages.count" data-i18n-options="{{ "n"|opts1(n) }}">{{ "pages.count"|t1("n", n) }}</span>`
 pub(crate) mod filters {
     use std::fmt::Display;
 
@@ -561,7 +561,7 @@ mod tests {
         );
         assert_eq!(
             deep.to_string(),
-            "額と最大の total input tokens を読めません（castlist に聞けません（つながりません））。一覧は、そのまま出しています。"
+            "額と最大の total input tokens を読めません（castlist に聞けません（つながりません））。表は、そのまま出しています。"
         );
         assert_eq!(
             deep.values()["why"]["values"]["why"],

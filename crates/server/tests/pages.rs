@@ -204,7 +204,7 @@ async fn 行は_記録と印を出す() {
         r#"<span class="title" data-i18n="pages.untitled">（題なし）</span><span class="who">staff-engineer</span></a>"#,
         r#"<span class="links targets"><span data-i18n="pages.targets.seen">見た物</span>: <a href="/pages/?kind=x&#38;open=%2Fp%2FA-1%2Fplan-1.html">plan-1</a> <a href="/pages/?kind=x&#38;open=%2Fp%2FB-2%2Fplan-3.html">B-2/plan-3</a> <a href="/pages/?kind=x&#38;open=%2Fq%2FZ-9%2Fbrief-2.html">q/Z-9/brief-2</a> <a href="https://github.com/o/r/pull/191" target="_blank" rel="noopener">r#191</a> <a href="https://example.com/x" target="_blank" rel="noopener">https://example.com/x</a></span>"#,
         // 送り手: castlist の名（callboard のプロフィールへ）と、付随する id。
-        r#"<span class="sender"><a class="actor" href="/actors/019a0000-0000-7000-8000-00000000000a" target="_blank" rel="noopener">t-1.swe.1</a><small>claude.session:a</small></span>"#,
+        r#"<span class="sender"><a class="actor" href="/graph/network?actor=019a0000-0000-7000-8000-00000000000a" target="_blank" rel="noopener">t-1.swe.1</a><small>claude.session:a</small></span>"#,
     ] {
         assert!(line.contains(part), "{part}: {line}");
     }
@@ -497,7 +497,7 @@ async fn key_の画面は_file_の枠と上げる枠を出す() {
         r#"<span class="who">47.1 KiB ・ product-manager ・ <time datetime="2026-11-24T00:00:00.000Z" title="2026-11-24T00:00:00.000Z">11-24 09:00</time></span><code class="ref">files/shot-2.png</code>"#.to_owned(),
         format!(r#"aria-hidden="true">txt</a><span class="meta"><a class="name" href="{ARTIFACT_SHELF_LINK}/p/A-1/files/notes-1.txt""#),
         r#"<span class="who">512 B ・ tpm ・ <time datetime="2026-11-23T15:00:00.000Z" title="2026-11-23T15:00:00.000Z">11-24 00:00</time></span>"#.to_owned(),
-        r#"<span class="sender"><a class="actor" href="/actors/019a0000-0000-7000-8000-00000000000a" target="_blank" rel="noopener">t-1.swe.1</a><small>claude.session:a</small></span>"#.to_owned(),
+        r#"<span class="sender"><a class="actor" href="/graph/network?actor=019a0000-0000-7000-8000-00000000000a" target="_blank" rel="noopener">t-1.swe.1</a><small>claude.session:a</small></span>"#.to_owned(),
         // 上げる枠: 送る先は callboard の中継の道。受ける種類と上限は、pagetray の答え。
         r#"<div id="upload" class="box" role="region" aria-label="上げる枠" data-i18n-attr="aria-label:pages.upload.label" data-project="p" data-key="A-1" data-types="[[&#34;png&#34;,&#34;image/png&#34;],[&#34;txt&#34;,&#34;text/plain; charset=utf-8&#34;]]" data-max="16777216" data-upload="/api/artifact-shelf/projects/p/keys/A-1/files">"#.to_owned(),
         r#"<input type="file" accept=".png,.txt">"#.to_owned(),

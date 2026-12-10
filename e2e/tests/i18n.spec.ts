@@ -6,16 +6,16 @@ import { CASTLIST, collectProblems, openLive, placePage, putMessage, reply, revi
 /** 頭の帯の画面の link の字（出た順）。 */
 const navTexts = (page: Page) => page.locator('header.bar nav.screens a').allTextContents();
 
-const JA_NAV = ['アクター', '相関図', '使用量', 'Four Keys', 'ページ', 'メッセージ'];
-const EN_NAV = ['Actors', 'Network', 'Usage', 'Four Keys', 'Pages', 'Messages'];
+const JA_NAV = ['相関図', '使用量', 'Four Keys', 'ページ', 'メッセージ'];
+const EN_NAV = ['Network', 'Usage', 'Four Keys', 'Pages', 'Messages'];
 
-/** 鍵を見る画面: 6 つの画面と、プロフィール（seed のアクター se.1）。 */
+/** 鍵を見る画面: 5 つの画面と、相関図の盤（seed のアクター se.1。前のプロフィールの中身）。アクターの表は相関図の頁の中。 */
 async function screens(request: APIRequestContext): Promise<string[]> {
   const response = await request.get(`${CASTLIST}/api/graph`);
   expect(response.ok()).toBeTruthy();
   const se1 = (await response.json()).nodes.find((n: { name: string }) => n.name === 'se.1');
   expect(se1, 'se.1 が無い').toBeTruthy();
-  return ['/', '/actors/', '/graph/network', '/usage/', '/messages', '/pages/', `/actors/${se1.id}`];
+  return ['/', '/graph/network', '/usage/', '/messages', '/pages/', `/graph/network?actor=${se1.id}`];
 }
 
 /** ブラウザーの言語を決めた新しい画面。 */
@@ -66,7 +66,7 @@ test('帯の切り替えは cookie に残り、読み直しても、ほかの画
   const cookie = (await context.cookies()).find((c) => c.name === 'callboard-lang');
   expect(cookie?.value).toBe('en');
   expect(cookie?.sameSite).toBe('Lax');
-  await page.goto('/actors/');
+  await page.goto('/graph/network');
   expect(await navTexts(page)).toEqual(EN_NAV);
   await page.locator('#lang-switch button[data-lang="ja"]').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
@@ -76,7 +76,7 @@ test('帯の切り替えは cookie に残り、読み直しても、ほかの画
 
 test('JavaScript を切ると、英語のブラウザーでも日本語で読め、切り替えは出さない', async ({ browser }) => {
   const { context, page } = await open(browser, 'en-US', false);
-  await page.goto('/actors/');
+  await page.goto('/graph/network');
   expect(await navTexts(page)).toEqual(JA_NAV);
   await expect(page.locator('#lang-switch')).toBeHidden();
   await expect(page.locator('body')).toBeVisible();
@@ -312,13 +312,13 @@ test('入れ子の字・名の並び・トークンの数は、callboardT が選
   const want = {
     en: {
       retry: 'Cannot reach castlist (returned 404). Wait a moment and reload.',
-      deep: 'Cannot read cost and max total input tokens (Cannot reach pagetray (cannot connect)). The list is shown as is.',
+      deep: 'Cannot read cost and max total input tokens (Cannot reach pagetray (cannot connect)). The table is shown as is.',
       join: 'kind must be one of ai, human',
       range: '25k (1 actor)',
     },
     ja: {
       retry: 'castlist に聞けません（404 が返りました）。少し待ってから開き直してください。',
-      deep: '額と最大の total input tokens を読めません（pagetray に聞けません（つながりません））。一覧は、そのまま出しています。',
+      deep: '額と最大の total input tokens を読めません（pagetray に聞けません（つながりません））。表は、そのまま出しています。',
       join: 'kind は ai・human のどれか',
       range: '25k（1 アクター）',
     },

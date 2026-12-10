@@ -1,9 +1,9 @@
-//! アクターの表: 一覧の頁（`GET /actors/`）と、相関図の下（`GET /graph/network` の `id="actors"`）が読む部品（t-q7bu）。
+//! アクターの表: 相関図の下（`GET /graph/network` の `id="actors"`）に出す部品（t-q7bu。前のアクターの一覧 `/actors/` は 5.0.0 で消し、
+//! 相関図の表へ送る）。
 //!
 //! 絞りは、castlist の API の `ListActors`（監査の検索）と同じ条件を、画面の引数の名（snake_case。`activeFrom` は `active_from`、
 //! `launchedBy` は `launched_by`、`maxResults` は `limit`、`nextToken` は `after`）で URL に置く。引数は画面が確かめ（誤りは、引数の名を
-//! 書いた 400 の画面。castlist の画面と同じ字）、確かめた物を API に渡す。稼働した期間は、置き場の頁が決める（一覧は `active_from`・
-//! `active_to`、相関図は図と同じ `from`・`to`）。
+//! 書いた 400 の画面。castlist の画面と同じ字）、確かめた物を API に渡す。稼働した期間は、相関図の図と同じ `from`・`to`。
 use std::collections::BTreeMap;
 
 use askama::Template;
@@ -80,7 +80,7 @@ pub fn defaults(pairs: &mut Pairs) {
 }
 
 /// 表の引数を確かめ、castlist の API（ListActors）に渡す条件にする。誤りの字は、castlist の画面と同じ。稼働した期間は
-/// `active_from`・`active_to` の名で読む（無ければ無い。相関図は、図の期間を後で入れる）。
+/// ここでは入れない（相関図が、図の期間を後で入れる）。
 pub fn search(p: &Params) -> Result<ActorSearch, PageError> {
     let api_time = |name: &str| -> Result<Option<DateTime>, PageError> {
         Ok(p.time(name)?
@@ -137,8 +137,8 @@ pub fn search(p: &Params) -> Result<ActorSearch, PageError> {
         labels,
         binding,
         at,
-        active_from: api_time("active_from")?,
-        active_to: api_time("active_to")?,
+        active_from: None,
+        active_to: None,
         kind: p.choice("kind", &["ai", "human"])?.map(str::to_owned),
         model: p.name("model")?,
         effort: p.name("effort")?,
@@ -150,19 +150,6 @@ pub fn search(p: &Params) -> Result<ActorSearch, PageError> {
         limit,
         after,
     })
-}
-
-/// 索引で引ける条件があるか（castlist の検索が、条件の無い問いを断るのと同じ決め方。`kind` と `active=false` は数えない）。
-pub fn narrowed(search: &ActorSearch) -> bool {
-    !search.labels.is_empty()
-        || search.binding.is_some()
-        || search.active_from.is_some()
-        || search.active_to.is_some()
-        || search.active == Some(true)
-        || search.model.is_some()
-        || search.effort.is_some()
-        || search.launched_by.is_some()
-        || search.skewed
 }
 
 /// 表の行。
@@ -294,10 +281,8 @@ pub struct ActorTable {
     /// 額の列を出した期間（時の境に揃えた物）と、列を空けた訳。
     cost_window: Option<(Time, Time)>,
     cost_note: Option<Text>,
-    /// castlist に聞けなかった訳（相関図の下の表。一覧の頁は、頁ごと誤りの画面にする）。
+    /// castlist に聞けなかった訳（表の所に書く。頁は出す）。
     failed: Option<Text>,
-    /// castlist が答えた時刻。
-    pub as_of: Option<Time>,
 }
 
 impl ActorTable {
@@ -309,7 +294,6 @@ impl ActorTable {
             cost_window: None,
             cost_note: None,
             failed: Some(why),
-            as_of: None,
         }
     }
 }
@@ -345,7 +329,6 @@ pub async fn load(
         cost_window: costs.window,
         cost_note: costs.note,
         failed: None,
-        as_of: Some(time(&answer.as_of)),
     })
 }
 
