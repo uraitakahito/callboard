@@ -2,6 +2,10 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+- **docs**: 5.0.0 の節と [画面](docs/src/ui.md) の、`/actors/` の転送の期間の字を直した。`active_from` だけの時、`active_from` から今までが 24 時間に満たなければ、終わりは今でなく `active_from` の 24 時間後（相関図の期間の決まり）。挙動は替えていない（t-v4ps。t-q7bu の review-11 の提案）。
+
 ## 5.0.0
 
 アクターの一覧 `/actors/` とプロフィール `/actors/{id}` の 2 つの頁を消し、相関図の表と盤へ 308 で送る版（t-q7bu の段 2。Product Manager の言葉: 「足りた。段 2 へ」。相関図の盤と表で足りた）。画面の頁を消すので major。呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定）は 4.2.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v5.0.0` にして起こし直す）。
@@ -14,7 +18,7 @@
   | `/actors/`・`/actors` | `/graph/network?…#actors`（図の下の表）。`label`（重ねも）はそのまま、`active_from` は `from`、`active_to` は `to` に名を替え、表の絞りと並べ・`limit`・`after` は同じ名で運ぶ。知らない引数と空の値は落とす |
 
   - `/actors/` に期間（`active_from`・`active_to`）が無ければ、直近 7 日（前の一覧の既定）を `from`・`to` に書いて送る。前の一覧は、ほかの絞りがあって期間の無い時は期間を切らなかったが、図は窓が要るので、その時も 7 日になる。
-  - 期間の端が片方だけなら、その端だけを運ぶ。無い方の端は相関図の決まりで埋める（`active_to` だけなら、その 24 時間前から。`active_from` だけなら、今まで。前の一覧は、無い方の端では切らなかった）。
+  - 期間の端が片方だけなら、その端だけを運ぶ。無い方の端は相関図の決まりで埋める（`active_to` だけなら、その 24 時間前から。`active_from` だけなら、今まで（そこから今までが 24 時間に満たなければ、`active_from` から 24 時間）。前の一覧は、無い方の端では切らなかった）。
   - 登場の記録が無いアクター（登録だけのアクター）は、表に出ない（表は、いつも期間で castlist に聞き、castlist は期間で聞くと登場していないアクターを返さない。前の一覧は、ラベルなどで絞って期間が無い時に出していた）。盤は、id で今も開ける（`/graph/network?actor=<id>`）。
   - `/actors/{id}` は、無いアクターでも、castlist に聞けない時も、相関図の頁（200）に着き、盤に訳を書く（前は 404・503 の頁）。
   - 308 は browser が覚えるので、`/actors` の道の名は、ほかの物に使い直さない。
