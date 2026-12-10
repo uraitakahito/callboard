@@ -201,10 +201,10 @@ fn escape(text: &str) -> String {
 
 /// Rust が組んで画面に出す字（鍵と、差し込む値）。画面の字を日本語で返す関数は、日本語の代わりにこれを返す。
 ///
-/// - `Display` は日本語の字（[`text`] の字に値を入れた物）。template では `{{ x }}` で書く（askama が逃がす）。
-/// - [`Text::attrs`] は、その字の要素に付ける ` data-i18n="<鍵>"`（値があれば ` data-i18n-options="…"` も）。template では
+/// - `Display` は日本語の字（`text` の字に値を入れた物）。template では `{{ x }}` で書く（askama が逃がす）。
+/// - `Text::attrs` は、その字の要素に付ける ` data-i18n="<鍵>"`（値があれば ` data-i18n-options="…"` も）。template では
 ///   `<span{{ x.attrs()|safe }}>{{ x }}</span>`。ブラウザーの i18next が、同じ鍵と値で英語に差し替える。
-/// - ほかの字の中に入れる字は [`Text::with_text`]（鍵と値のまま `{"$t":…,"values":…}` で配る）。名の並びは [`Text::with_list`]。
+/// - ほかの字の中に入れる字は `Text::with_text`（鍵と値のまま `{"$t":…,"values":…}` で配る）。名の並びは `Text::with_list`。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Text {
     key: &'static str,

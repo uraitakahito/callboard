@@ -23,6 +23,10 @@ jobs:
       - run: cargo fmt --all --check
       # 塞ぐ呼び出し（clippy.toml の disallowed-methods）と、鍵を握ったままの await も、ここで落ちる。
       - run: cargo clippy --locked --all-targets -- -D warnings
+      # docs の注の link が切れていないか（公開の注が private な item を指す・在らない名を指す、も落とす）。注だけを見るので --no-deps。
+      - run: cargo doc --locked --workspace --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
       - run: cargo test --locked
       # 定義の例（@httpRequestTests・@httpResponseTests）から作った、生成した crate の中の試験（protocol の試験）と、
       # server の試験を、workspace の feature を合わせた組み方でもう 1 度（client の依存が serde_json の preserve_order を
