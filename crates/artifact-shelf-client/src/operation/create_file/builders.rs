@@ -215,31 +215,37 @@ impl CreateFileFluentBuilder {
     pub fn get_created_at(&self) -> &::std::option::Option<::aws_smithy_types::DateTime> {
         self.inner.get_created_at()
     }
-    /// 付随する id を出した物（`actorRef` と組。片方だけは 400）。
+    /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    #[deprecated(note = "sessionIssuer を使う", since = "1.1.0")]
     pub fn actor_issuer(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
         self.inner = self.inner.actor_issuer(input.into());
         self
     }
-    /// 付随する id を出した物（`actorRef` と組。片方だけは 400）。
+    /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    #[deprecated(note = "sessionIssuer を使う", since = "1.1.0")]
     pub fn set_actor_issuer(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
         self.inner = self.inner.set_actor_issuer(input);
         self
     }
-    /// 付随する id を出した物（`actorRef` と組。片方だけは 400）。
+    /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    #[deprecated(note = "sessionIssuer を使う", since = "1.1.0")]
     pub fn get_actor_issuer(&self) -> &::std::option::Option<::std::string::String> {
         self.inner.get_actor_issuer()
     }
-    /// 付随する id（`種類:値`。`actorIssuer` と組。片方だけは 400）。
+    /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    #[deprecated(note = "sessionRef を使う", since = "1.1.0")]
     pub fn actor_ref(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
         self.inner = self.inner.actor_ref(input.into());
         self
     }
-    /// 付随する id（`種類:値`。`actorIssuer` と組。片方だけは 400）。
+    /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    #[deprecated(note = "sessionRef を使う", since = "1.1.0")]
     pub fn set_actor_ref(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
         self.inner = self.inner.set_actor_ref(input);
         self
     }
-    /// 付随する id（`種類:値`。`actorIssuer` と組。片方だけは 400）。
+    /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    #[deprecated(note = "sessionRef を使う", since = "1.1.0")]
     pub fn get_actor_ref(&self) -> &::std::option::Option<::std::string::String> {
         self.inner.get_actor_ref()
     }
@@ -270,5 +276,39 @@ impl CreateFileFluentBuilder {
     /// file の中身（空は 400。16 MiB まで）。
     pub fn get_body(&self) -> &::std::option::Option<::aws_smithy_types::Blob> {
         self.inner.get_body()
+    }
+    /// 付随する id を出した物（`sessionRef` と組。片方だけは 400）。
+    pub fn session_issuer(
+        mut self,
+        input: impl ::std::convert::Into<::std::string::String>,
+    ) -> Self {
+        self.inner = self.inner.session_issuer(input.into());
+        self
+    }
+    /// 付随する id を出した物（`sessionRef` と組。片方だけは 400）。
+    pub fn set_session_issuer(
+        mut self,
+        input: ::std::option::Option<::std::string::String>,
+    ) -> Self {
+        self.inner = self.inner.set_session_issuer(input);
+        self
+    }
+    /// 付随する id を出した物（`sessionRef` と組。片方だけは 400）。
+    pub fn get_session_issuer(&self) -> &::std::option::Option<::std::string::String> {
+        self.inner.get_session_issuer()
+    }
+    /// 付随する id（`種類:値`。`sessionIssuer` と組。片方だけは 400）。
+    pub fn session_ref(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
+        self.inner = self.inner.session_ref(input.into());
+        self
+    }
+    /// 付随する id（`種類:値`。`sessionIssuer` と組。片方だけは 400）。
+    pub fn set_session_ref(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
+        self.inner = self.inner.set_session_ref(input);
+        self
+    }
+    /// 付随する id（`種類:値`。`sessionIssuer` と組。片方だけは 400）。
+    pub fn get_session_ref(&self) -> &::std::option::Option<::std::string::String> {
+        self.inner.get_session_ref()
     }
 }

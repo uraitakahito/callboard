@@ -1,5 +1,5 @@
 //! 相関図の「期間の筋」の材料を引く道（`GET /api/network/lanes`。AI-47）。
-//! - castlist の `ListActors` を稼働した期間の窓で頁をみな引き、`GetTimeline` を筋のセッションの最も古い登録（期間の 7 日前まで）から引く。
+//! - castlist の `ListSessions` を稼働した期間の窓で頁をみな引き、`GetTimeline` を筋のセッションの最も古い登録（期間の 7 日前まで）から引く。
 //!   人のセッションは、GetTimeline が線の端として返す点から足す。筋のセッションごとの帯（`spans`）は、GetTimeline の出来事から作る。
 //! - 答えは、課題ごとの筋・真ん中の軸のセッション・目盛り・線（並べ方の細かい決まりは、src/ui/network_lanes.rs の単体の試験）。
 //! - 期間を書かなければ直近 24 時間。誤った引数は 400、castlist に聞けなければ 503（`reply` の形）。
@@ -28,15 +28,20 @@ fn row(id: &str, name: &str, labels: Value, present: bool) -> Value {
 /// 偽の castlist: セッションは 2 頁（`nextToken` で続く）。GetTimeline は、線の端の人のセッション（h1）を点に持ち、線は 4 本（1 本は片方の端がセッションに無い）。
 /// SWE のセッション（w1）は、期間の 7 日前より前（11-20）に登録され、停止と再入の出来事を持つ（点に入るので、GetTimeline は出来事を全部返す）。
 fn castlist() -> Router {
+    castlist_naming("sessionId")
+}
+
+/// [`castlist`] と同じだが、GetTimeline の出来事のセッションの欄の名を `key` にする（`actorId` は 4.1.0 より古い castlist の答え）。
+fn castlist_naming(key: &'static str) -> Router {
     common::castlist_routes()
         .route(
-            "/api/actors",
+            "/api/sessions",
             route_get(|RawQuery(q): RawQuery| async move {
                 let q = q.unwrap_or_default();
                 let body = if q.contains("nextToken=p2") {
                     json!({
                         "asOf": "2026-12-03T12:00:00Z",
-                        "actors": [
+                        "sessions": [
                             row("s1", "ai-47-staff.1", json!({"tpm.subject": "AI-47", "tpm.key": "AI-47.staff", "tpm.role": "staff-engineer"}), true),
                             row("x1", "se.1", json!({}), false),
                         ],
@@ -46,7 +51,7 @@ fn castlist() -> Router {
                     w1["receivedAt"] = json!("2026-11-20T00:00:00Z");
                     json!({
                         "asOf": "2026-12-03T12:00:00Z",
-                        "actors": [
+                        "sessions": [
                             row("t1", "ai-tpm.13", json!({"tpm.role": "tpm"}), true),
                             w1,
                         ],
@@ -58,8 +63,8 @@ fn castlist() -> Router {
         )
         .route(
             "/api/timeline",
-            route_get(|| async {
-                let ev = |session: &str, ty: &str, at: &str| json!({"actorId": session, "type": ty, "receivedAt": at, "inferred": false});
+            route_get(move || async move {
+                let ev = |session: &str, ty: &str, at: &str| json!({key: session, "type": ty, "receivedAt": at, "inferred": false});
                 let edge = |id: &str, ty: &str, from: &str, to: &str| {
                     json!({"id": id, "type": ty, "from": from, "to": to,
                            "sentAt": "2026-12-03T00:00:00Z", "receivedAt": "2026-12-03T00:00:00Z", "clockSkew": false})
@@ -186,7 +191,7 @@ async fn 期間に稼働したセッションを頁をみな引き_筋と軸に�
     let seen = app.castlist.seen();
     let sessions: Vec<_> = seen
         .iter()
-        .filter(|s| s.uri.starts_with("/api/actors"))
+        .filter(|s| s.uri.starts_with("/api/sessions"))
         .collect();
     assert_eq!(sessions.len(), 2, "{seen:?}");
     for want in [
@@ -229,9 +234,9 @@ async fn 人のセッションは_期間に稼働したセッションと線で�
     let app = App::start_with(
         common::castlist_routes()
             .route(
-                "/api/actors",
+                "/api/sessions",
                 route_get(|| async {
-                    common::json(StatusCode::OK, r#"{"asOf":"2026-12-03T12:00:00Z","actors":[]}"#)
+                    common::json(StatusCode::OK, r#"{"asOf":"2026-12-03T12:00:00Z","sessions":[]}"#)
                 }),
             )
             .route(
@@ -329,7 +334,7 @@ async fn 誤った引数は_400_の形で_訳の鍵を付けて返す() {
         app.castlist
             .seen()
             .iter()
-            .all(|s| !s.uri.starts_with("/api/actors"))
+            .all(|s| !s.uri.starts_with("/api/sessions"))
     );
 }
 
@@ -346,4 +351,22 @@ async fn castlist_に聞けなければ_503() {
     assert_eq!(error_type(&headers), "Unavailable");
     let answer: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(answer["code"], "errors.unreachableRetry", "{body}");
+}
+
+#[tokio::test]
+async fn 線の出来事に_sessionid_が無ければ_読めない答えとして_503() {
+    // castlist 4.1.0 から、出来事のセッションは sessionId。前の名（actorId）だけの答えは、読めない答えとする（t-2gjz）。
+    let app = App::start_with(
+        castlist_naming("actorId"),
+        common::pagetray_routes(),
+        callboard::Config::default(),
+    )
+    .await;
+    let path = "/api/network/lanes?from=2026-12-03T00:00:00Z&to=2026-12-04T00:00:00Z";
+    let (status, headers, body) = app.send(get(path)).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+    assert_eq!(error_type(&headers), "Unavailable");
+    let answer: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(answer["code"], "errors.unreachableRetry", "{body}");
+    assert!(body.contains("upstream.unreadable"), "{body}");
 }

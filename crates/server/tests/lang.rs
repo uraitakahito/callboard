@@ -35,7 +35,7 @@ async fn 言語の印が無い_browser_には_日本語を頼む() {
     let app = App::start().await;
     app.send(get("/graph/network")).await;
     app.send(get("/pages/")).await;
-    assert_eq!(asked(&app.castlist, "/api/actors"), ja());
+    assert_eq!(asked(&app.castlist, "/api/sessions"), ja());
     assert!(!asked(&app.pagetray, "/api/").is_empty());
     for language in asked(&app.pagetray, "/api/") {
         assert_eq!(language.as_deref(), Some("ja"));
@@ -51,7 +51,7 @@ async fn 英語の_browser_には_英語を頼む() {
         "en-US,en;q=0.9,ja;q=0.8",
     ))
     .await;
-    assert_eq!(asked(&app.castlist, "/api/actors"), en());
+    assert_eq!(asked(&app.castlist, "/api/sessions"), en());
 }
 
 #[tokio::test]
@@ -63,7 +63,7 @@ async fn cookie_で選んだ言語が_browser_の言語より先() {
         "callboard-lang=en",
     );
     app.send(request).await;
-    assert_eq!(asked(&app.castlist, "/api/actors"), en());
+    assert_eq!(asked(&app.castlist, "/api/sessions"), en());
     // 日本語を選んだ英語の browser。
     let app = App::start().await;
     let request = with(
@@ -88,7 +88,7 @@ async fn 呼ぶ先には_ja_か_en_だけを渡し_browser_の字はそのまま
     ))
     .await;
     // 初めの 1 つが ja・en でなければ日本語（画面の字と同じ決め方）。
-    assert_eq!(asked(&app.castlist, "/api/actors"), ja());
+    assert_eq!(asked(&app.castlist, "/api/sessions"), ja());
 }
 
 #[tokio::test]
@@ -100,11 +100,11 @@ async fn 相関図の材料の道も_言語を伝える() {
         "callboard-lang=en",
     ))
     .await;
-    // 初めにセッション（ListActors）を聞く（偽の castlist はセッションの道を持たないので、そこで止まり、線は聞かない）。
-    assert_eq!(asked(&app.castlist, "/api/actors"), en());
+    // 初めにセッション（ListSessions）を聞く（偽の castlist はセッションの道を持たないので、そこで止まり、線は聞かない）。
+    assert_eq!(asked(&app.castlist, "/api/sessions"), en());
     app.send(get("/api/network/lanes?label=a:b")).await;
     assert_eq!(
-        asked(&app.castlist, "/api/actors"),
+        asked(&app.castlist, "/api/sessions"),
         [en(), ja()].concat(),
         "言語は要求ごとに決める"
     );

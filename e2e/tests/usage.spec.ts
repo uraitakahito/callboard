@@ -91,7 +91,7 @@ test('使用量の画面に図と幅の欄は無く（script も使わない）�
 });
 
 // 絞りの候補（t-nd3w）: 役割と課題は選ぶ一覧、ほかのラベルは候補付きの欄。候補は、表示と同じ期間に稼働したセッション（castlist の
-// ListActors）のラベルから作る。見本のセッションのラベルは project と tpm.key だけなので、役割と課題の一覧は「すべて」だけ。
+// ListSessions）のラベルから作る。見本のセッションのラベルは project と tpm.key だけなので、役割と課題の一覧は「すべて」だけ。
 test('ラベルの絞りは、役割と課題の一覧と、候補付きの欄で選べる（script は使わない）', async ({ page }) => {
   const problems = collectProblems(page);
   await page.goto('/usage/');

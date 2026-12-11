@@ -1,7 +1,7 @@
 //! セッションの表: 相関図の下（`GET /graph/network` の `id="sessions"`）に出す部品（t-q7bu。前のセッションの一覧 `/actors/` は 5.0.0 で消し、
 //! 相関図の表へ送る）。
 //!
-//! 絞りは、castlist の API の `ListActors`（監査の検索）と同じ条件を、画面の引数の名（snake_case。`activeFrom` は `active_from`、
+//! 絞りは、castlist の API の `ListSessions`（監査の検索）と同じ条件を、画面の引数の名（snake_case。`activeFrom` は `active_from`、
 //! `launchedBy` は `launched_by`、`maxResults` は `limit`、`nextToken` は `after`）で URL に置く。引数は画面が確かめ（誤りは、引数の名を
 //! 書いた 400 の画面。castlist の画面と同じ字）、確かめた物を API に渡す。稼働した期間は、相関図の図と同じ `from`・`to`。
 use std::collections::BTreeMap;
@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use askama::Template;
 use aws_smithy_types::DateTime;
 use aws_smithy_types::date_time::Format;
-use castlist_client::types::ActorRow;
+use castlist_client::types::SessionRow;
 use time::OffsetDateTime;
 
 use super::i18n::{Text, filters};
@@ -28,7 +28,7 @@ use crate::upstream::castlist::SessionSearch;
 const PAGE_SIZE: &str = "100";
 const MAX_LIMIT: i32 = 1000;
 
-/// 表の引数の名（ListActors と同じ条件の、画面の名。snake_case）。稼働した期間は、置き場の頁が足す。`label` だけ重ねて書ける。
+/// 表の引数の名（ListSessions と同じ条件の、画面の名。snake_case）。稼働した期間は、置き場の頁が足す。`label` だけ重ねて書ける。
 pub const PARAMS: &[&str] = &[
     "label",
     "binding",
@@ -45,8 +45,8 @@ pub const PARAMS: &[&str] = &[
     "after",
 ];
 
-/// 表の頁の印（`after`）の頭（castlist の ListActors の nextToken の形: 種類・sort・order・並べる値・seq を改行で繋いだ 16 進）。
-/// castlist の印の字なので、呼び名を「セッション」に替えた後（t-2gjz）も `actors` のまま（castlist 4.1.0 の ListSessions も同じ印を返す）。
+/// 表の頁の印（`after`）の頭（castlist の ListSessions の nextToken の形: 種類・sort・order・並べる値・seq を改行で繋いだ 16 進）。
+/// castlist の印の字なので、呼び名を「セッション」に替えた後（t-2gjz）も `actors` のまま（castlist の取り決めで 5.0.0 でも替えない）。
 const TOKEN_KIND: &str = "actors";
 
 /// 16 進を戻し、改行で分ける。崩れていれば（空の物も）None（castlist の `token::decode` と同じ）。
@@ -80,7 +80,7 @@ pub fn defaults(pairs: &mut Pairs) {
     }
 }
 
-/// 表の引数を確かめ、castlist の API（ListActors）に渡す条件にする。誤りの字は、castlist の画面と同じ。稼働した期間は
+/// 表の引数を確かめ、castlist の API（ListSessions）に渡す条件にする。誤りの字は、castlist の画面と同じ。稼働した期間は
 /// ここでは入れない（相関図が、図の期間を後で入れる）。
 pub fn search(p: &Params) -> Result<SessionSearch, PageError> {
     let api_time = |name: &str| -> Result<Option<DateTime>, PageError> {
@@ -175,7 +175,7 @@ struct Row {
     context: Option<Text>,
 }
 
-fn row(item: &ActorRow, sessions: &BTreeMap<String, SessionCost>, hrefs: &Hrefs) -> Row {
+fn row(item: &SessionRow, sessions: &BTreeMap<String, SessionCost>, hrefs: &Hrefs) -> Row {
     let session = sessions.get(&item.id);
     Row {
         href: hrefs.of(&item.id),
@@ -299,7 +299,7 @@ impl SessionTable {
     }
 }
 
-/// 表を castlist から引く（ListActors と、セッションごとの額の ListUsage を一緒に）。`effective` は次の頁の link に書く引数
+/// 表を castlist から引く（ListSessions と、セッションごとの額の ListUsage を一緒に）。`effective` は次の頁の link に書く引数
 /// （`after` を除いて書き直す）、`next` はその引数の字から link を組む。名の link の行き先は `hrefs`。
 pub async fn load(
     app: &App,
@@ -322,7 +322,7 @@ pub async fn load(
     });
     Ok(SessionTable {
         rows: answer
-            .actors
+            .sessions
             .iter()
             .map(|a| row(a, &costs.sessions, hrefs))
             .collect(),

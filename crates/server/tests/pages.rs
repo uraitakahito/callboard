@@ -168,7 +168,7 @@ async fn 行は_記録と印を出す() {
             "createdAt": "2026-11-24T15:30:00.5Z",
             "askedAt": "2026-11-24T16:00:00Z", "waitsOn": "tpm", "verdict": "concerns",
             "targets": ["/p/A-1/plan-1.html", "/p/B-2/plan-3.html", "/q/Z-9/brief-2.html", "https://github.com/o/r/pull/191", "https://example.com/x"],
-            "sender": { "issuer": "tpm", "ref": "claude.session:a", "actor": { "id": SESSION, "name": "t-1.swe.1", "kind": "ai" }, "resolvedAt": "2026-11-24T15:30:01Z" },
+            "sender": { "issuer": "tpm", "ref": "claude.session:a", "session": { "id": SESSION, "name": "t-1.swe.1", "kind": "ai" }, "resolvedAt": "2026-11-24T15:30:01Z" },
         })),
         with(page("p", "A-1", "plan", 1), json!({ "sender": { "issuer": "tpm", "ref": "claude.session:b" } })),
         with(page("p", "A-1", "confirm", 2), json!({ "askedAt": "2026-11-24T01:00:00Z", "answeredAt": "2026-11-24T02:00:00Z" })),
@@ -254,6 +254,61 @@ async fn 行は_記録と印を出す() {
     );
 }
 
+/// 送り手のセッションは、artifact-shelf 1.1.0 の `session` だけを読む（t-2gjz）。
+/// - `session` の無い送り手（castlist の答えの無い物・前の名 `actor` だけの 1.1.0 より古い答え）は「未確認」で、link は無い
+///   （`session` は model で任意の欄。無いのは読めない答えでなく、確かめられなかった送り手）。
+/// - `session` が在るのに id か名が無い・空（生成した client が空の字で埋める）答えは、読めない答えとして 503 の画面にする
+///   （castlist の新しい名の欄と同じ扱い。空の id の link は作らない）。ページの一覧（ListPages）も、file の枠（ListFiles）も同じ。
+#[tokio::test]
+async fn 送り手は_新しい名の_session_を読み_無ければ未確認_空なら読めない答え() {
+    let summary = json!({ "id": SESSION, "name": "t-1.swe.1", "kind": "ai" });
+    let pages = json!({ "pages": [
+        with(page("p", "A-1", "plan", 1), json!({ "sender": { "issuer": "tpm", "ref": "claude.session:a", "actor": summary } })),
+        with(page("p", "A-1", "plan", 2), json!({ "sender": { "issuer": "tpm", "ref": "claude.session:b", "actor": summary, "session": summary } })),
+    ]});
+    let app = start(pages).await;
+    let html = app.html("/pages/").await;
+    assert!(
+        row(&html, "/p/A-1/plan-1.html").contains(r#"<span class="sender"><span data-i18n="pages.unconfirmed">未確認</span><small>claude.session:a</small></span>"#),
+        "{html}"
+    );
+    assert!(
+        row(&html, "/p/A-1/plan-2.html").contains(r#"<span class="sender"><a class="session" href="/graph/network?session=019a0000-0000-7000-8000-00000000000a" target="_blank" rel="noopener">t-1.swe.1</a><small>claude.session:b</small></span>"#),
+        "{html}"
+    );
+
+    let broken = [
+        json!({ "id": "", "name": "t-1.swe.1", "kind": "ai" }),
+        json!({ "name": "t-1.swe.1", "kind": "ai" }),
+        json!({ "id": SESSION, "name": "", "kind": "ai" }),
+        json!({ "id": SESSION, "kind": "ai" }),
+    ];
+    for session in &broken {
+        let sender = json!({ "issuer": "tpm", "ref": "claude.session:a", "session": session });
+        let pages =
+            json!({ "pages": [with(page("p", "A-1", "plan", 1), json!({ "sender": sender }))] });
+        let app = start(pages).await;
+        let (status, _, body) = app.send(get("/pages/")).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{session}: {body}");
+        assert!(
+            body.contains("artifact-shelf に聞けません（答えを読めません）"),
+            "{session}: {body}"
+        );
+
+        let files = json!({ "files": [
+            { "project": "p", "key": "A-1", "name": "notes", "ext": "txt", "n": "1", "type": "text/plain; charset=utf-8", "size": 512, "sha256": "cd",
+              "role": "tpm", "workspace": "", "createdAt": "2026-11-23T15:00:00Z", "path": "/p/A-1/files/notes-1.txt", "sender": sender },
+        ]});
+        let app = start_with(json!({ "pages": [] }), json!({ "reviews": [] }), files).await;
+        let (status, _, body) = app.send(get("/pages/?project=p&key=A-1")).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{session}: {body}");
+        assert!(
+            body.contains("artifact-shelf に聞けません（答えを読めません）"),
+            "{session}: {body}"
+        );
+    }
+}
+
 // --- 引数 ---
 
 /// 画面の引数を、ListPages に渡す（`sort=created_at` は `createdAt`、`at` は `nextToken`。1 頁は 200 件）。候補の問いに引数は無い。
@@ -277,7 +332,6 @@ async fn 引数を_一覧の問いに渡す() {
     assert_eq!(
         asked(&app, "/api/pages"),
         pairs([
-            ("actor", SESSION),
             ("kind", "plan"),
             ("maxResults", "200"),
             ("nextToken", "6d65"),
@@ -286,6 +340,7 @@ async fn 引数を_一覧の問いに渡す() {
             ("q", "みかん"),
             ("reply", "waiting"),
             ("role", "tpm"),
+            ("session", SESSION),
             ("sort", "createdAt"),
             ("verdict", "approve"),
             ("workspace", ""),
@@ -477,7 +532,7 @@ async fn key_の画面は_file_の枠と上げる枠を出す() {
           "role": "product-manager", "workspace": "", "createdAt": "2026-11-24T00:00:00Z", "path": "/p/A-1/files/shot-2.png" },
         { "project": "p", "key": "A-1", "name": "notes", "ext": "txt", "n": "1", "type": "text/plain; charset=utf-8", "size": 512, "sha256": "cd",
           "role": "tpm", "workspace": "workspace:1", "createdAt": "2026-11-23T15:00:00Z", "path": "/p/A-1/files/notes-1.txt",
-          "sender": { "issuer": "tpm", "ref": "claude.session:a", "actor": { "id": SESSION, "name": "t-1.swe.1", "kind": "ai" } } },
+          "sender": { "issuer": "tpm", "ref": "claude.session:a", "session": { "id": SESSION, "name": "t-1.swe.1", "kind": "ai" } } },
     ]});
     let app = start_with(json!({ "pages": [] }), json!({ "reviews": [] }), files).await;
     let html = app.html("/pages/?project=p&key=A-1").await;
@@ -708,7 +763,7 @@ async fn 上げた_file_を_役割_product_manager_で渡す() {
     .await;
     let request = upload(
         &format!(
-            "{UPLOAD}?name=shot.png&role=tpm&workspace=workspace%3A9&n=7&createdAt=2020-01-01T00%3A00%3A00Z&actorIssuer=tpm&actorRef=claude.session%3Aa"
+            "{UPLOAD}?name=shot.png&role=tpm&workspace=workspace%3A9&n=7&createdAt=2020-01-01T00%3A00%3A00Z&actorIssuer=tpm&actorRef=claude.session%3Aa&sessionIssuer=tpm&sessionRef=claude.session%3Aa"
         ),
         "image/png",
         vec![0x89, b'P', b'N', b'G'],

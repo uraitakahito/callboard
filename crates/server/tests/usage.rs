@@ -5,9 +5,9 @@ mod common;
 
 use axum::http::{StatusCode, header};
 use common::castlist::{
-    PM, SE1, SE2, TPM, actor_row, usage_actor, usage_buckets, usage_page, usage_routes,
-    usage_routes_slow, usage_row, with_actors, with_actors_down, with_actors_more,
-    with_actors_slow,
+    PM, SE1, SE2, TPM, session_row, usage_buckets, usage_page, usage_routes, usage_routes_slow,
+    usage_row, usage_session, with_sessions, with_sessions_down, with_sessions_more,
+    with_sessions_slow,
 };
 use common::{App, get};
 use serde_json::{Value, json};
@@ -15,22 +15,22 @@ use serde_json::{Value, json};
 /// 見本のセッション。se.1 は課題のラベルが 2 つ（`tpm.subject` を先に見る）、se.2 は `tpm.key` だけ、tpm.1 は役割だけ、pm.1 は無し。
 fn sessions() -> Vec<Value> {
     vec![
-        usage_actor(
+        usage_session(
             SE1,
             "se.1",
             json!({"tpm.role": "software-engineer", "tpm.subject": "t-j4pp", "tpm.key": "t-old"}),
         ),
-        usage_actor(
+        usage_session(
             SE2,
             "se.2",
             json!({"tpm.role": "software-engineer", "tpm.key": "t-23zs"}),
         ),
-        usage_actor(
+        usage_session(
             TPM,
             "tpm.1",
             json!({"tpm.role": "technical-program-manager"}),
         ),
-        usage_actor(PM, "pm.1", json!({})),
+        usage_session(PM, "pm.1", json!({})),
     ]
 }
 
@@ -90,32 +90,32 @@ fn rows() -> Vec<Value> {
     ]
 }
 
-/// 期間に稼働したセッション（ListActors の答え。絞りの候補の元）。役割は se 2 人・tpm 1 人、課題は t-j4pp に 2 人・t-23zs に 1 人。
+/// 期間に稼働したセッション（ListSessions の答え。絞りの候補の元）。役割は se 2 人・tpm 1 人、課題は t-j4pp に 2 人・t-23zs に 1 人。
 /// 起こした回の id（`tpm.launch`）は候補に出ない。
 fn active() -> Vec<Value> {
     vec![
-        actor_row(
+        session_row(
             SE1,
             "se.1",
             json!({"tpm.role": "software-engineer", "tpm.subject": "t-j4pp", "tpm.key": "t-j4pp", "tpm.launch": "0f8f5700-639d-411f-b170-b4346dfcebff"}),
         ),
-        actor_row(
+        session_row(
             SE2,
             "se.2",
             json!({"tpm.role": "software-engineer", "tpm.subject": "t-23zs", "tpm.key": "t-23zs"}),
         ),
-        actor_row(
+        session_row(
             TPM,
             "tpm.1",
             json!({"tpm.role": "tpm", "tpm.subject": "t-j4pp", "tpm.key": "t-j4pp.staff"}),
         ),
-        actor_row(PM, "pm.1", json!({})),
+        session_row(PM, "pm.1", json!({})),
     ]
 }
 
 async fn start(pages: Vec<Value>) -> App {
     App::start_with(
-        with_actors(usage_routes(pages), active()),
+        with_sessions(usage_routes(pages), active()),
         common::pagetray_routes(),
         callboard::Config::default(),
     )
@@ -414,7 +414,7 @@ async fn 期間は時の境に揃えて_castlist_に送り_送った期間を日
     );
     assert_eq!(all(&asked[0], "maxResults"), ["1000"]);
     assert!(all(&asked[0], "nextToken").is_empty());
-    assert!(all(&asked[0], "actorId").is_empty());
+    assert!(all(&asked[0], "sessionId").is_empty());
     // 送った期間（揃えた後）を、日本時間で出す。
     let at = body.find("<p class=\"note\" id=\"window\">").expect("期間");
     let window = &body[at..at + body[at..].find("</p>").unwrap()];
@@ -734,6 +734,42 @@ async fn castlist_に聞けなければ_503_の画面で_訳を書き_聞く先�
 }
 
 #[tokio::test]
+async fn 答えに新しい名の欄が無ければ_読めない答えとして_503_の画面で訳を書く() {
+    // castlist 4.1.0 から、行のセッションは sessionId、行に出てきたセッションは sessions。前の名（actorId・actors）だけの答え
+    // （4.1.0 より古い castlist）は、既定の値で埋めずに、読めない答えとする（t-2gjz）。
+    let old = |page: Value| {
+        let mut page = page;
+        for row in page["usage"].as_array_mut().unwrap() {
+            let id = row.as_object_mut().unwrap().remove("sessionId").unwrap();
+            row["actorId"] = id;
+        }
+        let sessions = page.as_object_mut().unwrap().remove("sessions").unwrap();
+        page["actors"] = sessions;
+        page
+    };
+    let mut no_row_id = usage_page(rows(), sessions(), None);
+    no_row_id["usage"][2]
+        .as_object_mut()
+        .unwrap()
+        .remove("sessionId");
+    let mut no_sessions = usage_page(rows(), sessions(), None);
+    no_sessions.as_object_mut().unwrap().remove("sessions");
+    for page in [
+        old(usage_page(rows(), sessions(), None)),
+        no_row_id,
+        no_sessions,
+    ] {
+        let app = start(vec![page]).await;
+        let (status, _, body) = app.send(get(WINDOW)).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+        assert!(
+            body.contains("castlist に聞けません（答えを読めません）"),
+            "{body}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn 途中の頁で時間切れになっても_読めた分を出し_時間内に読めた分だと書く() {
     // 初めの頁はすぐ答え、2 頁目（p1）は、callboard の待つ時間（4 秒）より長く待たせる castlist。
     let pages = vec![
@@ -916,7 +952,7 @@ async fn 役割と課題は_期間に稼働したセッションから_多い順
 }
 
 #[tokio::test]
-async fn 候補は_表示と同じ期間で_ラベルの絞りを付けずに_listactors_に_1_度聞く() {
+async fn 候補は_表示と同じ期間で_ラベルの絞りを付けずに_listsessions_に_1_度聞く() {
     let app = sample().await;
     app.html(
         "/usage/?from=2026-11-22T10:30&to=2026-11-22T12:10&label=tpm.role:tpm&label=tpm.key:t-1",
@@ -929,13 +965,13 @@ async fn 候補は_表示と同じ期間で_ラベルの絞りを付けずに_li
             .split_once('?')
             .map_or(seen.uri.as_str(), |(p, _)| p);
         assert!(
-            path == "/api/usage" || path == "/api/actors",
+            path == "/api/usage" || path == "/api/sessions",
             "{}",
             seen.uri
         );
     }
     let usage = asked(&app);
-    let sessions = asked_at(&app, "/api/actors");
+    let sessions = asked_at(&app, "/api/sessions");
     assert_eq!(sessions.len(), 1, "{sessions:?}");
     // 期間は、使用量の行を聞いた期間（時の境に揃えた物）と同じ。
     assert_eq!(all(&sessions[0], "activeFrom"), all(&usage[0], "from"));
@@ -983,7 +1019,7 @@ async fn url_の初めの役割と課題を一覧で選び_残りは_url_の順�
 #[tokio::test]
 async fn 候補を引けなくても_使用量の画面は出し_一覧は今の値だけ() {
     let app = App::start_with(
-        with_actors_down(usage_routes(vec![usage_page(rows(), sessions(), None)])),
+        with_sessions_down(usage_routes(vec![usage_page(rows(), sessions(), None)])),
         common::pagetray_routes(),
         callboard::Config::default(),
     )
@@ -1002,9 +1038,9 @@ async fn 候補を引けなくても_使用量の画面は出し_一覧は今の
 #[tokio::test]
 async fn 候補の字は_html_で逃がす() {
     let app = App::start_with(
-        with_actors(
+        with_sessions(
             usage_routes(vec![usage_page(rows(), sessions(), None)]),
-            vec![actor_row(
+            vec![session_row(
                 SE1,
                 "se.1",
                 json!({"tpm.role": "<i>r</i>", "tpm.subject": "\"x\" & y", "a": "<b>"}),
@@ -1033,7 +1069,7 @@ async fn 候補の字は_html_で逃がす() {
 #[tokio::test]
 async fn 候補を引くのが遅くても_使用量の画面は待たせず_一覧は今の値だけ() {
     let app = App::start_with(
-        with_actors_slow(
+        with_sessions_slow(
             usage_routes(vec![usage_page(rows(), sessions(), None)]),
             active(),
             std::time::Duration::from_secs(3),
@@ -1151,7 +1187,7 @@ async fn matrix_app(sessions_route: fn(axum::Router, Vec<Value>) -> axum::Router
 
 #[tokio::test]
 async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_を額の大きい順の列に出す() {
-    let app = matrix_app(with_actors).await;
+    let app = matrix_app(with_sessions).await;
     let (status, _, body) = app.send(get(WINDOW)).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     // 節は「全体」と「役割ごと」の間。
@@ -1282,7 +1318,7 @@ async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_
 #[tokio::test]
 async fn effort_を引けなければ_effort_を出さず注を書き_ほかの数は出す() {
     let app = App::start_with(
-        with_actors_slow(
+        with_sessions_slow(
             usage_routes(vec![usage_page(model_rows(), sessions(), None)]),
             active_efforts(),
             std::time::Duration::from_secs(3),
@@ -1308,7 +1344,7 @@ async fn effort_を引けなければ_effort_を出さず注を書き_ほかの�
 
 #[tokio::test]
 async fn セッションが_1_頁の上限を越えたら_effort_は新しく登場したセッションの分だけと書く() {
-    let app = matrix_app(with_actors_more).await;
+    let app = matrix_app(with_sessions_more).await;
     let (status, _, body) = app.send(get(WINDOW)).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let models = section(&body, "models");
@@ -1337,7 +1373,7 @@ async fn effort_の分からないセッションがあれば_1_種類でもセ�
     let mut active = active_efforts();
     active[1].as_object_mut().unwrap().remove("effort");
     let app = App::start_with(
-        with_actors(
+        with_sessions(
             usage_routes(vec![usage_page(model_rows(), sessions(), None)]),
             active,
         ),

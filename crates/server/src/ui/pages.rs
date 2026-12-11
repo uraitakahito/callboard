@@ -269,7 +269,7 @@ struct SenderView {
 
 fn sender_view(sender: Option<Sender>) -> Option<SenderView> {
     let sender = sender?;
-    let (name, href) = match sender.actor {
+    let (name, href) = match sender.session {
         Some(session) => (
             Text::plain(session.name),
             Some(format!("/graph/network?session={}", strict(&session.id))),

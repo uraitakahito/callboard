@@ -2,13 +2,16 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
-## Unreleased
+## 5.1.0
+
+Claude Code の session 1 つの呼び名を「アクター」から「セッション」に替え、呼ぶ先の castlist・artifact-shelf・pagetray を、それぞれが新旧を並べた版で足したセッションの名で呼ぶ版（t-2gjz）。前の道と引数は今の名へ 308 で送るので、外の URL は開き続ける。呼ぶ先の新しい名を使うので、**castlist は 4.1.0 から、artifact-shelf は 1.1.0 から、pagetray は 3.1.0 から**要る。動かし方（設定）は 5.0.0 と同じ（先に castlist・artifact-shelf・pagetray を上げてから、image を `ghcr.io/uraitakahito/callboard:v5.1.0` にして起こし直す）。
 
 - **docs**: 5.0.0 の節と [画面](docs/src/ui.md) の、`/actors/` の転送の期間の字を直した。`active_from` だけの時、`active_from` から今までが 24 時間に満たなければ、終わりは今でなく `active_from` の 24 時間後（相関図の期間の決まり）。挙動は替えていない（t-v4ps。t-q7bu の review-11 の提案）。
 - **呼び名**: 画面と docs の、Claude Code の session 1 つの呼び名を「アクター」から「セッション」（英語の画面は Session）に、課題を受け持つ者の呼び名を「担当」から「メンバー」（Member）に替えた。Claude Code が付ける id は「Claude Code の session id」と書く。英語の画面の「main session」は「main agent」に替えた（t-2gjz）。字の見張り（`ci/check-wording.sh`）は、「」で包まない「アクター」「担当」も当てる。
   - **道と引数**: 盤の断片の道を `/graph/network/actor/{id}` から `/graph/network/session/{id}` に、相関図とページの一覧の選んだセッション（送り手）の引数を `actor` から `session` に替えた。前の道と引数は今の名へ 308 で送る（ほかの引数は並びを保ち、両方あれば `session` を取る）。前の一覧とプロフィールの道（`/actors/`・`/actors`・`/actors/{id}`）は、`#sessions`・`?session=<id>` へじかに送る。ページの一覧の送り手の link は `?session=<id>`。相関図の材料の道（`/api/network/lanes`）の答えの `actors` は `sessions` に替えた（読むのは callboard の script だけ）。
-  - **訳の鍵**: `nav.actors` を `nav.sessions`、`thread.holder.seat` を `thread.holder.member`、`usage.col.seats`・`usage.total.seats` を `usage.col.sessions`・`usage.total.sessions`、`usage.models.effortSeats_*` を `usage.models.effortSessions_*` に替えた。HTML の id と class も替えた（`#actors` は `#sessions`、`actor-panel` は `session-panel`、`h-seat` は `h-member`）。
-  - 呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の API の名と、生成した client は替えていない。
+  - **訳の鍵**: `nav.actors` を `nav.sessions`、`thread.holder.seat` を `thread.holder.member`、`usage.col.seats`・`usage.total.seats` を `usage.col.sessions`・`usage.total.sessions`、`usage.models.effortSeats_*` を `usage.models.effortSessions_*` に替えた。HTML の id と class も替えた（`#actors` は `#sessions`、`actor-panel` は `session-panel`、`h-seat` は `h-member`）。前の `…#actors` の URL（5.0.0 の 308 の行き先・控えのページの link）は、頁は開くが表までは寄らない。
+- **castlist の呼び**: castlist の client を castlist 4.1.0 の定義で作り直し、セッションの名の操作と欄（`ListSessions`・`GetSession`・`GetSessionLineage`、`ListUsage` の `sessionId`・`sessions`、`GetTimeline` の出来事の `sessionId`）を呼ぶようにした。前の名（`ListActors`・`GetActor`・`GetLineage`・`actorId`・`actors`）は読まず、server の crate の lint `deprecated = "deny"` で読み残しを止める。新しい名の欄の無い答えは、読めない答え（503「答えを読めません」）とする。**castlist は 4.1.0 から**要る（t-2gjz）。
+- **artifact-shelf・pagetray の呼び**: artifact-shelf と pagetray の client を artifact-shelf 1.1.0・pagetray 3.1.0 の定義で作り直し、ページの一覧の送り手を新しい名（答えの `sender.session`・`ListPages` の絞り `session`）で読むようにした。前の名（`sender.actor`・絞りの `actor`）は使わない（同じ lint で止める）。送り手の `session` が無い（castlist の答えの無い送り手）時は、前と同じ「未確認」。`session` が在るのに id か名が空の答えは、読めない答え（503「答えを読めません」。ページの一覧と file の枠）とする。**artifact-shelf は 1.1.0 から、pagetray は 3.1.0 から**要る（1.1.0 より古い artifact-shelf では、送り手がみな「未確認」になり、送り手の絞りが効かない。callboard が呼ぶ pagetray のメッセージの操作の形は 3.0.0 と同じ。t-2gjz）。
 
 ## 5.0.0
 

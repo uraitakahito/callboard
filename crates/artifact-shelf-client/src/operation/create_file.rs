@@ -224,6 +224,16 @@ impl ::aws_smithy_runtime_api::client::interceptors::Intercept
                 captured.insert("contentType", value);
             }
         }
+        if requested.should_capture("sessionIssuer") {
+            if let ::std::option::Option::Some(value) = input.session_issuer.as_deref() {
+                captured.insert("sessionIssuer", value);
+            }
+        }
+        if requested.should_capture("sessionRef") {
+            if let ::std::option::Option::Some(value) = input.session_ref.as_deref() {
+                captured.insert("sessionRef", value);
+            }
+        }
 
         cfg.interceptor_state().store_put(captured);
         ::std::result::Result::Ok(())
@@ -397,6 +407,22 @@ impl ::aws_smithy_runtime_api::client::ser_de::SerializeRequest for CreateFileRe
                         query.push_kv("actorRef", &::aws_smithy_http::query::fmt_string(inner_9));
                     }
                 }
+                if let ::std::option::Option::Some(inner_10) = &_input.session_issuer {
+                    {
+                        query.push_kv(
+                            "sessionIssuer",
+                            &::aws_smithy_http::query::fmt_string(inner_10),
+                        );
+                    }
+                }
+                if let ::std::option::Option::Some(inner_11) = &_input.session_ref {
+                    {
+                        query.push_kv(
+                            "sessionRef",
+                            &::aws_smithy_http::query::fmt_string(inner_11),
+                        );
+                    }
+                }
                 ::std::result::Result::Ok(())
             }
             #[allow(clippy::unnecessary_wraps)]
@@ -486,7 +512,7 @@ impl ::aws_smithy_runtime_api::client::interceptors::Intercept
 #[cfg(test)]
 mod create_file_test {
 
-    /// 道に project・key、引数に名（語.拡張子）と役割、本文は中身、Content-Type は拡張子の種類
+    /// 道に project・key、引数に名（語.拡張子）と役割と送り手、本文は中身、Content-Type は拡張子の種類
     /// Test ID: ArtifactShelfCreateFileRequest
     #[::tokio::test]
     #[::tracing_test::traced_test]
@@ -508,6 +534,8 @@ mod create_file_test {
             .set_name(::std::option::Option::Some("screen.png".to_owned()))
             .set_role(::std::option::Option::Some("tpm".to_owned()))
             .set_workspace(::std::option::Option::Some("workspace:1".to_owned()))
+            .set_session_issuer(::std::option::Option::Some("tpm".to_owned()))
+            .set_session_ref(::std::option::Option::Some("claude.session:s-1".to_owned()))
             .set_content_type(::std::option::Option::Some("image/png".to_owned()))
             .set_body(::std::option::Option::Some(::aws_smithy_types::Blob::new(
                 "png",
@@ -516,7 +544,13 @@ mod create_file_test {
             .await;
         let _ = dbg!(result);
         let http_request = request_receiver.expect_request();
-        let expected_query_params = &["name=screen.png", "role=tpm", "workspace=workspace%3A1"];
+        let expected_query_params = &[
+            "name=screen.png",
+            "role=tpm",
+            "workspace=workspace%3A1",
+            "sessionIssuer=tpm",
+            "sessionRef=claude.session%3As-1",
+        ];
         ::aws_smithy_protocol_test::assert_ok(::aws_smithy_protocol_test::validate_query_string(
             &http_request,
             expected_query_params,

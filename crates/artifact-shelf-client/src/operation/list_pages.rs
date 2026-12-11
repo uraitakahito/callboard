@@ -239,6 +239,11 @@ impl ::aws_smithy_runtime_api::client::interceptors::Intercept
                 captured.insert("nextToken", value);
             }
         }
+        if requested.should_capture("session") {
+            if let ::std::option::Option::Some(value) = input.session.as_deref() {
+                captured.insert("session", value);
+            }
+        }
 
         cfg.interceptor_state().store_put(captured);
         ::std::result::Result::Ok(())
@@ -381,6 +386,11 @@ impl ::aws_smithy_runtime_api::client::ser_de::SerializeRequest for ListPagesReq
                         query.push_kv("nextToken", &::aws_smithy_http::query::fmt_string(inner_13));
                     }
                 }
+                if let ::std::option::Option::Some(inner_14) = &_input.session {
+                    {
+                        query.push_kv("session", &::aws_smithy_http::query::fmt_string(inner_14));
+                    }
+                }
                 ::std::result::Result::Ok(())
             }
             #[allow(clippy::unnecessary_wraps)]
@@ -479,6 +489,9 @@ mod list_pages_test {
             .set_reply(::std::option::Option::Some("waiting".to_owned()))
             .set_on(::std::option::Option::Some("review".to_owned()))
             .set_verdict(::std::option::Option::Some("approve".to_owned()))
+            .set_session(::std::option::Option::Some(
+                "019abcde-0000-7000-8000-000000000001".to_owned(),
+            ))
             .set_actor(::std::option::Option::Some(
                 "019abcde-0000-7000-8000-000000000001".to_owned(),
             ))
@@ -499,6 +512,7 @@ mod list_pages_test {
             "reply=waiting",
             "on=review",
             "verdict=approve",
+            "session=019abcde-0000-7000-8000-000000000001",
             "actor=019abcde-0000-7000-8000-000000000001",
             "sort=createdAt",
             "maxResults=10",

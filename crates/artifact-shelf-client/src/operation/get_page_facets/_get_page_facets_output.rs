@@ -11,7 +11,7 @@ pub struct GetPageFacetsOutput {
     pub review_waiting: i64,
     /// TPM 担当に上げて、まだ決まっていないページ（レビューのページ）の数。
     pub escalated: i64,
-    /// 送り手（castlist のアクター）ごとの数。
+    /// 送り手（castlist のセッション）ごとの数。
     pub senders: ::std::vec::Vec<crate::types::FacetCount>,
     /// 役割ごとの数。
     pub roles: ::std::vec::Vec<crate::types::FacetCount>,
@@ -43,7 +43,7 @@ impl GetPageFacetsOutput {
     pub fn escalated(&self) -> i64 {
         self.escalated
     }
-    /// 送り手（castlist のアクター）ごとの数。
+    /// 送り手（castlist のセッション）ごとの数。
     pub fn senders(&self) -> &[crate::types::FacetCount] {
         use std::ops::Deref;
         self.senders.deref()
@@ -169,14 +169,14 @@ impl GetPageFacetsOutputBuilder {
     ///
     /// To override the contents of this collection use [`set_senders`](Self::set_senders).
     ///
-    /// 送り手（castlist のアクター）ごとの数。
+    /// 送り手（castlist のセッション）ごとの数。
     pub fn senders(mut self, input: crate::types::FacetCount) -> Self {
         let mut v = self.senders.unwrap_or_default();
         v.push(input);
         self.senders = ::std::option::Option::Some(v);
         self
     }
-    /// 送り手（castlist のアクター）ごとの数。
+    /// 送り手（castlist のセッション）ごとの数。
     pub fn set_senders(
         mut self,
         input: ::std::option::Option<::std::vec::Vec<crate::types::FacetCount>>,
@@ -184,7 +184,7 @@ impl GetPageFacetsOutputBuilder {
         self.senders = input;
         self
     }
-    /// 送り手（castlist のアクター）ごとの数。
+    /// 送り手（castlist のセッション）ごとの数。
     pub fn get_senders(&self) -> &::std::option::Option<::std::vec::Vec<crate::types::FacetCount>> {
         &self.senders
     }

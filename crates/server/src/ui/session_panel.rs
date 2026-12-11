@@ -1,16 +1,16 @@
 //! 選んだセッションの盤（t-q7bu）。相関図の盤（`GET /graph/network?session=<id>` と、断片の道 `GET /graph/network/session/{id}`）が
 //! 描く（castlist の画面から移した物。前のプロフィール `/actors/{id}` は 5.0.0 で消し、相関図の盤へ送る）。
 //!
-//! castlist の API の 2 つの答えから組む: セッション 1 つ（GetActor）と、起こした・継いだ線を辿った先（GetLineage。
+//! castlist の API の 2 つの答えから組む: セッション 1 つ（GetSession）と、起こした・継いだ線を辿った先（GetSessionLineage。
 //! 上は人の根まで、下は 1 段）。2 つは別々の読みなので、間に記録が足されると、片方にだけ出ることがある（名が引けない
 //! セッションは、id のまま出す）。節「使用量」は 3 つ目の問い（直近 31 日の使用量）で、落ちても盤は出す。
 use std::collections::{BTreeMap, HashSet};
 
 use askama::Template;
 use aws_smithy_types::{Document, Number};
-use castlist_client::operation::get_actor::GetActorOutput;
-use castlist_client::operation::get_lineage::GetLineageOutput;
-use castlist_client::types::{ActorRow, Link};
+use castlist_client::operation::get_session::GetSessionOutput;
+use castlist_client::operation::get_session_lineage::GetSessionLineageOutput;
+use castlist_client::types::{Link, SessionRow};
 use serde_json::Value;
 use time::OffsetDateTime;
 
@@ -24,7 +24,7 @@ use crate::App;
 use crate::upstream::Failure;
 use crate::upstream::castlist::UsageAnswer;
 
-/// 線を上る段の上限（castlist の GetLineage の上限と同じ）。
+/// 線を上る段の上限（castlist の GetSessionLineage の上限と同じ）。
 const MAX_DEPTH: usize = 20;
 
 /// 出来事の種類と、画面に出す名の鍵（id は英語のまま。名は画面だけで、字は `static/locales/` の `events`）。
@@ -68,7 +68,7 @@ struct SessionLink {
     kind: Option<Text>,
 }
 
-fn session_link(id: &str, nodes: &BTreeMap<&str, &ActorRow>) -> SessionLink {
+fn session_link(id: &str, nodes: &BTreeMap<&str, &SessionRow>) -> SessionLink {
     let node = nodes.get(id);
     SessionLink {
         id: id.to_owned(),
@@ -156,7 +156,7 @@ pub enum Loaded {
     Unavailable(Text),
 }
 
-/// 盤を castlist から引く（GetActor・GetLineage・31 日の使用量を同時に）。
+/// 盤を castlist から引く（GetSession・GetSessionLineage・31 日の使用量を同時に）。
 pub async fn load(app: &App, id: &str, hrefs: Hrefs) -> Loaded {
     if !is_session_id(id) {
         return Loaded::NotFound;
@@ -224,7 +224,7 @@ fn time_of(t: OffsetDateTime) -> Time {
 fn usage_section(
     window: (OffsetDateTime, OffsetDateTime),
     found: Result<UsageAnswer, Failure>,
-    session: &GetActorOutput,
+    session: &GetSessionOutput,
 ) -> UsageSection {
     let mut section = UsageSection {
         from: time_of(window.0),
@@ -335,7 +335,7 @@ pub fn source_name(source: &str) -> Text {
     })
 }
 
-/// castlist のセッションの id の形（`ai.common#ActorId`: 小文字の 16 進の UUID の字）。違う形の id は、castlist に聞かずに 404 にする
+/// castlist のセッションの id の形（`ai.common#SessionId`: 小文字の 16 進の UUID の字）。違う形の id は、castlist に聞かずに 404 にする
 /// （castlist の API は形の違う id を 400 で断るが、画面では「無いセッション」と同じに見せる。前の画面と同じ）。
 pub fn is_session_id(s: &str) -> bool {
     let groups: Vec<&str> = s.split('-').collect();
@@ -347,12 +347,12 @@ pub fn is_session_id(s: &str) -> bool {
 
 fn panel(
     id: &str,
-    session: &GetActorOutput,
-    lineage: &GetLineageOutput,
+    session: &GetSessionOutput,
+    lineage: &GetSessionLineageOutput,
     usage: UsageSection,
     hrefs: Hrefs,
 ) -> Option<SessionPanel> {
-    let nodes: BTreeMap<&str, &ActorRow> =
+    let nodes: BTreeMap<&str, &SessionRow> =
         lineage.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
     // 辿った先に自分がいなければ（2 つの読みの間に替わった、など）、無いセッションとする。
     let me = nodes.get(id)?;
@@ -466,7 +466,7 @@ fn panel(
             kind: kind_name(&me.kind),
             present: me.present,
             inferred: me.inferred,
-            // 稼働を替える出来事の最新と、時刻ずれの印は、辿った先の行（ActorRow。castlist 1.1.0 から）から読む（一覧の行と同じ値）。
+            // 稼働を替える出来事の最新と、時刻ずれの印は、辿った先の行（SessionRow。castlist 1.1.0 から）から読む（一覧の行と同じ値）。
             presence: me
                 .presence
                 .as_deref()
@@ -521,7 +521,11 @@ fn json(document: &Document) -> Value {
 
 /// 起こした人の鎖: このセッションから、起こした・継がせた線を上り、人で止める。根から順に返す。
 /// 両方の線がある時は、起こした（launched）方を辿る。
-fn chain(id: &str, edges: &[Link], nodes: &BTreeMap<&str, &ActorRow>) -> Vec<(SessionLink, Text)> {
+fn chain(
+    id: &str,
+    edges: &[Link],
+    nodes: &BTreeMap<&str, &SessionRow>,
+) -> Vec<(SessionLink, Text)> {
     let mut out = Vec::new();
     let mut seen: HashSet<&str> = HashSet::from([id]);
     let mut current = id;

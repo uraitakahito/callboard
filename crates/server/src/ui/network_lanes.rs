@@ -2,7 +2,7 @@
 //! 置くセッション・目盛りを出す。描くのは browser の script（`static/network.js`）で、ここは置き場を決める材料だけを作る。
 //!
 //! - 時刻は UNIX の時からのミリ秒（castlist が受けた時刻）。
-//! - セッションは、castlist の `ListActors` を稼働した期間の窓で引いた物（最初の登場から最後の退場まで、退場が無ければ今まで、が窓に掛かるセッション）と、
+//! - セッションは、castlist の `ListSessions` を稼働した期間の窓で引いた物（最初の登場から最後の退場まで、退場が無ければ今まで、が窓に掛かるセッション）と、
 //!   人のセッション（登場の出来事を持たないことがあり、稼働の窓に入らないので、GetTimeline が線の端として返す点から足す。期間に稼働したセッションと線で
 //!   結ばれていない人は入らない）。稼働した間（稼働中なら今まで）が窓に掛からないセッションは落とす（castlist は稼働中のセッションを先の窓にも入れる）。
 //! - 置き場（[`Place`]）: 人と、課題をまたぐセッション（役割が `tpm`・`auditor`・`devops-engineer`）は真ん中の軸。ほかのセッションは、課題の Key
@@ -57,7 +57,7 @@ pub const DEFAULT_SPAN_MS: i64 = DAY;
 /// 長く動く軸のセッションが点に入れば、その歴史の分は延びる）。
 pub const EVENTS_LOOKBACK_MS: i64 = 7 * DAY;
 
-/// セッション 1 つ（`ListActors` の行から、要る欄だけ）。
+/// セッション 1 つ（`ListSessions` の行から、要る欄だけ）。
 #[derive(Clone, Debug, Default)]
 pub struct Session {
     pub id: String,

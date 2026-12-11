@@ -76,7 +76,7 @@ setup('見本の記録を置く', async ({ request }) => {
   const SE1 = 'claude.session:s-se1';
   const SE2 = 'claude.session:s-se2';
   const OTHER = 'claude.session:s-other';
-  await send(request, 'post', '/api/actors', {
+  await send(request, 'post', '/api/sessions', {
     issuer: 'tpm',
     kind: 'human',
     namePrefix: 'pm',
@@ -85,10 +85,10 @@ setup('見本の記録を置く', async ({ request }) => {
     sentAt: late(),
   });
   await send(request, 'put', '/api/events/e-pm-in', event(PM, 'entered'));
-  await send(request, 'post', '/api/actors', sessionBody('tpm', 's-tpm', 't-23zs', 'claude-opus-5-5', 'high'));
+  await send(request, 'post', '/api/sessions', sessionBody('tpm', 's-tpm', 't-23zs', 'claude-opus-5-5', 'high'));
   await send(request, 'put', '/api/links/l-pm-tpm', line('launched', PM, TPM));
   await send(request, 'put', '/api/events/e-tpm-in', { ...event(TPM, 'entered'), sentAt: late() });
-  await send(request, 'post', '/api/actors', sessionBody('se', 's-se1', 't-23zs', 'claude-opus-5-5', 'high'));
+  await send(request, 'post', '/api/sessions', sessionBody('se', 's-se1', 't-23zs', 'claude-opus-5-5', 'high'));
   await send(request, 'put', '/api/links/l-tpm-se1', line('launched', TPM, SE1));
   await send(request, 'put', '/api/events/e-se1-in', event(SE1, 'entered'));
   await send(request, 'put', '/api/settings/t-se1-sonnet', {
@@ -107,10 +107,10 @@ setup('見本の記録を置く', async ({ request }) => {
   expect(compacted.receivedAt, JSON.stringify(compacted)).toEqual(expect.any(String));
   const hour = hourOf(compacted.receivedAt as string);
   await send(request, 'put', '/api/events/e-se1-clear', event(SE1, 'cleared'));
-  await send(request, 'post', '/api/actors', sessionBody('se', 's-se2', 't-23zs', 'claude-opus-5-5', 'high'));
+  await send(request, 'post', '/api/sessions', sessionBody('se', 's-se2', 't-23zs', 'claude-opus-5-5', 'high'));
   await send(request, 'put', '/api/links/l-se1-se2', line('continued', SE1, SE2));
   await send(request, 'put', '/api/events/e-se2-in', event(SE2, 'entered'));
-  await send(request, 'post', '/api/actors', sessionBody('other', 's-other', 't-99', 'claude-haiku-5', 'low'));
+  await send(request, 'post', '/api/sessions', sessionBody('other', 's-other', 't-99', 'claude-haiku-5', 'low'));
   await send(request, 'put', '/api/links/l-tpm-other', line('launched', TPM, OTHER));
   await send(request, 'put', '/api/events/e-other-in', event(OTHER, 'entered'));
   // other.1 は 1 度退いて、また来た（相関図のセッションごとの帯が、停止と再入で 2 本に切れる）。

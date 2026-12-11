@@ -20,8 +20,6 @@ use axum::response::Response;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use castlist_client::types::Usage;
-
 use super::i18n::{Text, filters};
 use super::params::{self, LABEL_SHAPE, PageError, Pairs, Params, bad_request};
 use super::ticks;
@@ -32,7 +30,7 @@ use super::usage_summary::{self as summary, BUCKET_WIDTH, HEAT, Matrix, OVER_BUC
 use super::{CSS_HREF, Nav, error_page, render};
 use crate::App;
 use crate::upstream::Failure;
-use crate::upstream::castlist::{Cut, SessionSearch, UsageAnswer, UsageSearch};
+use crate::upstream::castlist::{Cut, SessionSearch, SessionUsage, UsageAnswer, UsageSearch};
 
 /// 使用量の道。
 pub const PATH: &str = "/usage/";
@@ -367,7 +365,7 @@ struct MatrixView {
     effort_note: Option<Text>,
 }
 
-/// セッションの最新の effort を引けたか（絞りの候補と同じ `ListActors` の答えから）。
+/// セッションの最新の effort を引けたか（絞りの候補と同じ `ListSessions` の答えから）。
 pub(super) enum Efforts {
     /// 引けた。`partial` は、セッションが 1 頁の上限を越え、新しく登場したセッションの分だけの時。
     Read {
@@ -532,33 +530,40 @@ fn tables(summary: Summary, matrix: MatrixView) -> Tables {
 }
 
 /// castlist の行を、まとめる計算に渡す形にする。
-pub(super) fn rows_of(usage: Vec<Usage>) -> Vec<summary::Row> {
+pub(super) fn rows_of(usage: Vec<SessionUsage>) -> Vec<summary::Row> {
     usage
         .into_iter()
-        .map(|u| summary::Row {
-            from_at: u.from_at.secs(),
-            to_at: u.to_at.secs(),
-            session_id: u.actor_id,
-            model: u.model,
-            agent: u.agent,
-            api_request_count: u.api_request_count,
-            cost: u.cost_micro_usd,
-            peak_total_input_tokens: u.peak_total_input_tokens,
-            buckets: u
-                .buckets
-                .into_iter()
-                .map(|b| summary::Bucket {
-                    bucket: b.bucket,
-                    api_request_count: b.api_request_count,
-                    cost: b.cost_micro_usd,
-                })
-                .collect(),
-        })
+        .map(
+            |SessionUsage {
+                 session_id,
+                 usage: u,
+             }| summary::Row {
+                from_at: u.from_at.secs(),
+                to_at: u.to_at.secs(),
+                session_id,
+                model: u.model,
+                agent: u.agent,
+                api_request_count: u.api_request_count,
+                cost: u.cost_micro_usd,
+                peak_total_input_tokens: u.peak_total_input_tokens,
+                buckets: u
+                    .buckets
+                    .into_iter()
+                    .map(|b| summary::Bucket {
+                        bucket: b.bucket,
+                        api_request_count: b.api_request_count,
+                        cost: b.cost_micro_usd,
+                    })
+                    .collect(),
+            },
+        )
         .collect()
 }
 
 /// castlist の答えを、まとめる。
-fn sessions_of(answer_sessions: Vec<castlist_client::types::UsageActor>) -> Vec<summary::Session> {
+fn sessions_of(
+    answer_sessions: Vec<castlist_client::types::UsageSession>,
+) -> Vec<summary::Session> {
     answer_sessions
         .into_iter()
         .map(|a| summary::Session {
@@ -900,12 +905,12 @@ async fn usage_page(
                 );
             }
             let efforts = output
-                .actors
+                .sessions
                 .iter()
                 .filter_map(|a| a.effort.clone().map(|e| (a.id.clone(), e)))
                 .collect();
             (
-                labels::choices(output.actors.iter().map(|a| &a.labels)),
+                labels::choices(output.sessions.iter().map(|a| &a.labels)),
                 Efforts::Read { efforts, partial },
             )
         }
