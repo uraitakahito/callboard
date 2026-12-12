@@ -371,7 +371,11 @@ async fn 相関図は_見出しと行き来と説明と凡例とカメラの釦�
         assert!(body.contains(word), "{word}: {body}");
     }
     // 凡例は役割の印で、model の色の丸（5.2.0 まで）は出さない。
-    for gone in ["node-key m-opus", "network.keys.otherModel", "色は最新の model"] {
+    for gone in [
+        "node-key m-opus",
+        "network.keys.otherModel",
+        "色は最新の model",
+    ] {
         assert!(!body.contains(gone), "{gone}: {body}");
     }
 }
