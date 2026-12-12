@@ -356,7 +356,8 @@ async fn 相関図は_見出しと行き来と説明と凡例とカメラの釦�
         "期間（今の条件のまま、期間だけを替えます）",
         "<button type=\"submit\" data-i18n=\"filters.submit\">絞り込む</button>",
         "<legend data-i18n=\"network.controls.legend\">表示する点を選ぶ</legend>",
-        "奥行きは時刻で、手前が期間の終わり（今）、奥ほど古い時刻です。",
+        // 説明の文は図の線から始める（奥行きの文は、見れば分かるので消した。t-hars）。
+        "<p data-i18n=\"network.legend\">周りに並ぶ細い線は課題の筋で",
         "<svg class=\"role-key r-tpm\" viewBox=\"0 0 14 14\" aria-hidden=\"true\">",
         "<span data-i18n=\"network.keys.role.tpm\">立方体: TPM</span>",
         "三角錐: Staff Engineer",
@@ -374,11 +375,12 @@ async fn 相関図は_見出しと行き来と説明と凡例とカメラの釦�
     ] {
         assert!(body.contains(word), "{word}: {body}");
     }
-    // 凡例は役割の印で、model の色の丸（5.2.0 まで）は出さない。
+    // 凡例は役割の印で、model の色の丸（5.2.0 まで）は出さない。説明の文に奥行きの文（5.4.0 まで）は無い。
     for gone in [
         "node-key m-opus",
         "network.keys.otherModel",
         "色は最新の model",
+        "奥行きは時刻",
     ] {
         assert!(!body.contains(gone), "{gone}: {body}");
     }

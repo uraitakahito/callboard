@@ -2,6 +2,12 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+相関図の説明の文を短くする版（t-hars）。道・設定・呼ぶ先の要る版は 5.4.0 と同じ。
+
+- **説明の文**: 頭の「奥行きは時刻で、手前が期間の終わり（今）、奥ほど古い時刻です。」（英語の画面は「Depth is time: …」）を消した。図の目盛りの輪と時刻の字で見れば分かるため。訳の鍵 `network.legend` の文を替えた。
+
 ## 5.4.0
 
 相関図で課題の名を押すと、図の横に課題の盤を出す版（t-fg7q）。前は課題の筋の画面へ移り、図から離れた。道を 1 つ足した。設定・呼ぶ先の要る版は 5.3.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v5.4.0` にして起こし直す）。
