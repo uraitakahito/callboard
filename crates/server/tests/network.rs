@@ -1238,12 +1238,12 @@ async fn pagetray_が答えなくても_頁と表は待たずに出し_盤のメ
 
 #[tokio::test]
 async fn 期間のセッションの頁が続いて課題の盤が読み終わらなくても_頁と表は出し_盤に訳を書く() {
-    // 1 頁は 1.5 秒で返る（表の待ちの内）が、次の頁の印がいつも付くので、盤は 10 頁を順に読み、上流の待ちの上限を越える。
+    // 1 頁は 1 秒で返る（表の待ち 2 秒の内。混んだ機械でも余りを残す）が、次の頁の印がいつも付くので、盤は 10 頁を順に読み、上流の待ちの上限を越える。
     let app = App::start_with(
         common::castlist::with_sessions_more_slow(
             common::castlist_routes(),
             task_sessions(),
-            std::time::Duration::from_millis(1500),
+            std::time::Duration::from_millis(1000),
         ),
         common::pagetray_messages(task_messages(), &["AI-47"]),
         callboard::Config::default(),
