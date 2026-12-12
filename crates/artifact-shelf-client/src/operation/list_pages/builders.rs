@@ -22,7 +22,7 @@ impl crate::operation::list_pages::builders::ListPagesInputBuilder {
 }
 /// Fluent builder constructing a request to `ListPages`.
 ///
-/// ページを探す（新しい順が既定）。どの条件も、書いた物だけで絞る（重ねれば、どれにも合う物）。 - `q` は前後の空白を落とし、空なら絞らない。どの語も 3 字以上なら、語ごとに題と本文の全文の索引（trigram）で探す （どの語も含む物。大小を問わない。記号はただの字）。3 字に満たない語があれば、`q` 全体を題と本文の字で探す（大小を分ける）。 - `reply` は返事の状態（`waiting`・`answered`）で、`on` はその待ちの相手（既定 `pm`。`reply` と一緒にだけ書く）。 - `session` は送り手の castlist のセッションの id（castlist の答えの無い送り手のページには当たらない）。古い名 `actor` も 2.0.0 まで受ける。 - 頁は `createdAt` と行の順で続ける（同じ時刻の行が頁の境に並んでも、抜けず重ならない）。 `nextToken` は同じ `sort` の答えの物を渡す（違えば 400。ほかの条件は見ない）。
+/// ページを探す（新しい順が既定）。どの条件も、書いた物だけで絞る（重ねれば、どれにも合う物）。 - `q` は前後の空白を落とし、空なら絞らない。どの語も 3 字以上なら、語ごとに題と本文の全文の索引（trigram）で探す （どの語も含む物。大小を問わない。記号はただの字）。3 字に満たない語があれば、`q` 全体を題と本文の字で探す（大小を分ける）。 - `reply` は返事の状態（`waiting`・`answered`）で、`on` はその待ちの相手（既定 `pm`。`reply` と一緒にだけ書く）。 - `session` は送り手の castlist のセッションの id（castlist の答えの無い送り手のページには当たらない）。1.x の古い名 `actor` は、2.0.0 から、あれば 400 で断る。 - 頁は `createdAt` と行の順で続ける（同じ時刻の行が頁の境に並んでも、抜けず重ならない）。 `nextToken` は同じ `sort` の答えの物を渡す（違えば 400。ほかの条件は見ない）。
 #[derive(::std::clone::Clone, ::std::fmt::Debug)]
 pub struct ListPagesFluentBuilder {
     handle: ::std::sync::Arc<crate::client::Handle>,
@@ -246,23 +246,6 @@ impl ListPagesFluentBuilder {
     pub fn get_verdict(&self) -> &::std::option::Option<::std::string::String> {
         self.inner.get_verdict()
     }
-    /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
-    #[deprecated(note = "session を使う", since = "1.1.0")]
-    pub fn actor(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
-        self.inner = self.inner.actor(input.into());
-        self
-    }
-    /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
-    #[deprecated(note = "session を使う", since = "1.1.0")]
-    pub fn set_actor(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
-        self.inner = self.inner.set_actor(input);
-        self
-    }
-    /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
-    #[deprecated(note = "session を使う", since = "1.1.0")]
-    pub fn get_actor(&self) -> &::std::option::Option<::std::string::String> {
-        self.inner.get_actor()
-    }
     /// `-createdAt`（新しい順。既定）か `createdAt`（古い順）。同じ時刻は置いた順（新しい順なら後に置いた物が先）。
     pub fn sort(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
         self.inner = self.inner.sort(input.into());
@@ -318,5 +301,22 @@ impl ListPagesFluentBuilder {
     /// 送り手の castlist のセッションの id。
     pub fn get_session(&self) -> &::std::option::Option<::std::string::String> {
         self.inner.get_session()
+    }
+    /// 古い名（今の `session`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
+    #[deprecated(note = "session を使う", since = "1.1.0")]
+    pub fn actor(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
+        self.inner = self.inner.actor(input.into());
+        self
+    }
+    /// 古い名（今の `session`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
+    #[deprecated(note = "session を使う", since = "1.1.0")]
+    pub fn set_actor(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
+        self.inner = self.inner.set_actor(input);
+        self
+    }
+    /// 古い名（今の `session`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
+    #[deprecated(note = "session を使う", since = "1.1.0")]
+    pub fn get_actor(&self) -> &::std::option::Option<::std::string::String> {
+        self.inner.get_actor()
     }
 }

@@ -5,9 +5,6 @@ $version: "2"
 // 例（@httpRequestTests・@httpResponseTests）の id は、castlist の定義と 1 つの model に入って重なれないので、頭に ArtifactShelf を付ける。
 namespace ai.artifactshelf
 
-use ai.common#ActorId
-use ai.common#ActorRef
-use ai.common#ActorSummary
 use ai.common#Conflict
 use ai.common#DateTime
 use ai.common#Forbidden
@@ -16,6 +13,9 @@ use ai.common#MaxResults
 use ai.common#NextToken
 use ai.common#NotFound
 use ai.common#PayloadTooLarge
+use ai.common#SessionId
+use ai.common#SessionRef
+use ai.common#SessionSummary
 use ai.common#Unavailable
 use aws.protocols#restJson1
 use smithy.framework#ValidationException
@@ -86,7 +86,7 @@ operation GetHealth {
         @required
         version: String
 
-        /// 起きてから、送り手の古い名（`actorIssuer`・`actorRef`・絞りの `actor`）で来た要求の数。
+        /// 起きてから、送り手の古い名（`actorIssuer`・`actorRef`）で来て、断った要求の数（2.0.0 から断る。1.x では、絞りの `actor` も含めて受けた数）。
         @required
         legacySenderQueries: Long = 0
     }
@@ -96,7 +96,7 @@ operation GetHealth {
 /// 番号（`n`）を書かなければ、同じ project・key・kind の置いた番号と消した番号の最大 + 1（初めは 1）。
 /// 書けば（取り込み）その番号で置き、置いた・消した番号なら 409（何も替えない）。
 /// 題は本文の初めの `<title>`（無ければ空）。
-/// 付随する id（`sessionIssuer`・`sessionRef`。古い名 `actorIssuer`・`actorRef` も 2.0.0 まで受ける）を書けば、送り手を castlist に聞き（書く前に。1 秒・送り直さない）、答えと一緒に残す。
+/// 付随する id（`sessionIssuer`・`sessionRef`。古い名 `actorIssuer`・`actorRef` は、2.0.0 から 1 つでもあれば 400 で断る）を書けば、送り手を castlist に聞き（書く前に。1 秒・送り直さない）、答えと一緒に残す。
 /// castlist に登録の無い送り手は 400、castlist に聞けなければ 503（どちらも何も残さない）。castlist の無い artifact-shelf は、聞かずに付随する id だけを残す。
 @http(method: "POST", uri: "/api/projects/{project}/keys/{key}/kinds/{kind}/pages", code: 201)
 @httpRequestTests([
@@ -159,26 +159,6 @@ operation GetHealth {
             body: "<p>本文</p>"
         }
     }
-    {
-        id: "ArtifactShelfCreatePageSenderRequest"
-        documentation: "古い名（actorIssuer・actorRef。2.0.0 で断る）も受ける"
-        protocol: restJson1
-        method: "POST"
-        uri: "/api/projects/ai/keys/AI-36/kinds/plan/pages"
-        queryParams: ["role=tpm", "actorIssuer=tpm", "actorRef=cmux.workspace.ref%3Aworkspace%3A3"]
-        headers: { "Content-Type": "text/html" }
-        body: "<p>本文</p>"
-        bodyMediaType: "text/html"
-        params: {
-            project: "ai"
-            key: "AI-36"
-            kind: "plan"
-            role: "tpm"
-            actorIssuer: "tpm"
-            actorRef: "cmux.workspace.ref:workspace:3"
-            body: "<p>本文</p>"
-        }
-    }
 ])
 @httpResponseTests([
     {
@@ -210,7 +190,7 @@ operation GetHealth {
     }
     {
         id: "ArtifactShelfCreatePageCreatedWithSender"
-        documentation: "付随する id を書いて置けば、送り手（castlist の答えと、答えた時刻）も返す。答えは session と古い名 actor の両方（2.0.0 で actor を落とす）"
+        documentation: "付随する id を書いて置けば、送り手（castlist の答えと、答えた時刻）も返す。答えのセッションは `session`"
         protocol: restJson1
         code: 201
         headers: {
@@ -218,7 +198,7 @@ operation GetHealth {
             "Location": "http://127.0.0.1:8801/ai/AI-36/plan-1.html"
         }
         body: """
-            {"project":"ai","key":"AI-36","kind":"plan","n":"1","title":"","role":"tpm","workspace":"","createdAt":"2026-11-24T00:00:00Z","size":1,"path":"/ai/AI-36/plan-1.html","sender":{"issuer":"tpm","ref":"claude.session:s-1","session":{"id":"019abcde-0000-7000-8000-000000000001","name":"se.1","kind":"ai"},"actor":{"id":"019abcde-0000-7000-8000-000000000001","name":"se.1","kind":"ai"},"resolvedAt":"2026-11-24T00:00:00Z"},"url":"http://127.0.0.1:8801/ai/AI-36/plan-1.html"}"""
+            {"project":"ai","key":"AI-36","kind":"plan","n":"1","title":"","role":"tpm","workspace":"","createdAt":"2026-11-24T00:00:00Z","size":1,"path":"/ai/AI-36/plan-1.html","sender":{"issuer":"tpm","ref":"claude.session:s-1","session":{"id":"019abcde-0000-7000-8000-000000000001","name":"se.1","kind":"ai"},"resolvedAt":"2026-11-24T00:00:00Z"},"url":"http://127.0.0.1:8801/ai/AI-36/plan-1.html"}"""
         bodyMediaType: "application/json"
         params: {
             project: "ai"
@@ -235,7 +215,6 @@ operation GetHealth {
                 issuer: "tpm"
                 ref: "claude.session:s-1"
                 session: { id: "019abcde-0000-7000-8000-000000000001", name: "se.1", kind: "ai" }
-                actor: { id: "019abcde-0000-7000-8000-000000000001", name: "se.1", kind: "ai" }
                 resolvedAt: 1795478400
             }
             url: "http://127.0.0.1:8801/ai/AI-36/plan-1.html"
@@ -277,15 +256,15 @@ operation CreatePage {
         @httpQuery("createdAt")
         createdAt: DateTime
 
-        /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+        /// 古い名（今の `sessionIssuer`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
         @deprecated(message: "sessionIssuer を使う", since: "1.1.0")
         @httpQuery("actorIssuer")
         actorIssuer: Issuer
 
-        /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+        /// 古い名（今の `sessionRef`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
         @deprecated(message: "sessionRef を使う", since: "1.1.0")
         @httpQuery("actorRef")
-        actorRef: ActorRef
+        actorRef: SessionRef
 
         /// ページの HTML（空は 400）。UTF-8 でなくても受ける（題と検索の字は、読めない byte を置き換えて取る）。
         @required
@@ -298,7 +277,7 @@ operation CreatePage {
 
         /// 付随する id（`種類:値`。`sessionIssuer` と組。片方だけは 400）。
         @httpQuery("sessionRef")
-        sessionRef: ActorRef
+        sessionRef: SessionRef
     }
 
     output := with [PageFields] {
@@ -324,7 +303,7 @@ operation CreatePage {
 /// - `q` は前後の空白を落とし、空なら絞らない。どの語も 3 字以上なら、語ごとに題と本文の全文の索引（trigram）で探す
 ///   （どの語も含む物。大小を問わない。記号はただの字）。3 字に満たない語があれば、`q` 全体を題と本文の字で探す（大小を分ける）。
 /// - `reply` は返事の状態（`waiting`・`answered`）で、`on` はその待ちの相手（既定 `pm`。`reply` と一緒にだけ書く）。
-/// - `session` は送り手の castlist のセッションの id（castlist の答えの無い送り手のページには当たらない）。古い名 `actor` も 2.0.0 まで受ける。
+/// - `session` は送り手の castlist のセッションの id（castlist の答えの無い送り手のページには当たらない）。1.x の古い名 `actor` は、2.0.0 から、あれば 400 で断る。
 /// - 頁は `createdAt` と行の順で続ける（同じ時刻の行が頁の境に並んでも、抜けず重ならない）。
 ///   `nextToken` は同じ `sort` の答えの物を渡す（違えば 400。ほかの条件は見ない）。
 @readonly
@@ -348,7 +327,6 @@ operation CreatePage {
             "on=review"
             "verdict=approve"
             "session=019abcde-0000-7000-8000-000000000001"
-            "actor=019abcde-0000-7000-8000-000000000001"
             "sort=createdAt"
             "maxResults=10"
             "nextToken=abc"
@@ -364,7 +342,6 @@ operation CreatePage {
             on: "review"
             verdict: "approve"
             session: "019abcde-0000-7000-8000-000000000001"
-            actor: "019abcde-0000-7000-8000-000000000001"
             sort: "createdAt"
             maxResults: 10
             nextToken: "abc"
@@ -448,11 +425,6 @@ operation ListPages {
         @httpQuery("verdict")
         verdict: Verdict
 
-        /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
-        @deprecated(message: "session を使う", since: "1.1.0")
-        @httpQuery("actor")
-        actor: ActorId
-
         /// `-createdAt`（新しい順。既定）か `createdAt`（古い順）。同じ時刻は置いた順（新しい順なら後に置いた物が先）。
         @httpQuery("sort")
         sort: PageSort
@@ -467,7 +439,12 @@ operation ListPages {
 
         /// 送り手の castlist のセッションの id。
         @httpQuery("session")
-        session: ActorId
+        session: SessionId
+
+        /// 古い名（今の `session`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
+        @deprecated(message: "session を使う", since: "1.1.0")
+        @httpQuery("actor")
+        actor: SessionId
     }
 
     output := {
@@ -841,15 +818,15 @@ operation CreateFile {
         @httpQuery("createdAt")
         createdAt: DateTime
 
-        /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+        /// 古い名（今の `sessionIssuer`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
         @deprecated(message: "sessionIssuer を使う", since: "1.1.0")
         @httpQuery("actorIssuer")
         actorIssuer: Issuer
 
-        /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+        /// 古い名（今の `sessionRef`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
         @deprecated(message: "sessionRef を使う", since: "1.1.0")
         @httpQuery("actorRef")
-        actorRef: ActorRef
+        actorRef: SessionRef
 
         /// 中身の種類。拡張子の種類と同じ物（`;` の後ろと大小は問わない）。
         @required
@@ -867,7 +844,7 @@ operation CreateFile {
 
         /// 付随する id（`種類:値`。`sessionIssuer` と組。片方だけは 400）。
         @httpQuery("sessionRef")
-        sessionRef: ActorRef
+        sessionRef: SessionRef
     }
 
     output := with [FileFields] {
@@ -892,7 +869,7 @@ operation CreateFile {
 
 /// file を探す（新しい順が既定）。どの条件も、書いた物だけで絞る（重ねれば、どれにも合う物）。
 /// - `q` は前後の空白を落とし、空なら絞らない。名（`<語>.<拡張子>`）に、小文字にした `q` を含む物。
-/// - `session` は送り手の castlist のセッションの id（castlist の答えの無い送り手の file には当たらない）。古い名 `actor` も 2.0.0 まで受ける。
+/// - `session` は送り手の castlist のセッションの id（castlist の答えの無い送り手の file には当たらない）。1.x の古い名 `actor` は、2.0.0 から、あれば 400 で断る。
 /// - 頁は `createdAt` と行の順で続ける（ListPages と同じ）。`nextToken` は同じ `sort` の答えの物を渡す。
 @readonly
 @paginated(inputToken: "nextToken", outputToken: "nextToken", pageSize: "maxResults", items: "files")
@@ -911,7 +888,6 @@ operation CreateFile {
             "workspace=workspace%3A1"
             "q=screen"
             "session=019abcde-0000-7000-8000-000000000001"
-            "actor=019abcde-0000-7000-8000-000000000001"
             "sort=createdAt"
             "maxResults=10"
             "nextToken=abc"
@@ -923,7 +899,6 @@ operation CreateFile {
             workspace: "workspace:1"
             q: "screen"
             session: "019abcde-0000-7000-8000-000000000001"
-            actor: "019abcde-0000-7000-8000-000000000001"
             sort: "createdAt"
             maxResults: 10
             nextToken: "abc"
@@ -980,11 +955,6 @@ operation ListFiles {
         @httpQuery("q")
         q: String
 
-        /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
-        @deprecated(message: "session を使う", since: "1.1.0")
-        @httpQuery("actor")
-        actor: ActorId
-
         /// `-createdAt`（新しい順。既定）か `createdAt`（古い順）。同じ時刻は置いた順。
         @httpQuery("sort")
         sort: PageSort
@@ -999,7 +969,12 @@ operation ListFiles {
 
         /// 送り手の castlist のセッションの id。
         @httpQuery("session")
-        session: ActorId
+        session: SessionId
+
+        /// 古い名（今の `session`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
+        @deprecated(message: "session を使う", since: "1.1.0")
+        @httpQuery("actor")
+        actor: SessionId
     }
 
     output := {
@@ -1414,17 +1389,13 @@ structure Sender {
 
     /// 付随する id。
     @required
-    ref: ActorRef
-
-    /// 古い名（`session` と同じ中身。2.0.0 で消す）。
-    @deprecated(message: "session を使う", since: "1.1.0")
-    actor: ActorSummary
+    ref: SessionRef
 
     /// castlist が答えた時刻（答えの `asOf`）。`session` と一緒にだけある。
     resolvedAt: DateTime
 
     /// castlist が答えたセッション。castlist の無い artifact-shelf が置いた物には無い。
-    session: ActorSummary
+    session: SessionSummary
 }
 
 /// ページの返事と印の欄（どれも、ある時だけ）。置いた時は無い。

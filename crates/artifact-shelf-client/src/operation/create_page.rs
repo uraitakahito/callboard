@@ -691,67 +691,6 @@ mod create_page_test {
         );
     }
 
-    /// 古い名（actorIssuer・actorRef。2.0.0 で断る）も受ける
-    /// Test ID: ArtifactShelfCreatePageSenderRequest
-    #[::tokio::test]
-    #[::tracing_test::traced_test]
-    async fn artifact_shelf_create_page_sender_request_request() {
-        let (http_client, request_receiver) =
-            ::aws_smithy_http_client::test_util::capture_request(None);
-        let config_builder = crate::config::Config::builder()
-            .with_test_defaults()
-            // TODO(https://github.com/smithy-lang/smithy-rs/issues/4177):
-            //  Until the incorrect separation is addressed, we need to rely on this workaround.
-            .allow_no_auth()
-            .endpoint_url("https://example.com");
-
-        let client = crate::Client::from_conf(config_builder.http_client(http_client).build());
-        let result = client
-            .create_page()
-            .set_project(::std::option::Option::Some("ai".to_owned()))
-            .set_key(::std::option::Option::Some("AI-36".to_owned()))
-            .set_kind(::std::option::Option::Some("plan".to_owned()))
-            .set_role(::std::option::Option::Some("tpm".to_owned()))
-            .set_actor_issuer(::std::option::Option::Some("tpm".to_owned()))
-            .set_actor_ref(::std::option::Option::Some(
-                "cmux.workspace.ref:workspace:3".to_owned(),
-            ))
-            .set_body(::std::option::Option::Some(::aws_smithy_types::Blob::new(
-                "<p>本文</p>",
-            )))
-            .send()
-            .await;
-        let _ = dbg!(result);
-        let http_request = request_receiver.expect_request();
-        let expected_query_params = &[
-            "role=tpm",
-            "actorIssuer=tpm",
-            "actorRef=cmux.workspace.ref%3Aworkspace%3A3",
-        ];
-        ::aws_smithy_protocol_test::assert_ok(::aws_smithy_protocol_test::validate_query_string(
-            &http_request,
-            expected_query_params,
-        ));
-        let expected_headers = [("Content-Type", "text/html")];
-        ::aws_smithy_protocol_test::assert_ok(::aws_smithy_protocol_test::validate_headers(
-            http_request.headers(),
-            expected_headers,
-        ));
-        let body = http_request.body().bytes().expect("body should be strict");
-        ::aws_smithy_protocol_test::assert_ok(::aws_smithy_protocol_test::validate_body(
-            body,
-            "<p>本文</p>",
-            ::aws_smithy_protocol_test::MediaType::from("text/html"),
-        ));
-        let uri: ::http_1x::Uri = http_request.uri().parse().expect("invalid URI sent");
-        ::pretty_assertions::assert_eq!(http_request.method(), "POST", "method was incorrect");
-        ::pretty_assertions::assert_eq!(
-            uri.path(),
-            "/api/projects/ai/keys/AI-36/kinds/plan/pages",
-            "path was incorrect"
-        );
-    }
-
     /// 置けば 201 で、ページの記録（本文は無い）と、要求の Host で組んだ URL を返す
     /// Test ID: ArtifactShelfCreatePageCreated
     #[::tokio::test]
@@ -879,7 +818,7 @@ mod create_page_test {
         );
     }
 
-    /// 付随する id を書いて置けば、送り手（castlist の答えと、答えた時刻）も返す。答えは session と古い名 actor の両方（2.0.0 で actor を落とす）
+    /// 付随する id を書いて置けば、送り手（castlist の答えと、答えた時刻）も返す。答えのセッションは `session`
     /// Test ID: ArtifactShelfCreatePageCreatedWithSender
     #[::tokio::test]
     #[::tracing_test::traced_test]
@@ -904,17 +843,7 @@ mod create_page_test {
                     .set_issuer(::std::option::Option::Some("tpm".to_owned()))
                     .set_ref(::std::option::Option::Some("claude.session:s-1".to_owned()))
                     .set_session(::std::option::Option::Some(
-                        crate::types::ActorSummary::builder()
-                            .set_id(::std::option::Option::Some(
-                                "019abcde-0000-7000-8000-000000000001".to_owned(),
-                            ))
-                            .set_name(::std::option::Option::Some("se.1".to_owned()))
-                            .set_kind(::std::option::Option::Some("ai".to_owned()))
-                            .build()
-                            .unwrap(),
-                    ))
-                    .set_actor(::std::option::Option::Some(
-                        crate::types::ActorSummary::builder()
+                        crate::types::SessionSummary::builder()
                             .set_id(::std::option::Option::Some(
                                 "019abcde-0000-7000-8000-000000000001".to_owned(),
                             ))
@@ -941,7 +870,7 @@ mod create_page_test {
         .header("Content-Type", "application/json")
         .header("Location", "http://127.0.0.1:8801/ai/AI-36/plan-1.html")
         .status(201)
-                    .body(::aws_smithy_types::body::SdkBody::from("{\"project\":\"ai\",\"key\":\"AI-36\",\"kind\":\"plan\",\"n\":\"1\",\"title\":\"\",\"role\":\"tpm\",\"workspace\":\"\",\"createdAt\":\"2026-11-24T00:00:00Z\",\"size\":1,\"path\":\"/ai/AI-36/plan-1.html\",\"sender\":{\"issuer\":\"tpm\",\"ref\":\"claude.session:s-1\",\"session\":{\"id\":\"019abcde-0000-7000-8000-000000000001\",\"name\":\"se.1\",\"kind\":\"ai\"},\"actor\":{\"id\":\"019abcde-0000-7000-8000-000000000001\",\"name\":\"se.1\",\"kind\":\"ai\"},\"resolvedAt\":\"2026-11-24T00:00:00Z\"},\"url\":\"http://127.0.0.1:8801/ai/AI-36/plan-1.html\"}"))
+                    .body(::aws_smithy_types::body::SdkBody::from("{\"project\":\"ai\",\"key\":\"AI-36\",\"kind\":\"plan\",\"n\":\"1\",\"title\":\"\",\"role\":\"tpm\",\"workspace\":\"\",\"createdAt\":\"2026-11-24T00:00:00Z\",\"size\":1,\"path\":\"/ai/AI-36/plan-1.html\",\"sender\":{\"issuer\":\"tpm\",\"ref\":\"claude.session:s-1\",\"session\":{\"id\":\"019abcde-0000-7000-8000-000000000001\",\"name\":\"se.1\",\"kind\":\"ai\"},\"resolvedAt\":\"2026-11-24T00:00:00Z\"},\"url\":\"http://127.0.0.1:8801/ai/AI-36/plan-1.html\"}"))
                     .unwrap()
                     ).unwrap();
         use ::aws_smithy_runtime_api::client::runtime_plugin::RuntimePlugin;

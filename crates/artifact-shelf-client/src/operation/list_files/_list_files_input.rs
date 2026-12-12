@@ -13,9 +13,6 @@ pub struct ListFilesInput {
     pub workspace: ::std::option::Option<::std::string::String>,
     /// 名（`&lt;語&gt;.&lt;拡張子&gt;`）に含まれる字（大小を問わない）。
     pub q: ::std::option::Option<::std::string::String>,
-    /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
-    #[deprecated(note = "session を使う", since = "1.1.0")]
-    pub actor: ::std::option::Option<::std::string::String>,
     /// `-createdAt`（新しい順。既定）か `createdAt`（古い順）。同じ時刻は置いた順。
     pub sort: ::std::option::Option<::std::string::String>,
     /// 1 頁の数（既定 100）。
@@ -24,6 +21,9 @@ pub struct ListFilesInput {
     pub next_token: ::std::option::Option<::std::string::String>,
     /// 送り手の castlist のセッションの id。
     pub session: ::std::option::Option<::std::string::String>,
+    /// 古い名（今の `session`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
+    #[deprecated(note = "session を使う", since = "1.1.0")]
+    pub actor: ::std::option::Option<::std::string::String>,
 }
 impl ListFilesInput {
     /// URL の 1 段になる字（project・key）: 英数字と `.`・`_`・`-` で 255 字まで。
@@ -46,11 +46,6 @@ impl ListFilesInput {
     pub fn q(&self) -> ::std::option::Option<&str> {
         self.q.as_deref()
     }
-    /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
-    #[deprecated(note = "session を使う", since = "1.1.0")]
-    pub fn actor(&self) -> ::std::option::Option<&str> {
-        self.actor.as_deref()
-    }
     /// `-createdAt`（新しい順。既定）か `createdAt`（古い順）。同じ時刻は置いた順。
     pub fn sort(&self) -> ::std::option::Option<&str> {
         self.sort.as_deref()
@@ -66,6 +61,11 @@ impl ListFilesInput {
     /// 送り手の castlist のセッションの id。
     pub fn session(&self) -> ::std::option::Option<&str> {
         self.session.as_deref()
+    }
+    /// 古い名（今の `session`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
+    #[deprecated(note = "session を使う", since = "1.1.0")]
+    pub fn actor(&self) -> ::std::option::Option<&str> {
+        self.actor.as_deref()
     }
 }
 impl ListFilesInput {
@@ -86,11 +86,11 @@ pub struct ListFilesInputBuilder {
     pub(crate) role: ::std::option::Option<::std::string::String>,
     pub(crate) workspace: ::std::option::Option<::std::string::String>,
     pub(crate) q: ::std::option::Option<::std::string::String>,
-    pub(crate) actor: ::std::option::Option<::std::string::String>,
     pub(crate) sort: ::std::option::Option<::std::string::String>,
     pub(crate) max_results: ::std::option::Option<i32>,
     pub(crate) next_token: ::std::option::Option<::std::string::String>,
     pub(crate) session: ::std::option::Option<::std::string::String>,
+    pub(crate) actor: ::std::option::Option<::std::string::String>,
 }
 impl ListFilesInputBuilder {
     /// URL の 1 段になる字（project・key）: 英数字と `.`・`_`・`-` で 255 字まで。
@@ -163,23 +163,6 @@ impl ListFilesInputBuilder {
     pub fn get_q(&self) -> &::std::option::Option<::std::string::String> {
         &self.q
     }
-    /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
-    #[deprecated(note = "session を使う", since = "1.1.0")]
-    pub fn actor(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
-        self.actor = ::std::option::Option::Some(input.into());
-        self
-    }
-    /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
-    #[deprecated(note = "session を使う", since = "1.1.0")]
-    pub fn set_actor(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
-        self.actor = input;
-        self
-    }
-    /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
-    #[deprecated(note = "session を使う", since = "1.1.0")]
-    pub fn get_actor(&self) -> &::std::option::Option<::std::string::String> {
-        &self.actor
-    }
     /// `-createdAt`（新しい順。既定）か `createdAt`（古い順）。同じ時刻は置いた順。
     pub fn sort(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
         self.sort = ::std::option::Option::Some(input.into());
@@ -236,6 +219,23 @@ impl ListFilesInputBuilder {
     pub fn get_session(&self) -> &::std::option::Option<::std::string::String> {
         &self.session
     }
+    /// 古い名（今の `session`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
+    #[deprecated(note = "session を使う", since = "1.1.0")]
+    pub fn actor(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
+        self.actor = ::std::option::Option::Some(input.into());
+        self
+    }
+    /// 古い名（今の `session`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
+    #[deprecated(note = "session を使う", since = "1.1.0")]
+    pub fn set_actor(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
+        self.actor = input;
+        self
+    }
+    /// 古い名（今の `session`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
+    #[deprecated(note = "session を使う", since = "1.1.0")]
+    pub fn get_actor(&self) -> &::std::option::Option<::std::string::String> {
+        &self.actor
+    }
     /// Consumes the builder and constructs a [`ListFilesInput`](crate::operation::list_files::ListFilesInput).
     pub fn build(
         self,
@@ -249,11 +249,11 @@ impl ListFilesInputBuilder {
             role: self.role,
             workspace: self.workspace,
             q: self.q,
-            actor: self.actor,
             sort: self.sort,
             max_results: self.max_results,
             next_token: self.next_token,
             session: self.session,
+            actor: self.actor,
         })
     }
 }
