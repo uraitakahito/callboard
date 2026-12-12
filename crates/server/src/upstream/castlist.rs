@@ -148,7 +148,8 @@ impl Castlist {
         .await
     }
 
-    /// castlist 4.1.0 で足した、新しい名のセッションの id の欄（`@required @clientOptional`。生成した client では Option）の値。
+    /// castlist 4.1.0 で足した、新しい名のセッションの id の欄（`@required @clientOptional`。前の名を消した 5.0.0 でも同じで、
+    /// 生成した client では Option）の値。
     /// 生成した client は、答えに無い `@required` の欄を、`@clientOptional` でも既定の値（`Some` の空の字）で埋めるので、
     /// 空の字も無い物とし、読めない答えにする（GetHealth の答えの欠けと同じ扱い。既定の値のまま使わない）。
     fn session_id(&self, value: Option<String>) -> Result<String, Failure> {
