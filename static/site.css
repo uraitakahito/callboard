@@ -17,7 +17,18 @@
   --warn-bg: #fff4dc;
   --bad: #b3261e;
   --bad-bg: #fde8e7;
-  /* model の色（相関図のセッションと帯・使用量の図の線）。 */
+  /* 役割の色（相関図のセッション・帯・線。t-ss4n）。相関図の地はいつも暗いので、明るい画面と暗い画面で同じ値（暗い色の段で替えない）。
+     色の覚えにくい人にも分かれやすい Okabe–Ito の組を基にし、近い組は形でも分ける（network.js の ROLES）。 */
+  --r-tpm: #f0e442;
+  --r-swe: #56b4e9;
+  --r-staff: #e69f00;
+  --r-lead: #cc79a7;
+  --r-devops: #2bb58f;
+  --r-sustaining: #b8a27a;
+  --r-auditor: #e8603c;
+  --r-human: #f4f4f4;
+  --r-none: #9aa1ad;
+  /* model の色（使用量の図の線・タイムライン）。 */
   --m-opus: #2a78d6;
   --m-sonnet: #eb6834;
   --m-haiku: #1baf7a;
@@ -321,16 +332,22 @@ ul.plain { margin: 2px 0 0; padding-left: 1.2em; }
 /* カメラの釦（横・正面・動いている課題へ）。 */
 .network-views { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
 .network-views[hidden] { display: none; }
-.legend .node-key { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--m-none); }
-.legend .node-key.m-opus { background: var(--m-opus); }
-.legend .node-key.m-sonnet { background: var(--m-sonnet); }
-.legend .node-key.m-haiku { background: var(--m-haiku); }
-.legend .node-key.m-other { background: var(--m-other); }
-.legend .node-key.human { width: 16px; border-radius: 3px; border: 2px solid var(--on); }
-.legend .node-key.live { background: var(--m-opus); box-shadow: 0 0 0 2px #6fd3a0, 0 0 6px 2px #6fd3a0; }
-.network-legend .key.launched { border-top-color: #6fd3a0; }
+/* 相関図の凡例: 役割の印（形を真横から見た絵。色は --r-*。CSP で style="" を使えないので class で塗る）。 */
+.legend .role-key { flex: none; width: 14px; height: 14px; stroke: #02030a; stroke-width: 0.8; fill: var(--r-none); }
+.legend .role-key.r-tpm { fill: var(--r-tpm); }
+.legend .role-key.r-swe { fill: var(--r-swe); }
+.legend .role-key.r-staff { fill: var(--r-staff); }
+.legend .role-key.r-lead { fill: var(--r-lead); }
+.legend .role-key.r-devops { fill: var(--r-devops); }
+.legend .role-key.r-sustaining { fill: var(--r-sustaining); }
+.legend .role-key.r-auditor { fill: var(--r-auditor); }
+.legend .role-key.r-human { fill: var(--r-human); }
+.legend .node-key { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--r-none); }
+.legend .node-key.live { background: var(--r-swe); box-shadow: 0 0 0 2px #6fd3a0, 0 0 6px 2px #6fd3a0; }
+.network-legend .key.role-line { border-top-width: 3px; border-image: linear-gradient(90deg, var(--r-tpm), var(--r-swe), var(--r-staff)) 1; }
+.network-legend .key.launched { border-top: 3px solid var(--r-tpm); }
 .network-legend .key.continued { border-top-color: #9085e9; }
-.network-legend .key.band { border-top: 4px solid var(--m-opus); border-radius: 2px; }
+.network-legend .key.band { border-top: 4px solid var(--r-swe); border-radius: 2px; }
 .noscript { margin: 0 0 12px; }
 
 /* pagetray から移した 2 つの画面（メッセージの一覧 /messages・ページの一覧 /pages/）の、共通の作り（.tray）:

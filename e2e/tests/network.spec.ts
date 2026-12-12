@@ -204,30 +204,160 @@ test('絵は空でない（WebGL で描けている）。横から・24 時間�
   await info.attach('相関図（横から・直近 24 時間）', { body: await page.locator('#network').screenshot(), contentType: 'image/png' });
 });
 
-test('セッションの色は model の系統で決まり、明るい色と暗い色で site.css の色に替わる', async ({ page }) => {
-  const tpm = byName(await lanes(page), 'tpm.1');
-  // 稼働中のセッション（暗くしない）の球の色と、site.css の色（CSSOM で rgb の字に直す。inline の style の属性は使わない）。
-  const colours = () =>
-    page.evaluate((id) => {
-      const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
-      const node = net.graph.graphData().nodes.find((n: any) => n.id === id);
-      // three の色は linear の値で持つので、sRGB の字（getStyle）にしてから比べる。
-      const got = node.__threeObj.children[0].material.color.getStyle().replace(/\s/g, '');
-      const probe = document.createElement('span');
-      probe.style.color = 'var(--m-opus)';
-      document.body.append(probe);
-      const want = getComputedStyle(probe).color.replace(/\s/g, '');
-      probe.remove();
-      return { got, want };
-    }, tpm.id);
+type Looks = { role: string; shape: string; geometry: string; roleColor: string; color: string; edges: boolean; scale: number };
+
+/** セッションの点の描き方（network.js の node）。 */
+function looks(page: Page, id: string): Promise<Looks> {
+  return page.evaluate((nodeId) => (window as unknown as { callboardNetwork: any }).callboardNetwork.node(nodeId), id);
+}
+
+/** site.css の役割の色（--r-<鍵>）を #rrggbb の字で（CSSOM で読む。inline の style の属性は使わない）。 */
+function cssColours(page: Page, keys: string[]): Promise<Record<string, string>> {
+  return page.evaluate(
+    (names) =>
+      Object.fromEntries(names.map((k) => [k, getComputedStyle(document.documentElement).getPropertyValue(`--r-${k}`).trim().toLowerCase()])),
+    keys,
+  );
+}
+
+test('セッションの色と形は役割で決まり、色は site.css の --r-* を読む（明るい色と暗い色で同じ）', async ({ page }) => {
+  const answer = await lanes(page);
+  const tpm = byName(answer, 'tpm.1');
+  const pm = byName(answer, 'pm.1');
+  const se1 = byName(answer, 'se.1');
   await page.emulateMedia({ colorScheme: 'light' });
   await open(page);
-  const light = await colours();
-  expect(light.got).toEqual(light.want);
+  const css = await cssColours(page, ['tpm', 'human', 'none']);
+  // 見本の役割: tpm.1 は名の決まりで tpm、pm.1 は人、se.1 は略 se が決まりに無いので役割なし。
+  expect(await looks(page, tpm.id)).toMatchObject({ role: 'tpm', shape: 'cube', geometry: 'BoxGeometry', roleColor: css.tpm, edges: true, scale: 1 });
+  expect(await looks(page, pm.id)).toMatchObject({ role: 'human', shape: 'diamond', geometry: 'OctahedronGeometry', roleColor: css.human, edges: true });
+  expect(await looks(page, se1.id)).toMatchObject({ role: 'none', shape: 'sphere', geometry: 'SphereGeometry', roleColor: css.none, edges: false });
+  const light = await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.roleColors());
+  expect(Object.keys(light).sort()).toEqual(['auditor', 'devops', 'human', 'lead', 'none', 'staff', 'sustaining', 'swe', 'tpm']);
+  // 地はいつも暗いので、役割の色は暗い画面でも同じ。
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect.poll(async () => (await colours()).got).not.toEqual(light.got);
-  const dark = await colours();
-  expect(dark.got).toEqual(dark.want);
+  await open(page);
+  expect(await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.roleColors())).toEqual(light);
+  // 描いた色は役割の色を暗くした物（明るさだけを落とし、色相は替えない）: 赤・緑・青の比が役割の色と同じ。
+  const drawn = await looks(page, tpm.id);
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [r, g] = rgb(drawn.color);
+  const [wr, wg] = rgb(drawn.roleColor);
+  expect(r).toBeLessThan(wr);
+  expect(Math.abs(r / g - wr / wg)).toBeLessThan(0.08);
+});
+
+test('役割ごとの形は分かれ、球のほかには角の線を引く', async ({ page }) => {
+  await open(page);
+  const sample = (role: string | null) =>
+    page.evaluate((r) => (window as unknown as { callboardNetwork: any }).callboardNetwork.sample(r), role);
+  const want: [string | null, string, string, string][] = [
+    ['tpm', 'tpm', 'cube', 'BoxGeometry'],
+    ['software-engineer', 'swe', 'sphere', 'SphereGeometry'],
+    ['staff-engineer', 'staff', 'pyramid', 'ConeGeometry'],
+    ['tech-lead', 'lead', 'disc', 'CylinderGeometry'],
+    ['devops-engineer', 'devops', 'pillar', 'CylinderGeometry'],
+    ['sustaining-engineer', 'sustaining', 'capsule', 'CapsuleGeometry'],
+    ['auditor', 'auditor', 'down', 'ConeGeometry'],
+    [null, 'none', 'sphere', 'SphereGeometry'],
+    ['someone-new', 'none', 'sphere', 'SphereGeometry'],
+  ];
+  const shapes = new Set<string>();
+  for (const [role, key, shape, geometry] of want) {
+    const got = await sample(role);
+    expect(got, String(role)).toMatchObject({ role: key, shape, geometry, edges: shape !== 'sphere' });
+    if (key !== 'none') shapes.add(shape);
+  }
+  // 7 つの役割は、みな違う形。
+  expect(shapes.size).toBe(7);
+});
+
+test('起動した線は起こした側の役割の色、引き継いだ線は紫、帯は役割の色（動いている帯は緑）', async ({ page }) => {
+  const answer = await lanes(page);
+  await open(page);
+  const net = await page.evaluate(() => {
+    const n = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+    return { links: n.linkColors(), bands: n.bandColors(), colours: n.roleColors() };
+  });
+  const roleOf = new Map<string, string>();
+  for (const s of answer.sessions) roleOf.set(s.id, (await looks(page, s.id)).role);
+  expect(net.links).toHaveLength(4);
+  for (const link of net.links) {
+    if (link.type === 'continued') expect(link.color).toBe('#9085e9');
+    else expect(link.color, `${link.source} → ${link.target}`).toBe(net.colours[roleOf.get(link.source)!]);
+  }
+  // pm.1（人）が起こした線は白、tpm.1 が起こした線は黄。
+  const pm = byName(answer, 'pm.1');
+  const tpm = byName(answer, 'tpm.1');
+  expect(net.links.find((l: any) => l.source === pm.id).color).toBe(net.colours.human);
+  expect(net.links.filter((l: any) => l.source === tpm.id).map((l: any) => l.color)).toEqual([net.colours.tpm, net.colours.tpm]);
+  // 帯: 窓が今まで届く稼働中の帯は緑、ほかは役割の色。
+  const spans = answer.sessions.flatMap((s) => s.spans.map((span) => ({ s, span })));
+  expect(net.bands).toHaveLength(spans.length);
+  net.bands.forEach((band: { id: string; color: string }, i: number) => {
+    const { s, span } = spans.filter((x) => x.s.id === band.id)[net.bands.slice(0, i).filter((b: any) => b.id === band.id).length];
+    expect(band.color).toBe(span.open && s.present ? '#6fd3a0' : net.colours[roleOf.get(s.id)!]);
+  });
+});
+
+test('遠くの点は形を大きく描き（2.5 倍まで）、名の札は大きくしない。寄ると元の大きさ', async ({ page }) => {
+  const tpm = byName(await lanes(page), 'tpm.1');
+  await open(page);
+  const at = (z: number) =>
+    page.evaluate((zz) => {
+      const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+      net.graph.cameraPosition({ x: 0, y: 0, z: zz }, { x: 0, y: 0, z: -700 }, 0);
+    }, z);
+  const scale = () => looks(page, tpm.id).then((l) => l.scale);
+  // 名の札（動いているセッションの SpriteText）は、形の塊の外に置き、大きさを替えない。
+  const labelHeight = () =>
+    page.evaluate((id) => {
+      const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+      const obj = net.graph.graphData().nodes.find((n: any) => n.id === id).__threeObj;
+      return obj.children.find((c: any) => c.isSprite).scale.y;
+    }, tpm.id);
+  const near = await labelHeight();
+  await at(6000);
+  await expect.poll(scale).toBe(2.5);
+  expect(await labelHeight()).toBe(near);
+  await at(1500);
+  await expect.poll(scale).toBeGreaterThan(1);
+  expect(await scale()).toBeLessThan(2.5);
+  // 点の近く（道のり 700 より内）では 1 倍。
+  const node = await page.evaluate((id) => {
+    const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+    const n = net.graph.graphData().nodes.find((x: any) => x.id === id);
+    return { x: n.fx, y: n.fy, z: n.fz };
+  }, tpm.id);
+  await page.evaluate((n) => {
+    const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+    net.graph.cameraPosition({ x: n.x + 200, y: n.y, z: n.z + 200 }, n, 0);
+  }, node);
+  await expect.poll(scale).toBe(1);
+});
+
+test('凡例は役割ごとの印（形の SVG）と名を並べ、model の名を出さない。目盛りの字は筋の名の札より上', async ({ page }) => {
+  await open(page);
+  const keys = page.locator('#legend svg.role-key');
+  await expect(keys).toHaveCount(9);
+  await expect(page.locator('#legend li:has(svg.role-key)')).toHaveText([
+    '立方体: TPM',
+    '球: Software Engineer',
+    '三角錐: Staff Engineer',
+    '六角の板: Tech Lead',
+    '柱: DevOps Engineer',
+    '横の錠剤: Sustaining Engineer',
+    '逆さの四角錐: Auditor',
+    '八面体: 人',
+    '灰の球: 役割の分からないセッション',
+  ]);
+  // 印の色は site.css の役割の色（class で塗る）。
+  const fills = await keys.evaluateAll((els) => els.map((el) => getComputedStyle(el).fill));
+  expect(new Set(fills).size).toBe(9);
+  await expect(page.locator('#legend .keys')).not.toContainText(/opus|sonnet|haiku/);
+  const lifts = await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.tickLift());
+  expect(lifts.length).toBeGreaterThan(0);
+  for (const lift of lifts) expect(lift).toBe(75);
 });
 
 /** すぐ選ぶ期間の link が持ち回す session（link ごと。無ければ null）。 */
@@ -395,7 +525,7 @@ test('課題の名を押すと、その課題の筋の画面へ行く', async ({
   check = async () => (await prior()).filter((p) => !p.includes('status of 404'));
 });
 
-test('セッションに重ねた時の説明は、人にだけ種類（人）を付け、状態は稼働中・停止・停止（推し）と書く', async ({ page }) => {
+test('セッションに重ねた時の説明は、人にだけ種類（人）を付け、人のほかには役割の名を出し、状態は稼働中・停止・停止（推し）と書く', async ({ page }) => {
   const answer = await lanes(page);
   await open(page);
   // library の重ねた時の知らせ（onNodeHover）を、描いた点で呼ぶ。説明の字を、行ごとに返す。
@@ -412,8 +542,15 @@ test('セッションに重ねた時の説明は、人にだけ種類（人）�
   expect(se1.lines[0]).toBe('se.1');
   expect(se1.lines.join('\n')).not.toContain('AI');
   expect(se1.lines.at(-1)).toBe('停止');
-  expect((await tip(byName(answer, 'pm.1').id)).lines[0]).toBe('pm.1（人）');
-  expect((await tip(byName(answer, 'tpm.1').id)).lines.at(-1)).toBe('稼働中');
+  // 2 行目は役割の名（役割の分からないセッションは「役割なし」）。人には役割の行を出さない。
+  expect(se1.lines[1]).toBe('役割なし');
+  const pm = await tip(byName(answer, 'pm.1').id);
+  expect(pm.lines[0]).toBe('pm.1（人）');
+  expect(pm.lines).not.toContain('人');
+  expect(pm.lines).toHaveLength(3);
+  const tpm = await tip(byName(answer, 'tpm.1').id);
+  expect(tpm.lines[1]).toBe('TPM');
+  expect(tpm.lines.at(-1)).toBe('稼働中');
   expect((await tip(byName(answer, 'other.1').id)).lines.at(-1)).toBe('停止（推し）');
 });
 
