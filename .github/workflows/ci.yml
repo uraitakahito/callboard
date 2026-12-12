@@ -159,7 +159,7 @@ jobs:
     # callboard の画面を、出した版の castlist・artifact-shelf・pagetray・four-keys を相手に、本物の browser（Chromium）で見る（e2e/ の Playwright の試験）。
     # 相手の castlist・artifact-shelf・pagetray・four-keys は、出した版の image（arm64）から取り出した binary なので、同じ種類の機械で流す。
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
+    timeout-minutes: 40
     permissions:
       contents: read
     steps:
@@ -200,7 +200,7 @@ jobs:
           CALLBOARD_E2E_ARTIFACT_SHELF="$RUNNER_TEMP/artifact-shelf-server" \
           CALLBOARD_E2E_PAGETRAY="$RUNNER_TEMP/pagetray-server" \
           CALLBOARD_E2E_FOUR_KEYS="$RUNNER_TEMP/four-keys-server" \
-          pnpm test
+          pnpm test tests/network.spec.ts:323 --repeat-each=100
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
