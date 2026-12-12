@@ -262,7 +262,9 @@
       "roleLine": "Line color: role of the launching side",
       "launched": "Thick line with particles: launched (to a running session)",
       "continued": "Purple line: continued (/clear handoff or fork)",
-      "band": "Thin tube: a session's running span (colored by role; faint if the stop was inferred)"
+      "band": "Thin tube: a session's running span (colored by role; faint if the stop was inferred)",
+      "spend": "Tube width: cost in that hour (capped at $20 per hour)",
+      "effort": "Small dots above a node: effort (low 1 to max 5; none when not recorded)"
     },
     "roles": {
       "tpm": "TPM",
@@ -321,11 +323,20 @@
       "empty": "No sessions were active in this period. Widen the period or clear the filters.",
       "failed": "Cannot show the network: {{why}}",
       "nolib": "Cannot load the library that draws the network (network3d). Reload the page.",
-      "panelFailed": "Could not load the session panel ({{why}})"
+      "panelFailed": "Could not load the session panel ({{why}})",
+      "cost": "Cost {{cost}} (this period)",
+      "hourCost": "This hour: {{cost}}",
+      "costWindow": "Cost period: {{from}} to {{to}} (aligned to UTC hour boundaries). Total {{total}}"
     },
     "errors": {
       "notAfter": "Make \"Active period (to)\" later than \"Active period (from)\".",
       "range": "The period is outside the supported range (up to the year 9999). Change the period."
+    },
+    "costNote": {
+      "tooLong": "The period is longer than {{days}} days, so cost is not shown (all tubes are drawn at the same width).",
+      "slow": "Cost could not be read in time. All tubes are drawn at the same width.",
+      "tooMany": "Too many records to show cost (all tubes are drawn at the same width). Narrow the period.",
+      "unreadable": "Cannot read cost ({{why}}). All tubes are drawn at the same width."
     },
     "firstLabel": "With several labels, the graph is filtered by the first label only (the table below uses all of them).",
     "table": {

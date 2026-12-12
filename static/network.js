@@ -5,6 +5,8 @@
 // - 筋は周りに等しく並べ（角は筋の順）、課題の始めから終わりまでを細い案内の線にする。セッションは、筋の上の、最初の登場の時刻の所。
 // - 筋のセッションごとに、稼働した間（callboard が返す spans。停止と再入で切れる）を細い管（帯）にする。同じ筋のセッションは、役割の位置から
 //   少しずつ外へずらし、4 段を超えたら内へ折り返して畳む（セッションの多い筋が壁にならないように）。帯に重ねると、名と初めと終わりの時刻。
+// - 帯の太さは、その 1 時間に使った額（callboard が返す spend。t-ktwr）。額の在る時の境で帯を切り、額の無い間は細いまま。点の上の灰の
+//   小さな点の数は effort。帯を持たない軸のセッションは、期間の額の分だけ点を大きくする。課題の名の札と、重ねた時の説明に額を出す。
 // - 描くのは、束ねた 3D の library（static/vendor/network3d.min.js。window.CallboardNetwork3D）。WebGL が無ければ描かず、文を出す。
 // - 点・帯・線の色は役割で、site.css の色（--r-tpm など）を読む。点の形も役割で分ける（色で分けにくい組も形で分かれる。t-ss4n）。
 //   地はいつも暗い（光が映えるように）ので、役割の色は明るい画面と暗い画面で同じ。遠くの点は形だけを大きく描く（名の札は大きくしない）。
@@ -23,6 +25,7 @@
   const modelSelect = document.getElementById('f-model');
   const effortSelect = document.getElementById('f-effort');
   const main = document.getElementById('network-main');
+  const costLine = document.getElementById('network-cost');
   if (!container || !status) return;
 
   const lib = window.CallboardNetwork3D;
@@ -66,6 +69,48 @@
 
   /** model と effort の絞りの「記録なし」の値。 */
   const NONE = '-';
+
+  // --- 額と effort の描き方（t-ktwr。式は試験からも呼ぶ） ---
+
+  /** 帯の半径: 額の無い間は BAND。1 時間の額（マイクロドル）が BAND_FULL で BAND_MAX になり、そこで止まる（額が大きいほど太く、伸びは根で抑える）。
+   * 物差しは期間に依らず同じ（別の期間の図と太さを比べられる）。 */
+  const BAND = 1.8;
+  const BAND_MAX = 4;
+  const BAND_FULL = 20_000_000;
+  const bandRadius = (micro) => BAND + (BAND_MAX - BAND) * Math.sqrt(Math.min(Math.max(micro ?? 0, 0), BAND_FULL) / BAND_FULL);
+  /** 太い帯ほど薄くする割合（いちばん太い帯で）。光の滲みで、近くの点と札が覆われないように。 */
+  const BAND_FADE = 0.45;
+  /** 軸のセッション（帯を持たない）の点の半径に足す分: 期間の額が AXIS_FULL で AXIS_GROW になり、そこで止まる。 */
+  const AXIS_GROW = 5;
+  const AXIS_FULL = 100_000_000;
+  const axisGrow = (micro) => AXIS_GROW * Math.sqrt(Math.min(Math.max(micro ?? 0, 0), AXIS_FULL) / AXIS_FULL);
+  /** effort の点の数（low 1 〜 max 5。記録なし・知らない値は 0）と、点の色。 */
+  const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+  const effortDots = (effort) => EFFORTS.indexOf(effort) + 1;
+  const EFFORT_DOT = '#9aa7ba';
+  /** 額の字（マイクロドル → `$47.2`。$1 に満たなければ 2 桁）。 */
+  const money = (micro) => {
+    const usd = micro / 1_000_000;
+    const digits = usd >= 1 ? 1 : 2;
+    return `$${usd.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+  };
+  /** 稼働した間（span）を、額の在る時（spend。時の順）の境で切る。額の無い間は 1 つにまとめる（cost は 0）。帯の外の時の額は使わない。 */
+  function pieces(span, spend) {
+    const out = [];
+    let at = span.start;
+    for (const hour of spend ?? []) {
+      const start = Math.max(hour.start, at);
+      const end = Math.min(hour.end, span.end);
+      if (hour.cost <= 0 || end <= start) continue;
+      if (start > at) out.push({ start: at, end: start, cost: 0 });
+      out.push({ start, end, cost: hour.cost });
+      at = end;
+    }
+    if (at < span.end || out.length === 0) out.push({ start: at, end: span.end, cost: 0 });
+    return out;
+  }
+  /** 課題の名の札の字（名の後に期間の額。額が無ければ名だけ）。 */
+  const tagLabel = (lane) => (lane.cost > 0 ? `${lane.key} ${money(lane.cost)}` : lane.key);
 
   // --- 選んだセッション・課題の盤 ---
 
@@ -245,6 +290,18 @@
     status.textContent = text;
   }
 
+  /** 図の上の、額の行: 額を数えた期間と計。額を出せない時は、その訳（図は、額なしの姿で描いてある）。 */
+  function sayCost(cost) {
+    if (!costLine || !cost) return;
+    const text = cost.note
+      ? T(cost.note.code, cost.note.values)
+      : cost.window
+        ? T('network.js.costWindow', { from: local(cost.window.from), to: local(cost.window.to), total: money(cost.total) })
+        : '';
+    costLine.textContent = text;
+    costLine.hidden = text === '';
+  }
+
   /** 日本時間の字（2026-11-23 09:00:00）。 */
   function local(ms) {
     return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(ms));
@@ -272,8 +329,9 @@
     }
   }
 
-  /** 帯に重ねた時の説明（名前・初めと終わりの日本時間。稼働中の帯は「稼働中」、推しの幕引きで終わった帯は「停止（推し）」）。 */
-  function describeSpan(session, span) {
+  /** 帯に重ねた時の説明（名前・初めと終わりの日本時間。稼働中の帯は「稼働中」、推しの幕引きで終わった帯は「停止（推し）」）。
+   * 重ねた所（piece）に額が在れば、その 1 時間の額を足す。 */
+  function describeSpan(session, span, piece) {
     // 稼働中の帯: 窓が今まで届いていれば「（稼働中）」、過去の窓なら、窓の終わりで切っただけで、その後も稼働していると書く。
     const when = span.open && session.live
       ? T('network.js.spanOpen', { start: local(span.start) })
@@ -282,17 +340,20 @@
         : T('network.js.span', { start: local(span.start), end: local(span.end) });
     const lines = [session.name, when];
     if (span.inferred) lines.push(T('common.state.stoppedInferred'));
+    if (piece?.cost > 0) lines.push(T('network.js.hourCost', { cost: money(piece.cost) }));
     return lines;
   }
 
-  /** 名前に重ねた時の説明（名前・種類・役割・model · effort・状態。推しの幕引きで終わった者は「停止（推し）」。人は役割の行を出さない）。 */
+  /** 名前に重ねた時の説明（名前・種類・役割・model · effort・状態。推しの幕引きで終わった者は「停止（推し）」。人は役割の行を出さない）。
+   * 期間の額が在れば、終わりに足す。 */
   function describe(session) {
     const human = session.kind === 'human';
     const kind = human ? T('network.js.human') : '';
     const role = human ? [] : [T(`network.roles.${roleOf(session).key}`)];
     const setting = session.model ? `${shortModel(session.model)} · ${session.effort ?? NONE}` : T('network.js.noModel');
     const state = T(session.present ? 'common.state.running' : session.inferred ? 'common.state.stoppedInferred' : 'common.state.stopped');
-    return [`${session.name}${kind}`, ...role, setting, state];
+    const cost = session.cost > 0 ? [T('network.js.cost', { cost: money(session.cost) })] : [];
+    return [`${session.name}${kind}`, ...role, setting, state, ...cost];
   }
 
   function fillSelect(select, values) {
@@ -337,10 +398,11 @@
     });
     const byKey = new Map(lanes.map((l) => [l.key, l]));
     // 筋の上のセッションは、役割で半径を少しずらす（メンバーは筋の上、レビューのセッションは外、ほかは内）。同じ筋・同じ役割の位置のセッションは、そこから
-    // 1 段ずつ外へずらし、4 段（0〜3）を超えたら内へ折り返す（0, 1, 2, 3, 2, 1, 0, …）。段の幅の合計（3 × 3 = 9）は役割の位置の
-    // 間（14）より狭くし、隣の役割のセッションの帯（幅 3.6）と重ならないようにする。
-    const shift = (role) => (role === 'staff-engineer' ? 14 : role === 'software-engineer' || role === null ? 0 : -14);
-    const STEP = 3;
+    // 1 段ずつ外へずらし、4 段（0〜3）を超えたら内へ折り返す（0, 1, 2, 3, 2, 1, 0, …）。段の幅（8）は、いちばん太い帯（半径 4）が
+    // 隣り合っても重ならない幅。役割の位置の間（34）は、段の幅の合計（8 × 3 = 24）に両側の帯の半径（4 + 4）を足した 32 より広くし、
+    // 隣の役割のセッションの帯と重ならないようにする。
+    const shift = (role) => (role === 'staff-engineer' ? 34 : role === 'software-engineer' || role === null ? 0 : -34);
+    const STEP = 8;
     const fold = (k) => {
       const m = k % 6;
       return (m <= 3 ? m : 6 - m) * STEP;
@@ -368,7 +430,7 @@
     // 筋の名の札（押すと課題の盤。t-fg7q）。管の手前の端の少し外。
     const tags = lanes.map((l) =>
       pin(
-        { id: `lane:${l.key}`, kind_: 'lane', key: l.key, live: l.live },
+        { id: `lane:${l.key}`, kind_: 'lane', key: l.key, live: l.live, cost: l.cost },
         l.x * 1.14,
         l.y * 1.14,
         l.z1 + 14,
@@ -417,7 +479,7 @@
       .nodeThreeObject((n) => (n.kind_ === 'lane' ? tagObject(n) : sessionObject(n)));
 
     function tagObject(n) {
-      const text = new SpriteText(n.key, 11, n.live ? '#d2f5e3' : '#8fb3d6');
+      const text = new SpriteText(tagLabel(n), 11, n.live ? '#d2f5e3' : '#8fb3d6');
       text.backgroundColor = 'rgba(2,3,8,0.7)';
       text.padding = 1;
       text.fontWeight = n.live ? '700' : '400';
@@ -439,7 +501,9 @@
 
     function sessionObject(a) {
       const group = new THREE.Group();
-      const r = a.live || a.kind === 'human' ? 8 : a.axis ? 6 : 4.5;
+      const base = a.live || a.kind === 'human' ? 8 : a.axis ? 6 : 4.5;
+      // 軸のセッションは帯を持たないので、期間の額の分だけ点を大きくする。
+      const r = base + (a.axis ? axisGrow(a.cost) : 0);
       // 形と角の線と輪を 1 つの塊（body）にし、遠くではこの塊だけを大きくする（名の札は大きくしない）。
       const body = new THREE.Group();
       body.userData.body = true;
@@ -457,7 +521,8 @@
       // 止まったセッションは、古いほど暗く（奥の霧の代わり）。動いているセッションも少し落とし、光の滲みで形が潰れないようにする
       // （動いている印は緑の輪）。
       const age = (answer.window.to - Math.max(a.start, answer.window.from)) / Math.max(answer.window.to - answer.window.from, 1);
-      const shade = a.live ? 0.7 : Math.max(0.3, 0.75 - age * 0.45);
+      // 額で大きくした点は、大きくした分だけ色を落とす（大きな面が光の滲みで潰れないように）。
+      const shade = (a.live ? 0.7 : Math.max(0.3, 0.75 - age * 0.45)) * (base / r);
       const geometry = shapes[role.shape](r);
       const shape = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: color.multiplyScalar(shade) }));
       shape.userData.shape = role.shape;
@@ -478,7 +543,16 @@
         body.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 20), new THREE.LineBasicMaterial({ color: EDGE, transparent: true, opacity: 0.8 })));
       }
       if (a.live) body.add(new THREE.Mesh(new THREE.TorusGeometry(r * 1.9, 0.6, 8, 40), new THREE.MeshBasicMaterial({ color: LIVE })));
-      low = -new THREE.Box3().setFromObject(body).min.y;
+      const box = new THREE.Box3().setFromObject(body);
+      low = -box.min.y;
+      // effort の点（形と輪の上。塊と一緒に大きくなる）。人には付けない。
+      const dots = a.kind === 'human' ? 0 : effortDots(a.effort);
+      body.userData.effort = dots;
+      if (dots > 0) {
+        const mark = new SpriteText('●'.repeat(dots), 2.6, EFFORT_DOT);
+        mark.position.y = box.max.y + 3;
+        body.add(mark);
+      }
       if (a.live) {
         name = new SpriteText(a.name, 9, '#d2f5e3');
         name.fontWeight = '700';
@@ -506,21 +580,32 @@
       const material = new THREE.MeshBasicMaterial({ color: lane.live ? LIVE : LANE, transparent: true, opacity: lane.live ? 0.45 : 0.3 });
       tubes.set(lane.key, tubeAt(lane.x, lane.y, lane.z0, lane.z1, 1, material));
     }
+    // 帯（稼働した間ごと）と、帯を額の在る時の境で切った管（parts）。色は役割の色（動いている帯は緑）。太さは、その 1 時間の額。
     const bands = [];
+    const parts = [];
     for (const session of sessions) {
       for (const span of session.spans ?? []) {
-        const band = tubeAt(session.fx, session.fy, drawn.z(span.start), drawn.z(span.end), 1.8, new THREE.MeshBasicMaterial({ transparent: true }));
-        band.userData = { session, span };
+        const live = span.open && session.live;
+        const color = live ? LIVE : colors[roleOf(session).key];
+        const opacity = span.inferred ? 0.3 : live ? 0.95 : 0.75;
+        const band = { session, span, color: new THREE.Color(color), parts: [] };
+        for (const piece of pieces(span, session.spend)) {
+          const radius = bandRadius(piece.cost);
+          const material = new THREE.MeshBasicMaterial({
+            transparent: true,
+            color,
+            opacity: opacity * (1 - (BAND_FADE * (radius - BAND)) / (BAND_MAX - BAND)),
+          });
+          const part = tubeAt(session.fx, session.fy, drawn.z(piece.start), drawn.z(piece.end), radius, material);
+          part.userData = { session, span, piece, radius };
+          band.parts.push(part);
+          parts.push(part);
+        }
         bands.push(band);
       }
     }
-    // 帯の色は役割の色（動いている帯は緑）。
-    for (const band of bands) {
-      const { session, span } = band.userData;
-      const live = span.open && session.live;
-      band.material.color = live ? new THREE.Color(LIVE) : new THREE.Color(colors[roleOf(session).key]);
-      band.material.opacity = span.inferred ? 0.3 : live ? 0.95 : 0.75;
-    }
+    /** 帯の真ん中（奥行きの間の中ほど）。 */
+    const middle = (band) => ({ x: band.session.fx, y: band.session.fy, z: (drawn.z(band.span.start) + drawn.z(band.span.end)) / 2 });
     const tickLabels = [];
     answer.ticks.forEach((ms, i) => {
       const zAt = drawn.z(ms);
@@ -578,6 +663,7 @@
     // 数。見えている数は、絞りで隠したセッションを除いて数える。
     const lanesOf = (ids) => new Set(sessions.filter((a) => ids.has(a.id) && a.lane).map((a) => a.lane)).size;
     const at = local(answer.asOf);
+    sayCost(answer.cost);
     const update = () => {
       const shown = new Set(sessions.filter((a) => !hidden.has(a.id)).map((a) => a.id));
       const edges = drawn.links.filter((l) => shown.has(l.source.id ?? l.source) && shown.has(l.target.id ?? l.target)).length;
@@ -603,7 +689,7 @@
       graph.linkVisibility(graph.linkVisibility());
       const lanes = shownLanes();
       for (const [key, tube] of tubes) tube.visible = lanes.has(key);
-      for (const band of bands) band.visible = !hidden.has(band.userData.session.id);
+      for (const part of parts) part.visible = !hidden.has(part.userData.session.id);
       update();
     };
     modelSelect.addEventListener('change', apply);
@@ -635,14 +721,14 @@
     const bandAt = (x, y) => {
       const ndc = new THREE.Vector2((x / width()) * 2 - 1, -(y / height()) * 2 + 1);
       raycaster.setFromCamera(ndc, graph.camera());
-      const hit = raycaster.intersectObjects(bands.filter((b) => b.visible), false)[0];
+      const hit = raycaster.intersectObjects(parts.filter((b) => b.visible), false)[0];
       return hit ? hit.object : null;
     };
     /** 今の pointer の下の帯を見て、説明と pointing を替える（点に重ねている間は、library に任せる）。 */
     const hoverBand = () => {
       overBand = bandAt(pointer.x, pointer.y);
       container.classList.toggle('pointing', Boolean(overBand));
-      if (overBand) show(describeSpan(overBand.userData.session, overBand.userData.span));
+      if (overBand) show(describeSpan(overBand.userData.session, overBand.userData.span, overBand.userData.piece));
       else tip.hidden = true;
     };
     container.addEventListener('pointermove', (e) => {
@@ -722,16 +808,46 @@
         };
       },
       /** セッションごとの帯（セッションの id と、帯の初めと終わり）。 */
-      bands: () => bands.map((b) => ({ id: b.userData.session.id, ...b.userData.span, visible: b.visible })),
+      bands: () => bands.map((b) => ({ id: b.session.id, ...b.span, visible: b.parts.every((p) => p.visible) })),
       /** セッションの i 本目の帯の真ん中の、容れ物の中の画面の位置。 */
       bandScreen: (id, i) => {
-        const band = bands.filter((b) => b.userData.session.id === id)[i];
-        return band ? graph.graph2ScreenCoords(band.position.x, band.position.y, band.position.z) : null;
+        const band = bands.filter((b) => b.session.id === id)[i];
+        if (!band) return null;
+        const at = middle(band);
+        return graph.graph2ScreenCoords(at.x, at.y, at.z);
       },
       /** セッションの i 本目の帯に重ねた時の説明の行。 */
       describeBand: (id, i) => {
-        const band = bands.filter((b) => b.userData.session.id === id)[i];
-        return band ? describeSpan(band.userData.session, band.userData.span) : null;
+        const band = bands.filter((b) => b.session.id === id)[i];
+        return band ? describeSpan(band.session, band.span) : null;
+      },
+      /** 帯を額の在る時の境で切った管（セッションの id・初めと終わり・その 1 時間の額・半径・不透明の度合い・重ねた時の説明の行）。 */
+      bandParts: () =>
+        parts.map((p) => ({
+          id: p.userData.session.id,
+          ...p.userData.piece,
+          radius: p.userData.radius,
+          opacity: p.material.opacity,
+          lines: describeSpan(p.userData.session, p.userData.span, p.userData.piece),
+        })),
+      /** 額と effort の描き方の式（帯の半径・軸の点の半径に足す分・effort の点の数）。額はマイクロドル。 */
+      bandRadius,
+      axisGrow,
+      effortDots,
+      /** セッションの点に描いた effort の点の数（点がまだ作られていなければ null）。 */
+      dots: (id) => {
+        const n = graph.graphData().nodes.find((x) => x.id === id);
+        return n?.__threeObj?.children.find((c) => c.userData.body)?.userData.effort ?? null;
+      },
+      /** 課題の名の札の字。 */
+      tag: (key) => {
+        const lane = drawn.lanes.find((l) => l.key === key);
+        return lane ? tagLabel(lane) : null;
+      },
+      /** セッションの点に重ねた時の説明の行。 */
+      describe: (id) => {
+        const session = byId.get(id);
+        return session ? describe(session) : null;
       },
       /** 点（セッションの id か `lane:<Key>`）の、容れ物の中の画面の位置。 */
       screen: (id) => {
@@ -760,7 +876,7 @@
         }));
       },
       /** 帯ごとの色（#rrggbb）。 */
-      bandColors: () => bands.map((b) => ({ id: b.userData.session.id, color: `#${b.material.color.getHexString()}` })),
+      bandColors: () => bands.map((b) => ({ id: b.session.id, color: `#${b.color.getHexString()}` })),
       /** 目盛りの字の高さ（輪の半径からの上げ幅）。 */
       tickLift: () => tickLabels.map((l) => l.position.y - RING),
       /** 役割の鍵ごとの、site.css の色。 */

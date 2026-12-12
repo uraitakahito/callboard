@@ -99,6 +99,8 @@ pub async fn load(
         now_ms,
         as_of,
         truncated,
+        // 盤は、筋のセッションと期間だけを使う（額は載せない）。
+        &network_lanes::Spend::default(),
     );
     let lane = find_lane(&built, key);
     let shown = lane

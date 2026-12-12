@@ -15,6 +15,9 @@
 //!   稼働中なら今まで（`open`）、推しの幕引きで終わった帯は `inferred`。窓の外は切る。出来事を与えないセッション（GetTimeline の点に
 //!   無いセッション: 窓の始め [`events_from`] より前に登録され、窓の中のセッションと線で結ばれないセッション）は、最初の登場から最後の退場までの 1 本。
 //!   軸のセッションは帯を持たない（空）。
+//! - 額（[`Spend`]）: セッションの `cost` は、額を聞いた窓（期間を UTC の時の境に広げた物）の額（100 万分の 1 ドル。main と subagent の計）、
+//!   `spend` は時ごとの額（`[時, 時 + 1 時間)`）。筋の `cost` は、その筋のセッションの額の和。頭の `cost.total` は、答えに載ったセッションの額の和
+//!   （筋に乗らないセッション・読み切れずに落ちたセッション・絞りの外のセッションの額は入らない）。額を出せない時は、額は 0・`spend` は空で、`cost.note` に訳。
 //! - 「動いている」（`live`）は、窓が今まで届いていて（窓の終わりが今かそれより後）、セッションが今稼働中の時だけ。過去の窓では光らない。
 //! - 線は、両端がセッションに在る物だけ（種類 `launched`・`continued` を残す）。
 //! - 同じ入力からは、いつも同じ答え（筋は始めの順、同じなら Key の字の順。セッションは、与えた順（castlist の最初の登場の順））。
@@ -86,6 +89,17 @@ pub struct Line {
     pub kind: String,
     pub from: String,
     pub to: String,
+}
+
+/// 額の材料（castlist の使用量から。[`super::usage_summary::cost_by_hour`]）。
+#[derive(Clone, Debug, Default)]
+pub struct Spend {
+    /// 額を聞いた窓（時の境に揃えた物）。聞かなかった時は無い。
+    pub window: Option<(i64, i64)>,
+    /// セッションごとの、時（時の初め）ごとの額（時の順）。
+    pub hours: BTreeMap<String, Vec<(i64, i64)>>,
+    /// 額を出せない訳（`{"message", "code", "values"}`。browser が `code` で字を組む）。
+    pub note: Option<Value>,
 }
 
 /// セッションの置き場。
@@ -272,7 +286,7 @@ fn lived(session: &Session, now: i64) -> (i64, i64) {
 }
 
 /// 期間の筋の答え（`GET /api/network/lanes` の本文）。`from`・`to` は窓、`now` は今、`as_of` は castlist が読み始めた時刻。
-/// `truncated` は、セッションを頁の上限まで引いて止めたか。
+/// `truncated` は、セッションを頁の上限まで引いて止めたか。`spend` は額の材料。
 pub fn build(
     sessions: &[Session],
     lines: &[Line],
@@ -280,6 +294,7 @@ pub fn build(
     now: i64,
     as_of: i64,
     truncated: bool,
+    spend: &Spend,
 ) -> Value {
     // 窓が今まで届いているか（届いていなければ、どのセッションも筋も光らせない）。
     let reaches_now = to >= now;
@@ -290,6 +305,7 @@ pub fn build(
         start: i64,
         end: i64,
         live: bool,
+        cost: i64,
         ids: Vec<&'a str>,
     }
     let mut lanes: BTreeMap<String, Lane> = BTreeMap::new();
@@ -297,6 +313,7 @@ pub fn build(
     let mut out = Vec::new();
     let mut placed: HashSet<&str> = HashSet::new();
     let mut unplaced = 0;
+    let mut total: i64 = 0;
     // castlist の稼働の窓は、稼働中のセッションを先の窓にも入れる。稼働した間（稼働中なら今まで）が窓に掛からないセッションは落とす。
     // 人のセッション（稼働の窓に入らないことがあり、線の端として与えられる）は、残した人でないセッションと線で結ばれた時だけ残す。
     let kept: HashSet<&str> = sessions
@@ -334,6 +351,11 @@ pub fn build(
         }
         let (start, end) = span(session, now, to);
         let live = reaches_now && session.present;
+        let hours = spend.hours.get(&session.id).map_or(&[][..], Vec::as_slice);
+        let cost = hours
+            .iter()
+            .fold(0_i64, |sum, (_, cost)| sum.saturating_add(*cost));
+        total = total.saturating_add(cost);
         let lane = match &where_ {
             Place::Lane(_) => {
                 let (key, labelled) = lane_key(session).unwrap_or_default();
@@ -344,6 +366,7 @@ pub fn build(
                     start,
                     end,
                     live: false,
+                    cost: 0,
                     ids: Vec::new(),
                 });
                 if labelled && !entry.labelled {
@@ -353,6 +376,7 @@ pub fn build(
                 entry.start = entry.start.min(start);
                 entry.end = entry.end.max(end);
                 entry.live |= live;
+                entry.cost = entry.cost.saturating_add(cost);
                 entry.ids.push(&session.id);
                 Some(fold)
             }
@@ -375,6 +399,8 @@ pub fn build(
             "start": start,
             "end": end,
             "spans": if matches!(where_, Place::Lane(_)) { spans(session, now, (from, to)) } else { Vec::new() },
+            "cost": cost,
+            "spend": hours.iter().map(|(hour, cost)| json!({"start": hour, "end": hour + HOUR, "cost": cost})).collect::<Vec<_>>(),
         }));
     }
     // セッションの筋の字を、まとめた筋の見せる Key にする。
@@ -387,7 +413,7 @@ pub fn build(
     lanes.sort_by(|a, b| a.start.cmp(&b.start).then_with(|| a.key.cmp(&b.key)));
     let lanes: Vec<Value> = lanes
         .into_iter()
-        .map(|l| json!({"key": l.key, "start": l.start, "end": l.end, "live": l.live, "sessions": l.ids}))
+        .map(|l| json!({"key": l.key, "start": l.start, "end": l.end, "live": l.live, "cost": l.cost, "sessions": l.ids}))
         .collect();
     let edges: Vec<Value> = lines
         .iter()
@@ -405,6 +431,11 @@ pub fn build(
         "edges": edges,
         "unplaced": unplaced,
         "truncated": truncated,
+        "cost": {
+            "window": spend.window.map(|(from, to)| json!({"from": from, "to": to})),
+            "total": total,
+            "note": spend.note,
+        },
     })
 }
 
@@ -557,6 +588,7 @@ mod tests {
             now,
             now,
             false,
+            &Spend::default(),
         );
         let lane = &answer["lanes"][0];
         assert_eq!(lane["key"], "AI-47");
@@ -566,7 +598,15 @@ mod tests {
         assert_eq!(lane["sessions"], json!(["a", "b"]));
         // 稼働中のセッションがあれば、筋の終わりは今で、光る筋。
         staff.present = true;
-        let answer = build(&[swe, staff], &[], (T0, now), now, now, false);
+        let answer = build(
+            &[swe, staff],
+            &[],
+            (T0, now),
+            now,
+            now,
+            false,
+            &Spend::default(),
+        );
         assert_eq!(answer["lanes"][0]["end"], now);
         assert_eq!(answer["lanes"][0]["live"], true);
         assert_eq!(answer["sessions"][1]["end"], now);
@@ -578,9 +618,103 @@ mod tests {
         s.entered = None;
         s.exited = None;
         s.received = T0 + 5 * MINUTE;
-        let answer = build(&[s], &[], (T0, T0 + DAY), T0 + DAY, T0 + DAY, false);
+        let answer = build(
+            &[s],
+            &[],
+            (T0, T0 + DAY),
+            T0 + DAY,
+            T0 + DAY,
+            false,
+            &Spend::default(),
+        );
         assert_eq!(answer["sessions"][0]["start"], T0 + 5 * MINUTE);
         assert_eq!(answer["sessions"][0]["end"], T0 + 5 * MINUTE);
+    }
+
+    #[test]
+    fn 額は_セッションに期間の計と時ごとの並び_課題と頭にその和_軸のセッションにも() {
+        let now = T0 + 10 * HOUR;
+        let swe = session("a", "ai-47-swe.1", &[(KEY, "AI-47")]);
+        let staff = session("b", "ai-47-staff.1", &[(SUBJECT, "AI-47")]);
+        let tpm = session("t", "ai-tpm.13", &[(ROLE, "tpm")]);
+        // 筋に乗らないセッション（答えに載らない）の額は、計に入れない。
+        let stray = session("x", "se.1", &[]);
+        let spend = Spend {
+            window: Some((T0, now)),
+            hours: [
+                (
+                    "a".to_owned(),
+                    vec![(T0, 1_000_000), (T0 + 2 * HOUR, 250_000)],
+                ),
+                ("t".to_owned(), vec![(T0 + HOUR, 40_000_000)]),
+                ("x".to_owned(), vec![(T0, 9_000_000)]),
+            ]
+            .into(),
+            note: None,
+        };
+        let answer = build(
+            &[swe, staff, tpm, stray],
+            &[],
+            (T0, now),
+            now,
+            now,
+            false,
+            &spend,
+        );
+        let of = |id: &str| {
+            answer["sessions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|s| s["id"] == id)
+                .unwrap()
+                .clone()
+        };
+        assert_eq!(of("a")["cost"], 1_250_000);
+        assert_eq!(
+            of("a")["spend"],
+            json!([
+                {"start": T0, "end": T0 + HOUR, "cost": 1_000_000},
+                {"start": T0 + 2 * HOUR, "end": T0 + 3 * HOUR, "cost": 250_000},
+            ])
+        );
+        // 額の記録の無いセッションは 0 と空。
+        assert_eq!(of("b")["cost"], 0);
+        assert_eq!(of("b")["spend"], json!([]));
+        // 軸のセッション（帯は持たない）にも額。
+        assert_eq!(of("t")["axis"], true);
+        assert_eq!(of("t")["cost"], 40_000_000);
+        assert_eq!(answer["lanes"][0]["cost"], 1_250_000);
+        assert_eq!(
+            answer["cost"],
+            json!({"window": {"from": T0, "to": now}, "total": 41_250_000, "note": null})
+        );
+    }
+
+    #[test]
+    fn 額を聞けなかった時は_額が_0_で_訳を頭に載せる() {
+        let now = T0 + 10 * HOUR;
+        let note = json!({"message": "m", "code": "network.costNote.slow", "values": {}});
+        let spend = Spend {
+            note: Some(note.clone()),
+            ..Spend::default()
+        };
+        let answer = build(
+            &[session("a", "ai-47-swe.1", &[(KEY, "AI-47")])],
+            &[],
+            (T0, now),
+            now,
+            now,
+            false,
+            &spend,
+        );
+        assert_eq!(answer["sessions"][0]["cost"], 0);
+        assert_eq!(answer["sessions"][0]["spend"], json!([]));
+        assert_eq!(answer["lanes"][0]["cost"], 0);
+        assert_eq!(
+            answer["cost"],
+            json!({"window": null, "total": 0, "note": note})
+        );
     }
 
     #[test]
@@ -591,7 +725,15 @@ mod tests {
         b.entered = Some(T0 + HOUR);
         let mut c = session("c", "t-a-swe.1", &[]);
         c.entered = Some(T0 + HOUR);
-        let answer = build(&[a, b, c], &[], (T0, T0 + DAY), T0 + DAY, T0 + DAY, false);
+        let answer = build(
+            &[a, b, c],
+            &[],
+            (T0, T0 + DAY),
+            T0 + DAY,
+            T0 + DAY,
+            false,
+            &Spend::default(),
+        );
         let keys: Vec<_> = answer["lanes"]
             .as_array()
             .unwrap()
@@ -622,6 +764,7 @@ mod tests {
             T0 + DAY,
             T0 + DAY,
             false,
+            &Spend::default(),
         );
         assert_eq!(
             answer["edges"],
@@ -642,7 +785,15 @@ mod tests {
 
     #[test]
     fn 空の答え() {
-        let answer = build(&[], &[], (T0, T0 + DAY), T0 + DAY, T0 + DAY, true);
+        let answer = build(
+            &[],
+            &[],
+            (T0, T0 + DAY),
+            T0 + DAY,
+            T0 + DAY,
+            true,
+            &Spend::default(),
+        );
         assert_eq!(answer["lanes"], json!([]));
         assert_eq!(answer["sessions"], json!([]));
         assert_eq!(answer["edges"], json!([]));
@@ -683,7 +834,15 @@ mod tests {
         // 名の決まりから取った ai-47 と、ラベルの AI-47 は同じ筋。先に来たセッションが名の決まりでも、見せる字はラベルの物。
         let old = session("o", "ai-47-swe.1", &[]);
         let new = session("n", "ai-47-swe.2", &[(KEY, "AI-47")]);
-        let answer = build(&[old, new], &[], (T0, T0 + DAY), T0 + DAY, T0 + DAY, false);
+        let answer = build(
+            &[old, new],
+            &[],
+            (T0, T0 + DAY),
+            T0 + DAY,
+            T0 + DAY,
+            false,
+            &Spend::default(),
+        );
         assert_eq!(answer["lanes"].as_array().unwrap().len(), 1, "{answer}");
         assert_eq!(answer["lanes"][0]["key"], "AI-47");
         assert_eq!(answer["lanes"][0]["sessions"], json!(["o", "n"]));
@@ -712,14 +871,30 @@ mod tests {
         swe.present = true;
         swe.exited = None;
         // 窓は T0 から 1 日（今より 29 日前に終わる）。
-        let answer = build(&[swe.clone()], &[], (T0, T0 + DAY), now, now, false);
+        let answer = build(
+            &[swe.clone()],
+            &[],
+            (T0, T0 + DAY),
+            now,
+            now,
+            false,
+            &Spend::default(),
+        );
         assert_eq!(answer["lanes"][0]["live"], false);
         assert_eq!(answer["lanes"][0]["end"], T0 + DAY);
         assert_eq!(answer["sessions"][0]["live"], false);
         assert_eq!(answer["sessions"][0]["present"], true);
         assert_eq!(answer["sessions"][0]["end"], T0 + DAY);
         // 今まで届く窓では光る。
-        let answer = build(&[swe], &[], (now - DAY, now), now, now, false);
+        let answer = build(
+            &[swe],
+            &[],
+            (now - DAY, now),
+            now,
+            now,
+            false,
+            &Spend::default(),
+        );
         assert_eq!(answer["lanes"][0]["live"], true);
         assert_eq!(answer["sessions"][0]["live"], true);
         assert_eq!(answer["sessions"][0]["end"], now);
@@ -741,11 +916,20 @@ mod tests {
             now,
             now,
             false,
+            &Spend::default(),
         );
         assert_eq!(answer["sessions"], json!([]), "{answer}");
         assert_eq!(answer["lanes"], json!([]));
         // 今を含む窓では入る（窓の後に登場したセッションは入らない）。
-        let answer = build(&[running, later], &[], (T0, now), now, now, false);
+        let answer = build(
+            &[running, later],
+            &[],
+            (T0, now),
+            now,
+            now,
+            false,
+            &Spend::default(),
+        );
         assert_eq!(answer["sessions"].as_array().unwrap().len(), 1);
         assert_eq!(answer["sessions"][0]["id"], "r");
     }
@@ -769,6 +953,7 @@ mod tests {
             now,
             now,
             false,
+            &Spend::default(),
         );
         let names: Vec<_> = answer["sessions"]
             .as_array()
@@ -786,6 +971,7 @@ mod tests {
             now,
             now,
             false,
+            &Spend::default(),
         );
         assert_eq!(answer["sessions"], json!([]), "{answer}");
     }
@@ -798,7 +984,15 @@ mod tests {
         s.present = true;
         s.exited = Some(T0 + 2 * HOUR);
         s.presence = vec![(T0, In), (T0 + 2 * HOUR, Out), (T0 + 5 * HOUR, In)];
-        let answer = build(&[s], &[], (T0 - HOUR, now), now, now, false);
+        let answer = build(
+            &[s],
+            &[],
+            (T0 - HOUR, now),
+            now,
+            now,
+            false,
+            &Spend::default(),
+        );
         assert_eq!(
             answer["sessions"][0]["spans"],
             json!([
@@ -815,7 +1009,15 @@ mod tests {
         let mut s = session("a", "ai-47-swe.1", &[(KEY, "AI-47")]);
         s.inferred = true;
         s.presence = vec![(T0, In), (T0 + HOUR, Lost)];
-        let answer = build(&[s], &[], (T0 - HOUR, now), now, now, false);
+        let answer = build(
+            &[s],
+            &[],
+            (T0 - HOUR, now),
+            now,
+            now,
+            false,
+            &Spend::default(),
+        );
         assert_eq!(
             answer["sessions"][0]["spans"],
             json!([{"start": T0, "end": T0 + HOUR, "open": false, "inferred": true}])
@@ -843,6 +1045,7 @@ mod tests {
             now,
             now,
             false,
+            &Spend::default(),
         );
         assert_eq!(
             answer["sessions"][0]["spans"],
@@ -862,7 +1065,15 @@ mod tests {
         running.present = true;
         let mut tpm = session("t", "ai-tpm.13", &[(ROLE, "tpm")]);
         tpm.presence = vec![(T0, Presence::In)];
-        let answer = build(&[old, running, tpm], &[], (T0 - HOUR, now), now, now, false);
+        let answer = build(
+            &[old, running, tpm],
+            &[],
+            (T0 - HOUR, now),
+            now,
+            now,
+            false,
+            &Spend::default(),
+        );
         assert_eq!(
             answer["sessions"][0]["spans"],
             json!([{"start": T0, "end": T0 + HOUR, "open": false, "inferred": false}])

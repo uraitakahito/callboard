@@ -18,7 +18,7 @@ use super::params::{self, BINDING_SHAPE, LABEL_SHAPE, PageError, Pairs, Params, 
 use super::session_panel::Hrefs;
 use super::session_panel::event_name;
 use super::time::{Time, local, stamp, time};
-use super::usage::{self, MAX_DAYS, Misfit};
+use super::usage::{self, MAX_DAYS, Misfit, Read};
 use super::usage_summary::{self as summary, SessionCost};
 use crate::App;
 use crate::upstream::Failure;
@@ -238,38 +238,20 @@ async fn costs(app: &App, search: &SessionSearch, now: OffsetDateTime) -> Costs 
         }
     };
     // 表は人がいちばん開く画面なので、使用量は短い期限（COST_TIMEOUT）で待ち、過ぎたら列を空ける（表を遅らせない）。
-    let found = tokio::time::timeout(
-        COST_TIMEOUT,
-        app.castlist
-            .usage(&usage::search(window, search.labels.clone(), None)),
-    )
-    .await;
-    let shown = Some((time_of(window.0), time_of(window.1)));
-    let Ok(found) = found else {
-        return Costs {
-            window: shown,
-            sessions: BTreeMap::new(),
-            note: Some(Text::new("list.costNote.slow")),
-        };
+    let read = usage::read(app, window, search.labels.clone(), Some(COST_TIMEOUT)).await;
+    let (sessions, note) = match read {
+        Read::Rows(rows) => (summary::by_session(&rows), None),
+        Read::Slow => (BTreeMap::new(), Some(Text::new("list.costNote.slow"))),
+        Read::Cut(_) => (BTreeMap::new(), Some(Text::new("list.costNote.tooMany"))),
+        Read::Unreadable(why) => (
+            BTreeMap::new(),
+            Some(Text::new("list.costNote.unreadable").with_text("why", &why)),
+        ),
     };
-    match found {
-        Ok(answer) if usage::cut(&answer) => Costs {
-            window: shown,
-            sessions: BTreeMap::new(),
-            note: Some(Text::new("list.costNote.tooMany")),
-        },
-        Ok(answer) => Costs {
-            window: shown,
-            sessions: summary::by_session(&usage::rows_of(answer.rows)),
-            note: None,
-        },
-        Err(e) => Costs {
-            window: shown,
-            sessions: BTreeMap::new(),
-            note: Some(
-                Text::new("list.costNote.unreadable").with_text("why", &usage::unreadable(e)),
-            ),
-        },
+    Costs {
+        window: Some((time_of(window.0), time_of(window.1))),
+        sessions,
+        note,
     }
 }
 
