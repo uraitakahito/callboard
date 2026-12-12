@@ -7,6 +7,19 @@
 <dt data-i18n="profile.registered">{{ "profile.registered"|t }}</dt><dd>{% call m::time(registered) %}{% endcall %}</dd>
 </dl>
 
+{% if related.shown() -%}
+<section id="related">
+<h2 data-i18n="profile.related.heading">{{ "profile.related.heading"|t }}</h2>
+<ul class="plain">
+{% if let Some(task) = related.task %}<li><a href="{{ hrefs.task(task) }}"><span data-i18n="profile.related.task" data-i18n-options="{{ "key"|opts1(task) }}">{{ "profile.related.task"|t1("key", task) }}</span></a></li>
+{% if let Some(href) = related.thread() %}<li><a href="{{ href }}" data-i18n="network.task.toThread">{{ "network.task.toThread"|t }}</a></li>
+{% endif %}{% endif %}{% if related.axis %}{% if let Some(href) = related.messages("from") %}<li><a href="{{ href }}" data-i18n="profile.related.sent">{{ "profile.related.sent"|t }}</a></li>
+{% endif %}{% if let Some(href) = related.messages("to") %}<li><a href="{{ href }}" data-i18n="profile.related.received">{{ "profile.related.received"|t }}</a></li>
+{% endif %}{% else if let Some(href) = related.messages("key") %}<li><a href="{{ href }}" data-i18n="profile.related.messages">{{ "profile.related.messages"|t }}</a></li>
+{% endif %}</ul>
+</section>
+{%- endif %}
+
 <section id="state">
 <h2 data-i18n="profile.state.heading">{{ "profile.state.heading"|t }}</h2>
 <dl class="facts">

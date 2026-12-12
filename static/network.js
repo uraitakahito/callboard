@@ -67,21 +67,34 @@
   /** model と effort の絞りの「記録なし」の値。 */
   const NONE = '-';
 
-  // --- 選んだセッションの盤 ---
+  // --- 選んだセッション・課題の盤 ---
 
-  const PANEL_PATH = '/graph/network/session/';
-  /** 選んだセッションの id（無ければ null）。 */
-  let selected = new URL(window.location.href).searchParams.get('session');
+  /** 盤の種類ごとの断片の道（種類は頁の引数の名で、盤の枠の data- 属性の名でもある。t-fg7q）。 */
+  const PANEL_PATHS = { session: '/graph/network/session/', task: '/graph/network/task/' };
+  /** 盤の種類ごとの見出しの上の字。 */
+  const PANEL_LABELS = { session: 'network.panel.label', task: 'network.panel.taskLabel' };
+  /** URL が選んでいる物（`{ kind, value }`。無ければ null）。セッションと課題を両方書いた URL はセッション（server と同じ）。 */
+  function pickOf(url) {
+    const query = url.searchParams;
+    if (query.get('session')) return { kind: 'session', value: query.get('session') };
+    if (query.get('task')) return { kind: 'task', value: query.get('task') };
+    return null;
+  }
+  const samePick = (a, b) => a?.kind === b?.kind && a?.value === b?.value;
+  /** 選んでいる物（盤の中身）と、選んだセッションの id（点の印。課題を選んでいる時は null）。 */
+  let picked = pickOf(new URL(window.location.href));
+  let selected = picked?.kind === 'session' ? picked.value : null;
   /** 描いた図の期間（ミリ秒。描く前は null）と、選んだ点の印を塗り直す手（描いた後に render が置く）。 */
   let drawnWindow = null;
   let repaint = () => {};
 
-  /** 今の頁の絞り（図の label と期間・下の表の絞り。選んだセッションは除く）。期間は描いた図の物を明示する（既定の 24 時間でも、
+  /** 今の頁の絞り（図の label と期間・下の表の絞り。選んだセッション・課題は除く）。期間は描いた図の物を明示する（既定の 24 時間でも、
    * 読み直して同じ窓になるように）。描く前は、図の材料の道（data-src。server がセッションから決めた窓も、ここにだけ在る）の物を写す。 */
   function viewQuery() {
     const src = new URL(container.dataset.src || '', window.location.origin).searchParams;
     const query = new URLSearchParams(window.location.search);
     query.delete('session');
+    query.delete('task');
     query.delete('from');
     query.delete('to');
     if (drawnWindow) {
@@ -93,27 +106,28 @@
     return query;
   }
 
-  /** 選んだセッションを持ち回す: 図と表の絞りの form の hidden の欄と、すぐ選ぶ期間・表の次の頁・表の絞りを消す link（null なら外す。
+  /** 選んだ物を持ち回す: 図と表の絞りの form の hidden の欄と、すぐ選ぶ期間・表の次の頁・表の絞りを消す link（null なら外す。
    * server が頁を組む時と同じ）。 */
-  function keep(id) {
+  function keep(pick) {
     for (const link of document.querySelectorAll('p.quick a[href], #sessions a[rel="next"], #sessions form a[href]')) {
       const url = new URL(link.href);
       if (url.pathname !== '/graph/network') continue;
-      if (id) url.searchParams.set('session', id);
-      else url.searchParams.delete('session');
+      url.searchParams.delete('session');
+      url.searchParams.delete('task');
+      if (pick) url.searchParams.set(pick.kind, pick.value);
       link.href = `${url.pathname}${url.search}${url.hash}`;
     }
     for (const form of document.querySelectorAll('form.filters[action^="/graph/network"]')) {
-      let field = form.querySelector('input[name="session"]');
-      if (!id) {
-        field?.remove();
-        continue;
+      for (const field of form.querySelectorAll('input[name="session"], input[name="task"]')) {
+        if (field.name !== pick?.kind) field.remove();
       }
+      if (!pick) continue;
+      let field = form.querySelector(`input[name="${pick.kind}"]`);
       if (!field) {
-        field = Object.assign(document.createElement('input'), { type: 'hidden', name: 'session' });
+        field = Object.assign(document.createElement('input'), { type: 'hidden', name: pick.kind });
         form.querySelector('fieldset')?.append(field);
       }
-      field.value = id;
+      field.value = pick.value;
     }
   }
 
@@ -130,7 +144,7 @@
   }
 
   /** 盤を引けなかった時の盤（名の見出し・閉じる link・訳。server の断片と同じ形を DOM で組む）。 */
-  function failedPanel(id, why, close) {
+  function failedPanel(pick, why, close) {
     const el = (tag, props, ...children) => {
       const node = Object.assign(document.createElement(tag), props);
       node.append(...children);
@@ -138,55 +152,56 @@
     };
     const panel = el('aside', { id: 'session-panel', className: 'session-panel' },
       el('header', { className: 'session-panel-head' },
-        el('p', { className: 'muted', textContent: T('network.panel.label') }),
-        el('h2', { id: 'session-panel-name' }, el('code', { textContent: id })),
+        el('p', { className: 'muted', textContent: T(PANEL_LABELS[pick.kind]) }),
+        el('h2', { id: 'session-panel-name' }, el('code', { textContent: pick.value })),
         el('a', { className: 'session-panel-close', href: close, textContent: T('network.panel.close') })),
       el('p', { className: 'error', textContent: T('network.js.panelFailed', { why }) }));
-    panel.dataset.session = id;
+    panel.dataset[pick.kind] = pick.value;
     panel.setAttribute('data-failed', '');
     panel.setAttribute('aria-labelledby', 'session-panel-name');
     panel.querySelector('a').setAttribute('data-close', '');
     return panel;
   }
 
-  /** セッションを選ぶ（null なら盤を閉じる）。push なら、履歴に URL を足す。 */
-  async function select(id, push) {
-    // 選んでいる点をもう 1 度押した: 同じ URL を積まず、盤も引き直さない。
+  /** セッションか課題を選ぶ（`{ kind, value }`。null なら盤を閉じる）。push なら、履歴に URL を足す。 */
+  async function select(pick, push) {
+    // 選んでいる物をもう 1 度押した: 同じ URL を積まず、盤も引き直さない。
     // 引けなかった訳の盤なら、押し直しで引き直す。
     const shown = document.getElementById('session-panel');
-    if (push && id && id === selected && shown?.dataset.session === id && !shown.hasAttribute('data-failed')) return;
-    selected = id;
+    if (push && pick && samePick(pick, picked) && shown?.dataset[pick.kind] === pick.value && !shown.hasAttribute('data-failed')) return;
+    picked = pick;
+    selected = pick?.kind === 'session' ? pick.value : null;
     repaint();
-    keep(id);
+    keep(pick);
     const query = viewQuery();
     if (push) {
       const url = new URL('/graph/network', window.location.origin);
       url.search = query.toString();
-      if (id) url.searchParams.set('session', id);
-      window.history.pushState({ session: id }, '', url);
+      if (pick) url.searchParams.set(pick.kind, pick.value);
+      window.history.pushState({ [pick?.kind ?? 'session']: pick?.value ?? null }, '', url);
     }
-    if (!id) {
+    if (!pick) {
       closePanel();
       return;
     }
     try {
-      const response = await fetch(`${PANEL_PATH}${encodeURIComponent(id)}?${query}`, { headers: { accept: 'text/html' } });
+      const response = await fetch(`${PANEL_PATHS[pick.kind]}${encodeURIComponent(pick.value)}?${query}`, { headers: { accept: 'text/html' } });
       const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
       const panel = doc.getElementById('session-panel');
       if (!panel) throw new Error(`${response.status} ${response.statusText}`.trim());
-      if (selected !== id) return; // 待つ間に、ほかの点を選んだ。
-      // 無いセッションは持ち回さない（絞りを替えるたびに「見つからない」の盤が出続けないように。server が頁を組む時と同じ）。
+      if (!samePick(picked, pick)) return; // 待つ間に、ほかの物を選んだ。
+      // 無いセッション・課題は持ち回さない（絞りを替えるたびに「見つからない」の盤が出続けないように。server が頁を組む時と同じ）。
       if (response.status === 404) keep(null);
       const adopted = document.importNode(panel, true);
       window.callboardLocalize(adopted);
       showPanel(adopted);
     } catch (e) {
-      // 訳は盤の所に書く（前のセッションの盤を残さない。図の状態の行は替えない）。
-      if (selected === id) showPanel(failedPanel(id, e.message, `/graph/network?${query}`));
+      // 訳は盤の所に書く（前の盤を残さない。図の状態の行は替えない）。
+      if (samePick(picked, pick)) showPanel(failedPanel(pick, e.message, `/graph/network?${query}`));
     }
   }
 
-  // 盤の中の link: 閉じる link と、ほかのセッションの盤への link は、頁を読み直さずに盤だけを替える（修飾の鍵を押した時は、ふつうに開く）。
+  // 盤の中の link: 閉じる link と、ほかのセッション・課題の盤への link は、頁を読み直さずに盤だけを替える（修飾の鍵を押した時は、ふつうに開く）。
   main?.addEventListener('click', (e) => {
     const link = e.target.closest?.('#session-panel a[href]');
     if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -196,10 +211,10 @@
       return;
     }
     const url = new URL(link.href);
-    const id = url.pathname === '/graph/network' ? url.searchParams.get('session') : null;
-    if (id) {
+    const pick = url.pathname === '/graph/network' ? pickOf(url) : null;
+    if (pick) {
       e.preventDefault();
-      select(id, true);
+      select(pick, true);
     }
   });
   // 下の表の名: 頁を読み直さずに、図の横にそのセッションの盤を出し、図の所へ戻る（script が無ければ、ふつうに開いて同じ盤になる）。
@@ -209,11 +224,11 @@
     const id = new URL(link.href).searchParams.get('session');
     if (!id) return;
     e.preventDefault();
-    select(id, true);
+    select({ kind: 'session', value: id }, true);
     main?.scrollIntoView({ block: 'start' });
   });
   window.addEventListener('popstate', () => {
-    select(new URL(window.location.href).searchParams.get('session'), false);
+    select(pickOf(new URL(window.location.href)), false);
   });
 
   const shortModel = (model) => model.replace(/^claude-/, '');
@@ -350,7 +365,7 @@
       }
       return pin({ ...session, id: a.id }, 0, axisY(a), zAt);
     });
-    // 筋の名の札（押すと課題の筋の画面へ）。管の手前の端の少し外。
+    // 筋の名の札（押すと課題の盤。t-fg7q）。管の手前の端の少し外。
     const tags = lanes.map((l) =>
       pin(
         { id: `lane:${l.key}`, kind_: 'lane', key: l.key, live: l.live },
@@ -597,13 +612,10 @@
       button.addEventListener('click', () => look(button.dataset.view, 800));
     }
 
-    // 押した点: セッションは図の横の盤に、筋の名の札は課題の筋の画面へ。
+    // 押した点: セッションはその盤を、筋の名の札は課題の盤を、図の横に出す（t-fg7q。課題の筋の画面へは、盤の中の link で行く）。
     drawnWindow = answer.window;
     repaint = () => graph.nodeThreeObject(graph.nodeThreeObject());
-    const go = (n) => {
-      if (n.kind_ === 'lane') window.location.assign(`/messages/tasks/${encodeURIComponent(n.key)}`);
-      else select(n.id, true);
-    };
+    const go = (n) => select(n.kind_ === 'lane' ? { kind: 'task', value: n.key } : { kind: 'session', value: n.id }, true);
     graph.onNodeClick(go);
     // 帯を押すと、そのセッションの盤を出す（帯は library の点でないので、地を押した時に、重ねている帯を見る）。
     graph.onBackgroundClick(() => {
@@ -754,8 +766,10 @@
       /** 役割の鍵ごとの、site.css の色。 */
       roleColors: () => ({ ...colors }),
       look,
-      /** 選んだセッションの id（無ければ null）。 */
+      /** 選んだセッションの id（無ければ null。課題を選んでいる時も null）。 */
       selected: () => selected,
+      /** 選んでいる物（`{ kind, value }`。無ければ null）。 */
+      picked: () => picked,
     };
     container.dataset.state = 'ready';
   }

@@ -147,13 +147,17 @@ async fn 相関図の_v_の_href_は_束ねた_library_と_css_と_network_js_�
         assert!(served.len() > 500, "{path}");
     }
     // network.js は、材料を data-src から引き、押したセッションは盤の断片（/graph/network/session/<id>）を DOMParser で読んで出し、
-    // 課題の名は課題の筋の画面へ行き、字を innerHTML で置かず、library の nodeLabel（innerHTML に入る）に名を渡さない。
+    // 課題の名は課題の盤の断片（/graph/network/task/<Key>）を同じく読んで出し（t-fg7q。前は課題の筋の画面へ移った）、字を innerHTML で
+    // 置かず、library の nodeLabel（innerHTML に入る）に名を渡さない。
     let (_, _, script) = app.send(get(href(&body, "/static/network.js"))).await;
     assert!(script.contains("container.dataset.src"), "data-src を読む");
-    assert!(script.contains("const PANEL_PATH = '/graph/network/session/';"));
+    assert!(script.contains(
+        "const PANEL_PATHS = { session: '/graph/network/session/', task: '/graph/network/task/' };"
+    ));
     assert!(script.contains("new DOMParser().parseFromString("));
     assert!(!script.contains("window.location.assign(`/actors/"));
-    assert!(script.contains("window.location.assign(`/messages/tasks/${encodeURIComponent("));
+    assert!(!script.contains("window.location.assign("));
+    assert!(script.contains("{ kind: 'task', value: n.key }"));
     assert!(!script.contains(".innerHTML"));
     assert!(script.contains(".nodeLabel(() => '')"));
 }
@@ -277,7 +281,7 @@ async fn 相関図の引数の誤りは_引数の名を書いた_400_の画面�
     for (uri, word) in [
         (
             "/graph/network?nope=1",
-            "知らない引数: nope（使えるのは label・from・to・session・binding・at・kind・model・effort・active・launched_by・skewed・sort・order・limit・after）",
+            "知らない引数: nope（使えるのは label・from・to・session・task・binding・at・kind・model・effort・active・launched_by・skewed・sort・order・limit・after）",
         ),
         // 表の絞りの誤りも、同じ 400 の画面（castlist に聞かない）。
         ("/graph/network?limit=0", "limit"),
@@ -792,4 +796,293 @@ async fn 盤の断片の道は盤だけを返し_中身はプロフィールと�
         );
         assert!(body.contains(word), "{path}: {body}");
     }
+}
+
+// ---- 課題の盤（t-fg7q）: 筋の名の札を押すと図の横に出す、課題の期間の中の動きとメッセージの数。 ----
+
+/// 課題の盤の試験の期間（日本時間の 2026-12-03 09:00〜21:00。UTC で 00:00〜12:00）。
+const TASK_WINDOW: &str = "from=2026-12-03T09:00&to=2026-12-03T21:00";
+
+/// 期間に稼働したセッション（ListSessions の行）。
+fn task_row(id: &str, name: &str, labels: serde_json::Value, present: bool) -> serde_json::Value {
+    serde_json::json!({
+        "id": id, "name": name, "kind": "ai", "issuer": "tpm",
+        "sentAt": "2026-12-03T00:00:00Z", "receivedAt": "2026-12-03T00:00:00Z", "clockSkew": false,
+        "labels": labels,
+        "firstEnteredAt": if id == "w1" { "2026-12-03T01:00:00Z" } else { "2026-12-03T03:00:00Z" },
+        "lastExitedAt": if present { serde_json::Value::Null } else { serde_json::json!("2026-12-03T02:00:00Z") },
+        "present": present, "inferred": false,
+        "model": "claude-opus-5-5", "effort": "high",
+        "url": format!("/graph/network?session={id}"),
+    })
+}
+
+/// AI-47 の筋の 2 つ（SWE は名簿の Key だけ、Staff は課題の Key のラベルも持つ）と、軸の TPM。
+fn task_sessions() -> Vec<serde_json::Value> {
+    use serde_json::json;
+    vec![
+        task_row("t1", "ai-tpm.13", json!({"tpm.role": "tpm"}), true),
+        task_row(
+            "w1",
+            "ai-47-swe.1",
+            json!({"tpm.key": "AI-47", "tpm.role": "software-engineer"}),
+            false,
+        ),
+        task_row(
+            "s1",
+            "ai-47-staff.1",
+            json!({"tpm.subject": "AI-47", "tpm.key": "AI-47.staff", "tpm.role": "staff-engineer"}),
+            true,
+        ),
+    ]
+}
+
+/// メッセージの記録 1 件（届いた物）。`at` は 2026-12-03 の UTC の時刻。
+fn task_message(
+    id: &str,
+    key: &str,
+    heading: &str,
+    from: &str,
+    to: &str,
+    at: &str,
+) -> serde_json::Value {
+    serde_json::json!({
+        "project": "p", "id": id, "key": key, "heading": heading, "from": from, "to": to,
+        "text": format!("【{heading}】"), "sentAt": format!("2026-12-03T{at}Z"), "state": "delivered",
+        "deliveredAt": format!("2026-12-03T{at}Z"),
+        "createdAt": "2026-12-03T00:00:00Z", "updatedAt": "2026-12-03T00:00:00Z",
+    })
+}
+
+/// AI-47 の記録: 依頼書 → 頼み（返事待ち）→ done（依頼書への返事）。
+fn task_messages() -> Vec<serde_json::Value> {
+    let mut done = task_message("d1", "AI-47", "done", "AI-47", "tpm", "05:00:00");
+    done["replyTo"] = serde_json::json!("b1");
+    vec![
+        task_message("b1", "AI-47", "brief", "tpm", "AI-47", "01:00:00"),
+        task_message(
+            "r1",
+            "AI-47",
+            "ask-review",
+            "AI-47",
+            "AI-47.staff",
+            "03:30:00",
+        ),
+        done,
+    ]
+}
+
+async fn start_task(pagetray: axum::Router) -> App {
+    App::start_with(
+        common::castlist::with_sessions(common::castlist_routes(), task_sessions()),
+        pagetray,
+        callboard::Config::default(),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn 課題を名指すと_盤に筋の始めと終わり_メッセージの数_筋のセッションを出し_課題の筋の画面へ_link()
+ {
+    let app = start_task(common::pagetray_messages(task_messages(), &["AI-47"])).await;
+    let body = app
+        .html(&format!("/graph/network?{TASK_WINDOW}&task=AI-47"))
+        .await;
+    common::check_i18n("network.rs:task", &body);
+    let panel = aside(&body);
+    assert!(panel.contains("data-task=\"AI-47\""), "{panel}");
+    assert!(
+        panel.contains("data-i18n=\"network.panel.taskLabel\""),
+        "{panel}"
+    );
+    assert!(
+        panel.contains("<h2 id=\"session-panel-name\">AI-47</h2>"),
+        "{panel}"
+    );
+    assert!(panel.contains("href=\"/messages/tasks/AI-47\""), "{panel}");
+    // 筋: 最初の登場（w1 の 01:00Z）から。s1 が稼働中でも、過去の窓では「稼働中」にしない。
+    let lane = &panel[panel.find("<section id=\"task-lane\">").unwrap()..];
+    assert!(lane.contains(">2026-12-03 10:00:00</time>"), "{lane}");
+    // 終わりは窓の終わり（s1 が稼働中）。
+    assert!(lane.contains(">2026-12-03 21:00:00</time>"), "{lane}");
+    assert!(!panel.contains("network.task.lane.live"), "{panel}");
+    assert!(!panel.contains("network.task.lane.none"), "{panel}");
+    // メッセージ: 3 通・往復 2（1 つは返事待ち）。
+    let messages = &panel[panel.find("<section id=\"task-messages\">").unwrap()..];
+    let dd: Vec<&str> = messages
+        .match_indices("<dd>")
+        .map(|(at, _)| &messages[at + 4..at + messages[at..].find("</dd>").unwrap()])
+        .take(3)
+        .collect();
+    assert_eq!(dd, ["3", "2", "1"], "{messages}");
+    // 最後のメッセージは d1（05:00Z）。
+    assert!(
+        messages.contains(">2026-12-03 14:00:00</time>"),
+        "{messages}"
+    );
+    // 筋のセッション: 登場の順に、相関図のそのセッションの盤への link（今の絞りのまま）と役割。軸の TPM は入らない。
+    let list = &panel[panel.find("<ol class=\"task-sessions\">").unwrap()..];
+    let w1 = list.find(">ai-47-swe.1</a>").expect("w1");
+    let s1 = list.find(">ai-47-staff.1</a>").expect("s1");
+    assert!(w1 < s1, "{list}");
+    assert!(!list.contains("ai-tpm.13"), "{list}");
+    assert!(
+        list.contains("href=\"/graph/network?from=2026-12-03T09:00:00%2B09:00&#38;to=2026-12-03T21:00:00%2B09:00&#38;session=w1\""),
+        "{list}"
+    );
+    assert!(list.contains("data-i18n=\"network.roles.swe\""), "{list}");
+    assert!(list.contains("data-i18n=\"network.roles.staff\""), "{list}");
+    // 閉じる link は task を外した相関図。task は絞りの form が hidden で持ち回し、材料の道には付けない。
+    assert!(
+        panel.contains("href=\"/graph/network?from=2026-12-03T09:00:00%2B09:00&#38;to=2026-12-03T21:00:00%2B09:00\" data-close"),
+        "{panel}"
+    );
+    assert!(
+        input(&body, "task").contains("type=\"hidden\" name=\"task\" value=\"AI-47\""),
+        "{body}"
+    );
+    assert!(!data_src(&body).contains("task"), "{body}");
+    assert!(
+        link_to(&body, "直近 24 時間").contains("task=AI-47"),
+        "{body}"
+    );
+
+    // 断片の道も同じ盤。Key の大小は筋の字にそろえる（メッセージも筋の字で読む）。
+    let (status, _, fragment) = app
+        .send(get(&format!("/graph/network/task/ai-47?{TASK_WINDOW}")))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{fragment}");
+    assert!(
+        fragment
+            .trim_start()
+            .starts_with("<aside id=\"session-panel\""),
+        "{fragment}"
+    );
+    assert!(!fragment.contains("<html"), "{fragment}");
+    common::check_i18n("network.rs:task-fragment", &fragment);
+    assert!(
+        fragment.contains("<h2 id=\"session-panel-name\">AI-47</h2>"),
+        "{fragment}"
+    );
+    assert!(
+        fragment.contains("href=\"/messages/tasks/AI-47\""),
+        "{fragment}"
+    );
+    assert!(fragment.contains("<dd>3</dd>"), "{fragment}");
+}
+
+#[tokio::test]
+async fn 期間に筋が無く記録も無い課題は_そう書き_課題の筋の画面への_link_を出さない() {
+    let app = start_task(common::pagetray_messages(vec![], &[])).await;
+    let body = app
+        .html(&format!("/graph/network?{TASK_WINDOW}&task=T-x7k2"))
+        .await;
+    let panel = aside(&body);
+    assert!(
+        panel.contains("<h2 id=\"session-panel-name\">T-x7k2</h2>"),
+        "{panel}"
+    );
+    assert!(
+        panel.contains("data-i18n=\"network.task.lane.none\""),
+        "{panel}"
+    );
+    assert!(
+        panel.contains("data-i18n=\"network.task.messages.empty\""),
+        "{panel}"
+    );
+    assert!(!panel.contains("/messages/tasks/"), "{panel}");
+    assert!(!panel.contains("task-sessions"), "{panel}");
+    // 在る課題（形の合う Key）なので持ち回す。
+    assert!(input(&body, "task").contains("value=\"T-x7k2\""), "{body}");
+}
+
+#[tokio::test]
+async fn pagetray_に聞けなければ_メッセージの欄に訳を書き_盤は_200() {
+    // pagetray が止まっている。
+    let down = common::nowhere().await;
+    let castlist = common::Fake::start(common::castlist::with_sessions(
+        common::castlist_routes(),
+        task_sessions(),
+    ))
+    .await;
+    let router = callboard::app(&common::settings(&castlist.url(), &down));
+    let (status, _, body) = common::send(
+        &router,
+        get(&format!("/graph/network/task/AI-47?{TASK_WINDOW}")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(
+        body.contains("data-i18n=\"network.task.messages.unreadable\""),
+        "{body}"
+    );
+    assert!(body.contains("メッセージの記録を読めません"), "{body}");
+    assert!(!body.contains(&down), "{body}");
+    // 筋は出す。記録を読めないので、課題の筋の画面への link は出さない。
+    assert!(body.contains(">ai-47-swe.1</a>"), "{body}");
+    assert!(!body.contains("/messages/tasks/"), "{body}");
+}
+
+#[tokio::test]
+async fn castlist_に聞けなければ_課題の盤に訳を書き_断片の道は_503_形の違う_key_は_404() {
+    let down = common::nowhere().await;
+    let pagetray = common::Fake::start(common::pagetray_routes()).await;
+    let router = callboard::app(&common::settings(&down, &pagetray.url()));
+    let (status, _, body) = common::send(&router, get("/graph/network?task=AI-47")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(
+        aside(&body).contains("castlist に聞けません（つながりません）"),
+        "{body}"
+    );
+    // 次に読めるかもしれないので持ち回す。
+    assert!(input(&body, "task").contains("value=\"AI-47\""), "{body}");
+    let (status, _, body) = common::send(&router, get("/graph/network/task/AI-47")).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+    assert!(body.contains("data-task=\"AI-47\""), "{body}");
+    assert!(!body.contains(&down), "{body}");
+
+    let app = start_task(common::pagetray_routes()).await;
+    let bad = ["AI-47.staff", "AI-47%20x", "%E8%AA%B2%E9%A1%8C"];
+    for key in bad {
+        let (status, _, body) = app.send(get(&format!("/graph/network/task/{key}"))).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{key}: {body}");
+        assert!(
+            body.contains("data-i18n=\"network.panel.taskNotFound\""),
+            "{body}"
+        );
+    }
+    // 形の違う Key は castlist に聞かない。
+    assert!(
+        app.castlist
+            .seen()
+            .iter()
+            .all(|s| !s.uri.starts_with("/api/sessions"))
+    );
+    for key in bad {
+        // 頁では盤に訳を書き、Key は持ち回さない。
+        let page = app.html(&format!("/graph/network?task={key}")).await;
+        assert!(
+            aside(&page).contains("network.panel.taskNotFound"),
+            "{page}"
+        );
+        assert!(!page.contains("name=\"task\""), "{page}");
+    }
+    let (status, _, body) = app.send(get("/graph/network/task/AI-47?nope=1")).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+}
+
+#[tokio::test]
+async fn session_と_task_の両方なら_セッションの盤を出し_task_は持ち回さない() {
+    use common::castlist::SE1;
+    let app = start_panel().await;
+    let body = app
+        .html(&format!("/graph/network?session={SE1}&task=AI-47"))
+        .await;
+    let panel = aside(&body);
+    assert!(
+        panel.contains(&format!("data-session=\"{SE1}\"")),
+        "{panel}"
+    );
+    assert!(!body.contains("name=\"task\""), "{body}");
+    assert!(!body.contains("task=AI-47"), "{body}");
 }

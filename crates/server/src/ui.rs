@@ -20,6 +20,7 @@ mod params;
 mod presence;
 mod session_panel;
 mod session_table;
+mod task_panel;
 mod tasks;
 mod thread;
 mod ticks;
@@ -405,6 +406,7 @@ pub fn routes(app: Arc<App>) -> Router {
         .route("/graph/timeline", get(network::old_timeline))
         .route("/graph/network", get(network::network))
         .route(network::PANEL_ROUTE, get(network::panel))
+        .route(network::TASK_PANEL_ROUTE, get(network::task_panel))
         .route(network::OLD_PANEL_ROUTE, get(network::old_panel))
         .route(network::LANES_PATH, get(network::lanes))
         .route(usage::PATH, get(usage::usage))

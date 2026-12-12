@@ -22,6 +22,8 @@ use super::params::{self, GraphForm, PageError, Pairs, bad_request};
 use super::presence::{self, Presence};
 use super::session_panel::{self, Hrefs, Loaded, SessionPanel};
 use super::session_table::{self, SessionTable, TableForm};
+use super::task_panel::{self, TaskPanel};
+use super::thread;
 use super::time::OFFSET;
 use super::{
     CSS_HREF, NETWORK_JS_HREF, NETWORK3D_CSS_HREF, NETWORK3D_JS_HREF, NavAt, Screen, error_page,
@@ -70,44 +72,81 @@ struct NetworkPage<'a> {
     table_clear: String,
 }
 
-/// 相関図の盤（[`NetworkPage`] の横と、断片の道の答え）。`panel` か `message` のどちらかを出す。
+/// 相関図の盤（[`NetworkPage`] の横と、断片の道の答え）。選んだセッションの `panel`・選んだ課題の `task`・出せない訳の `message` の
+/// どれか 1 つを出す。
 #[derive(Template)]
 #[template(path = "network_panel.html")]
 struct NetworkPanel {
+    /// 選んだ物の引数の名（`session` か `task`）。枠の `data-` 属性の名にもなり、script はそれで盤の種類を読む。
+    kind: &'static str,
+    /// セッションの id か、課題の Key（URL の字のまま）。
     id: String,
     /// 閉じる link（今の絞りのままの、盤の無い相関図）。
     close: String,
     panel: Option<SessionPanel>,
-    /// 盤を出せない訳（無いセッション・castlist に聞けない・引数の誤り）。
+    task: Option<TaskPanel>,
+    /// 盤を出せない訳（無いセッション・無い課題・castlist に聞けない・引数の誤り）。
     message: Option<Text>,
 }
 
+/// 盤で選んだ物（盤は 1 つなので、セッションか課題のどちらか）。
+#[derive(Clone)]
+enum Pick {
+    Session(String),
+    Task(String),
+}
+
+impl Pick {
+    /// 相関図の頁の引数（`session=<id>` か `task=<Key>`）。
+    fn pair(&self) -> (String, String) {
+        match self {
+            Pick::Session(id) => ("session".to_owned(), id.clone()),
+            Pick::Task(key) => ("task".to_owned(), key.clone()),
+        }
+    }
+}
+
+/// 引いた盤の答えの status と中身か訳（盤が在れば 200、無い物は 404、聞けなければ 503）。
+fn outcome<T>(loaded: Loaded<T>, not_found: &'static str) -> (StatusCode, Option<T>, Option<Text>) {
+    match loaded {
+        Loaded::Found(panel) => (StatusCode::OK, Some(*panel), None),
+        Loaded::NotFound => (StatusCode::NOT_FOUND, None, Some(Text::new(not_found))),
+        Loaded::Unavailable(why) => (StatusCode::SERVICE_UNAVAILABLE, None, Some(why)),
+    }
+}
+
 impl NetworkPanel {
-    /// 引いた盤から組む。答えの status も返す（盤が在れば 200、無いセッションは 404、聞けなければ 503）。
-    fn new(id: &str, pairs: &Pairs, loaded: Loaded) -> (StatusCode, Self) {
+    fn frame(kind: &'static str, id: &str, pairs: &Pairs) -> Self {
         let close = match params::query(pairs) {
             q if q.is_empty() => "/graph/network".to_owned(),
             q => format!("/graph/network?{q}"),
         };
-        let (status, panel, message) = match loaded {
-            Loaded::Found(panel) => (StatusCode::OK, Some(*panel), None),
-            Loaded::NotFound => (
-                StatusCode::NOT_FOUND,
-                None,
-                Some(Text::new("profile.notFound")),
-            ),
-            Loaded::Unavailable(why) => (StatusCode::SERVICE_UNAVAILABLE, None, Some(why)),
-        };
-        let id = id.to_owned();
-        (
-            status,
-            Self {
-                id,
-                close,
-                panel,
-                message,
-            },
-        )
+        Self {
+            kind,
+            id: id.to_owned(),
+            close,
+            panel: None,
+            task: None,
+            message: None,
+        }
+    }
+
+    /// 引いたセッションの盤から組む。答えの status も返す（[`outcome`]）。
+    fn session(id: &str, pairs: &Pairs, loaded: Loaded) -> (StatusCode, Self) {
+        let mut frame = Self::frame("session", id, pairs);
+        let (status, panel, message) = outcome(loaded, "profile.notFound");
+        frame.panel = panel;
+        frame.message = message;
+        (status, frame)
+    }
+
+    /// 引いた課題の盤から組む。答えの status も返す（[`outcome`]）。
+    fn task(key: &str, pairs: &Pairs, loaded: Loaded<TaskPanel>) -> (StatusCode, Self) {
+        let mut frame = Self::frame("task", key, pairs);
+        let (status, task, message) = outcome(loaded, "network.panel.taskNotFound");
+        frame.task = task;
+        frame.message = message;
+        (status, frame)
     }
 }
 
@@ -131,11 +170,12 @@ pub async fn network(
     }
 }
 
-/// 相関図の頁の引数の名: 図の絞り（材料の道の引数 [`LANES_PARAMS`]）・選んだセッション（`session`）・表の絞り（[`session_table::PARAMS`]。
-/// `label` は両方に在る）。`label` だけ重ねて書け、重ねは表だけに効く（図は初めの 1 つで絞る）。
+/// 相関図の頁の引数の名: 図の絞り（材料の道の引数 [`LANES_PARAMS`]）・選んだセッション（`session`）か課題（`task`）・表の絞り
+/// （[`session_table::PARAMS`]。`label` は両方に在る）。`label` だけ重ねて書け、重ねは表だけに効く（図は初めの 1 つで絞る）。
 fn page_params() -> Vec<&'static str> {
     let mut names: Vec<&str> = LANES_PARAMS.to_vec();
     names.push("session");
+    names.push("task");
     for name in session_table::PARAMS {
         if !names.contains(name) {
             names.push(name);
@@ -183,8 +223,13 @@ async fn network_page(
     let started = tokio::time::Instant::now();
     let (mut pairs, p) = graph_pairs(q, &page_params(), &["label"])?;
     let session = p.one("session").map(str::to_owned);
-    // 選んだセッションは盤のための引数で、絞りでない（材料の道・すぐ選ぶ期間の元の引数には付けず、持ち回す時に足す）。
-    pairs.retain(|(n, _)| n != "session");
+    // 盤は 1 つ。セッションと課題を両方書いた URL は、セッションの盤を出し、課題は持ち回さない。
+    let task = p
+        .one("task")
+        .filter(|_| session.is_none())
+        .map(str::to_owned);
+    // 選んだセッション・課題は盤のための引数で、絞りでない（材料の道・すぐ選ぶ期間の元の引数には付けず、持ち回す時に足す）。
+    pairs.retain(|(n, _)| n != "session" && n != "task");
     // 表の引数を、先に確かめる（誤りは 400 の画面。castlist に聞かない）。期間は、図の期間を後で入れる。
     let mut table_pairs = pairs.clone();
     session_table::defaults(&mut table_pairs);
@@ -210,16 +255,19 @@ async fn network_page(
         panel.hrefs = Hrefs(pairs.clone());
     }
     let names = PERIOD.map(|(name, _)| name);
-    // 期間や絞りを替えても盤は残す（絞りの form の hidden と、すぐ選ぶ期間の link が session を持ち回す）。無いセッションは持ち回さない
-    // （絞りを替えるたびに「見つからない」の盤が出続けないように。castlist に聞けなかった時は、次に読めるかもしれないので持ち回す）。
-    let kept = match &loaded {
-        Some(Loaded::NotFound) => None,
-        _ => session.clone(),
+    // 期間や絞りを替えても盤は残す（絞りの form の hidden と、すぐ選ぶ期間の link が session・task を持ち回す）。無いセッション・形の違う
+    // Key は持ち回さない（絞りを替えるたびに「見つからない」の盤が出続けないように。castlist に聞けなかった時は、次に読めるかもしれないので
+    // 持ち回す）。
+    let kept = match (&loaded, &session, &task) {
+        (Some(Loaded::NotFound), _, _) => None,
+        (_, Some(id), _) => Some(Pick::Session(id.clone())),
+        (_, None, Some(key)) if thread::is_task_key(key) => Some(Pick::Task(key.clone())),
+        _ => None,
     };
     // すぐ選ぶ期間: 相関図だけ、頭に「直近 24 時間」（既定の期間）を足す（ほかの 4 つは一覧・使用量と同じ）。表の絞りも残し、次の頁の
     // after は落とす。
     let mut linked = pairs.clone();
-    linked.extend(kept.iter().map(|id| ("session".to_owned(), id.clone())));
+    linked.extend(kept.iter().map(Pick::pair));
     let mut quick = vec![params::recent_link(
         "/graph/network",
         &linked,
@@ -257,7 +305,25 @@ async fn network_page(
     fixed.push(("to".to_owned(), iso(to)));
     let mut effective = fixed.clone();
     session_table::defaults(&mut effective);
-    effective.extend(kept.iter().map(|id| ("session".to_owned(), id.clone())));
+    effective.extend(kept.iter().map(Pick::pair));
+    // 課題の盤は、図と同じ期間と label で引く（期間を書かなければ、既定の直近 24 時間のまま。筋から期間を決めない）。
+    let task_loaded = match &task {
+        Some(key) => {
+            let label = graph_label(&pairs);
+            Some(
+                task_panel::load(
+                    app,
+                    key,
+                    label.as_deref(),
+                    (from, to),
+                    now,
+                    Hrefs(pairs.clone()),
+                )
+                .await,
+            )
+        }
+        None => None,
+    };
     // 表は盤の後に引く（窓を盤のセッションから決めることがあるため）。待つのは TABLE_TIMEOUT まで、盤と合わせて upstream::TIMEOUT
     // まで。castlist に聞けない・時間内に答えが無くても、頁は出す（表の所に訳を書く。図の材料は別の道）。
     let wait = TABLE_TIMEOUT.min(crate::upstream::TIMEOUT.saturating_sub(started.elapsed()));
@@ -275,8 +341,9 @@ async fn network_page(
         Ok(Err(e)) => SessionTable::failed(params::failed("castlist", e).1),
         Err(_) => SessionTable::failed(Text::new("network.table.slow")),
     };
-    let panel = match (&session, loaded) {
-        (Some(id), Some(loaded)) => Some(NetworkPanel::new(id, &pairs, loaded).1),
+    let panel = match (&session, loaded, &task, task_loaded) {
+        (Some(id), Some(loaded), _, _) => Some(NetworkPanel::session(id, &pairs, loaded).1),
+        (_, _, Some(key), Some(loaded)) => Some(NetworkPanel::task(key, &pairs, loaded).1),
         _ => None,
     };
     let graph = graph_only(&pairs);
@@ -294,7 +361,7 @@ async fn network_page(
         .position(|(n, _)| n == "label")
         .map(|i| table_linked.remove(i).1);
     let mut clear = graph.clone();
-    clear.extend(kept.iter().map(|id| ("session".to_owned(), id.clone())));
+    clear.extend(kept.iter().map(Pick::pair));
     Ok(NetworkPage {
         css: &CSS_HREF,
         nav,
@@ -372,15 +439,73 @@ pub async fn panel(
     let (status, panel) = match graph_pairs(q, &page_params(), &["label"]) {
         Ok((pairs, _)) => {
             let loaded = session_panel::load(&app, &id, Hrefs(pairs.clone())).await;
-            NetworkPanel::new(&id, &pairs, loaded)
+            NetworkPanel::session(&id, &pairs, loaded)
         }
         Err(PageError(status, message)) => {
-            let (_, mut panel) = NetworkPanel::new(&id, &Pairs::new(), Loaded::NotFound);
+            let mut panel = NetworkPanel::frame("session", &id, &Pairs::new());
             panel.message = Some(message);
             (status, panel)
         }
     };
     render(status, &panel)
+}
+
+/// 相関図の課題の盤だけを返す道（network.js が課題の名を押した時に引く。t-fg7q）。
+pub const TASK_PANEL_ROUTE: &str = "/graph/network/task/{key}";
+
+/// `GET /graph/network/task/{key}?label=…&from=…&to=…`: 選んだ課題の盤（HTML の断片。枠はセッションの盤と同じ `<aside id="session-panel">`）。
+/// 引数は今の図の絞りで、盤の筋もその期間と label で組む（期間を書かなければ直近 24 時間）。盤が在れば 200、形の違う Key は 404、
+/// castlist に聞けなければ 503、引数の誤りは 400 で、どれも同じ形の断片に訳を書いて返す（pagetray に聞けないだけなら、盤は 200 で出す）。
+pub async fn task_panel(
+    State(app): State<Arc<App>>,
+    Path(key): Path<String>,
+    q: Result<Query<Pairs>, QueryRejection>,
+) -> Response {
+    let (status, panel) = match task_window(q) {
+        Ok((pairs, window)) => {
+            let label = graph_label(&pairs);
+            let loaded = task_panel::load(
+                &app,
+                &key,
+                label.as_deref(),
+                window,
+                OffsetDateTime::now_utc(),
+                Hrefs(pairs.clone()),
+            )
+            .await;
+            NetworkPanel::task(&key, &pairs, loaded)
+        }
+        Err(PageError(status, message)) => {
+            let mut panel = NetworkPanel::frame("task", &key, &Pairs::new());
+            panel.message = Some(message);
+            (status, panel)
+        }
+    };
+    render(status, &panel)
+}
+
+/// 課題の盤の断片の道の引数（頁と同じ名を受け、選んだ物の `session`・`task` は落とす）と、期間。
+fn task_window(
+    q: Result<Query<Pairs>, QueryRejection>,
+) -> Result<(Pairs, (OffsetDateTime, OffsetDateTime)), PageError> {
+    let (mut pairs, _) = graph_pairs(q, &page_params(), &["label"])?;
+    pairs.retain(|(n, _)| n != "session" && n != "task");
+    let at = |name: &str| {
+        pairs
+            .iter()
+            .find(|(n, _)| n == name)
+            .and_then(|(_, v)| OffsetDateTime::parse(v, &Rfc3339).ok())
+    };
+    let window = lanes_window(at("from"), at("to"), OffsetDateTime::now_utc())?;
+    Ok((pairs, window))
+}
+
+/// 図の label（初めの 1 つ。図は初めの 1 つで絞る）。
+fn graph_label(pairs: &Pairs) -> Option<String> {
+    pairs
+        .iter()
+        .find(|(n, _)| n == "label")
+        .map(|(_, v)| v.clone())
 }
 
 /// `GET /graph/timeline`（前のタイムライン。AI-47 で消した）: 相関図へ 308 で送る。`label`・`from`・`to` はそのまま渡し、ほかの引数は
@@ -541,48 +666,9 @@ async fn lanes_answer(
     let now = OffsetDateTime::now_utc();
     let (from, to) = lanes_window(at("from"), at("to"), now)?;
 
-    let sessions = async {
-        let mut search = SessionSearch {
-            labels: label.iter().cloned().collect(),
-            active_from: Some(smithy(from)),
-            active_to: Some(smithy(to)),
-            sort: "entered".to_owned(),
-            order: "asc".to_owned(),
-            limit: Some(LANES_PAGE_SIZE),
-            ..SessionSearch::default()
-        };
-        let mut rows = Vec::new();
-        let mut as_of = None;
-        for _ in 0..LANES_MAX_PAGES {
-            let page = app.castlist.sessions(&search).await?;
-            as_of.get_or_insert(page.as_of);
-            rows.extend(page.sessions);
-            match page.next_token {
-                Some(next) => search.after = Some(next),
-                None => return Ok((rows, as_of, false)),
-            }
-        }
-        Ok((rows, as_of, true))
-    };
-    let (rows, as_of, truncated) = sessions.await.map_err(|e| params::failed("castlist", e))?;
-
-    let mut sessions: Vec<Session> = rows
-        .into_iter()
-        .map(|row| Session {
-            id: row.id,
-            name: row.name,
-            kind: row.kind,
-            labels: row.labels,
-            model: row.model,
-            effort: row.effort,
-            present: row.present,
-            inferred: row.inferred,
-            received: smithy_millis(&row.received_at),
-            entered: row.first_entered_at.as_ref().map(smithy_millis),
-            exited: row.last_exited_at.as_ref().map(smithy_millis),
-            presence: Vec::new(),
-        })
-        .collect();
+    let (mut sessions, as_of, truncated) = read_sessions(app, label.as_deref(), from, to)
+        .await
+        .map_err(|e| params::failed("castlist", e))?;
     // 線と出来事は GetTimeline の「登録の窓」で引く。窓の始めは、筋に置くセッションの最も古い登録（期間より前に登録され、期間の中も動いた
     // セッションの線と出来事も拾う）。ただし期間の始めの 7 日前より前にしない（GetTimeline は頁を分けないので、窓に登録される組が延びない
     // ように。答えの大きさは、点のセッションの出来事の全部でも決まるので、長く動く軸のセッションが点に入れば、その歴史の分は延びる）。
@@ -662,7 +748,59 @@ async fn lanes_answer(
         &lines,
         (millis(from), millis(to)),
         millis(now),
-        as_of.as_ref().map_or(millis(now), smithy_millis),
+        as_of.unwrap_or(millis(now)),
         truncated,
     ))
+}
+
+/// 期間に稼働したセッション（castlist の `ListSessions` を稼働の窓で、最初の登場の順に [`LANES_MAX_PAGES`] 頁まで）。返すのは、セッション
+/// （出来事は持たない）・castlist の時点（ミリ秒）・読み切れなかったか。相関図の材料と課題の盤（[`super::task_panel`]）が同じ読みを使う。
+pub(super) async fn read_sessions(
+    app: &App,
+    label: Option<&str>,
+    from: OffsetDateTime,
+    to: OffsetDateTime,
+) -> Result<(Vec<Session>, Option<i64>, bool), crate::upstream::Failure> {
+    let mut search = SessionSearch {
+        labels: label.iter().map(|l| (*l).to_owned()).collect(),
+        active_from: Some(smithy(from)),
+        active_to: Some(smithy(to)),
+        sort: "entered".to_owned(),
+        order: "asc".to_owned(),
+        limit: Some(LANES_PAGE_SIZE),
+        ..SessionSearch::default()
+    };
+    let mut rows = Vec::new();
+    let mut as_of = None;
+    let mut truncated = true;
+    for _ in 0..LANES_MAX_PAGES {
+        let page = app.castlist.sessions(&search).await?;
+        as_of.get_or_insert(page.as_of);
+        rows.extend(page.sessions);
+        match page.next_token {
+            Some(next) => search.after = Some(next),
+            None => {
+                truncated = false;
+                break;
+            }
+        }
+    }
+    let sessions = rows
+        .into_iter()
+        .map(|row| Session {
+            id: row.id,
+            name: row.name,
+            kind: row.kind,
+            labels: row.labels,
+            model: row.model,
+            effort: row.effort,
+            present: row.present,
+            inferred: row.inferred,
+            received: smithy_millis(&row.received_at),
+            entered: row.first_entered_at.as_ref().map(smithy_millis),
+            exited: row.last_exited_at.as_ref().map(smithy_millis),
+            presence: Vec::new(),
+        })
+        .collect();
+    Ok((sessions, as_of.as_ref().map(smithy_millis), truncated))
 }

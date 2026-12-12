@@ -245,7 +245,7 @@
     "controls": {
       "legend": "Choose nodes to show"
     },
-    "legend": "Depth is time: the near end is the end of the period (now), and the farther back, the older. Each thin line around the edge is an issue lane: it runs from the first time a session of that issue entered to the last time one stopped, with the issue name at its near end. The thin tubes along a lane are each session's running spans; a span breaks when the session stops and enters again. The center axis holds humans and the sessions that span issues (TPM, Auditor, DevOps Engineer). Each node is a session; its color and shape show its role (see the marks below; distant nodes are drawn larger). Click a node or a thin tube to show that session's panel (the same contents as its profile) beside the view, click an issue name to open its thread, and hover over a node to see its role, model · effort and state, or over a thin tube to see when it ran. Drag to rotate; scroll to zoom.",
+    "legend": "Depth is time: the near end is the end of the period (now), and the farther back, the older. Each thin line around the edge is an issue lane: it runs from the first time a session of that issue entered to the last time one stopped, with the issue name at its near end. The thin tubes along a lane are each session's running spans; a span breaks when the session stops and enters again. The center axis holds humans and the sessions that span issues (TPM, Auditor, DevOps Engineer). Each node is a session; its color and shape show its role (see the marks below; distant nodes are drawn larger). Click a node or a thin tube to show that session's panel (the same contents as its profile), or an issue name to show that issue's panel (the lane's sessions and message counts), beside the view; hover over a node to see its role, model · effort and state, or over a thin tube to see when it ran. Drag to rotate; scroll to zoom.",
     "keys": {
       "role": {
         "tpm": "Cube: TPM",
@@ -282,7 +282,30 @@
     },
     "panel": {
       "label": "Selected session",
+      "taskLabel": "Selected issue",
+      "taskNotFound": "No such issue",
       "close": "Close"
+    },
+    "task": {
+      "toThread": "Open the messages (issue thread)",
+      "lane": {
+        "heading": "Issue lane",
+        "start": "Lane start",
+        "end": "Lane end",
+        "live": "Running",
+        "none": "No session of this issue in this period"
+      },
+      "truncated": "Not all sessions of the period were read (some sessions of the lane may be missing)",
+      "messages": {
+        "heading": "Messages",
+        "count": "Messages",
+        "exchanges": "Exchanges",
+        "waiting": "Awaiting reply",
+        "last": "Last message",
+        "empty": "No message records",
+        "unreadable": "Cannot read the message records: {{why}}"
+      },
+      "sessions": "Sessions of the lane (in order of entry)"
     },
     "js": {
       "human": " (human)",
@@ -399,6 +422,13 @@
   },
   "profile": {
     "issuer": "Issuer",
+    "related": {
+      "heading": "Issue and messages",
+      "task": "Issue {{key}} (issue panel)",
+      "messages": "Messages of this session's key",
+      "sent": "Messages sent by this session's key",
+      "received": "Messages received by this session's key"
+    },
     "registered": "Registered at",
     "state": {
       "heading": "Current state"

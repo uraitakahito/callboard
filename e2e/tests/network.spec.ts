@@ -6,6 +6,7 @@
 // 見本（直近 24 時間に、みな稼働した）: 課題の筋は 2 本（t-23zs: se.1・se.2、t-99: other.1）、真ん中の軸は 2 つ（人の pm.1、
 // TPM メンバーの tpm.1。名の決まりで役割 tpm）。線は 4 本（起動した 3・引き継いだ 1）。
 import { expect, test, type Page } from '@playwright/test';
+import { putMessage, type Message } from './helpers';
 
 type Span = { start: number; end: number; open: boolean; inferred: boolean };
 type Session = { id: string; name: string; kind: string; lane: string | null; axis: boolean; present: boolean; spans: Span[] };
@@ -544,13 +545,60 @@ test('釦「動いている課題へ」は、離れた筋のセッションが�
   expect(await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.sessions.filter((a: any) => a.live && a.lane).length)).toBe(3);
 });
 
-test('課題の名を押すと、その課題の筋の画面へ行く', async ({ page }) => {
+test('課題の名を押すと、図の横に課題の盤を出し、盤の link でセッションの盤と課題の筋の画面へ行ける。戻ると前の盤、閉じると盤が消える', async ({ page, request }) => {
+  // t-99 のメッセージ（依頼書と、それに返した【done】の往復 1 つ）を、この試験の project に置く。
+  const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const message = (heading: string, from: string, to: string, sentAt: string, change: Partial<Message> = {}): Message => ({
+    key: 't-99', heading, from, to, text: `【${heading}】`, sentAt, state: 'delivered', deliveredAt: sentAt, ...change,
+  });
+  await putMessage(request, 'net-fg7q', 'b1', message('brief', 'tpm', 't-99', at(120)));
+  await putMessage(request, 'net-fg7q', 'd1', message('done', 't-99', 'tpm', at(60), { replyTo: 'b1' }));
+  const answer = await lanes(page);
+  const other = byName(answer, 'other.1');
   await open(page);
   await press(page, 'lane:t-99');
+  // 頁は替えず、URL に task を足して盤を出す。
+  await expect(page).toHaveURL(/[?&]task=t-99(&|$)/);
+  const panel = page.locator('#session-panel');
+  await expect(panel).toHaveAttribute('data-task', 't-99');
+  await expect(panel.locator('#session-panel-name')).toHaveText('t-99');
+  await expect(panel.locator('#task-messages dd').first()).toHaveText('2');
+  await expect(panel.locator('#task-lane dt')).toHaveText(['筋の始め', '筋の終わり']);
+  await expect(panel.locator('#task-sessions li')).toHaveCount(1);
+
+  // 筋のセッションの名: 頁を読み直さずに、そのセッションの盤へ替わる。
+  await panel.locator('#task-sessions').getByRole('link', { name: 'other.1' }).click();
+  await expect(panel).toHaveAttribute('data-session', other.id);
+  await expect(page).toHaveURL(new RegExp(`[?&]session=${other.id}(&|$)`));
+  // セッションの盤の「課題とメッセージ」から、課題の盤へ戻れる。
+  await expect(panel.locator('#related')).toContainText('課題 t-99（課題の盤へ）');
+  // 戻る: 前の課題の盤。
+  await page.goBack();
+  await expect(panel).toHaveAttribute('data-task', 't-99');
+  // 閉じる: 盤が消え、URL から task が外れる。
+  await panel.getByRole('link', { name: '閉じる' }).click();
+  await expect(page.locator('#session-panel')).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.has('task')).toBe(false);
+
+  // 課題の筋の画面へは、盤の link で行く。
+  await open(page, '/graph/network?task=t-99');
+  await page.locator('#session-panel').getByRole('link', { name: 'メッセージの画面へ（課題の筋）' }).click();
   await expect(page).toHaveURL('/messages/tasks/t-99');
-  // 見本は t-99 のメッセージを置かないので、課題の筋の画面は 404（画面は出る）。その読み込みの誤りは、この試験の物なので数えない。
-  const prior = check;
-  check = async () => (await prior()).filter((p) => !p.includes('status of 404'));
+});
+
+test('セッションの盤の「課題とメッセージ」の課題の link は、頁を読み直さずに課題の盤へ替える', async ({ page }) => {
+  const se2 = byName(await lanes(page), 'se.2');
+  await open(page, `/graph/network?session=${se2.id}`);
+  // 頁を読み直したら消える印を置いておく。
+  await page.evaluate(() => ((window as unknown as { marker: number }).marker = 1));
+  const panel = page.locator('#session-panel');
+  await panel.locator('#related').getByRole('link', { name: '課題 t-23zs（課題の盤へ）' }).click();
+  await expect(panel).toHaveAttribute('data-task', 't-23zs');
+  await expect(page).toHaveURL(/[?&]task=t-23zs(&|$)/);
+  expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1);
+  // 記録の無い課題: 数の代わりにそう書き、課題の筋の画面への link は出さない。
+  await expect(panel.locator('#task-messages')).toContainText('メッセージの記録はありません');
+  await expect(panel.getByRole('link', { name: 'メッセージの画面へ（課題の筋）' })).toHaveCount(0);
 });
 
 test('セッションに重ねた時の説明は、人にだけ種類（人）を付け、人のほかには役割の名を出し、状態は稼働中・停止・停止（推し）と書く', async ({ page }) => {

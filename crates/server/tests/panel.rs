@@ -834,3 +834,69 @@ async fn 数を聞けなくても_盤は_200_で出し_使用量の節だけに�
         "{body}"
     );
 }
+
+/// se.1 の辿った先の答えの、自分の行のラベルを替えた物（盤はラベルを辿った先の自分の行から読む）。
+fn lineage_labels(labels: serde_json::Value) -> serde_json::Value {
+    let mut lineage = se1_lineage();
+    let me = lineage["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|n| n["id"] == SE1)
+        .unwrap();
+    me["labels"] = labels;
+    lineage
+}
+
+#[tokio::test]
+async fn 筋に乗るセッションの盤は_課題の盤と課題の筋の画面と名簿の_key_のメッセージへ_link_を出す()
+{
+    let app = start().await;
+    // se.1 は tpm.key が t-23zs（筋 t-23zs に乗る）。
+    let query = "label=tpm.key:t-23zs&from=2026-11-22T09:00&to=2026-11-22T12:00";
+    let body = app.html(&format!("{}?{query}", fragment(SE1))).await;
+    common::check_i18n("panel.rs:related", &body);
+    let related = section(&body, "related");
+    // 課題の盤は、今の絞りと期間のまま。
+    assert!(
+        related.contains("href=\"/graph/network?label=tpm.key:t-23zs&#38;from=2026-11-22T09:00:00%2B09:00&#38;to=2026-11-22T12:00:00%2B09:00&#38;task=t-23zs\""),
+        "{related}"
+    );
+    assert!(
+        related.contains(">課題 t-23zs（課題の盤へ）</span>"),
+        "{related}"
+    );
+    assert!(
+        related.contains("href=\"/messages/tasks/t-23zs\""),
+        "{related}"
+    );
+    assert!(
+        related.contains("href=\"/messages?key=t-23zs\""),
+        "{related}"
+    );
+    assert!(!related.contains("from=t-23zs"), "{related}");
+}
+
+#[tokio::test]
+async fn 軸のセッションの盤は_名簿の_key_が送った_受けたメッセージへ_link_を出し_課題の_link_は出さない()
+ {
+    let app = start_with(
+        se1_session(),
+        lineage_labels(json!({"tpm.role": "tpm", "tpm.key": "ai"})),
+    )
+    .await;
+    let body = app.html(&fragment(SE1)).await;
+    let related = section(&body, "related");
+    assert!(related.contains("href=\"/messages?from=ai\""), "{related}");
+    assert!(related.contains("href=\"/messages?to=ai\""), "{related}");
+    assert!(!related.contains("task="), "{related}");
+    assert!(!related.contains("/messages/tasks/"), "{related}");
+    assert!(!related.contains("key=ai"), "{related}");
+}
+
+#[tokio::test]
+async fn 課題も名簿の_key_も無いセッションの盤は_課題とメッセージの節を出さない() {
+    let app = start_with(se1_session(), lineage_labels(json!({}))).await;
+    let body = app.html(&fragment(SE1)).await;
+    assert!(!body.contains("<section id=\"related\">"), "{body}");
+}

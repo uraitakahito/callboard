@@ -120,18 +120,41 @@ pub fn from_name(name: &str) -> (Option<String>, Option<&'static str>) {
 
 /// セッションの役割（ラベル `tpm.role`、無ければ名の決まり）。
 pub fn role_of(session: &Session) -> Option<String> {
-    session
-        .labels
+    role_in(&session.labels, &session.name)
+}
+
+/// ラベルと名から役割の名を取る（[`role_of`] の中身。セッションの盤の、castlist の行からも使う）。
+fn role_in(labels: &HashMap<String, String>, name: &str) -> Option<String> {
+    labels
         .get(ROLE)
         .filter(|r| !r.is_empty())
         .cloned()
-        .or_else(|| from_name(&session.name).1.map(str::to_owned))
+        .or_else(|| from_name(name).1.map(str::to_owned))
+}
+
+/// 役割の名（`tpm.role` の値）の略（`software-engineer` は `swe`。画面の字の鍵 `network.roles.<略>` に使う）。決まりに無い名は無し。
+pub fn role_short(role: &str) -> Option<&'static str> {
+    SHORT_ROLES
+        .iter()
+        .find(|(_, r)| *r == role)
+        .map(|(s, _)| *s)
+}
+
+/// 筋をまとめる時の Key の形（大小をそろえる。`AI-47` と、名の決まりから取った `ai-47` は同じ筋）。相関図の筋・課題の盤・セッションの盤が、
+/// みなこれで Key を比べる。
+pub fn fold(key: &str) -> String {
+    key.to_lowercase()
 }
 
 /// 筋の Key と、ラベルから取ったか（見せる字は、ラベルから取った物を先に使う）。
-/// `tpm.key` から取る時、名簿の Key の印（`t-m4pw.staff` の `.staff`）は落とす（`tpm.subject` の無い前の版のセッション）。
 pub fn lane_key(session: &Session) -> Option<(String, bool)> {
-    let label = |k: &str| session.labels.get(k).filter(|v| !v.is_empty()).cloned();
+    key_of(&session.labels, &session.name)
+}
+
+/// [`lane_key`] を、ラベルと名から取る（セッションの盤のように、[`Session`] を組まない所から呼ぶ）。
+/// `tpm.key` から取る時、名簿の Key の印（`t-m4pw.staff` の `.staff`）は落とす（`tpm.subject` の無い前の版のセッション）。
+pub fn key_of(labels: &HashMap<String, String>, name: &str) -> Option<(String, bool)> {
+    let label = |k: &str| labels.get(k).filter(|v| !v.is_empty()).cloned();
     if let Some(subject) = label(SUBJECT) {
         return Some((subject, true));
     }
@@ -150,18 +173,23 @@ pub fn lane_key(session: &Session) -> Option<(String, bool)> {
         };
         return Some((base, true));
     }
-    from_name(&session.name).0.map(|k| (k, false))
+    from_name(name).0.map(|k| (k, false))
 }
 
 /// セッションの置き場。
 pub fn place(session: &Session) -> Place {
-    if session.kind == "human" {
+    place_of(&session.kind, &session.labels, &session.name)
+}
+
+/// 種類・ラベル・名からセッションの置き場を決める（[`place`] の中身。セッションの盤が、乗る筋を図と同じ決まりで引くのにも使う）。
+pub fn place_of(kind: &str, labels: &HashMap<String, String>, name: &str) -> Place {
+    if kind == "human" {
         return Place::Axis;
     }
-    if role_of(session).is_some_and(|r| AXIS_ROLES.contains(&r.as_str())) {
+    if role_in(labels, name).is_some_and(|r| AXIS_ROLES.contains(&r.as_str())) {
         return Place::Axis;
     }
-    match lane_key(session) {
+    match key_of(labels, name) {
         Some((key, _)) => Place::Lane(key),
         None => Place::Unplaced,
     }
@@ -309,7 +337,7 @@ pub fn build(
         let lane = match &where_ {
             Place::Lane(_) => {
                 let (key, labelled) = lane_key(session).unwrap_or_default();
-                let fold = key.to_lowercase();
+                let fold = fold(&key);
                 let entry = lanes.entry(fold.clone()).or_insert(Lane {
                     key: key.clone(),
                     labelled,

@@ -3,10 +3,7 @@
 //! 聞くか）・画面への出し方（棒・印・字・link）・絞り・誤りの画面を見る。
 mod common;
 
-use axum::Router;
-use axum::extract::RawQuery;
 use axum::http::StatusCode;
-use axum::routing::get as route_get;
 use common::{App, get};
 use serde_json::{Value, json};
 
@@ -121,44 +118,10 @@ fn records() -> Vec<Value> {
     ]
 }
 
-/// Key の完全一致で絞って返す（ListMessages の `key`。新しい順）偽の pagetray。候補（GetMessageFacets）は `keys`。
-fn pagetray(records: Vec<Value>, keys: &[&str]) -> Router {
-    let facets = json!({
-        "states": [], "to": [], "from": [], "projects": [],
-        "keys": keys.iter().map(|k| json!({ "value": k, "count": 1 })).collect::<Vec<_>>(),
-    });
-    common::pagetray_routes()
-        .route(
-            "/api/messages",
-            route_get(move |RawQuery(query): RawQuery| {
-                let records = records.clone();
-                async move {
-                    let query = query.unwrap_or_default();
-                    let key = query
-                        .split('&')
-                        .find_map(|p| p.strip_prefix("key="))
-                        .unwrap_or_default()
-                        .to_owned();
-                    let mut found: Vec<Value> =
-                        records.into_iter().filter(|m| m["key"] == key).collect();
-                    found.reverse();
-                    common::json(StatusCode::OK, &json!({ "messages": found }).to_string())
-                }
-            }),
-        )
-        .route(
-            "/api/messages/facets",
-            route_get(move || {
-                let facets = facets.clone();
-                async move { common::json(StatusCode::OK, &facets.to_string()) }
-            }),
-        )
-}
-
 async fn start(records: Vec<Value>, keys: &[&str]) -> App {
     App::start_with(
         common::castlist_routes(),
-        pagetray(records, keys),
+        common::pagetray_messages(records, keys),
         callboard::Config::default(),
     )
     .await
@@ -442,7 +405,7 @@ async fn 返事の先の無い古い記録は_棒にせず_数を注に出す_�
     assert!(page.contains(r#"<p class="thread-note" data-i18n="thread.unlinked" data-i18n-options="{&#34;n&#34;:1}">返事の先の無い古い記録が 1 通あります（頼みとつながらないので、棒にしていません）</p>"#), "{page}");
 
     // 送る側が返事の先を付け始めた時刻（04:00）を設定に書くと、それより前の頼みは、片道の印で出す。
-    let pagetray = common::Fake::start(pagetray(records, &["K-1"])).await;
+    let pagetray = common::Fake::start(common::pagetray_messages(records, &["K-1"])).await;
     let castlist = common::Fake::start(common::castlist_routes()).await;
     let settings = callboard::config::Settings {
         // 2026-11-28T04:00:00Z。
