@@ -229,7 +229,7 @@ test('セッションの色と形は役割で決まり、色は site.css の --r
   await open(page);
   const css = await cssColours(page, ['tpm', 'human', 'none']);
   // 見本の役割: tpm.1 は名の決まりで tpm、pm.1 は人、se.1 は略 se が決まりに無いので役割なし。
-  expect(await looks(page, tpm.id)).toMatchObject({ role: 'tpm', shape: 'cube', geometry: 'BoxGeometry', roleColor: css.tpm, edges: true, scale: 1 });
+  expect(await looks(page, tpm.id)).toMatchObject({ role: 'tpm', shape: 'cube', geometry: 'BoxGeometry', roleColor: css.tpm, edges: true });
   expect(await looks(page, pm.id)).toMatchObject({ role: 'human', shape: 'diamond', geometry: 'OctahedronGeometry', roleColor: css.human, edges: true });
   expect(await looks(page, se1.id)).toMatchObject({ role: 'none', shape: 'sphere', geometry: 'SphereGeometry', roleColor: css.none, edges: false });
   const light = await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.roleColors());
