@@ -1,4 +1,4 @@
-//! 課題の筋（`GET /messages/tasks/{key}`）。偽の pagetray（ListMessages・GetMessageFacets）に聞く。
+//! 課題のやりとり（`GET /messages/tasks/{key}`）。偽の pagetray（ListMessages・GetMessageFacets）に聞く。
 //! 往復の作り方（どの記録がどの頼みを閉じるか）は `src/ui/exchanges.rs` の単体の試験が見る。ここは、記録の読み方（どの Key を
 //! 聞くか）・画面への出し方（棒・印・字・link）・絞り・誤りの画面を見る。
 mod common;
@@ -176,7 +176,7 @@ async fn 課題の記録を_セッションの_key_ごとに完全一致で読�
     assert_eq!(keys, ["K-1", "K-1.staff"]);
     // 返事（review・done・end）は、頼みの行に入る。行は、頼みと片道の、送った時刻の順。
     assert_eq!(shown(&page), ["b1", "r1", "m1", "i1", "x1"]);
-    assert!(page.contains("<title data-i18n=\"thread.title\" data-i18n-options=\"{&#34;key&#34;:&#34;K-1&#34;}\">K-1 の筋 ・ メッセージの記録 ・ callboard</title>"), "{page}");
+    assert!(page.contains("<title data-i18n=\"thread.title\" data-i18n-options=\"{&#34;key&#34;:&#34;K-1&#34;}\">K-1 のやりとり ・ メッセージの記録 ・ callboard</title>"), "{page}");
     assert!(
         page.contains(r#"<span class="status done" data-i18n="thread.status.done">済み</span>"#),
         "{page}"

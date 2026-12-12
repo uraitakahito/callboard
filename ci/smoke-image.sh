@@ -269,7 +269,7 @@ if grep -qiE '<style|style=' "$tmp/tasks.html"; then
 fi
 scripts_are "$tmp/tasks.html" 課題の一覧 '<script src="/static/tasks.js">'
 grep -qF '合う課題は無い' "$tmp/tasks.html"
-# 課題の筋: 空の置き場には記録が無いので、同じ CSP の付いた 404 の画面（pagetray の API に聞いた答え）。配る script は repo の物。
+# 課題のやりとり: 空の置き場には記録が無いので、同じ CSP の付いた 404 の画面（pagetray の API に聞いた答え）。配る script は repo の物。
 test "$(curl -s -D "$tmp/thread-head.txt" -o "$tmp/thread.html" -w '%{http_code}' "$url/messages/tasks/K-1")" = 404
 tr -d '\r' <"$tmp/thread-head.txt" | grep -qixF "content-security-policy: $csp"
 grep -qF 'その Key のメッセージの記録はありません' "$tmp/thread.html"

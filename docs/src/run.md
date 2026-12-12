@@ -27,7 +27,7 @@ Apple Container（`container` CLI）で、release の image を動かす。host�
 | `CALLBOARD_ARTIFACT_SHELF_LINK_URL` | browser が、ページの本文と file を開く URL の頭（ページの一覧の、本文の枠と file の link。その画面の CSP にも入る）。指すのは artifact-shelf の口（pagetray 2.x の口 8801 を引き継いだ）。3.0.0 で `CALLBOARD_PAGETRAY_LINK_URL` から名を替えた | `http://127.0.0.1:8801` |
 | `CALLBOARD_HEXASCOPE_LINK_URL` | 頭の帯の「ほかの画面」で、browser が hexascope を開く URL の頭（1.8.0 から。1.9.0 までは名が `CALLBOARD_USAGESCOPE_LINK_URL`） | `http://127.0.0.1:8804` |
 | `CALLBOARD_AUTHZDESK_LINK_URL` | 頭の帯の「ほかの画面」で、browser が authzdesk を開く URL の頭（1.8.0 から）。authzdesk の `AUTHZDESK_PUBLIC_URL` と同じ字にする（`localhost` と `127.0.0.1` を取り違えると、サインインの cookie の host が戻り先と食い違い、サインインが通らない） | `http://127.0.0.1:8805` |
-| `CALLBOARD_EXCHANGES_SINCE` | メッセージを送る側（roster）が、返事の先（`replyTo`）を付け始めた時刻（RFC 3339。`2026-11-28T08:00:00Z` の形）。課題の一覧と課題の筋（[画面](ui.md)）が、それより前に送った頼みを、返事が無くても待ちにしない。値は、送る側が、どの返事にも `replyTo` を付けるようになった時刻（roster なら、#295・#297・#298 のうち最後の #298 を、動かしている checkout に入れた時刻。早すぎる時刻にすると、その間の問いが返事待ちに見える） | 無い（どの頼みも数える） |
+| `CALLBOARD_EXCHANGES_SINCE` | メッセージを送る側（roster）が、返事の先（`replyTo`）を付け始めた時刻（RFC 3339。`2026-11-28T08:00:00Z` の形）。課題の一覧と課題のやりとり（[画面](ui.md)）が、それより前に送った頼みを、返事が無くても待ちにしない。値は、送る側が、どの返事にも `replyTo` を付けるようになった時刻（roster なら、#295・#297・#298 のうち最後の #298 を、動かしている checkout に入れた時刻。早すぎる時刻にすると、その間の問いが返事待ちに見える） | 無い（どの頼みも数える） |
 
 - 聞く先と link の頭は、どれも `http://<host>:<port>` の形だけを受ける（path・`https://` は受けない）。
 - hexascope と authzdesk は、callboard が聞かない（頭の帯から移るだけ）ので、link の頭だけを持つ。既定があるので、書かなくても帯にいつも出る。

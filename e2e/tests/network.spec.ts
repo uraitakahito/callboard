@@ -547,7 +547,7 @@ test('釦「動いている課題へ」は、離れた筋のセッションが�
   expect(await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.sessions.filter((a: any) => a.live && a.lane).length)).toBe(3);
 });
 
-test('課題の名を押すと、図の横に課題の盤を出し、盤の link でセッションの盤と課題の筋の画面へ行ける。戻ると前の盤、閉じると盤が消える', async ({ page, request }) => {
+test('課題の名を押すと、図の横に課題の盤を出し、盤の link でセッションの盤と課題のやりとりの画面へ行ける。戻ると前の盤、閉じると盤が消える', async ({ page, request }) => {
   // t-99 のメッセージ（依頼書と、それに返した【done】の往復 1 つ）を、この試験の project に置く。
   const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   const message = (heading: string, from: string, to: string, sentAt: string, change: Partial<Message> = {}): Message => ({
@@ -565,7 +565,7 @@ test('課題の名を押すと、図の横に課題の盤を出し、盤の link
   await expect(panel).toHaveAttribute('data-task', 't-99');
   await expect(panel.locator('#session-panel-name')).toHaveText('t-99');
   await expect(panel.locator('#task-messages dd').first()).toHaveText('2');
-  await expect(panel.locator('#task-lane dt')).toHaveText(['筋の始め', '筋の終わり']);
+  await expect(panel.locator('#task-lane dt')).toHaveText(['始め', '終わり']);
   await expect(panel.locator('#task-sessions li')).toHaveCount(1);
 
   // 筋のセッションの名: 頁を読み直さずに、そのセッションの盤へ替わる。
@@ -582,9 +582,9 @@ test('課題の名を押すと、図の横に課題の盤を出し、盤の link
   await expect(page.locator('#session-panel')).toHaveCount(0);
   expect(new URL(page.url()).searchParams.has('task')).toBe(false);
 
-  // 課題の筋の画面へは、盤の link で行く。
+  // 課題のやりとりの画面へは、盤の link で行く。
   await open(page, '/graph/network?task=t-99');
-  await page.locator('#session-panel').getByRole('link', { name: 'メッセージの画面へ（課題の筋）' }).click();
+  await page.locator('#session-panel').getByRole('link', { name: 'この課題のやりとりを見る' }).click();
   await expect(page).toHaveURL('/messages/tasks/t-99');
 });
 
@@ -626,9 +626,9 @@ test('セッションの盤の「課題とメッセージ」の課題の link �
   await expect(panel).toHaveAttribute('data-task', 't-23zs');
   await expect(page).toHaveURL(/[?&]task=t-23zs(&|$)/);
   expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1);
-  // 記録の無い課題: 数の代わりにそう書き、課題の筋の画面への link は出さない。
+  // 記録の無い課題: 数の代わりにそう書き、課題のやりとりの画面への link は出さない。
   await expect(panel.locator('#task-messages')).toContainText('メッセージの記録はありません');
-  await expect(panel.getByRole('link', { name: 'メッセージの画面へ（課題の筋）' })).toHaveCount(0);
+  await expect(panel.getByRole('link', { name: 'この課題のやりとりを見る' })).toHaveCount(0);
 });
 
 test('セッションに重ねた時の説明は、人にだけ種類（人）を付け、人のほかには役割の名を出し、状態は稼働中・停止・停止（推し）と書く', async ({ page }) => {

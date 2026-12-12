@@ -2,6 +2,15 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+「課題の筋」の言い方を替え、相関図の説明の文を短くする版（t-hars）。初めて使う人に、押すと何が出るかが伝わるように。道・設定・呼ぶ先の要る版は 5.4.0 と同じ。
+
+- **課題のやりとり**: 課題 1 つのメッセージを往復で並べる画面（`/messages/tasks/<Key>`）の呼び名を「課題の筋」から「課題のやりとり」にした。相関図の課題の盤の link は「この課題のやりとりを見る」（前は「メッセージの画面へ（課題の筋）」。英語は「Show this task's thread」）、メッセージの一覧の Key の説明・課題の一覧の断り・tab の題（「<Key> のやりとり ・ メッセージの記録 ・ callboard」）も合わせた。道と code の名（thread）は替えない。
+- **課題の盤の見出し**: 「課題の筋」を「課題の期間」に、行を「始め」「終わり」に、「筋のセッション（登場の順）」を「この課題のセッション（登場の順）」にした（英語は「Issue period」「Start」「End」「Sessions of this issue」）。図の線の名（説明の文の「課題の筋」）は替えない。
+- **説明の文**: 頭の「奥行きは時刻で、手前が期間の終わり（今）、奥ほど古い時刻です。」（英語の画面は「Depth is time: …」）を消した。図の目盛りの輪と時刻の字で見れば分かるため。
+- 訳の鍵は `messages.toThread`・`thread.title`・`tasks.older`・`network.legend`・`network.task.*` の文を替えた（鍵は同じ）。
+
 ## 5.4.0
 
 相関図で課題の名を押すと、図の横に課題の盤を出す版（t-fg7q）。前は課題の筋の画面へ移り、図から離れた。道を 1 つ足した。設定・呼ぶ先の要る版は 5.3.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v5.4.0` にして起こし直す）。

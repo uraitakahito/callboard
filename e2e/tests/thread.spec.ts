@@ -1,4 +1,4 @@
-// 課題の筋（/messages/tasks/<Key>）を、本物の pagetray を相手に、本物の browser で見る。
+// 課題のやりとり（/messages/tasks/<Key>）を、本物の pagetray を相手に、本物の browser で見る。
 // HTML の字と棒の位置は crates/server/tests/thread.rs（Rust）が見るので、ここは browser でしか見えない物（棒が CSS の色で描かれ、
 // 幅を持つこと・CSP の違反が無いこと・行が開くこと・英語への差し替え・新着の印）と、人が押してたどる道を見る。
 import { expect, test } from '@playwright/test';
@@ -32,13 +32,13 @@ async function place(request: Parameters<typeof putMessage>[0]): Promise<void> {
 const rows = (page: import('@playwright/test').Page) => page.locator('#list details.xrow');
 const row = (page: import('@playwright/test').Page, id: string) => page.locator(`#list details.xrow[data-id="${id}"]`);
 
-test('メッセージの一覧の Key から課題の筋へ。往復は色の付いた棒、片道は印。行を押すと頼みと返事の全文。console の誤りも CSP の違反も無い', async ({ page, request }) => {
+test('メッセージの一覧の Key から課題のやりとりへ。往復は色の付いた棒、片道は印。行を押すと頼みと返事の全文。console の誤りも CSP の違反も無い', async ({ page, request }) => {
   const problems = collectProblems(page);
   await place(request);
   await page.goto(`/messages?project=${PROJECT}`);
   await messageRow(page, PROJECT, 'b1').locator('a.task').click();
   await expect(page).toHaveURL(new RegExp(`/messages/tasks/TH-1\\?project=${PROJECT}$`));
-  await expect(page).toHaveTitle('TH-1 の筋 ・ メッセージの記録 ・ callboard');
+  await expect(page).toHaveTitle('TH-1 のやりとり ・ メッセージの記録 ・ callboard');
   await expect(page.locator('.thread-key .status')).toHaveText('済み');
   // 返事（review・done・end）は、頼みの行に入る。
   await expect(rows(page)).toHaveCount(4);
@@ -58,7 +58,7 @@ test('メッセージの一覧の Key から課題の筋へ。往復は色の付
   // 本文は HTML として動かない。
   await row(page, 'm1').locator('summary .kind').click();
   await expect(row(page, 'm1').locator('.parts pre')).toContainText('<img src=x onerror=');
-  await expect(page).toHaveTitle('TH-1 の筋 ・ メッセージの記録 ・ callboard');
+  await expect(page).toHaveTitle('TH-1 のやりとり ・ メッセージの記録 ・ callboard');
   // 本文の中の PR は、短い名の link。
   await expect(row(page, 'r1').locator('a.chip')).toHaveText(['roster#7']);
   await expect(row(page, 'r1').locator('a.chip')).toHaveAttribute('href', 'https://github.com/o/roster/pull/7');

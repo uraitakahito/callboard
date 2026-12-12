@@ -1,5 +1,5 @@
 // 課題の一覧（/messages/tasks）を、本物の pagetray を相手に、本物の browser で見る。HTML の字は crates/server/tests/tasks.rs（Rust）が
-// 見るので、ここは人が押してたどる道（メッセージの一覧 → 課題ごと → 課題の筋）・返事待ちの絞り・英語・新着の印を見る。
+// 見るので、ここは人が押してたどる道（メッセージの一覧 → 課題ごと → 課題のやりとり）・返事待ちの絞り・英語・新着の印を見る。
 // 一覧は置き場の全部（新しい 1,000 通）を読むので、ほかの試験が置いた記録の課題も並ぶ。行は、この試験の課題の Key で名指す。
 import { expect, test } from '@playwright/test';
 import { collectProblems, putMessage, type Message } from './helpers';
@@ -29,7 +29,7 @@ async function place(request: Parameters<typeof putMessage>[0]): Promise<void> {
 
 const row = (page: import('@playwright/test').Page, key: string) => page.locator(`#list li[data-key="${key}"]`);
 
-test('メッセージの一覧の「課題ごと」から課題の一覧へ。行から課題の筋へ。「返事待ちだけ」で絞る。console の誤りも CSP の違反も無い', async ({ page, request }) => {
+test('メッセージの一覧の「課題ごと」から課題の一覧へ。行から課題のやりとりへ。「返事待ちだけ」で絞る。console の誤りも CSP の違反も無い', async ({ page, request }) => {
   const problems = collectProblems(page);
   await place(request);
   await page.goto('/messages');
@@ -46,7 +46,7 @@ test('メッセージの一覧の「課題ごと」から課題の一覧へ。�
   await expect(page).toHaveURL(/\/messages\/tasks\?waiting=1$/);
   await expect(row(page, 'TL-2')).toBeVisible();
   await expect(row(page, 'TL-1')).toHaveCount(0);
-  // 行の Key を押すと、課題の筋。そこから「課題ごと」で戻れる。
+  // 行の Key を押すと、課題のやりとり。そこから「課題ごと」で戻れる。
   await row(page, 'TL-2').locator('a.key').click();
   // 置き場には、ほかの試験の project の記録も在るので、link は project を運ぶ（同じ Key の、別の project の課題と混ぜない）。
   await expect(page).toHaveURL(new RegExp(`/messages/tasks/TL-2\\?project=${PROJECT}$`));
