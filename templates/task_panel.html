@@ -1,0 +1,41 @@
+{#- 選んだ課題の盤（t-fg7q）。相関図の課題の名を押すと、図の横の枠（network_panel.html）の中に出す（crates/server/src/ui/task_panel.rs）。
+   Key の見出しと閉じる link は枠が出す。中のセッションの名の link は ?session= を指し、script はその値で盤を差し替える。
+   並びは plan-2 の 2 章: 課題の筋の画面への link（記録が在る時だけ）・筋の始めと終わり・メッセージの数・筋のセッション。 #}
+{% import "macros.html" as m %}
+{% if let Ok(Some(_)) = messages %}<p><a href="{{ thread }}" data-i18n="network.task.toThread">{{ "network.task.toThread"|t }}</a></p>{% endif %}
+
+<section id="task-lane">
+<h2 data-i18n="network.task.lane.heading">{{ "network.task.lane.heading"|t }}</h2>
+{% if let Some(l) = lane %}
+<dl class="facts">
+<dt data-i18n="network.task.lane.start">{{ "network.task.lane.start"|t }}</dt><dd>{% call m::time(l.start) %}{% endcall %}</dd>
+<dt data-i18n="network.task.lane.end">{{ "network.task.lane.end"|t }}</dt><dd>{% if l.live %}<span class="state on" data-i18n="network.task.lane.live">{{ "network.task.lane.live"|t }}</span>{% else %}{% call m::time(l.end) %}{% endcall %}{% endif %}</dd>
+</dl>
+{% else %}<p class="empty" data-i18n="network.task.lane.none">{{ "network.task.lane.none"|t }}</p>
+{% endif %}
+{% if truncated %}<p class="error" data-i18n="network.task.truncated">{{ "network.task.truncated"|t }}</p>{% endif %}
+</section>
+
+<section id="task-messages">
+<h2 data-i18n="network.task.messages.heading">{{ "network.task.messages.heading"|t }}</h2>
+{% match messages %}{% when Ok(Some(s)) %}
+<dl class="facts">
+<dt data-i18n="network.task.messages.count">{{ "network.task.messages.count"|t }}</dt><dd>{{ s.count }}</dd>
+<dt data-i18n="network.task.messages.exchanges">{{ "network.task.messages.exchanges"|t }}</dt><dd>{{ s.exchanges }}</dd>
+<dt data-i18n="network.task.messages.waiting">{{ "network.task.messages.waiting"|t }}</dt><dd>{{ s.waiting }}</dd>
+<dt data-i18n="network.task.messages.last">{{ "network.task.messages.last"|t }}</dt><dd>{% call m::time(s.last) %}{% endcall %}</dd>
+</dl>
+{% if s.partial %}<p class="muted" data-i18n="thread.partial">{{ "thread.partial"|t }}</p>{% endif %}
+{% when Ok(None) %}<p class="empty" data-i18n="network.task.messages.empty">{{ "network.task.messages.empty"|t }}</p>
+{% when Err(why) %}<p class="error"{{ why.attrs()|safe }}>{{ why }}</p>
+{% endmatch %}
+</section>
+
+{% if let Some(l) = lane %}
+<section id="task-sessions">
+<h2 data-i18n="network.task.sessions">{{ "network.task.sessions"|t }}</h2>
+<ol class="task-sessions">
+{% for s in l.sessions %}<li><a href="{{ hrefs.of(s.id) }}">{{ s.name }}</a> <span class="muted">{% call m::text(s.role) %}{% endcall %}</span> {% call m::presence(s) %}{% endcall %}</li>
+{% endfor %}</ol>
+</section>
+{% endif %}

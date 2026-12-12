@@ -54,7 +54,7 @@ test('引数の誤りは、引数の名を書いた 400 の画面（表の絞り
   for (const [path, word] of [
     [
       '/graph/network?nope=1',
-      '知らない引数: nope（使えるのは label・from・to・session・binding・at・kind・model・effort・active・launched_by・skewed・sort・order・limit・after）',
+      '知らない引数: nope（使えるのは label・from・to・session・task・binding・at・kind・model・effort・active・launched_by・skewed・sort・order・limit・after）',
     ],
     ['/graph/network?label=x', 'label は「鍵:値」の形（x）'],
     ['/graph/network?from=yesterday', '「稼働した期間（から）」の日時を読めません。'],

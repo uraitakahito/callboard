@@ -2,6 +2,15 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+相関図で課題の名を押すと、図の横に課題の盤を出す版（t-fg7q）。前は課題の筋の画面へ移り、図から離れた。道を 1 つ足した。設定・呼ぶ先の要る版は 5.3.0 と同じ。
+
+- **課題の盤**: 筋の手前の端の課題の名を押すと、その課題の筋の始めと終わり・メッセージの数（通数・往復・返事待ち・最後の時刻。課題の筋の画面と同じ数え方）・筋のセッション（登場の順に名・役割・状態）を、セッションの盤と同じ所に出す。課題の筋の画面へは盤の中の link で行く。URL は `?task=<Key>`（`session` と両方なら `session`）。断片の道 `GET /graph/network/task/{key}` を足した。
+- **セッションの盤の link**: 「課題とメッセージ」の節を足した。筋に乗るセッションは課題の盤と名簿の Key のメッセージへ（課題の筋の画面へは課題の盤から）、軸のセッションは名簿の Key が送った・受けたメッセージへ。
+- **待ち**: `?task=` で開いた頁は、課題の盤と下のセッションの表を並べて引き、盤が 4 秒の内に読めなければ、頁と表は出して盤にそう書く。
+- 訳の鍵は `network.panel.taskLabel`・`network.panel.taskNotFound`・`network.task.*`・`profile.related.*` を足し、`network.legend` の文を替えた。
+
 ## 5.3.0
 
 相関図で、セッションの色と形を役割で分ける版（t-ss4n）。前は色が最新の model で、どれが TPM か・Staff Engineer かを図から読めなかった。道・設定・呼ぶ先の要る版は 5.2.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v5.3.0` にして起こし直す）。

@@ -1,15 +1,22 @@
-{#- 相関図の盤（t-q7bu）。選んだセッションの盤（session_panel.html）に、名の見出しと閉じる link を付けた物。相関図の頁（?session=）と、
-   script が引く断片の道（/graph/network/session/{id}）が出す（crates/server/src/ui/network.rs）。 #}
+{#- 相関図の盤（t-q7bu）。選んだセッションの盤（session_panel.html）か、選んだ課題の盤（task_panel.html。t-fg7q）に、名の見出しと閉じる
+   link を付けた物。相関図の頁（?session=・?task=）と、script が引く断片の道（/graph/network/session/{id}・/graph/network/task/{key}）が
+   出す（crates/server/src/ui/network.rs）。枠の data-session か data-task が、script の読む盤の種類と値。 #}
 {% import "macros.html" as m %}
-<aside id="session-panel" class="session-panel" data-session="{{ id }}" aria-labelledby="session-panel-name">
+<aside id="session-panel" class="session-panel" data-{{ kind }}="{{ id }}" aria-labelledby="session-panel-name">
 <header class="session-panel-head">
-<p class="muted" data-i18n="network.panel.label">{{ "network.panel.label"|t }}</p>
+{% if kind == "task" %}<p class="muted" data-i18n="network.panel.taskLabel">{{ "network.panel.taskLabel"|t }}</p>
+<h2 id="session-panel-name">{% if let Some(t) = task %}{{ t.key }}{% else %}<code>{{ id }}</code>{% endif %}</h2>
+{%- else %}<p class="muted" data-i18n="network.panel.label">{{ "network.panel.label"|t }}</p>
 <h2 id="session-panel-name">{% if let Some(p) = panel %}{{ p.me.name }}{% if let Some(k) = p.me.kind %} <span class="kind"{{ k.attrs()|safe }}>{{ k }}</span>{% endif %}{% else %}<code>{{ id }}</code>{% endif %}</h2>
+{%- endif %}
 <a class="session-panel-close" href="{{ close }}" data-close data-i18n="network.panel.close">{{ "network.panel.close"|t }}</a>
 </header>
 {% if let Some(p) = panel -%}
 {{ p|safe }}
 <p class="legend"><span data-i18n="common.asOf">{{ "common.asOf"|t }}</span> {% call m::time(p.as_of) %}{% endcall %}</p>
+{%- else if let Some(t) = task -%}
+{{ t|safe }}
+<p class="legend"><span data-i18n="common.asOf">{{ "common.asOf"|t }}</span> {% call m::time(t.as_of) %}{% endcall %}</p>
 {%- else if let Some(why) = message %}
 <p class="error"{{ why.attrs()|safe }}>{{ why }}</p>
 {%- endif %}

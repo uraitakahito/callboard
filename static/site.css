@@ -315,6 +315,9 @@ ul.plain { margin: 2px 0 0; padding-left: 1.2em; }
 .session-panel-head p { flex-basis: 100%; margin: 0; font-size: 0.8rem; }
 .session-panel-head h2 { margin: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
 .session-panel h2 { font-size: 1.05rem; }
+/* 課題の盤の筋のセッション（登場の順。t-fg7q）。 */
+.task-sessions { margin: 0; padding-left: 1.6em; }
+.task-sessions li { margin: 2px 0; overflow-wrap: anywhere; }
 @media (max-width: 900px) {
   .network-main.with-panel { grid-template-columns: minmax(0, 1fr); }
   .session-panel { max-height: none; min-height: 0; }

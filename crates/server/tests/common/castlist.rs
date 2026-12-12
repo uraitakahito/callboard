@@ -330,6 +330,25 @@ pub fn with_sessions_more(routes: Router, sessions: Vec<Value>) -> Router {
     )
 }
 
+/// [`with_sessions_more`] と同じだが、頁ごとに `delay` だけ待ってから答える（頁の多い、遅い castlist）。
+pub fn with_sessions_more_slow(
+    routes: Router,
+    sessions: Vec<Value>,
+    delay: std::time::Duration,
+) -> Router {
+    let page = json!({"asOf": "2026-11-22T06:00:00Z", "sessions": sessions, "nextToken": "more"});
+    routes.route(
+        "/api/sessions",
+        get(move || {
+            let page = page.clone();
+            async move {
+                tokio::time::sleep(delay).await;
+                answer(StatusCode::OK, &page.to_string())
+            }
+        }),
+    )
+}
+
 /// ほかの道に、ListSessions を断る（503）道を足す（候補を引けない castlist）。
 pub fn with_sessions_down(routes: Router) -> Router {
     routes.route(

@@ -4,7 +4,7 @@
 //! castlist の API の 2 つの答えから組む: セッション 1 つ（GetSession）と、起こした・継いだ線を辿った先（GetSessionLineage。
 //! 上は人の根まで、下は 1 段）。2 つは別々の読みなので、間に記録が足されると、片方にだけ出ることがある（名が引けない
 //! セッションは、id のまま出す）。節「使用量」は 3 つ目の問い（直近 31 日の使用量）で、落ちても盤は出す。
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use askama::Template;
 use aws_smithy_types::{Document, Number};
@@ -16,6 +16,7 @@ use time::OffsetDateTime;
 
 use super::i18n::{Text, filters};
 use super::kind_name;
+use super::network_lanes::{self, Place};
 use super::params::{self, Pairs};
 use super::time::{Time, local, stamp, time};
 use super::usage::{self, ChartView};
@@ -55,9 +56,61 @@ pub struct Hrefs(pub Pairs);
 
 impl Hrefs {
     pub fn of(&self, id: &str) -> String {
+        self.with("session", id)
+    }
+
+    /// その課題を選んだ相関図（課題の盤。t-fg7q）。
+    pub fn task(&self, key: &str) -> String {
+        self.with("task", key)
+    }
+
+    fn with(&self, name: &str, value: &str) -> String {
         let mut pairs = self.0.clone();
-        pairs.push(("session".to_owned(), id.to_owned()));
+        pairs.push((name.to_owned(), value.to_owned()));
         format!("/graph/network?{}", params::query(&pairs))
+    }
+}
+
+/// 盤のセッションの課題とメッセージへの link（t-fg7q）。乗る筋は相関図と同じ決まり（[`network_lanes::place_of`]）で引き、
+/// メッセージは名簿の Key（`tpm.key` のラベル）で引く。
+struct Related {
+    /// 乗る筋の Key（軸のセッション・筋に乗らないセッションは無し）。
+    task: Option<String>,
+    /// 名簿の Key（`tpm.key`。無ければ無し）。
+    key: Option<String>,
+    /// 真ん中の軸のセッション（人と、課題をまたぐセッション）。Key のメッセージを、送った・受けたに分けて出す。
+    axis: bool,
+}
+
+impl Related {
+    fn new(kind: &str, labels: &HashMap<String, String>, name: &str) -> Self {
+        let place = network_lanes::place_of(kind, labels, name);
+        Self {
+            task: match &place {
+                Place::Lane(key) => Some(key.clone()),
+                _ => None,
+            },
+            key: labels
+                .get(network_lanes::KEY)
+                .filter(|k| !k.is_empty())
+                .cloned(),
+            axis: matches!(place, Place::Axis),
+        }
+    }
+
+    /// 欄を出すか（課題も名簿の Key も無ければ出さない。軸のセッションは Key があれば出す）。
+    fn shown(&self) -> bool {
+        self.task.is_some() || self.key.is_some()
+    }
+
+    /// メッセージの一覧の、名簿の Key で絞った URL（`key=`・`from=`・`to=`）。
+    fn messages(&self, by: &str) -> Option<String> {
+        self.key.as_deref().map(|k| {
+            format!(
+                "/messages?{}",
+                params::query(&[(by.to_owned(), k.to_owned())])
+            )
+        })
     }
 }
 
@@ -104,6 +157,8 @@ pub struct SessionPanel {
     issuer: String,
     registered: Time,
     pub me: Me,
+    /// 課題とメッセージへの link の欄（t-fg7q）。
+    related: Related,
     current: Option<CurrentSetting>,
     bindings: Vec<BindingRow>,
     /// 起こした人（根の人から、このセッションの手前まで）。線の種類の名も。
@@ -147,10 +202,10 @@ pub fn window(span: Span, now: OffsetDateTime) -> (OffsetDateTime, OffsetDateTim
     (start.max(back(WINDOW_MAX)).min(back(WINDOW_MIN)), end)
 }
 
-/// 盤を引いた結果。
-pub enum Loaded {
-    Found(Box<SessionPanel>),
-    /// 無いセッション（形の違う id・castlist が知らない・断った）。
+/// 盤を引いた結果（相関図の課題の盤 [`super::task_panel`] も、同じ形で返す）。
+pub enum Loaded<T = SessionPanel> {
+    Found(Box<T>),
+    /// 無いセッション（形の違う id・castlist が知らない・断った）・無い課題（形の違う Key）。
     NotFound,
     /// castlist に聞けない（訳）。
     Unavailable(Text),
@@ -457,7 +512,9 @@ fn panel(
         exited: me.last_exited_at.as_ref().and_then(at),
         present: me.present,
     };
+    let related = Related::new(&me.kind, &me.labels, &me.name);
     Some(SessionPanel {
+        related,
         id: session.id.clone(),
         issuer: session.issuer.clone(),
         registered: time(&session.received_at),

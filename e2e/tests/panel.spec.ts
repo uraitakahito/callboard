@@ -104,3 +104,24 @@ test('前のプロフィールの道（/actors/<id>）は、308 で相関図へ�
   await expect(page.locator('#session-panel-name')).toHaveText('se.1');
   await expect(page.locator('#network')).toHaveAttribute('data-state', 'ready');
 });
+
+test('盤の「課題とメッセージ」は、筋のセッションに課題の盤と名簿の Key のメッセージ、軸のセッションに送った・受けたメッセージへの link を出し、メッセージの画面へ移る', async ({ page, request }) => {
+  const se1 = await byName(request, 'se.1');
+  const tpm1 = await byName(request, 'tpm.1');
+  // 筋（t-23zs）に乗る se.1: 課題の盤と、名簿の Key のメッセージ。課題の筋の画面へは、課題の盤から移る（t-fg7q）。
+  await openPanel(page, se1.id);
+  const related = page.locator('#session-panel #related');
+  await expect(related.getByRole('link')).toHaveText(['課題 t-23zs（課題の盤へ）', 'このセッションの Key のメッセージ']);
+  await expect(related.locator('a[href^="/messages/tasks/"]')).toHaveCount(0);
+  await related.getByRole('link', { name: 'このセッションの Key のメッセージ' }).click();
+  await expect(page).toHaveURL('/messages?key=t-23zs');
+
+  // 真ん中の軸の tpm.1: 名簿の Key が送った・受けたメッセージ。課題の link は出さない。
+  await openPanel(page, tpm1.id);
+  await expect(related.getByRole('link')).toHaveText(['このセッションの Key が送ったメッセージ', 'このセッションの Key が受けたメッセージ']);
+  await related.getByRole('link', { name: 'このセッションの Key が受けたメッセージ' }).click();
+  await expect(page).toHaveURL('/messages?to=t-23zs');
+  await page.goBack();
+  await related.getByRole('link', { name: 'このセッションの Key が送ったメッセージ' }).click();
+  await expect(page).toHaveURL('/messages?from=t-23zs');
+});

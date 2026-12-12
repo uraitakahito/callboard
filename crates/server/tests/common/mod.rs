@@ -169,6 +169,53 @@ pub fn pagetray_routes() -> Router {
     Router::new().route("/healthz", route(|| async { pagetray_health("1.1.1") }))
 }
 
+/// メッセージを返す偽の pagetray（tests/thread.rs と tests/network.rs の課題の盤）。ListMessages は Key の完全一致（`key`）で絞って
+/// 新しい順に返し、候補（GetMessageFacets）は `keys`。
+pub fn pagetray_messages(records: Vec<serde_json::Value>, keys: &[&str]) -> Router {
+    pagetray_messages_slow(records, keys, Duration::ZERO)
+}
+
+/// [`pagetray_messages`] と同じだが、記録の道（`/api/messages`）が `delay` だけ待ってから答える（遅い pagetray）。
+pub fn pagetray_messages_slow(
+    records: Vec<serde_json::Value>,
+    keys: &[&str],
+    delay: Duration,
+) -> Router {
+    use axum::extract::RawQuery;
+    use serde_json::{Value, json};
+    let facets = json!({
+        "states": [], "to": [], "from": [], "projects": [],
+        "keys": keys.iter().map(|k| json!({ "value": k, "count": 1 })).collect::<Vec<_>>(),
+    });
+    pagetray_routes()
+        .route(
+            "/api/messages",
+            route(move |RawQuery(query): RawQuery| {
+                let records = records.clone();
+                async move {
+                    tokio::time::sleep(delay).await;
+                    let query = query.unwrap_or_default();
+                    let key = query
+                        .split('&')
+                        .find_map(|p| p.strip_prefix("key="))
+                        .unwrap_or_default()
+                        .to_owned();
+                    let mut found: Vec<Value> =
+                        records.into_iter().filter(|m| m["key"] == key).collect();
+                    found.reverse();
+                    json(StatusCode::OK, &json!({ "messages": found }).to_string())
+                }
+            }),
+        )
+        .route(
+            "/api/messages/facets",
+            route(move || {
+                let facets = facets.clone();
+                async move { json(StatusCode::OK, &facets.to_string()) }
+            }),
+        )
+}
+
 /// link の頭（試験の値。聞く先と違う所にして、取り違えを見分ける）。
 pub const ARTIFACT_SHELF_LINK: &str = "http://127.0.0.1:18801";
 
