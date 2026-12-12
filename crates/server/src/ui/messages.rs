@@ -153,7 +153,7 @@ struct Row {
     id: String,
     /// Key を書かずに置いた記録は空。
     key: String,
-    /// その Key の課題の筋（`/messages/tasks/{key}`）の URL。Key が無い・課題の Key の形でない記録には無い。
+    /// その Key の課題のやりとり（`/messages/tasks/{key}`）の URL。Key が無い・課題の Key の形でない記録には無い。
     task_href: Option<String>,
     heading: String,
     from: String,

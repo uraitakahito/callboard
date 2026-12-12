@@ -1,6 +1,6 @@
 {#- 選んだ課題の盤（t-fg7q）。相関図の課題の名を押すと、図の横の枠（network_panel.html）の中に出す（crates/server/src/ui/task_panel.rs）。
    Key の見出しと閉じる link は枠が出す。中のセッションの名の link は ?session= を指し、script はその値で盤を差し替える。
-   並びは plan-2 の 2 章: 課題の筋の画面への link（記録が在る時だけ）・筋の始めと終わり・メッセージの数・筋のセッション。 #}
+   並びは plan-2 の 2 章: 課題のやりとりの画面への link（記録が在る時だけ）・課題の期間（筋の始めと終わり）・メッセージの数・この課題のセッション。 #}
 {% import "macros.html" as m %}
 {% if let Ok(Some(_)) = messages %}<p><a href="{{ thread }}" data-i18n="network.task.toThread">{{ "network.task.toThread"|t }}</a></p>{% endif %}
 

@@ -3,7 +3,7 @@
 //! - 筋は、相関図の材料と同じ読み（[`super::network::read_sessions`]。castlist の `ListSessions` を稼働の窓で）と同じ決まり
 //!   （[`network_lanes::build`]）で組み、Key を [`network_lanes::fold`] でそろえて探す（`?task=ai-47` と `?task=AI-47` は同じ盤）。
 //!   見せる Key は、図の課題の名と同じく build が選んだ字（ラベルから取った字を先に使う）。人と帯のための `GetTimeline` は読まない。
-//! - メッセージの数は、課題の筋の画面（[`super::thread`]）と同じ読み（`<Key>` と `<Key>.*` の記録を、みなの project で）と同じ往復の決め方
+//! - メッセージの数は、課題のやりとりの画面（[`super::thread`]）と同じ読み（`<Key>` と `<Key>.*` の記録を、みなの project で）と同じ往復の決め方
 //!   （[`exchanges::build`]）で数える（2 つの画面の数が食い違わない）。
 //! - castlist と pagetray は並べて読む。pagetray に聞けない時は、メッセージの欄に訳を書き、ほかの欄は出す。
 use time::OffsetDateTime;
@@ -27,7 +27,7 @@ use crate::App;
 pub struct TaskPanel {
     /// 見せる Key（期間に筋があれば筋の字、無ければ URL の字）。
     pub key: String,
-    /// 課題の筋の画面（`/messages/tasks/<Key>`）。
+    /// 課題のやりとりの画面（`/messages/tasks/<Key>`）。
     thread: String,
     /// 期間の中の筋（無ければ「この期間に、この課題のセッションはありません」）。
     lane: Option<Lane>,
@@ -59,13 +59,13 @@ struct Member {
     presence: Option<(Text, String)>,
 }
 
-/// メッセージの数（課題の筋の画面の頭と同じ数え方）。
+/// メッセージの数（課題のやりとりの画面の頭と同じ数え方）。
 struct Summary {
     count: usize,
     exchanges: usize,
     waiting: usize,
     last: Time,
-    /// 読み切れていないかもしれない（課題の筋の画面と同じ印）。
+    /// 読み切れていないかもしれない（課題のやりとりの画面と同じ印）。
     partial: bool,
 }
 
@@ -192,7 +192,7 @@ fn role_name(role: Option<&str>) -> Text {
     }
 }
 
-/// メッセージの数（課題の筋の画面と同じ数え方）。記録が無ければ無し。
+/// メッセージの数（課題のやりとりの画面と同じ数え方）。記録が無ければ無し。
 fn summary(
     app: &App,
     found: &[crate::upstream::pagetray::Message],

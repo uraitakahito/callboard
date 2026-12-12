@@ -849,7 +849,7 @@ fn lineage_labels(labels: serde_json::Value) -> serde_json::Value {
 }
 
 #[tokio::test]
-async fn 筋に乗るセッションの盤は_課題の盤と名簿の_key_のメッセージへ_link_を出し_課題の筋の画面へは出さない()
+async fn 筋に乗るセッションの盤は_課題の盤と名簿の_key_のメッセージへ_link_を出し_課題のやりとりの画面へは出さない()
  {
     let app = start().await;
     // se.1 は tpm.key が t-23zs（筋 t-23zs に乗る）。
@@ -866,7 +866,7 @@ async fn 筋に乗るセッションの盤は_課題の盤と名簿の_key_の�
         related.contains(">課題 t-23zs（課題の盤へ）</span>"),
         "{related}"
     );
-    // 課題の筋の画面へは、課題の盤から移る（盤が記録の有無を見て link を出す。記録の無い課題で 404 へ行かないため）。
+    // 課題のやりとりの画面へは、課題の盤から移る（盤が記録の有無を見て link を出す。記録の無い課題で 404 へ行かないため）。
     assert!(!related.contains("/messages/tasks/"), "{related}");
     assert!(
         related.contains("href=\"/messages?key=t-23zs\""),

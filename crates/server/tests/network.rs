@@ -147,7 +147,7 @@ async fn 相関図の_v_の_href_は_束ねた_library_と_css_と_network_js_�
         assert!(served.len() > 500, "{path}");
     }
     // network.js は、材料を data-src から引き、押したセッションは盤の断片（/graph/network/session/<id>）を DOMParser で読んで出し、
-    // 課題の名は課題の盤の断片（/graph/network/task/<Key>）を同じく読んで出し（t-fg7q。前は課題の筋の画面へ移った）、字を innerHTML で
+    // 課題の名は課題の盤の断片（/graph/network/task/<Key>）を同じく読んで出し（t-fg7q。前は課題のやりとりの画面へ移った）、字を innerHTML で
     // 置かず、library の nodeLabel（innerHTML に入る）に名を渡さない。
     let (_, _, script) = app.send(get(href(&body, "/static/network.js"))).await;
     assert!(script.contains("container.dataset.src"), "data-src を読む");
@@ -884,7 +884,7 @@ async fn start_task(pagetray: axum::Router) -> App {
 }
 
 #[tokio::test]
-async fn 課題を名指すと_盤に筋の始めと終わり_メッセージの数_筋のセッションを出し_課題の筋の画面へ_link()
+async fn 課題を名指すと_盤に課題の期間_メッセージの数_この課題のセッションを出し_課題のやりとりの画面へ_link()
  {
     let app = start_task(common::pagetray_messages(task_messages(), &["AI-47"])).await;
     let body = app
@@ -902,7 +902,18 @@ async fn 課題を名指すと_盤に筋の始めと終わり_メッセージの
         "{panel}"
     );
     assert!(panel.contains("href=\"/messages/tasks/AI-47\""), "{panel}");
-    // 筋: 最初の登場（w1 の 01:00Z）から。s1 が稼働中でも、過去の窓では「稼働中」にしない。
+    // 盤の字は「筋」と言わない（t-hars）: link は「この課題のやりとりを見る」、見出しは「課題の期間」と「この課題のセッション」。
+    for word in [
+        ">この課題のやりとりを見る</a>",
+        "<h2 data-i18n=\"network.task.lane.heading\">課題の期間</h2>",
+        "<dt data-i18n=\"network.task.lane.start\">始め</dt>",
+        "<dt data-i18n=\"network.task.lane.end\">終わり</dt>",
+        "<h2 data-i18n=\"network.task.sessions\">この課題のセッション（登場の順）</h2>",
+    ] {
+        assert!(panel.contains(word), "{word}: {panel}");
+    }
+    assert!(!panel.contains("筋"), "{panel}");
+    // 課題の期間: 最初の登場（w1 の 01:00Z）から。s1 が稼働中でも、過去の窓では「稼働中」にしない。
     let lane = &panel[panel.find("<section id=\"task-lane\">").unwrap()..];
     assert!(lane.contains(">2026-12-03 10:00:00</time>"), "{lane}");
     // 終わりは窓の終わり（s1 が稼働中）。
@@ -922,7 +933,7 @@ async fn 課題を名指すと_盤に筋の始めと終わり_メッセージの
         messages.contains(">2026-12-03 14:00:00</time>"),
         "{messages}"
     );
-    // 筋のセッション: 登場の順に、相関図のそのセッションの盤への link（今の絞りのまま）と役割。軸の TPM は入らない。
+    // この課題のセッション: 登場の順に、相関図のそのセッションの盤への link（今の絞りのまま）と役割。軸の TPM は入らない。
     let list = &panel[panel.find("<ol class=\"task-sessions\">").unwrap()..];
     let w1 = list.find(">ai-47-swe.1</a>").expect("w1");
     let s1 = list.find(">ai-47-staff.1</a>").expect("s1");
@@ -974,7 +985,7 @@ async fn 課題を名指すと_盤に筋の始めと終わり_メッセージの
 }
 
 #[tokio::test]
-async fn 期間に筋が無く記録も無い課題は_そう書き_課題の筋の画面への_link_を出さない() {
+async fn 期間に筋が無く記録も無い課題は_そう書き_課題のやりとりの画面への_link_を出さない() {
     let app = start_task(common::pagetray_messages(vec![], &[])).await;
     let body = app
         .html(&format!("/graph/network?{TASK_WINDOW}&task=T-x7k2"))
@@ -1020,7 +1031,7 @@ async fn pagetray_に聞けなければ_メッセージの欄に訳を書き_盤
     );
     assert!(body.contains("メッセージの記録を読めません"), "{body}");
     assert!(!body.contains(&down), "{body}");
-    // 筋は出す。記録を読めないので、課題の筋の画面への link は出さない。
+    // 筋は出す。記録を読めないので、課題のやりとりの画面への link は出さない。
     assert!(body.contains(">ai-47-swe.1</a>"), "{body}");
     assert!(!body.contains("/messages/tasks/"), "{body}");
 }
@@ -1183,7 +1194,7 @@ async fn 名の決まりだけの筋は小文字の_key_で見出し_記録は�
         "{panel}"
     );
     assert!(panel.contains(">ai-48-swe.1</a>"), "{panel}");
-    // 記録の Key は字のまま比べるので、筋の字（小文字）では記録が無い。課題の筋の画面への link も出さない。
+    // 記録の Key は字のまま比べるので、筋の字（小文字）では記録が無い。課題のやりとりの画面への link も出さない。
     assert!(
         panel.contains("data-i18n=\"network.task.messages.empty\""),
         "{panel}"

@@ -108,7 +108,7 @@ test('前のプロフィールの道（/actors/<id>）は、308 で相関図へ�
 test('盤の「課題とメッセージ」は、筋のセッションに課題の盤と名簿の Key のメッセージ、軸のセッションに送った・受けたメッセージへの link を出し、メッセージの画面へ移る', async ({ page, request }) => {
   const se1 = await byName(request, 'se.1');
   const tpm1 = await byName(request, 'tpm.1');
-  // 筋（t-23zs）に乗る se.1: 課題の盤と、名簿の Key のメッセージ。課題の筋の画面へは、課題の盤から移る（t-fg7q）。
+  // 筋（t-23zs）に乗る se.1: 課題の盤と、名簿の Key のメッセージ。課題のやりとりの画面へは、課題の盤から移る（t-fg7q）。
   await openPanel(page, se1.id);
   const related = page.locator('#session-panel #related');
   await expect(related.getByRole('link')).toHaveText(['課題 t-23zs（課題の盤へ）', 'このセッションの Key のメッセージ']);

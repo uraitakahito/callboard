@@ -1,4 +1,4 @@
-//! 課題の筋（`GET /messages/tasks/{key}`）: 課題 1 つのメッセージを、頼みから返事までの往復の棒で、時間の上に並べる。
+//! 課題のやりとり（`GET /messages/tasks/{key}`）: 課題 1 つのメッセージを、頼みから返事までの往復の棒で、時間の上に並べる。
 //!
 //! - 課題は、Key の点の前の字でまとめる（`<Key>.staff`・`<Key>.<repo のセッション>` は、親の課題へ）。記録は pagetray の API で読む:
 //!   絞り込みの候補（GetMessageFacets の keys）から `<Key>` と `<Key>.` で始まる Key を選び、Key の完全一致（ListMessages の `key`）で読む。
@@ -48,7 +48,7 @@ const HEAD_CHARS: usize = 60;
 /// 行に出す短い link の数の上限。
 const MAX_CHIPS: usize = 3;
 
-/// その課題の筋の URL。
+/// その課題のやりとりの URL。
 pub fn href(key: &str, project: Option<&str>) -> String {
     let base = format!("/messages/tasks/{}", strict(key));
     match project {

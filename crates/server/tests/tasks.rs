@@ -332,7 +332,7 @@ async fn 続きの頁では_今の様子と返事待ちを出さない_新しい
     );
     assert!(!page.contains(r#"id="waiting""#), "{page}");
     // 頭の注は、続きの頁の字。新しい頁へ戻る link（project は保つ）。続きは、project を保って次の印へ（返事待ちの絞りは運ばない）。
-    assert!(page.contains(r#"<p class="thread-note"><span data-i18n="tasks.older" data-i18n-options="{&#34;n&#34;:2}">続きの 2 通から作っています。これより新しい記録を読んでいないので、今の様子と返事待ちは出していません（課題の筋を開くと出ます）</span> <a href="/messages/tasks?project=p" data-i18n="tasks.newest">新しい頁へ</a></p>"#), "{page}");
+    assert!(page.contains(r#"<p class="thread-note"><span data-i18n="tasks.older" data-i18n-options="{&#34;n&#34;:2}">続きの 2 通から作っています。これより新しい記録を読んでいないので、今の様子と返事待ちは出していません（課題のやりとりを開くと出ます）</span> <a href="/messages/tasks?project=p" data-i18n="tasks.newest">新しい頁へ</a></p>"#), "{page}");
     assert!(!page.contains("tasks.window"), "{page}");
     assert!(page.contains(r#"<a class="more" href="/messages/tasks?project=p&#38;at=abc" data-i18n="common.tray.more">続きを出す</a>"#), "{page}");
 }
@@ -403,7 +403,7 @@ async fn project_は_pagetray_に渡し_link_にも付ける_続きがあれば_
 }
 
 #[tokio::test]
-async fn メッセージの一覧と課題の筋の操作の帯から_課題の一覧へ行ける() {
+async fn メッセージの一覧と課題のやりとりの操作の帯から_課題の一覧へ行ける() {
     let app = start(json!({ "messages": records() })).await;
     let page = app.html("/messages").await;
     assert!(
@@ -419,7 +419,7 @@ async fn メッセージの一覧と課題の筋の操作の帯から_課題の�
         ),
         "{page}"
     );
-    // project を絞って開いた課題の筋からは、同じ project の一覧へ。一覧は、project を画面に持つ（新着の印が、その project の記録でだけ出るように）。
+    // project を絞って開いた課題のやりとりからは、同じ project の一覧へ。一覧は、project を画面に持つ（新着の印が、その project の記録でだけ出るように）。
     let page = app.html("/messages/tasks/K-1?project=p").await;
     assert!(page.contains(r#"<a class="btn" href="/messages/tasks?project=p" data-i18n="messages.toTasks">課題ごと</a>"#), "{page}");
     let page = app.html("/messages/tasks?project=p").await;

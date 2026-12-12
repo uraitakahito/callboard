@@ -30,7 +30,7 @@
 //! four-keys は、ほかの聞く先と違って任意（t-9gxu）。`roster setup` は four-keys を起こさないので、書かなくても起きる。
 //! 書かなければ、入口の four-keys の節と Four Keys の頁（`/four-keys/`）に「設定がありません」と出し、four-keys には聞かない。
 //!
-//! `CALLBOARD_EXCHANGES_SINCE` は、課題の筋（`/messages/tasks/{key}`）が読む。それより前に送った頼みは、返事が無くても待ちにしない
+//! `CALLBOARD_EXCHANGES_SINCE` は、課題のやりとり（`/messages/tasks/{key}`）が読む。それより前に送った頼みは、返事が無くても待ちにしない
 //! （返事の先を付ける前の記録は、頼みと返事がつながっていない）。無ければ、どの頼みも数える。
 
 /// 待ち受ける所の既定（container の中）。

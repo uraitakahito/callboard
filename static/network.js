@@ -612,7 +612,7 @@
       button.addEventListener('click', () => look(button.dataset.view, 800));
     }
 
-    // 押した点: セッションはその盤を、筋の名の札は課題の盤を、図の横に出す（t-fg7q。課題の筋の画面へは、盤の中の link で行く）。
+    // 押した点: セッションはその盤を、筋の名の札は課題の盤を、図の横に出す（t-fg7q。課題のやりとりの画面へは、盤の中の link で行く）。
     drawnWindow = answer.window;
     repaint = () => graph.nodeThreeObject(graph.nodeThreeObject());
     const go = (n) => select(n.kind_ === 'lane' ? { kind: 'task', value: n.key } : { kind: 'session', value: n.id }, true);
