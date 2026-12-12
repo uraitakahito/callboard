@@ -2,6 +2,16 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## 5.1.1
+
+呼ぶ先の castlist・artifact-shelf・pagetray の client を、前の名（「アクター」）を消した castlist 5.0.0 と、その定義を写し直した artifact-shelf 2.0.1・pagetray 4.0.1 の定義で作り直した版（t-2gjz）。画面・道・設定は 5.1.0 と同じ。**要る版: castlist 5.0.0・artifact-shelf 2.0.1・pagetray 4.0.1 から**（この 3 つの定義で作った client で呼び、この 3 つの版で試した）。動かし方（設定）は 5.1.0 と同じ（先に castlist を 5.0.0 に、artifact-shelf を 2.0.1 に、pagetray を 4.0.1 に上げてから、image を `ghcr.io/uraitakahito/callboard:v5.1.1` にして起こし直す）。
+
+- **client の作り直し**: `ci/gen.sh` の定義の tag と digest、`ci/upstream.env` の 3 つの image と版を替え、3 つの crate を作り直した。castlist の client からは、5.0.0 で消えた前の名の操作（`RegisterActor`・`GetActor`・`ListActors`・`GetLineage`・`ListActorSettings`・`GetActorSettingAt`・`ResolveActors`）と型（`ActorId`・`ActorKind`・`ActorSummary`・`ActorRef`）、答えの欄（`actorId`・`actorName`・`actors`・`actor`）と引数（`ListEvents` の `actor`・`ListUsage`・`ListWork` の `actorId`）が消え、`ActorState` は `SessionState` になった。artifact-shelf・pagetray の client からは、答えの送り手の `sender.actor` が消え、送り手の型は `SessionSummary`・`SessionRef` になった（置く要求の古い名 `actorIssuer`・`actorRef` と絞りの `actor` は、相手が断るために `@deprecated` のまま定義に残る。callboard は使わず、server の crate の lint `deprecated = "deny"` で止める）。callboard は 5.1.0 で新しい名だけを使っていたので、code は替えていない。
+- **新しい名の欄の空**: castlist の `sessionId`・`sessions` は 5.0.0 でも `@required @clientOptional`（生成した client では Option で、答えに無ければ空の字・空の並びで埋める）、artifact-shelf・pagetray の送り手の `session` は任意の欄（中の id・名は、答えに無ければ空の字で埋める）のままなので、無い・空の答えを読めない答え（503「答えを読めません」）にする扱いは 5.1.0 のまま残す。
+- **前の URL の受け**: castlist 5.0.0 は、セッションの行の `url` を `/graph/network?session={id}` で返す。callboard の前の引数 `?actor=` の 308 の転送は、置いた後のページや控えの中の古い URL を受けるために残す。
+- **古い版に向けた時**: castlist 4.1.0 より古い版・artifact-shelf 1.1.0 より古い版に向けた時は、5.1.0 と同じく動かない（[動かす](docs/src/run.md)）。castlist 4.1.x・artifact-shelf 1.1.0〜2.0.0・pagetray 3.1.0〜4.0.0 は、callboard が呼ぶ操作と欄の形が同じで動く見込みだが、試していないので支えない。
+- **試験**: 相手の答えを真似る所を 5.0.0・2.0.1 の形にした（偽の castlist のセッションの行の `url` を `/graph/network?session={id}` に、ページの一覧の試験の送り手から `actor` を外した）。
+
 ## 5.1.0
 
 Claude Code の session 1 つの呼び名を「アクター」から「セッション」に替え、呼ぶ先の castlist・artifact-shelf・pagetray を、それぞれが新旧を並べた版で足したセッションの名で呼ぶ版（t-2gjz）。前の道と引数は今の名へ 308 で送るので、外の URL は開き続ける。呼ぶ先の新しい名を使うので、**castlist は 4.1.0 から、artifact-shelf は 1.1.0 から、pagetray は 3.1.0 から**要る。動かし方（設定）は 5.0.0 と同じ（先に castlist・artifact-shelf・pagetray を上げてから、image を `ghcr.io/uraitakahito/callboard:v5.1.0` にして起こし直す）。
