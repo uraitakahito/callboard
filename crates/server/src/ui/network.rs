@@ -6,6 +6,7 @@
 //!
 //! 点を押すと、図の横に選んだセッションの盤（[`super::session_panel`]。プロフィールと同じ中身）を出す（t-q7bu）。頁は `?session=<id>` で
 //! 盤ごと出し、script は断片の道（[`PANEL_ROUTE`]）から盤だけを引いて差し替える。
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use askama::Template;
@@ -17,7 +18,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use super::i18n::{Text, filters};
-use super::network_lanes::{self, Line, Session};
+use super::network_lanes::{self, Line, Session, Spend};
 use super::params::{self, GraphForm, PageError, Pairs, bad_request};
 use super::presence::{self, Presence};
 use super::session_panel::{self, Hrefs, Loaded, SessionPanel};
@@ -25,13 +26,15 @@ use super::session_table::{self, SessionTable, TableForm};
 use super::task_panel::{self, TaskPanel};
 use super::thread;
 use super::time::OFFSET;
+use super::usage::{self, MAX_DAYS, Misfit, Read};
+use super::usage_summary;
 use super::{
     CSS_HREF, NETWORK_JS_HREF, NETWORK3D_CSS_HREF, NETWORK3D_JS_HREF, NavAt, Screen, error_page,
     render,
 };
 use crate::App;
 use crate::errors::reply;
-use crate::upstream::castlist::{SessionEvent, SessionSearch};
+use crate::upstream::castlist::{Cut, SessionEvent, SessionSearch};
 
 /// 下の表を待つ長さ。表は図の脇なので短く待ち、過ぎたら表の所に訳を書く（頁は出す）。盤を先に待った時は、盤と合わせて
 /// [`crate::upstream::TIMEOUT`] の内に収める（callboard 自身の時間切れ [`crate::REQUEST_TIMEOUT`] より先に頁を返す）。
@@ -671,7 +674,88 @@ async fn lanes_answer(
     let now = OffsetDateTime::now_utc();
     let (from, to) = lanes_window(at("from"), at("to"), now)?;
 
-    let (mut sessions, as_of, truncated) = read_sessions(app, label.as_deref(), from, to)
+    // 額（使用量）は窓と絞りだけで決まるので、セッションと線を引くのと並べて聞く（待ちを足さない）。
+    let (drawn, spend) = tokio::join!(
+        lanes_drawn(app, label.as_deref(), from, to),
+        lanes_spend(app, label.clone(), from, to, now),
+    );
+    let (sessions, lines, as_of, truncated) = drawn?;
+    Ok(network_lanes::build(
+        &sessions,
+        &lines,
+        (millis(from), millis(to)),
+        millis(now),
+        as_of.unwrap_or(millis(now)),
+        truncated,
+        &spend,
+    ))
+}
+
+/// 相関図の額の材料: 期間を時の境に揃え（[`usage::align`]。一覧の額の列と同じ）、使用量を 1 度読む。待つ長さは castlist の口の期限の
+/// まま（使用量の読みは、全部の頁の期限をその少し前に置き、過ぎたら「途中まで」を返す。外から短く切ると、それも捨てる）。
+/// 出せない時は、額を載せず訳だけを返す（図は出す）。
+async fn lanes_spend(
+    app: &App,
+    label: Option<String>,
+    from: OffsetDateTime,
+    to: OffsetDateTime,
+    now: OffsetDateTime,
+) -> Spend {
+    let note = |text: Text| {
+        Some(serde_json::json!({
+            "message": text.to_string(),
+            "code": text.key(),
+            "values": text.values(),
+        }))
+    };
+    let window = match usage::align(Some(from), Some(to), now) {
+        Ok(window) => window,
+        Err(Misfit::TooLong) => {
+            return Spend {
+                note: note(Text::new("network.costNote.tooLong").with_num("days", MAX_DAYS)),
+                ..Spend::default()
+            };
+        }
+        // 始めが終わりより前なのは、窓を決める時に確かめてある。
+        Err(Misfit::NotAfter | Misfit::StartsLater) => return Spend::default(),
+    };
+    let shown = Some((millis(window.0), millis(window.1)));
+    let (hours, note) = match usage::read(app, window, label.into_iter().collect(), None).await {
+        Read::Rows(rows) => (
+            usage_summary::cost_by_hour(&rows)
+                .into_iter()
+                .map(|(id, hours)| {
+                    let hours = hours.into_iter().map(|(hour, cost)| (hour * 1000, cost));
+                    (id, hours.collect())
+                })
+                .collect(),
+            None,
+        ),
+        // 待つ長さは渡していないので、時間切れは castlist の口の締め（全部の頁を待つ時間）で来る。
+        Read::Slow | Read::Cut(Cut::Time) => {
+            (BTreeMap::new(), note(Text::new("network.costNote.slow")))
+        }
+        Read::Cut(Cut::Pages) => (BTreeMap::new(), note(Text::new("network.costNote.tooMany"))),
+        Read::Unreadable(why) => (
+            BTreeMap::new(),
+            note(Text::new("network.costNote.unreadable").with_text("why", &why)),
+        ),
+    };
+    Spend {
+        window: shown,
+        hours,
+        note,
+    }
+}
+
+/// 相関図に描くセッションと線（と、castlist の時点・読み切れなかったか）。
+async fn lanes_drawn(
+    app: &App,
+    label: Option<&str>,
+    from: OffsetDateTime,
+    to: OffsetDateTime,
+) -> Result<(Vec<Session>, Vec<Line>, Option<i64>, bool), PageError> {
+    let (mut sessions, as_of, truncated) = read_sessions(app, label, from, to)
         .await
         .map_err(|e| params::failed("castlist", e))?;
     // 線と出来事は GetTimeline の「登録の窓」で引く。窓の始めは、筋に置くセッションの最も古い登録（期間より前に登録され、期間の中も動いた
@@ -689,7 +773,7 @@ async fn lanes_answer(
     let lines = app
         .castlist
         .timeline_of(
-            label.as_deref(),
+            label,
             aws_smithy_types::DateTime::from_millis(lines_from),
             smithy(to),
         )
@@ -748,14 +832,7 @@ async fn lanes_answer(
             to: l.to,
         })
         .collect();
-    Ok(network_lanes::build(
-        &sessions,
-        &lines,
-        (millis(from), millis(to)),
-        millis(now),
-        as_of.unwrap_or(millis(now)),
-        truncated,
-    ))
+    Ok((sessions, lines, as_of, truncated))
 }
 
 /// 期間に稼働したセッション（castlist の `ListSessions` を稼働の窓で、最初の登場の順に [`LANES_MAX_PAGES`] 頁まで）。返すのは、セッション

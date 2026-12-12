@@ -315,6 +315,25 @@ pub fn context_by_hour(rows: &[Row]) -> Vec<(i64, i64)> {
     hours.into_iter().collect()
 }
 
+/// セッションごとの、時（`to_at` を時の初めに切り下げた時刻。秒）ごとの額（main と subagent の計。時の順）。行の `from_at`〜`to_at` は
+/// その行の最初と最後の API リクエストの時刻で、時の境ではないので、刻みには使わない。
+pub fn cost_by_hour(rows: &[Row]) -> BTreeMap<String, Vec<(i64, i64)>> {
+    let mut sessions: BTreeMap<String, BTreeMap<i64, i64>> = BTreeMap::new();
+    for row in rows {
+        let hour = row.to_at - row.to_at.rem_euclid(3600);
+        let cost = sessions
+            .entry(row.session_id.clone())
+            .or_default()
+            .entry(hour)
+            .or_default();
+        *cost = cost.saturating_add(row.cost);
+    }
+    sessions
+        .into_iter()
+        .map(|(id, hours)| (id, hours.into_iter().collect()))
+        .collect()
+}
+
 /// 行列の地の色の段の境（升の額の、全体の額に対する比の %。下の端）。`[0]` 以上は段 3、`[1]` 以上は段 2、0 より大きければ段 1。
 pub const HEAT: [i64; 2] = [10, 1];
 
@@ -757,6 +776,25 @@ mod tests {
         ];
         assert_eq!(context_by_hour(&rows), [(H, 230_000), (3 * H, 120_000)]);
         assert!(context_by_hour(&[]).is_empty());
+    }
+
+    #[test]
+    fn 時ごとの額は_セッションごとに_main_と_subagent_を足し_時の順に() {
+        const H: i64 = 3600;
+        let rows = [
+            at(main("a", 0, &[(0, 1, 30)]), 3 * H + 1),
+            at(main("a", 0, &[(0, 1, 10)]), H + 10),
+            // 同じ時の main と subagent は足す。
+            at(helper("a", 0, &[(0, 1, 5)]), H + 3_599),
+            // 時の境ちょうどの行は、次の時。
+            at(main("a", 0, &[(0, 1, 7)]), 2 * H),
+            at(helper("b", 0, &[(0, 2, 4)]), H),
+        ];
+        let hours = cost_by_hour(&rows);
+        assert_eq!(hours.len(), 2);
+        assert_eq!(hours["a"], [(H, 15), (2 * H, 7), (3 * H, 30)]);
+        assert_eq!(hours["b"], [(H, 4)]);
+        assert!(cost_by_hour(&[]).is_empty());
     }
 
     // --- model と役割ごとの行列 ---

@@ -5,14 +5,28 @@
 //
 // 見本（直近 24 時間に、みな稼働した）: 課題の筋は 2 本（t-23zs: se.1・se.2、t-99: other.1）、真ん中の軸は 2 つ（人の pm.1、
 // TPM メンバーの tpm.1。名の決まりで役割 tpm）。線は 4 本（起動した 3・引き継いだ 1）。
+// 額（castlist の使用量の行。seed.setup.ts）は、se.1 に $1.75（同じ 1 時間）・other.1 に $0.01。se.2 と軸のセッションには無い。
 import { expect, test, type Page } from '@playwright/test';
 import { putMessage, type Message } from './helpers';
 
 type Span = { start: number; end: number; open: boolean; inferred: boolean };
-type Session = { id: string; name: string; kind: string; lane: string | null; axis: boolean; present: boolean; spans: Span[] };
+type Session = {
+  id: string;
+  name: string;
+  kind: string;
+  lane: string | null;
+  axis: boolean;
+  present: boolean;
+  spans: Span[];
+  /** 期間の額（マイクロドル）と、1 時間ごとの額。 */
+  cost: number;
+  spend: { start: number; end: number; cost: number }[];
+  effort: string | null;
+};
 type Lanes = {
-  lanes: { key: string; live: boolean; sessions: string[] }[];
+  lanes: { key: string; live: boolean; sessions: string[]; cost: number }[];
   sessions: Session[];
+  cost: { window: { from: number; to: number } | null; total: number; note: { code: string } | null };
   edges: { id: string; type: string; from: string; to: string }[];
   unplaced: number;
 };
@@ -647,7 +661,9 @@ test('セッションに重ねた時の説明は、人にだけ種類（人）�
   expect(se1.hidden).toBe(false);
   expect(se1.lines[0]).toBe('se.1');
   expect(se1.lines.join('\n')).not.toContain('AI');
-  expect(se1.lines.at(-1)).toBe('停止');
+  // 額の在るセッションは、終わりに期間の額の行を足す（状態の行はその前）。
+  expect(se1.lines.at(-1)).toBe('額 $1.8（この期間）');
+  expect(se1.lines.at(-2)).toBe('停止');
   // 2 行目は役割の名（役割の分からないセッションは「役割なし」）。人には役割の行を出さない。
   expect(se1.lines[1]).toBe('役割なし');
   const pm = await tip(byName(answer, 'pm.1').id);
@@ -657,12 +673,150 @@ test('セッションに重ねた時の説明は、人にだけ種類（人）�
   const tpm = await tip(byName(answer, 'tpm.1').id);
   expect(tpm.lines[1]).toBe('TPM');
   expect(tpm.lines.at(-1)).toBe('稼働中');
-  expect((await tip(byName(answer, 'other.1').id)).lines.at(-1)).toBe('停止（推し）');
+  const other = await tip(byName(answer, 'other.1').id);
+  expect(other.lines.at(-1)).toBe('額 $0.01（この期間）');
+  expect(other.lines.at(-2)).toBe('停止（推し）');
   // 英語の頁でも、役割の行を選んだ言語の字で出す。
   await page.context().addCookies([{ name: 'callboard-lang', value: 'en', url: test.info().project.use.baseURL! }]);
   await open(page);
   expect((await tip(byName(answer, 'tpm.1').id)).lines[1]).toBe('TPM');
-  expect((await tip(byName(answer, 'se.1').id)).lines[1]).toBe('No role');
+  const se1En = await tip(byName(answer, 'se.1').id);
+  expect(se1En.lines[1]).toBe('No role');
+  expect(se1En.lines.at(-1)).toBe('Cost $1.8 (this period)');
+});
+
+test('管の太さ・軸の点の大きさ・effort の点の数の式は、額と effort で決まり、上限で止まる', async ({ page }) => {
+  await open(page);
+  const got = await page.evaluate(() => {
+    const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+    const usd = (n: number) => n * 1_000_000;
+    return {
+      band: [0, 5, 20, 50].map((n) => net.bandRadius(usd(n))),
+      axis: [0, 25, 100, 500].map((n) => net.axisGrow(usd(n))),
+      dots: ['low', 'medium', 'high', 'xhigh', 'max', null, 'unknown'].map((e) => net.effortDots(e)),
+    };
+  });
+  // 管: $0 は 1.8、1 時間 $20 から上は 4.0（面積が額に沿うように、平方根で太らせる）。
+  expect(got.band[0]).toBe(1.8);
+  expect(got.band[1]).toBeCloseTo(2.9, 5);
+  expect(got.band[2]).toBe(4);
+  expect(got.band[3]).toBe(4);
+  // 軸の点に足す分: $0 は 0、$100 から上は 5。
+  expect(got.axis[0]).toBe(0);
+  expect(got.axis[1]).toBeCloseTo(2.5, 5);
+  expect(got.axis[2]).toBe(5);
+  expect(got.axis[3]).toBe(5);
+  expect(got.dots).toEqual([1, 2, 3, 4, 5, 0, 0]);
+});
+
+test('額を使った 1 時間の管は太く薄く描き、額の無い管は元の太さ。点の上に effort の点、課題の名の札と重ねた説明に額を出す', async ({ page }) => {
+  const answer = await lanes(page);
+  const se1 = byName(answer, 'se.1');
+  const se2 = byName(answer, 'se.2');
+  const other = byName(answer, 'other.1');
+  expect(se1.cost).toBe(1_750_000);
+  expect(se2.cost).toBe(0);
+  expect(answer.lanes.find((l) => l.key === 't-23zs')!.cost).toBe(1_750_000);
+  expect(answer.cost.note).toBeNull();
+  expect(answer.cost.total).toBe(1_760_000);
+  await open(page);
+  type Part = { id: string; start: number; end: number; cost: number; radius: number; opacity: number; lines: string[] };
+  const drawn: { parts: Part[]; want: number } = await page.evaluate(() => {
+    const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+    return { parts: net.bandParts(), want: net.bandRadius(1_750_000) };
+  });
+  // se.1 の管は、$1.75 を使った 1 時間の所が太い（1.8 より太く、式の値）。その所に重ねると、その 1 時間の額を出す。
+  const paid = drawn.parts.filter((p) => p.id === se1.id && p.cost > 0);
+  expect(paid.length).toBeGreaterThan(0);
+  for (const p of paid) {
+    expect(p.cost).toBe(1_750_000);
+    expect(p.radius).toBeCloseTo(drawn.want, 5);
+    expect(p.radius).toBeGreaterThan(1.8);
+    expect(p.lines.at(-1)).toBe('この 1 時間 $1.8');
+  }
+  // 額の無い se.2 の管は元の太さ・元の濃さ（稼働中の帯は 0.95、停止した帯は 0.75）で、額の行を出さない。
+  const free = drawn.parts.filter((p) => p.id === se2.id);
+  expect(free.length).toBeGreaterThan(0);
+  for (const p of free) {
+    expect(p.cost).toBe(0);
+    expect(p.radius).toBe(1.8);
+    expect(p.lines.join('\n')).not.toContain('$');
+  }
+  for (const p of free) expect([0.95, 0.75]).toContain(p.opacity);
+  // 太い管は薄くする（光で点と札を覆わないように。いちばん太い管で 45% 落とす）。se.1 は停止した帯（元は 0.75）。
+  for (const p of paid) expect(p.opacity).toBeCloseTo(0.75 * (1 - (0.45 * (p.radius - 1.8)) / (4 - 1.8)), 5);
+  // effort の点: 材料の effort の段の数（low 1 〜 max 5）。人には付けない。
+  const steps = ['low', 'medium', 'high', 'xhigh', 'max'];
+  const dots = (id: string) => page.evaluate((nodeId) => (window as unknown as { callboardNetwork: any }).callboardNetwork.dots(nodeId), id);
+  expect(other.effort).toBe('low');
+  expect(await dots(other.id)).toBe(1);
+  for (const a of answer.sessions) {
+    expect(await dots(a.id), a.name).toBe(a.kind === 'human' ? 0 : steps.indexOf(a.effort ?? '') + 1);
+  }
+  expect(await dots(byName(answer, 'pm.1').id)).toBe(0);
+  // 課題の名の札は、名の後に期間の額。
+  const tag = (key: string) => page.evaluate((k) => (window as unknown as { callboardNetwork: any }).callboardNetwork.tag(k), key);
+  expect(await tag('t-23zs')).toBe('t-23zs $1.8');
+  expect(await tag('t-99')).toBe('t-99 $0.01');
+  // セッションに重ねた説明: 額の在るセッションは終わりに期間の額、無いセッションには出さない。
+  const describe = (id: string) => page.evaluate((nodeId) => (window as unknown as { callboardNetwork: any }).callboardNetwork.describe(nodeId), id);
+  expect((await describe(se1.id)).at(-1)).toBe('額 $1.8（この期間）');
+  expect((await describe(se2.id)).join('\n')).not.toContain('$');
+});
+
+test('図の上に額の期間と計を書き、凡例に管の太さと effort の点の行を出す（日本語と英語）。31 日を越える期間は、額を出さない訳を書く', async ({ page }) => {
+  const answer = await lanes(page);
+  await open(page);
+  const local = (ms: number) =>
+    new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(ms));
+  const line = page.locator('#network-cost');
+  await expect(line).toBeVisible();
+  const { from, to } = answer.cost.window!;
+  // 額の期間は、UTC の時の境に揃える。
+  expect(from % 3_600_000).toBe(0);
+  expect(to % 3_600_000).toBe(0);
+  await expect(line).toHaveText(`額の期間: ${local(from)} から ${local(to)}（UTC の時の境に揃えています）。計 $1.8`);
+  await expect(page.locator('#legend li:has(.key.band.spend)')).toHaveText('管の太さ: その 1 時間に使った額（1 時間 $20 で上限）');
+  await expect(page.locator('#legend li:has(.effort-key)')).toHaveText('点の上の小さな点: effort（low 1 〜 max 5。記録なしは点なし）');
+  // 31 日を越える期間: 額を読まず、訳を書く。管はどれも元の太さ。
+  const long = `from=${encodeURIComponent(new Date(Date.now() - 40 * 86_400_000).toISOString())}&to=${encodeURIComponent(new Date(Date.now() + 60_000).toISOString())}`;
+  const wide = await lanes(page, `?${long}`);
+  expect(wide.cost.note?.code).toBe('network.costNote.tooLong');
+  expect(wide.cost.window).toBeNull();
+  await open(page, `/graph/network?${long}`);
+  await expect(line).toHaveText('期間が 31 日を越えるので、額は出しません（管はどれも同じ太さで描いています）。');
+  const radii: number[] = await page.evaluate(() =>
+    (window as unknown as { callboardNetwork: any }).callboardNetwork.bandParts().map((p: { radius: number }) => p.radius),
+  );
+  expect(radii.length).toBeGreaterThan(0);
+  expect(new Set(radii)).toEqual(new Set([1.8]));
+  // 英語の頁。
+  await page.context().addCookies([{ name: 'callboard-lang', value: 'en', url: test.info().project.use.baseURL! }]);
+  await open(page, `/graph/network?${long}`);
+  await expect(line).toHaveText('The period is longer than 31 days, so cost is not shown (all tubes are drawn at the same width).');
+  await open(page);
+  await expect(line).toContainText('Cost period: ');
+  await expect(line).toContainText('(aligned to UTC hour boundaries). Total $1.8');
+  await expect(page.locator('#legend li:has(.key.band.spend)')).toHaveText('Tube width: cost in that hour (capped at $20 per hour)');
+  await expect(page.locator('#legend li:has(.effort-key)')).toHaveText('Small dots above a node: effort (low 1 to max 5; none when not recorded)');
+});
+
+test('額を使ったセッションの所へ寄った写しを、明るい色と暗い色で報告に付ける', async ({ page }, info) => {
+  const answer = await lanes(page);
+  const se1 = byName(answer, 'se.1');
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await open(page);
+    await page.evaluate((id) => {
+      const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+      const n = net.graph.graphData().nodes.find((x: any) => x.id === id);
+      net.graph.cameraPosition({ x: n.fx * 1.5, y: n.fy * 1.5 + 40, z: n.fz + 90 }, { x: n.fx, y: n.fy, z: n.fz }, 0);
+    }, se1.id);
+    await page.locator('#network').scrollIntoViewIfNeeded();
+    // カメラを動かした後の絵が描かれるのを待つ。
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(null)))));
+    await info.attach(`相関図（額を使ったセッションの所・${scheme === 'light' ? '明るい色' : '暗い色'}）`, { body: await page.locator('#network').screenshot(), contentType: 'image/png' });
+  }
 });
 
 test('説明の字は字のまま置き、HTML として読まない', async ({ page }) => {

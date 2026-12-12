@@ -170,6 +170,42 @@ pub(super) fn unreadable(failure: Failure) -> Text {
     }
 }
 
+/// 窓の使用量の行か、出せない訳（一覧の額の列と、相関図の帯の太さが、同じ読み方をする）。
+pub(super) enum Read {
+    Rows(Vec<summary::Row>),
+    /// 待つ長さの内に読めなかった。
+    Slow,
+    /// 途中で止まった（行が多すぎた・時間内に読み切れなかった）。そこまでの行は使わない（額が欠ける）。
+    Cut(Cut),
+    Unreadable(Text),
+}
+
+/// 揃えた期間（[`align`]）の使用量の行を読む（ListUsage を 1 度。頁はみな引く）。`wait` は待つ長さ（無ければ、castlist の口の
+/// 期限のまま）。
+pub(super) async fn read(
+    app: &App,
+    window: (OffsetDateTime, OffsetDateTime),
+    labels: Vec<String>,
+    wait: Option<std::time::Duration>,
+) -> Read {
+    let search = search(window, labels, None);
+    let asked = app.castlist.usage(&search);
+    let found = match wait {
+        Some(wait) => match tokio::time::timeout(wait, asked).await {
+            Ok(found) => found,
+            Err(_) => return Read::Slow,
+        },
+        None => asked.await,
+    };
+    match found {
+        Ok(answer) => match answer.truncated {
+            Some(cut) => Read::Cut(cut),
+            None => Read::Rows(rows_of(answer.rows)),
+        },
+        Err(e) => Read::Unreadable(unreadable(e)),
+    }
+}
+
 // --- 数の字 ---
 
 /// 数を 3 桁ごとに区切る（`12,345`）。

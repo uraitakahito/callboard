@@ -356,6 +356,10 @@ ul.plain { margin: 2px 0 0; padding-left: 1.2em; }
 .network-legend .key.launched { box-shadow: 0 0 0 1px var(--key-edge); }
 .network-legend .key.continued { border-top-color: #9085e9; }
 .network-legend .key.band { border-top: 4px solid var(--r-swe); border-radius: 2px; }
+.network-legend .key.band.spend { border-top-width: 9px; opacity: 0.7; }
+.network-legend .effort-key { display: inline-flex; flex: none; gap: 2px; align-items: center; }
+.network-legend .effort-key i { width: 5px; height: 5px; border-radius: 50%; background: #9aa7ba; }
+#network-cost[hidden] { display: none; }
 .noscript { margin: 0 0 12px; }
 
 /* pagetray から移した 2 つの画面（メッセージの一覧 /messages・ページの一覧 /pages/）の、共通の作り（.tray）:
