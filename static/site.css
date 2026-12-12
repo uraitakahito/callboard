@@ -95,8 +95,10 @@ h2 { font-size: 1rem; margin: 0 0 8px; }
 .bar nav { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.9rem; }
 .bar nav a { white-space: nowrap; }
 /* 今の画面の項目（base.html が aria-current="page" を付ける）は、地を強調の色にした塊にする。
-   画面の写しを小さく切っても、暗い画面でも、どの画面の写しかがわかるように（t-u84a）。見た目は t-u84a の proposal-1 の案 A。 */
+   画面の写しを小さく切っても、暗い画面でも、どの画面の写しかがわかるように（t-u84a）。見た目は t-u84a の proposal-1 の案 A。
+   上下の padding は同じ幅の負の margin で打ち消し、字の並びと帯の高さを印の無い画面と同じにする。 */
 .bar nav a[aria-current="page"] {
+  margin: -2px 0;
   padding: 2px 10px;
   border-radius: 6px;
   background: var(--accent);

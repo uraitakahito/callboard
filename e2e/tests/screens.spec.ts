@@ -137,17 +137,25 @@ test('どの画面の頭の帯にも、hexascope と authzdesk を新しい tab 
 
 test('狭い画面（375px）でも、頭の帯は行ごとに折り返し、横にはみ出さず、語の中で折れない', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto('/');
-  await expect(page.locator('header.bar nav.apps a')).toHaveCount(2);
-  const bar = await page.locator('header.bar').evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
-  expect(bar.scroll, JSON.stringify(bar)).toBeLessThanOrEqual(bar.client);
-  for (const link of await page.locator('header.bar a').all()) {
-    const box = (await link.boundingBox())!;
-    expect(box.x + box.width, await link.textContent() ?? '').toBeLessThanOrEqual(375);
-    // 語の中で折れず、↗ も名と同じ行（link は 1 行の高さ）。
-    expect(box.height, await link.textContent() ?? '').toBeLessThan(30);
+  // 今の画面の印（t-u84a）は項目を左右に広げるので、印の付く画面（/usage/）も見る。印は帯の高さを変えない。
+  const heights: number[] = [];
+  for (const path of ['/', '/usage/']) {
+    await page.goto(path);
+    await expect(page.locator('header.bar nav.apps a')).toHaveCount(2);
+    await expect(page.locator('header.bar nav.screens a[aria-current="page"]')).toHaveCount(path === '/' ? 0 : 1);
+    const bar = await page.locator('header.bar').evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    expect(bar.scroll, `${path}: ${JSON.stringify(bar)}`).toBeLessThanOrEqual(bar.client);
+    for (const link of await page.locator('header.bar a').all()) {
+      const box = (await link.boundingBox())!;
+      const name = `${path}: ${await link.textContent() ?? ''}`;
+      expect(box.x + box.width, name).toBeLessThanOrEqual(375);
+      // 語の中で折れず、↗ も名と同じ行（link は 1 行の高さ）。
+      expect(box.height, name).toBeLessThan(30);
+    }
+    // nav の中だけで折ると、今の画面の link が 1 列に積まれて 200px を越えた（review-4）。行ごとに折れば 120px ほど。
+    const height = (await page.locator('header.bar').boundingBox())!.height;
+    expect(height, path).toBeLessThanOrEqual(160);
+    heights.push(await page.locator('header.bar nav.screens').evaluate((el) => el.getBoundingClientRect().height));
   }
-  // nav の中だけで折ると、今の画面の link が 1 列に積まれて 200px を越えた（review-4）。行ごとに折れば 120px ほど。
-  const height = (await page.locator('header.bar').boundingBox())!.height;
-  expect(height).toBeLessThanOrEqual(160);
+  expect(heights[1], JSON.stringify(heights)).toBe(heights[0]);
 });
