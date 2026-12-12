@@ -2,6 +2,17 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## 5.3.0
+
+相関図で、セッションの色と形を役割で分ける版（t-ss4n）。前は色が最新の model で、どれが TPM か・Staff Engineer かを図から読めなかった。道・設定・呼ぶ先の要る版は 5.2.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v5.3.0` にして起こし直す）。
+
+- **色**: セッション・帯・起動した線を、材料の `role` の色にした（TPM 黄・Software Engineer 空色・Staff Engineer 橙・Tech Lead 赤紫・DevOps Engineer 青緑・Sustaining Engineer 砂・Auditor 朱・人 白・役割なし 灰。色の覚えにくい人にも分かれやすい Okabe–Ito の組が基）。線は起こした側の役割の色で、濃さを 0.5 から 0.7 に、幅を 0.4・1.4 から 0.8・1.6 に上げた。動いている帯は緑のまま。色は `site.css` の `--r-*`（明るい色と暗い色で同じ。図の地はいつも暗い）。`--m-*` は使用量の図とタイムラインのために残す。
+- **形**: TPM 立方体・Software Engineer 球・Staff Engineer 三角錐・Tech Lead 六角の板・DevOps Engineer 柱・Sustaining Engineer 横の錠剤・Auditor 逆さの四角錐・人 八面体・役割なし 球。球のほかは暗い角の線を引く。筋の上の止まったセッションを 3.2 から 4.5 に大きくし、動いているセッションの色は 0.7 倍に落とす（光の滲みで形が潰れないように）。
+- **遠くの点**: カメラとの道のりが 700 を越えたら、形と輪を道のり ÷ 700 倍（2.5 倍まで）に大きく描く。名の字は大きくしない。
+- **凡例と説明**: 凡例の model の色の丸を、役割ごとの印（形の SVG）と名に替えた。点に重ねた時の説明に役割の名の行を足した。訳の鍵は `network.keys.role.*`・`network.keys.roleLine`・`network.roles.*` を足し、`network.keys.otherModel`・`network.keys.human` を消した（人の印は `network.keys.role.human`）。
+- **目盛り**: 時刻の目盛りの字を、輪の上 22 から 75 へ上げた（手前の筋の名の字と重ならないように）。
+- model・effort の絞りは今のまま。
+
 ## 5.2.0
 
 頭の帯で、今開いている画面の項目を、地を強調の色にした塊で示す版（t-u84a）。画面の写しを小さく切っても、どの画面の写しかがわかるように。道・設定・呼ぶ先の要る版は 5.1.1 と同じ（image を `ghcr.io/uraitakahito/callboard:v5.2.0` にして起こし直す）。

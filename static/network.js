@@ -6,7 +6,8 @@
 // - 筋のセッションごとに、稼働した間（callboard が返す spans。停止と再入で切れる）を細い管（帯）にする。同じ筋のセッションは、役割の位置から
 //   少しずつ外へずらし、4 段を超えたら内へ折り返して畳む（セッションの多い筋が壁にならないように）。帯に重ねると、名と初めと終わりの時刻。
 // - 描くのは、束ねた 3D の library（static/vendor/network3d.min.js。window.CallboardNetwork3D）。WebGL が無ければ描かず、文を出す。
-// - 色は site.css の色（--m-opus など）を読む。明るい色と暗い色が替われば、塗り直す。地はいつも暗い（光が映えるように）。
+// - 点・帯・線の色は役割で、site.css の色（--r-tpm など）を読む。点の形も役割で分ける（色で分けにくい組も形で分かれる。t-ss4n）。
+//   地はいつも暗い（光が映えるように）ので、役割の色は明るい画面と暗い画面で同じ。遠くの点は形だけを大きく描く（名の札は大きくしない）。
 // - 字は DOM の textContent でだけ置く（innerHTML は使わない）。点に重ねた時の説明も、library の nodeLabel（innerHTML に入る）を使わない。
 // - 点か帯を押すと、図の横に選んだセッションの盤（プロフィールと同じ中身。t-q7bu）を出す。盤は callboard が HTML の断片で返す
 //   （/graph/network/session/<id>。DOMParser で読み、要素ごと差し替える）。URL は ?session=<id> と今の期間を持ち、戻る・進むで盤も替わる。
@@ -42,6 +43,26 @@
   const TICK_TEXT = '#6f9cc8';
   /** 選んだセッションの印の色。 */
   const SELECTED = '#ffffff';
+  /** 角の線の色（光を当てない絵でも、面の向きの境が見えて形が分かる）。 */
+  const EDGE = '#02030a';
+  /** 遠くの点の形を大きくする: カメラとの道のりが NEAR を越えたら、道のり ÷ NEAR 倍（GROW 倍まで）。 */
+  const NEAR = 700;
+  const GROW = 2.5;
+
+  /** 役割ごとの色の鍵（site.css の --r-<鍵>・字の鍵 network.roles.<鍵>）と形。 */
+  const ROLES = {
+    'tpm': { key: 'tpm', shape: 'cube' },
+    'software-engineer': { key: 'swe', shape: 'sphere' },
+    'staff-engineer': { key: 'staff', shape: 'pyramid' },
+    'tech-lead': { key: 'lead', shape: 'disc' },
+    'devops-engineer': { key: 'devops', shape: 'pillar' },
+    'sustaining-engineer': { key: 'sustaining', shape: 'capsule' },
+    'auditor': { key: 'auditor', shape: 'down' },
+  };
+  const HUMAN = { key: 'human', shape: 'diamond' };
+  /** 役割の分からないセッション（ラベルも名の決まりも無い）。 */
+  const NO_ROLE = { key: 'none', shape: 'sphere' };
+  const roleOf = (session) => (session.kind === 'human' ? HUMAN : ROLES[session.role] ?? NO_ROLE);
 
   /** model と effort の絞りの「記録なし」の値。 */
   const NONE = '-';
@@ -195,20 +216,13 @@
     select(new URL(window.location.href).searchParams.get('session'), false);
   });
 
-  /** model の名から、色の class（タイムラインと同じ決め方。記録が無ければ m-none）。 */
-  function family(model) {
-    if (!model) return 'm-none';
-    const found = ['opus', 'sonnet', 'haiku'].find((f) => model.includes(f));
-    return found ? `m-${found}` : 'm-other';
-  }
-
   const shortModel = (model) => model.replace(/^claude-/, '');
 
-  /** site.css の model の色。 */
+  /** site.css の役割の色（鍵ごと）。 */
   function palette() {
     const css = getComputedStyle(document.documentElement);
     const p = {};
-    for (const f of ['m-opus', 'm-sonnet', 'm-haiku', 'm-other', 'm-none']) p[f] = css.getPropertyValue(`--${f}`).trim() || '#9aa1ad';
+    for (const { key } of [...Object.values(ROLES), HUMAN, NO_ROLE]) p[key] = css.getPropertyValue(`--r-${key}`).trim() || '#9aa1ad';
     return p;
   }
 
@@ -256,12 +270,14 @@
     return lines;
   }
 
-  /** 名前に重ねた時の説明（名前・種類・model · effort・状態。推しの幕引きで終わった者は「停止（推し）」）。 */
+  /** 名前に重ねた時の説明（名前・種類・役割・model · effort・状態。推しの幕引きで終わった者は「停止（推し）」。人は役割の行を出さない）。 */
   function describe(session) {
-    const kind = session.kind === 'human' ? T('network.js.human') : '';
+    const human = session.kind === 'human';
+    const kind = human ? T('network.js.human') : '';
+    const role = human ? [] : [T(`network.roles.${roleOf(session).key}`)];
     const setting = session.model ? `${shortModel(session.model)} · ${session.effort ?? NONE}` : T('network.js.noModel');
     const state = T(session.present ? 'common.state.running' : session.inferred ? 'common.state.stoppedInferred' : 'common.state.stopped');
-    return [`${session.name}${kind}`, setting, state];
+    return [`${session.name}${kind}`, ...role, setting, state];
   }
 
   function fillSelect(select, values) {
@@ -353,7 +369,10 @@
     const sessions = drawn.nodes;
     // 光らせるセッション: 窓が今まで届いていて、今稼働中のセッション（callboard が live で返す。過去の窓では光らない）。
     const present = new Set(sessions.filter((a) => a.live).map((a) => a.id));
-    let colors = palette();
+    const colors = palette();
+    const byId = new Map(sessions.map((a) => [a.id, a]));
+    /** 線を起こした側のセッション（library が線の端を点に替える前は id）。 */
+    const sourceOf = (l) => (typeof l.source === 'object' ? l.source : byId.get(l.source));
     const hidden = new Set();
     /** セッションが 1 つでも見えている筋の Key。 */
     const shownLanes = () => new Set(sessions.filter((a) => a.lane && !hidden.has(a.id)).map((a) => a.lane));
@@ -373,9 +392,9 @@
       .graphData({ nodes: [...sessions, ...drawn.tags], links: drawn.links })
       .nodeVisibility((n) => (n.kind_ === 'lane' ? shownLanes().has(n.key) : !hidden.has(n.id)))
       .linkVisibility((l) => !hidden.has(l.source.id ?? l.source) && !hidden.has(l.target.id ?? l.target))
-      .linkColor((l) => (l.type === 'continued' ? CONTINUED : present.has(l.target.id ?? l.target) ? LIVE : '#2f6f9a'))
-      .linkOpacity(0.5)
-      .linkWidth((l) => (present.has(l.target.id ?? l.target) && l.type !== 'continued' ? 1.4 : 0.4))
+      .linkColor((l) => (l.type === 'continued' ? CONTINUED : colors[roleOf(sourceOf(l) ?? {}).key]))
+      .linkOpacity(0.7)
+      .linkWidth((l) => (present.has(l.target.id ?? l.target) && l.type !== 'continued' ? 1.6 : 0.8))
       .linkCurvature(0.25)
       .linkDirectionalParticles((l) => (l.type !== 'continued' && present.has(l.target.id ?? l.target) ? 4 : 0))
       .linkDirectionalParticleWidth(2.6)
@@ -390,26 +409,63 @@
       return text;
     }
 
+    /** 役割の形（大きさ r の球と同じほどの大きさ）。 */
+    const shapes = {
+      sphere: (r) => new THREE.SphereGeometry(r, 14, 10),
+      cube: (r) => new THREE.BoxGeometry(r * 1.8, r * 1.8, r * 1.8),
+      pyramid: (r) => new THREE.ConeGeometry(r * 1.4, r * 2.6, 3),
+      down: (r) => new THREE.ConeGeometry(r * 1.3, r * 2.4, 4).rotateX(Math.PI),
+      disc: (r) => new THREE.CylinderGeometry(r * 1.4, r * 1.4, r * 0.7, 6),
+      pillar: (r) => new THREE.CylinderGeometry(r * 0.6, r * 0.6, r * 2.8, 8),
+      capsule: (r) => new THREE.CapsuleGeometry(r * 0.6, r * 1.8, 4, 8).rotateZ(Math.PI / 2),
+      diamond: (r) => new THREE.OctahedronGeometry(r * 1.3),
+    };
+    const where = new THREE.Vector3();
+
     function sessionObject(a) {
       const group = new THREE.Group();
-      const r = a.live || a.kind === 'human' ? 8 : a.axis ? 6 : 3.2;
+      const r = a.live || a.kind === 'human' ? 8 : a.axis ? 6 : 4.5;
+      // 形と角の線と輪を 1 つの塊（body）にし、遠くではこの塊だけを大きくする（名の札は大きくしない）。
+      const body = new THREE.Group();
+      body.userData.body = true;
+      group.add(body);
       // 選んだセッションには、白い輪を 2 つ（どちらから見ても分かるように、向きを替えて）。
       if (a.id === selected) {
         for (const turn of [0, Math.PI / 2]) {
           const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 2.4, 0.7, 8, 40), new THREE.MeshBasicMaterial({ color: SELECTED }));
           ring.rotation.y = turn;
-          group.add(ring);
+          body.add(ring);
         }
       }
-      const color = new THREE.Color(colors[family(a.model)]);
-      // 止まったセッションは、古いほど暗く（奥の霧の代わり）。
+      const role = roleOf(a);
+      const color = new THREE.Color(colors[role.key]);
+      // 止まったセッションは、古いほど暗く（奥の霧の代わり）。動いているセッションも少し落とし、光の滲みで形が潰れないようにする
+      // （動いている印は緑の輪）。
       const age = (answer.window.to - Math.max(a.start, answer.window.from)) / Math.max(answer.window.to - answer.window.from, 1);
-      const shade = a.live ? 1 : Math.max(0.3, 0.75 - age * 0.45);
-      const geometry = a.kind === 'human' ? new THREE.OctahedronGeometry(r * 1.3) : new THREE.SphereGeometry(r, 14, 10);
-      group.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: color.multiplyScalar(shade) })));
-      if (a.live) group.add(new THREE.Mesh(new THREE.TorusGeometry(r * 1.9, 0.6, 8, 40), new THREE.MeshBasicMaterial({ color: LIVE })));
+      const shade = a.live ? 0.7 : Math.max(0.3, 0.75 - age * 0.45);
+      const geometry = shapes[role.shape](r);
+      const shape = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: color.multiplyScalar(shade) }));
+      shape.userData.shape = role.shape;
+      // 動いているセッションの名の字（塊の外。下で作る）と、塊の下の端（倍率 1 の時。形と輪の低い方）。
+      let name = null;
+      let low = 0;
+      // 描くたびに、カメラとの道のりで塊の大きさを決める（カメラの動き・作り直した点のどちらにも効く）。
+      // 名の字は大きくせず、塊の下の端が下がった分だけ下げる（大きくした形に隠れないように）。
+      shape.onBeforeRender = (_renderer, _scene, camera) => {
+        const k = Math.min(GROW, Math.max(1, camera.position.distanceTo(body.getWorldPosition(where)) / NEAR));
+        if (body.scale.x === k) return;
+        body.scale.setScalar(k);
+        body.updateMatrixWorld(true);
+        if (name) name.position.y = -(r + 8) - (k - 1) * low;
+      };
+      body.add(shape);
+      if (role.shape !== 'sphere') {
+        body.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 20), new THREE.LineBasicMaterial({ color: EDGE, transparent: true, opacity: 0.8 })));
+      }
+      if (a.live) body.add(new THREE.Mesh(new THREE.TorusGeometry(r * 1.9, 0.6, 8, 40), new THREE.MeshBasicMaterial({ color: LIVE })));
+      low = -new THREE.Box3().setFromObject(body).min.y;
       if (a.live) {
-        const name = new SpriteText(a.name, 9, '#d2f5e3');
+        name = new SpriteText(a.name, 9, '#d2f5e3');
         name.fontWeight = '700';
         name.backgroundColor = 'rgba(2,3,8,0.75)';
         name.padding = 1.2;
@@ -436,14 +492,6 @@
       tubes.set(lane.key, tubeAt(lane.x, lane.y, lane.z0, lane.z1, 1, material));
     }
     const bands = [];
-    const paintBands = () => {
-      for (const band of bands) {
-        const { session, span } = band.userData;
-        const live = span.open && session.live;
-        band.material.color = live ? new THREE.Color(LIVE) : new THREE.Color(colors[family(session.model)]);
-        band.material.opacity = span.inferred ? 0.3 : live ? 0.95 : 0.75;
-      }
-    };
     for (const session of sessions) {
       for (const span of session.spans ?? []) {
         const band = tubeAt(session.fx, session.fy, drawn.z(span.start), drawn.z(span.end), 1.8, new THREE.MeshBasicMaterial({ transparent: true }));
@@ -451,15 +499,24 @@
         bands.push(band);
       }
     }
-    paintBands();
+    // 帯の色は役割の色（動いている帯は緑）。
+    for (const band of bands) {
+      const { session, span } = band.userData;
+      const live = span.open && session.live;
+      band.material.color = live ? new THREE.Color(LIVE) : new THREE.Color(colors[roleOf(session).key]);
+      band.material.opacity = span.inferred ? 0.3 : live ? 0.95 : 0.75;
+    }
+    const tickLabels = [];
     answer.ticks.forEach((ms, i) => {
       const zAt = drawn.z(ms);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(RING, 0.8, 6, 128), new THREE.MeshBasicMaterial({ color: TICK }));
       ring.position.z = zAt;
       scene.add(ring);
       const label = new SpriteText(tickLabel(ms, answer.step, i > 0 ? answer.ticks[i - 1] : undefined), 18, TICK_TEXT);
-      label.position.set(0, RING + 22, zAt);
+      // 目盛りの字は、手前の筋の名の札と重ならない高さに（t-ss4n）。
+      label.position.set(0, RING + 75, zAt);
       scene.add(label);
+      tickLabels.push(label);
     });
     graph.postProcessingComposer().addPass(new UnrealBloomPass(new THREE.Vector2(width(), height()), 0.8, 0.5, 0.35));
 
@@ -610,15 +667,32 @@
       show(describe(n));
     });
 
-    // 大きさの替わり・明るい色と暗い色の替わり。
+    // 大きさの替わり（役割の色は明るい画面と暗い画面で同じなので、塗り直さない）。
     new ResizeObserver(() => graph.width(width()).height(height())).observe(container);
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-      colors = palette();
-      graph.nodeThreeObject(graph.nodeThreeObject());
-      paintBands();
-    });
 
     // 試験と調べ物のため（browser の console から見られる）。
+    /** 点の描き方（試験の口 node・sample の答え）。 */
+    const looks = (session, object) => {
+      const body = object.children.find((c) => c.userData.body);
+      const shape = body?.children.find((c) => c.userData.shape);
+      if (!shape) return null;
+      const role = roleOf(session);
+      return {
+        role: role.key,
+        shape: shape.userData.shape,
+        geometry: shape.geometry.type,
+        roleColor: colors[role.key],
+        color: `#${shape.material.color.getHexString()}`,
+        edges: body.children.some((c) => c.isLineSegments),
+        scale: body.scale.x,
+        // 形の下の端（倍率を掛けた後）と、名の字の上の端（名の字が無ければ null）。どちらも点の中心からの高さ。
+        shapeBottom: (shape.geometry.boundingBox ?? (shape.geometry.computeBoundingBox(), shape.geometry.boundingBox)).min.y * body.scale.x,
+        labelTop: (() => {
+          const name = object.children.find((c) => c.isSprite);
+          return name ? name.position.y + name.scale.y / 2 : null;
+        })(),
+      };
+    };
     window.callboardNetwork = {
       graph,
       answer,
@@ -652,6 +726,33 @@
         const n = graph.graphData().nodes.find((x) => x.id === id);
         return n ? graph.graph2ScreenCoords(n.fx, n.fy, n.fz) : null;
       },
+      /**
+       * セッションの点の描き方: 役割の鍵・形・色（#rrggbb。暗くする前の役割の色と、描いた色）・角の線の有無・形の塊の倍率。
+       * 点がまだ作られていなければ null。
+       */
+      node: (id) => {
+        const n = graph.graphData().nodes.find((x) => x.id === id);
+        return n?.__threeObj ? looks(n, n.__threeObj) : null;
+      },
+      /** 役割 role の、筋の上の止まったセッションの点を、図に置かずに作って、node と同じ形で返す（見本に無い役割の形を見る）。 */
+      sample: (role) =>
+        looks({ role, kind: 'ai' }, sessionObject({ id: 'sample', name: 'sample', kind: 'ai', role, start: answer.window.to, live: false, axis: false })),
+      /** 線ごとの色（起こした側・受けた側の id・種類・#rrggbb）。 */
+      linkColors: () => {
+        const color = graph.linkColor();
+        return drawn.links.map((l) => ({
+          source: l.source.id ?? l.source,
+          target: l.target.id ?? l.target,
+          type: l.type,
+          color: `#${new THREE.Color(color(l)).getHexString()}`,
+        }));
+      },
+      /** 帯ごとの色（#rrggbb）。 */
+      bandColors: () => bands.map((b) => ({ id: b.userData.session.id, color: `#${b.material.color.getHexString()}` })),
+      /** 目盛りの字の高さ（輪の半径からの上げ幅）。 */
+      tickLift: () => tickLabels.map((l) => l.position.y - RING),
+      /** 役割の鍵ごとの、site.css の色。 */
+      roleColors: () => ({ ...colors }),
       look,
       /** 選んだセッションの id（無ければ null）。 */
       selected: () => selected,

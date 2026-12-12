@@ -353,9 +353,15 @@ async fn 相関図は_見出しと行き来と説明と凡例とカメラの釦�
         "<button type=\"submit\" data-i18n=\"filters.submit\">絞り込む</button>",
         "<legend data-i18n=\"network.controls.legend\">表示する点を選ぶ</legend>",
         "奥行きは時刻で、手前が期間の終わり（今）、奥ほど古い時刻です。",
+        "<svg class=\"role-key r-tpm\" viewBox=\"0 0 14 14\" aria-hidden=\"true\">",
+        "<span data-i18n=\"network.keys.role.tpm\">立方体: TPM</span>",
+        "三角錐: Staff Engineer",
+        "逆さの四角錐: Auditor",
         "八面体: 人",
+        "灰の球: 役割の分からないセッション",
         "緑の輪と光: 稼働中のセッション・課題",
-        "緑の線と粒子: 起動した",
+        "線の色: 起こした側の役割",
+        "太い線と流れる粒: 起動した",
         "紫の線: 引き継いだ",
         "<button type=\"button\" data-view=\"side\" data-i18n=\"network.views.side\">横から</button>",
         "<button type=\"button\" data-view=\"front\" data-i18n=\"network.views.front\">正面から</button>",
@@ -363,6 +369,14 @@ async fn 相関図は_見出しと行き来と説明と凡例とカメラの釦�
         "時刻は日本時間（UTC+9）で、castlist が受け取った時刻です。",
     ] {
         assert!(body.contains(word), "{word}: {body}");
+    }
+    // 凡例は役割の印で、model の色の丸（5.2.0 まで）は出さない。
+    for gone in [
+        "node-key m-opus",
+        "network.keys.otherModel",
+        "色は最新の model",
+    ] {
+        assert!(!body.contains(gone), "{gone}: {body}");
     }
 }
 
