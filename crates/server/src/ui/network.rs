@@ -24,7 +24,8 @@ use super::session_panel::{self, Hrefs, Loaded, SessionPanel};
 use super::session_table::{self, SessionTable, TableForm};
 use super::time::OFFSET;
 use super::{
-    CSS_HREF, NETWORK_JS_HREF, NETWORK3D_CSS_HREF, NETWORK3D_JS_HREF, Nav, error_page, render,
+    CSS_HREF, NETWORK_JS_HREF, NETWORK3D_CSS_HREF, NETWORK3D_JS_HREF, NavAt, Screen, error_page,
+    render,
 };
 use crate::App;
 use crate::errors::reply;
@@ -44,7 +45,7 @@ const PERIOD: [(&str, &str); 2] = [
 #[template(path = "network.html")]
 struct NetworkPage<'a> {
     css: &'static str,
-    nav: &'a Nav,
+    nav: NavAt<'a>,
     /// 束ねた 3D の library と、その CSS（`?v=` の付いた href）。
     network3d_js: &'static str,
     network3d_css: &'static str,
@@ -178,7 +179,7 @@ async fn network_page(
     app: &App,
     q: Result<Query<Pairs>, QueryRejection>,
 ) -> Result<NetworkPage<'_>, PageError> {
-    let nav = &app.nav;
+    let nav = app.nav.at(Screen::Network);
     let started = tokio::time::Instant::now();
     let (mut pairs, p) = graph_pairs(q, &page_params(), &["label"])?;
     let session = p.one("session").map(str::to_owned);

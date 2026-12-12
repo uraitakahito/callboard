@@ -232,6 +232,7 @@ fn fact<'a>(body: &'a str, name: &str) -> &'a str {
 async fn 使用量は_全体の数を出し_main_と_subagent_を分ける() {
     let app = sample().await;
     let body = app.html(WINDOW).await;
+    common::assert_here(&body, "/usage/");
     assert!(
         body.contains("<title data-i18n=\"usage.title\">使用量 ・ callboard</title>"),
         "{body}"
@@ -692,12 +693,15 @@ async fn 使用量は_script_も_inline_の_style_も使わず_利用者の字�
 async fn 頭の帯に_使用量の_link_が在る() {
     let app = sample().await;
     let (_, _, missing) = app.send(get("/no/such")).await;
-    for page in [app.html("/").await, app.html(WINDOW).await, missing] {
+    // 使用量の画面では、今の画面の印（t-u84a）が付く。
+    for (page, here) in [
+        (app.html("/").await, ""),
+        (app.html(WINDOW).await, " aria-current=\"page\""),
+        (missing, ""),
+    ] {
         let nav = &page[page.find("<nav").unwrap()..page.find("</nav>").unwrap()];
-        assert!(
-            nav.contains("<a href=\"/usage/\" data-i18n=\"nav.usage\">使用量</a>"),
-            "{nav}"
-        );
+        let link = format!("<a href=\"/usage/\" data-i18n=\"nav.usage\"{here}>使用量</a>");
+        assert!(nav.contains(&link), "{nav}");
     }
 }
 

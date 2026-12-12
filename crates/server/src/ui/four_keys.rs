@@ -27,7 +27,7 @@ use super::params::{self, PageError, Params};
 use super::time::{Time, local, stamp};
 use super::usage::{count, dollars};
 use super::usage_chart::{self as chart, Axis};
-use super::{CSS_HREF, Nav, error_page, render};
+use super::{CSS_HREF, NavAt, Screen, error_page, render};
 use crate::App;
 use crate::upstream::Failure;
 use crate::upstream::castlist::{Cut, UsageSearch};
@@ -389,7 +389,7 @@ struct Body {
 #[template(path = "four_keys.html")]
 struct FourKeysPage<'a> {
     css: &'static str,
-    nav: &'a Nav,
+    nav: NavAt<'a>,
     /// 記した物だけを出しているか。
     recorded: bool,
     from: Time,
@@ -430,7 +430,7 @@ async fn page(
     };
     let page = FourKeysPage {
         css: &CSS_HREF,
-        nav: &app.nav,
+        nav: app.nav.at(Screen::FourKeys),
         recorded,
         from: time_of(window.from),
         to: time_of(window.to),

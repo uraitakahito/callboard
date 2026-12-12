@@ -517,3 +517,18 @@ pub fn check_i18n(what: &str, body: &str) {
     }
     assert!(seen > 0, "{what} に鍵が無い");
 }
+
+/// 頭の帯（`<nav class="screens">`）で、`href` の項目にだけ今の画面の印（`aria-current="page"`）が付いていること（t-u84a）。
+pub fn assert_here(page: &str, href: &str) {
+    let start = page
+        .find("<nav class=\"screens\"")
+        .unwrap_or_else(|| panic!("画面の帯が無い: {page}"));
+    let nav = &page[start..];
+    let nav = &nav[..nav.find("</nav>").expect("帯の終わり")];
+    assert_eq!(nav.matches("aria-current").count(), 1, "{href}: {nav}");
+    let at = nav
+        .find(&format!("<a href=\"{href}\" "))
+        .unwrap_or_else(|| panic!("{href}: {nav}"));
+    let link = &nav[at..at + nav[at..].find('>').unwrap()];
+    assert!(link.ends_with(" aria-current=\"page\""), "{link}");
+}

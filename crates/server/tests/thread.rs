@@ -205,6 +205,7 @@ fn asked_keys(app: &App) -> Vec<String> {
 async fn 課題の記録を_セッションの_key_ごとに完全一致で読み_往復は棒_片道は印で_時刻の順に出す() {
     let app = start(records(), &["K-10", "K-1.staff", "K-1"]).await;
     let page = app.html("/messages/tasks/K-1").await;
+    common::assert_here(&page, "/messages");
     common::check_i18n("thread", &page);
     // 候補から、K-1 と K-1. で始まる Key だけを選んで聞く（K-10 は別の課題）。
     let mut keys = asked_keys(&app);

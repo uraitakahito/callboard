@@ -161,6 +161,7 @@ async fn 行は_記録を_状態の字にして出す() {
     ]});
     let app = start(list, facets()).await;
     let page = app.html("/messages").await;
+    common::assert_here(&page, "/messages");
     common::check_i18n("messages.rs:163", &page);
     assert_eq!(shown(&page), ["p/m-2", "p/m-1"]);
     let line = row(&page, "p/m-2");
@@ -454,7 +455,9 @@ async fn 画面の間の_link_と_script() {
     let app = start(json!({ "messages": [] }), facets()).await;
     let page = app.html("/messages").await;
     assert!(
-        page.contains(r#"<a href="/messages" data-i18n="nav.messages">メッセージ</a>"#),
+        page.contains(
+            r#"<a href="/messages" data-i18n="nav.messages" aria-current="page">メッセージ</a>"#
+        ),
         "{page}"
     );
     assert!(

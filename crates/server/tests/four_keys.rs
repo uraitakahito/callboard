@@ -96,6 +96,7 @@ fn arg(uri: &str, name: &str) -> Option<String> {
 async fn four_keys_の頁は_週の棒と_repo_の表と_今の状態を出す() {
     let (router, _castlist, _four_keys) = live().await;
     let body = page(&router, "/four-keys/").await;
+    common::assert_here(&body, "/four-keys/");
     let weeks = section(&body, "weeks");
     // 図は、サーバーが組む SVG（script は使わない）。W0 は 13（推し量り 2）: 記した 11 の上に推し量りの 2 を積む。
     assert!(weeks.contains("<svg class=\"chart four-keys\""), "{weeks}");
@@ -428,8 +429,16 @@ async fn 頭の帯の_four_keys_は_使用量とページの間で_入口の_fou
             let (_, _, body) = common::send(&router, get(path)).await;
             let nav = &body[body.find("<nav").unwrap()..body.find("</nav>").unwrap()];
             let usage = nav.find("data-i18n=\"nav.usage\"").unwrap();
+            // four-keys の画面では、今の画面の印（t-u84a）が付く。
+            let here = if path == "/four-keys/" {
+                " aria-current=\"page\""
+            } else {
+                ""
+            };
             let link = nav
-                .find(r#"<a href="/four-keys/" data-i18n="nav.fourKeys">Four Keys</a>"#)
+                .find(&format!(
+                    r#"<a href="/four-keys/" data-i18n="nav.fourKeys"{here}>Four Keys</a>"#
+                ))
                 .unwrap_or_else(|| panic!("{path}: {nav}"));
             let pages = nav.find("data-i18n=\"nav.pages\"").unwrap();
             assert!(usage < link && link < pages, "{path}: {nav}");

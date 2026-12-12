@@ -124,6 +124,16 @@ async fn 入口と頭の_link_は_どの画面も_callboard_の道で指す() {
     }
 }
 
+#[tokio::test]
+async fn 入口と誤りの画面は_頭の帯のどの項目にも今の画面の印を付けない() {
+    // 印の付く画面は、画面ごとの試験が common::assert_here で見る（t-u84a）。
+    let app = App::start().await;
+    let (_, _, missing) = app.send(get("/no/such")).await;
+    for page in [app.html("/").await, missing] {
+        assert!(!page.contains("aria-current"), "{page}");
+    }
+}
+
 /// 頭の帯の右の「ほかの画面」（`<nav class="apps">`）の中身。
 fn apps_nav(page: &str) -> &str {
     let start = page

@@ -8,6 +8,7 @@ callboard が HTML を組んで返す画面（askama。`templates/`）。callboa
 - 時刻は、日本時間（UTC+9）で表示する（castlist の画面は castlist が受け取った時刻、メッセージの一覧は送り手が書いた時刻、ページの一覧は pagetray が受け取った時刻）。ISO 8601 の字（UTC・ミリ秒まで）は `<time datetime>` と `title` に置く（時刻にマウスを重ねると表示される）。
 - 明るい色と暗い色の両方を持つ（`prefers-color-scheme`）。
 - どの画面の頭にも、画面の間の link（相関図・使用量・Four Keys・ページ・メッセージ。セッションの一覧への link は、5.0.0 で一覧と一緒に外した）を出す。
+  - 今開いている画面の項目には `aria-current="page"` を付け、地を強調の色にした塊で出す（5.2.0 から。t-u84a）。画面の写しを小さく切っても、暗い色の画面でも、どの画面の写しかがわかるように。課題の一覧（`/messages/tasks`）と課題の筋（`/messages/tasks/{key}`）は「メッセージ」に付ける。入口と誤りの画面は、帯のどの項目でもないので付けない。
 - その右に、区切りの線を置いて、callboard の外の画面への link（「ほかの画面」。hexascope・authzdesk）を出す（1.8.0 から）。名は画面の名のままで訳さず、↗ を付け、新しい tab で開く（`target="_blank" rel="noopener"`。読み上げの名は「hexascope（新しいタブで開く）」の形）。どちらも入口（`<頭>/`）を指し、URL の頭は設定の `CALLBOARD_HEXASCOPE_LINK_URL`・`CALLBOARD_AUTHZDESK_LINK_URL`（[動かす](run.md)）。callboard は 2 つの画面に聞かないので、止まっていても印は付けない（押すと browser の「つながらない」）。authzdesk の入口でサインインしていなければ、入口でサインインして入口に戻る。
 
 ## 移した画面と、まだ移していない画面

@@ -25,7 +25,7 @@ use super::i18n::{Text, filters};
 use super::messages::EVENTS_PATH;
 use super::params::{self, PageError, Pairs, bad_request, strict};
 use super::time::{Time, short};
-use super::{CSS_HREF, Nav, PAGES_JS_HREF, error_page};
+use super::{CSS_HREF, NavAt, PAGES_JS_HREF, Screen, error_page};
 use crate::App;
 use crate::errors::reply;
 use crate::upstream::Failure;
@@ -344,7 +344,7 @@ struct KeyView {
 #[template(path = "pages.html")]
 struct PagesPage<'a> {
     css: &'static str,
-    nav: &'a Nav,
+    nav: NavAt<'a>,
     script: &'static str,
     events: &'static str,
     /// 本文の枠・file の link と図の URL の頭（pagetray の link の頭）。
@@ -623,7 +623,7 @@ async fn page(
         .collect();
     Ok(PagesPage {
         css: &CSS_HREF,
-        nav: &app.nav,
+        nav: app.nav.at(Screen::Pages),
         script: &PAGES_JS_HREF,
         events: EVENTS_PATH,
         store: shelf.link(),

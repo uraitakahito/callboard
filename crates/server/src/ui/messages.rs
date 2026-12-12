@@ -20,7 +20,7 @@ use axum::response::Response;
 use super::i18n::{Text, filters};
 use super::params::{self, PageError, Pairs, bad_request, strict};
 use super::time::{Time, short};
-use super::{CSS_HREF, MESSAGES_JS_HREF, Nav, error_page, render, tasks, thread};
+use super::{CSS_HREF, MESSAGES_JS_HREF, NavAt, Screen, error_page, render, tasks, thread};
 use crate::App;
 use crate::upstream::pagetray::{FacetCount, Message, MessageSearch};
 
@@ -186,7 +186,7 @@ impl Row {
 #[template(path = "messages.html")]
 struct MessagesPage<'a> {
     css: &'static str,
-    nav: &'a Nav,
+    nav: NavAt<'a>,
     script: &'static str,
     events: &'static str,
     /// 課題の一覧（`/messages/tasks`）の URL。
@@ -298,7 +298,7 @@ async fn page(
     };
     Ok(MessagesPage {
         css: &CSS_HREF,
-        nav: &app.nav,
+        nav: app.nav.at(Screen::Messages),
         script: &MESSAGES_JS_HREF,
         events: EVENTS_PATH,
         tasks_href: tasks::PATH,

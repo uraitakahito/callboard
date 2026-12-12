@@ -268,6 +268,7 @@ async fn 送り手は_新しい名の_session_を読み_無ければ未確認_�
     ]});
     let app = start(pages).await;
     let html = app.html("/pages/").await;
+    common::assert_here(&html, "/pages/");
     assert!(
         row(&html, "/p/A-1/plan-1.html").contains(r#"<span class="sender"><span data-i18n="pages.unconfirmed">未確認</span><small>claude.session:a</small></span>"#),
         "{html}"
@@ -592,7 +593,7 @@ async fn 画面の間の_link() {
     let app = start(json!({ "pages": [] })).await;
     let html = app.html("/pages/").await;
     assert!(
-        html.contains(r#"<a href="/pages/" data-i18n="nav.pages">ページ</a>"#),
+        html.contains(r#"<a href="/pages/" data-i18n="nav.pages" aria-current="page">ページ</a>"#),
         "{html}"
     );
     let home = app.html("/").await;

@@ -23,7 +23,7 @@ use super::i18n::{Text, filters};
 use super::params::{self, PageError, Pairs, bad_request, strict};
 use super::thread::{self, Status};
 use super::time::{Time, short};
-use super::{CSS_HREF, Nav, TASKS_JS_HREF, error_page, messages, render};
+use super::{CSS_HREF, NavAt, Screen, TASKS_JS_HREF, error_page, messages, render};
 use crate::App;
 use crate::upstream::pagetray::MessageSearch;
 
@@ -209,7 +209,7 @@ struct Row {
 #[template(path = "tasks.html")]
 struct TasksPage<'a> {
     css: &'static str,
-    nav: &'a Nav,
+    nav: NavAt<'a>,
     script: &'static str,
     events: &'static str,
     /// 絞っている project（新着の印を、その project の記録でだけ出す）。
@@ -300,7 +300,7 @@ async fn page(
     };
     Ok(TasksPage {
         css: &CSS_HREF,
-        nav: &app.nav,
+        nav: app.nav.at(Screen::Messages),
         script: &TASKS_JS_HREF,
         events: messages::EVENTS_PATH,
         project: view.project.clone(),

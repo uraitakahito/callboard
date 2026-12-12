@@ -27,7 +27,7 @@ use super::time::{OFFSET, Time, local, stamp, time};
 use super::usage_chart::{self as chart, Axis};
 use super::usage_labels::{self as labels, Choice, Choices, Picked};
 use super::usage_summary::{self as summary, BUCKET_WIDTH, HEAT, Matrix, OVER_BUCKET, Summary};
-use super::{CSS_HREF, Nav, error_page, render};
+use super::{CSS_HREF, NavAt, Screen, error_page, render};
 use crate::App;
 use crate::upstream::Failure;
 use crate::upstream::castlist::{Cut, SessionSearch, SessionUsage, UsageAnswer, UsageSearch};
@@ -822,7 +822,7 @@ impl ChoicesView {
 #[template(path = "usage.html")]
 struct UsagePage<'a> {
     css: &'static str,
-    nav: &'a Nav,
+    nav: NavAt<'a>,
     form: Form,
     /// 絞りの候補（表示と同じ期間に稼働したセッションのラベル）。
     choices: ChoicesView,
@@ -951,7 +951,7 @@ async fn usage_page(
         });
         let page = UsagePage {
             css: &CSS_HREF,
-            nav: &app.nav,
+            nav: app.nav.at(Screen::Usage),
             form,
             choices,
             quick,

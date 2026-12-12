@@ -24,7 +24,7 @@ use super::exchanges::{self, Close, Exchange, Holder, Note};
 use super::i18n::{Text, filters};
 use super::params::{self, PageError, Pairs, bad_request, strict};
 use super::time::{Time, short};
-use super::{CSS_HREF, Nav, TASKS_JS_HREF, error_page, messages, render, tasks};
+use super::{CSS_HREF, NavAt, Screen, TASKS_JS_HREF, error_page, messages, render, tasks};
 use crate::App;
 use crate::upstream::pagetray::{Message, MessageSearch};
 
@@ -258,7 +258,7 @@ pub(super) fn status(waiting: Option<Holder>, ended: bool) -> Status {
 #[template(path = "thread.html")]
 struct ThreadPage<'a> {
     css: &'static str,
-    nav: &'a Nav,
+    nav: NavAt<'a>,
     script: &'static str,
     events: &'static str,
     key: String,
@@ -599,7 +599,7 @@ async fn page<'a>(
     );
     Ok(ThreadPage {
         css: &CSS_HREF,
-        nav: &app.nav,
+        nav: app.nav.at(Screen::Messages),
         script: &TASKS_JS_HREF,
         events: messages::EVENTS_PATH,
         key: key.to_owned(),
