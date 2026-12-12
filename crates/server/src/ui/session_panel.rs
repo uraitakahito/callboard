@@ -18,7 +18,6 @@ use super::i18n::{Text, filters};
 use super::kind_name;
 use super::network_lanes::{self, Place};
 use super::params::{self, Pairs};
-use super::thread;
 use super::time::{Time, local, stamp, time};
 use super::usage::{self, ChartView};
 use super::usage_summary as summary;
@@ -102,10 +101,6 @@ impl Related {
     /// 欄を出すか（課題も名簿の Key も無ければ出さない。軸のセッションは Key があれば出す）。
     fn shown(&self) -> bool {
         self.task.is_some() || self.key.is_some()
-    }
-
-    fn thread(&self) -> Option<String> {
-        self.task.as_deref().map(|k| thread::href(k, None))
     }
 
     /// メッセージの一覧の、名簿の Key で絞った URL（`key=`・`from=`・`to=`）。

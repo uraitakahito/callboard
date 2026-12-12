@@ -172,6 +172,15 @@ pub fn pagetray_routes() -> Router {
 /// メッセージを返す偽の pagetray（tests/thread.rs と tests/network.rs の課題の盤）。ListMessages は Key の完全一致（`key`）で絞って
 /// 新しい順に返し、候補（GetMessageFacets）は `keys`。
 pub fn pagetray_messages(records: Vec<serde_json::Value>, keys: &[&str]) -> Router {
+    pagetray_messages_slow(records, keys, Duration::ZERO)
+}
+
+/// [`pagetray_messages`] と同じだが、記録の道（`/api/messages`）が `delay` だけ待ってから答える（遅い pagetray）。
+pub fn pagetray_messages_slow(
+    records: Vec<serde_json::Value>,
+    keys: &[&str],
+    delay: Duration,
+) -> Router {
     use axum::extract::RawQuery;
     use serde_json::{Value, json};
     let facets = json!({
@@ -184,6 +193,7 @@ pub fn pagetray_messages(records: Vec<serde_json::Value>, keys: &[&str]) -> Rout
             route(move |RawQuery(query): RawQuery| {
                 let records = records.clone();
                 async move {
+                    tokio::time::sleep(delay).await;
                     let query = query.unwrap_or_default();
                     let key = query
                         .split('&')

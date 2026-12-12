@@ -586,6 +586,34 @@ test('課題の名を押すと、図の横に課題の盤を出し、盤の link
   await expect(page).toHaveURL('/messages/tasks/t-99');
 });
 
+test('課題の盤と、筋・軸のセッションの盤を、明るい色と暗い色で撮って報告に付ける', async ({ page, request }, info) => {
+  // t-99 に記録を置く（課題の盤の数の節を埋める。同じ id で置き直すので、ほかの試験と重ねても数は同じ）。
+  const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const message = (heading: string, from: string, to: string, sentAt: string, change: Partial<Message> = {}): Message => ({
+    key: 't-99', heading, from, to, text: `【${heading}】`, sentAt, state: 'delivered', deliveredAt: sentAt, ...change,
+  });
+  await putMessage(request, 'net-fg7q', 'b1', message('brief', 'tpm', 't-99', at(120)));
+  await putMessage(request, 'net-fg7q', 'd1', message('done', 't-99', 'tpm', at(60), { replyTo: 'b1' }));
+  const answer = await lanes(page);
+  const shots: [string, string, string][] = [
+    ['課題の盤（t-99）', '/graph/network?task=t-99', 'data-task'],
+    ['筋のセッションの盤（se.1）', `/graph/network?session=${byName(answer, 'se.1').id}`, 'data-session'],
+    ['軸のセッションの盤（tpm.1）', `/graph/network?session=${byName(answer, 'tpm.1').id}`, 'data-session'],
+  ];
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const [name, path, attribute] of shots) {
+      await open(page, path);
+      const panel = page.locator('#session-panel');
+      await expect(panel).toHaveAttribute(attribute, /.+/);
+      // 字の色と地の色が、画面の色に合わせて替わっている（暗い画面で、明るい地に明るい字にならない）。
+      const colours = await panel.evaluate((e) => ({ fg: getComputedStyle(e).color, bg: getComputedStyle(document.body).backgroundColor }));
+      expect(colours.fg, `${name} ${scheme}`).not.toBe(colours.bg);
+      await info.attach(`${name}・${scheme === 'light' ? '明るい色' : '暗い色'}`, { body: await panel.screenshot(), contentType: 'image/png' });
+    }
+  }
+});
+
 test('セッションの盤の「課題とメッセージ」の課題の link は、頁を読み直さずに課題の盤へ替える', async ({ page }) => {
   const se2 = byName(await lanes(page), 'se.2');
   await open(page, `/graph/network?session=${se2.id}`);
@@ -787,6 +815,23 @@ test.describe('WebGL の無い browser', () => {
     const name = page.locator('#sessions table.sessions a.name', { hasText: 'se.2' });
     await expect(name).toBeVisible();
     await name.click();
+    await expect(page.locator('#session-panel #session-panel-name')).toContainText('se.2');
+  });
+
+  test('?task= で開くと、図を描かずに課題の盤を出し、盤の link でセッションの盤を読める', async ({ page }) => {
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        return /^(webgl|webgl2|experimental-webgl)$/.test(type) ? null : (original as any).call(this, type, ...rest);
+      } as typeof original;
+    });
+    await open(page, '/graph/network?task=t-23zs', 'nowebgl');
+    await expect(page.locator('#network-nowebgl')).toBeVisible();
+    const panel = page.locator('#session-panel');
+    await expect(panel).toHaveAttribute('data-task', 't-23zs');
+    await expect(panel.locator('#session-panel-name')).toHaveText('t-23zs');
+    await expect(panel.locator('#task-sessions li a')).toHaveText(['se.1', 'se.2']);
+    await panel.locator('#task-sessions').getByRole('link', { name: 'se.2' }).click();
     await expect(page.locator('#session-panel #session-panel-name')).toContainText('se.2');
   });
 });

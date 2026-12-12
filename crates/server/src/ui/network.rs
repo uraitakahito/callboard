@@ -306,27 +306,10 @@ async fn network_page(
     let mut effective = fixed.clone();
     session_table::defaults(&mut effective);
     effective.extend(kept.iter().map(Pick::pair));
-    // 課題の盤は、図と同じ期間と label で引く（期間を書かなければ、既定の直近 24 時間のまま。筋から期間を決めない）。
-    let task_loaded = match &task {
-        Some(key) => {
-            let label = graph_label(&pairs);
-            Some(
-                task_panel::load(
-                    app,
-                    key,
-                    label.as_deref(),
-                    (from, to),
-                    now,
-                    Hrefs(pairs.clone()),
-                )
-                .await,
-            )
-        }
-        None => None,
-    };
-    // 表は盤の後に引く（窓を盤のセッションから決めることがあるため）。待つのは TABLE_TIMEOUT まで、盤と合わせて upstream::TIMEOUT
-    // まで。castlist に聞けない・時間内に答えが無くても、頁は出す（表の所に訳を書く。図の材料は別の道）。
-    let wait = TABLE_TIMEOUT.min(crate::upstream::TIMEOUT.saturating_sub(started.elapsed()));
+    // 表も盤も、待つのは上流の待ちの上限（upstream::TIMEOUT）の内（表はさらに TABLE_TIMEOUT まで）。castlist に聞けない・時間内に
+    // 答えが無くても、頁は出す（表・盤の所に訳を書く。図の材料は別の道）。
+    let budget = || crate::upstream::TIMEOUT.saturating_sub(started.elapsed());
+    let wait = TABLE_TIMEOUT.min(budget());
     let hrefs = Hrefs(fixed);
     let load = session_table::load(
         app,
@@ -336,11 +319,33 @@ async fn network_page(
         &hrefs,
         now,
     );
-    let table = match tokio::time::timeout(wait, load).await {
-        Ok(Ok(table)) => table,
-        Ok(Err(e)) => SessionTable::failed(params::failed("castlist", e).1),
-        Err(_) => SessionTable::failed(Text::new("network.table.slow")),
+    let table = async {
+        match tokio::time::timeout(wait, load).await {
+            Ok(Ok(table)) => table,
+            Ok(Err(e)) => SessionTable::failed(params::failed("castlist", e).1),
+            Err(_) => SessionTable::failed(Text::new("network.table.slow")),
+        }
     };
+    // 課題の盤は、図と同じ期間と label で引く（期間を書かなければ、既定の直近 24 時間のまま。筋から期間を決めない）。表の窓を
+    // 決めないので、表と並べて読む（セッションの盤は表の窓を決めることがあるので、上で先に読む）。盤の中のセッションへの link は、
+    // 効いている期間を明示して持つ（script の無い時も、押した先の図が同じ窓になる）。
+    let label = graph_label(&pairs);
+    let task_load = async {
+        let key = task.as_deref()?;
+        let load = task_panel::load(
+            app,
+            key,
+            label.as_deref(),
+            (from, to),
+            now,
+            Hrefs(hrefs.0.clone()),
+        );
+        Some(match tokio::time::timeout(budget(), load).await {
+            Ok(loaded) => loaded,
+            Err(_) => Loaded::Unavailable(Text::new("network.task.slow")),
+        })
+    };
+    let (task_loaded, table) = tokio::join!(task_load, table);
     let panel = match (&session, loaded, &task, task_loaded) {
         (Some(id), Some(loaded), _, _) => Some(NetworkPanel::session(id, &pairs, loaded).1),
         (_, _, Some(key), Some(loaded)) => Some(NetworkPanel::task(key, &pairs, loaded).1),

@@ -296,6 +296,7 @@
         "none": "No session of this issue in this period"
       },
       "truncated": "Not all sessions of the period were read (some sessions of the lane may be missing)",
+      "slow": "The issue panel could not be read in time. Reload the page.",
       "messages": {
         "heading": "Messages",
         "count": "Messages",
