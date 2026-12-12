@@ -18,12 +18,13 @@
 <body{% block body %}{% endblock %}>
 <header class="bar">
 <a class="home" href="/">callboard</a>
+{#- 今の画面の項目には aria-current="page" を付け、site.css が色の塊にする（写しだけでどの画面かわかるように。t-u84a）。 #}
 <nav class="screens" aria-label="{{ "nav.label"|t }}" data-i18n-attr="aria-label:nav.label">
-<a href="{{ nav.network }}" data-i18n="nav.network">{{ "nav.network"|t }}</a>
-<a href="{{ nav.usage }}" data-i18n="nav.usage">{{ "nav.usage"|t }}</a>
-<a href="{{ nav.four_keys }}" data-i18n="nav.fourKeys">{{ "nav.fourKeys"|t }}</a>
-<a href="{{ nav.pages }}" data-i18n="nav.pages">{{ "nav.pages"|t }}</a>
-<a href="{{ nav.messages }}" data-i18n="nav.messages">{{ "nav.messages"|t }}</a>
+<a href="{{ nav.network }}" data-i18n="nav.network"{% if nav.is(crate::ui::Screen::Network) %} aria-current="page"{% endif %}>{{ "nav.network"|t }}</a>
+<a href="{{ nav.usage }}" data-i18n="nav.usage"{% if nav.is(crate::ui::Screen::Usage) %} aria-current="page"{% endif %}>{{ "nav.usage"|t }}</a>
+<a href="{{ nav.four_keys }}" data-i18n="nav.fourKeys"{% if nav.is(crate::ui::Screen::FourKeys) %} aria-current="page"{% endif %}>{{ "nav.fourKeys"|t }}</a>
+<a href="{{ nav.pages }}" data-i18n="nav.pages"{% if nav.is(crate::ui::Screen::Pages) %} aria-current="page"{% endif %}>{{ "nav.pages"|t }}</a>
+<a href="{{ nav.messages }}" data-i18n="nav.messages"{% if nav.is(crate::ui::Screen::Messages) %} aria-current="page"{% endif %}>{{ "nav.messages"|t }}</a>
 </nav>
 {#- callboard の外の画面（t-f97g）。名は画面の名のままで訳さない。新しい tab で開くことは、読み上げの名で言う。 #}
 <nav class="apps" aria-label="{{ "nav.apps.label"|t }}" data-i18n-attr="aria-label:nav.apps.label">

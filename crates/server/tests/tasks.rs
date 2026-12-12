@@ -187,6 +187,7 @@ fn asked(app: &App) -> Vec<String> {
 async fn 新しい_1000_通を_1_回読み_課題ごとに_最新の順で出す_行は_今の様子_通数_期間_最新の_1_通() {
     let app = start(json!({ "messages": records() })).await;
     let page = app.html("/messages/tasks").await;
+    common::assert_here(&page, "/messages");
     common::check_i18n("tasks", &page);
     assert_eq!(asked(&app), ["maxResults=1000"]);
     assert_eq!(shown(&page), ["K-2", "K-1", "K-3"]);

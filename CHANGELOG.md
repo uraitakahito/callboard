@@ -2,6 +2,13 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## 5.2.0
+
+頭の帯で、今開いている画面の項目を、地を強調の色にした塊で示す版（t-u84a）。画面の写しを小さく切っても、どの画面の写しかがわかるように。道・設定・呼ぶ先の要る版は 5.1.1 と同じ（image を `ghcr.io/uraitakahito/callboard:v5.2.0` にして起こし直す）。
+
+- **頭の帯の印**: 画面の間の link（相関図・使用量・Four Keys・ページ・メッセージ）のうち、今の画面の物に `aria-current="page"` を付け、`site.css` が地を強調の色・字を地の色の太字にする（明るい色と暗い色の両方で、同じ変数を使う）。課題の一覧と課題の筋は「メッセージ」に付ける。入口と誤りの画面には付けない。読み上げでも、今の画面の項目と読まれる。
+- **組み方**: 画面ごとの処理が、今の画面（`Screen`）を template に渡す（`Nav::at`。入口と誤りの画面は `Nav::nowhere`）。template は前と同じく `nav.pages` などの link を読み、`base.html` が `nav.is(…)` で印を付ける。
+
 ## 5.1.1
 
 呼ぶ先の castlist・artifact-shelf・pagetray の client を、前の名（「アクター」）を消した castlist 5.0.0 と、その定義を写し直した artifact-shelf 2.0.1・pagetray 4.0.1 の定義で作り直した版（t-2gjz）。画面・道・設定は 5.1.0 と同じ。**要る版: castlist 5.0.0・artifact-shelf 2.0.1・pagetray 4.0.1 から**（この 3 つの定義で作った client で呼び、この 3 つの版で試した）。動かし方（設定）は 5.1.0 と同じ（先に castlist を 5.0.0 に、artifact-shelf を 2.0.1 に、pagetray を 4.0.1 に上げてから、image を `ghcr.io/uraitakahito/callboard:v5.1.1` にして起こし直す）。

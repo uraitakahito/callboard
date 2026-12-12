@@ -246,6 +246,54 @@ impl Nav {
             authzdesk: format!("{}/", apps.authzdesk),
         }
     }
+
+    /// 画面 1 つで使う頭の帯。`here` の項目に、今の画面の印（`aria-current="page"` と色の塊）を付ける（t-u84a）。
+    pub fn at(&self, here: Screen) -> NavAt<'_> {
+        NavAt {
+            nav: self,
+            here: Some(here),
+        }
+    }
+
+    /// 頭の帯のどの項目でもない画面（入口・誤りの画面）。印を付けない。
+    pub fn nowhere(&self) -> NavAt<'_> {
+        NavAt {
+            nav: self,
+            here: None,
+        }
+    }
+}
+
+/// 頭の帯の、callboard の中の画面（印を付ける項目）。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Screen {
+    Network,
+    Usage,
+    FourKeys,
+    Pages,
+    /// メッセージの一覧と、その下の課題の一覧・課題の筋。
+    Messages,
+}
+
+/// 画面 1 つの頭の帯: 画面の間の link（`Nav`）と、今の画面。template は `nav.pages` などの link を、`Deref` で `Nav` から読む。
+pub struct NavAt<'a> {
+    nav: &'a Nav,
+    here: Option<Screen>,
+}
+
+impl NavAt<'_> {
+    /// `screen` が今の画面か（base.html が `aria-current` を付けるか決める）。
+    pub fn is(&self, screen: Screen) -> bool {
+        self.here == Some(screen)
+    }
+}
+
+impl std::ops::Deref for NavAt<'_> {
+    type Target = Nav;
+
+    fn deref(&self) -> &Nav {
+        self.nav
+    }
 }
 
 /// 入口に出す、呼ぶ先 1 つ。
@@ -309,7 +357,7 @@ impl<'a> Service<'a> {
 #[template(path = "home.html")]
 struct HomePage<'a> {
     css: &'static str,
-    nav: &'a Nav,
+    nav: NavAt<'a>,
     services: Vec<Service<'a>>,
 }
 
@@ -317,7 +365,7 @@ struct HomePage<'a> {
 #[template(path = "error.html")]
 struct ErrorPage<'a> {
     css: &'static str,
-    nav: &'a Nav,
+    nav: NavAt<'a>,
     status: u16,
     message: &'a Text,
 }
@@ -338,7 +386,7 @@ fn error_page(nav: &Nav, status: StatusCode, message: &Text) -> Response {
         status,
         &ErrorPage {
             css: &CSS_HREF,
-            nav,
+            nav: nav.nowhere(),
             status: status.as_u16(),
             message,
         },
@@ -438,7 +486,7 @@ async fn home(State(app): State<Arc<App>>) -> Response {
     ];
     let page = HomePage {
         css: &CSS_HREF,
-        nav,
+        nav: nav.nowhere(),
         services,
     };
     render(StatusCode::OK, &page)

@@ -123,6 +123,7 @@ async fn 相関図は_callboard_が配る_script_と_css_だけを_v_の付い�
 async fn 相関図の_v_の_href_は_束ねた_library_と_css_と_network_js_を配る() {
     let app = start().await;
     let body = app.html("/graph/network").await;
+    common::assert_here(&body, "/graph/network");
     for (prefix, content_type) in [
         (
             "/static/vendor/network3d.min.js",
