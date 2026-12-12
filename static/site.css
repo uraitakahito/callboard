@@ -43,6 +43,8 @@
   /* Four Keys の推し量り（four-keys が推し量った数。黄）。棒の色と、推し量りを含む数の地の色。--warn（返事待ち・PM の印）とは分ける。 */
   --inferred: #e6b400;
   --inferred-bg: #fff8d6;
+  /* 凡例の線の印の縁（黄の細い線が白い地で薄いので、明るい画面でだけ付ける）。 */
+  --key-edge: rgba(2, 3, 10, 0.6);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -58,6 +60,7 @@
     --off: #9aa4b4;
     --chip: #243450;
     --role: #1f3a2c;
+    --key-edge: transparent;
     --warn: #f0c060;
     --warn-bg: #3a2e12;
     --bad: #f2b8b5;
@@ -346,6 +349,8 @@ ul.plain { margin: 2px 0 0; padding-left: 1.2em; }
 .legend .node-key.live { background: var(--r-swe); box-shadow: 0 0 0 2px #6fd3a0, 0 0 6px 2px #6fd3a0; }
 .network-legend .key.role-line { border-top-width: 3px; border-image: linear-gradient(90deg, var(--r-tpm), var(--r-swe), var(--r-staff)) 1; }
 .network-legend .key.launched { border-top: 3px solid var(--r-tpm); }
+.network-legend .key.role-line,
+.network-legend .key.launched { box-shadow: 0 0 0 1px var(--key-edge); }
 .network-legend .key.continued { border-top-color: #9085e9; }
 .network-legend .key.band { border-top: 4px solid var(--r-swe); border-radius: 2px; }
 .noscript { margin: 0 0 12px; }

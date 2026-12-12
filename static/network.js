@@ -446,20 +446,26 @@
       const geometry = shapes[role.shape](r);
       const shape = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: color.multiplyScalar(shade) }));
       shape.userData.shape = role.shape;
+      // 動いているセッションの名の字（塊の外。下で作る）と、塊の下の端（倍率 1 の時。形と輪の低い方）。
+      let name = null;
+      let low = 0;
       // 描くたびに、カメラとの道のりで塊の大きさを決める（カメラの動き・作り直した点のどちらにも効く）。
+      // 名の字は大きくせず、塊の下の端が下がった分だけ下げる（大きくした形に隠れないように）。
       shape.onBeforeRender = (_renderer, _scene, camera) => {
         const k = Math.min(GROW, Math.max(1, camera.position.distanceTo(body.getWorldPosition(where)) / NEAR));
         if (body.scale.x === k) return;
         body.scale.setScalar(k);
         body.updateMatrixWorld(true);
+        if (name) name.position.y = -(r + 8) - (k - 1) * low;
       };
       body.add(shape);
       if (role.shape !== 'sphere') {
         body.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 20), new THREE.LineBasicMaterial({ color: EDGE, transparent: true, opacity: 0.8 })));
       }
       if (a.live) body.add(new THREE.Mesh(new THREE.TorusGeometry(r * 1.9, 0.6, 8, 40), new THREE.MeshBasicMaterial({ color: LIVE })));
+      low = -new THREE.Box3().setFromObject(body).min.y;
       if (a.live) {
-        const name = new SpriteText(a.name, 9, '#d2f5e3');
+        name = new SpriteText(a.name, 9, '#d2f5e3');
         name.fontWeight = '700';
         name.backgroundColor = 'rgba(2,3,8,0.75)';
         name.padding = 1.2;
@@ -679,6 +685,12 @@
         color: `#${shape.material.color.getHexString()}`,
         edges: body.children.some((c) => c.isLineSegments),
         scale: body.scale.x,
+        // 形の下の端（倍率を掛けた後）と、名の字の上の端（名の字が無ければ null）。どちらも点の中心からの高さ。
+        shapeBottom: (shape.geometry.boundingBox ?? (shape.geometry.computeBoundingBox(), shape.geometry.boundingBox)).min.y * body.scale.x,
+        labelTop: (() => {
+          const name = object.children.find((c) => c.isSprite);
+          return name ? name.position.y + name.scale.y / 2 : null;
+        })(),
       };
     };
     window.callboardNetwork = {

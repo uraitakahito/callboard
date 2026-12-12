@@ -204,7 +204,22 @@ test('絵は空でない（WebGL で描けている）。横から・24 時間�
   await info.attach('相関図（横から・直近 24 時間）', { body: await page.locator('#network').screenshot(), contentType: 'image/png' });
 });
 
-type Looks = { role: string; shape: string; geometry: string; roleColor: string; color: string; edges: boolean; scale: number };
+type Looks = {
+  role: string;
+  shape: string;
+  geometry: string;
+  roleColor: string;
+  color: string;
+  edges: boolean;
+  scale: number;
+  /** 形の下の端（倍率を掛けた後。点の中心からの高さ）。 */
+  shapeBottom: number;
+  /** 名の字の上の端（点の中心からの高さ。名の字が無ければ null）。 */
+  labelTop: number | null;
+};
+
+/** 役割の鍵 9 つ（site.css の --r-<鍵>）。 */
+const ROLE_KEYS = ['tpm', 'swe', 'staff', 'lead', 'devops', 'sustaining', 'auditor', 'human', 'none'];
 
 /** セッションの点の描き方（network.js の node）。 */
 function looks(page: Page, id: string): Promise<Looks> {
@@ -262,14 +277,18 @@ test('役割ごとの形は分かれ、球のほかには角の線を引く', as
     [null, 'none', 'sphere', 'SphereGeometry'],
     ['someone-new', 'none', 'sphere', 'SphereGeometry'],
   ];
+  const css = await cssColours(page, ROLE_KEYS);
   const shapes = new Set<string>();
   for (const [role, key, shape, geometry] of want) {
     const got = await sample(role);
-    expect(got, String(role)).toMatchObject({ role: key, shape, geometry, edges: shape !== 'sphere' });
+    // 色は site.css の --r-<鍵>（鍵を書き違えると灰に落ちるので、9 つとも比べる）。
+    expect(got, String(role)).toMatchObject({ role: key, shape, geometry, edges: shape !== 'sphere', roleColor: css[key] });
     if (key !== 'none') shapes.add(shape);
   }
   // 7 つの役割は、みな違う形。
   expect(shapes.size).toBe(7);
+  // 人の色も --r-human。
+  expect(await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.roleColors())).toEqual(css);
 });
 
 test('起動した線は起こした側の役割の色、引き継いだ線は紫、帯は役割の色（動いている帯は緑）', async ({ page }) => {
@@ -300,7 +319,7 @@ test('起動した線は起こした側の役割の色、引き継いだ線は�
   });
 });
 
-test('遠くの点は形を大きく描き（2.5 倍まで）、名の札は大きくしない。寄ると元の大きさ', async ({ page }) => {
+test('遠くの点は形を大きく描き（2.5 倍まで）、名の札は大きくせず形の下へずらす。寄ると元の大きさ', async ({ page }) => {
   const tpm = byName(await lanes(page), 'tpm.1');
   await open(page);
   const at = (z: number) =>
@@ -316,13 +335,21 @@ test('遠くの点は形を大きく描き（2.5 倍まで）、名の札は大�
       const obj = net.graph.graphData().nodes.find((n: any) => n.id === id).__threeObj;
       return obj.children.find((c: any) => c.isSprite).scale.y;
     }, tpm.id);
+  // 名の字は、大きくした形の下の端より下に置く（形に隠れない）。
+  const clear = async () => {
+    const l = await looks(page, tpm.id);
+    expect(l.labelTop).not.toBeNull();
+    expect(l.labelTop!).toBeLessThan(l.shapeBottom);
+  };
   const near = await labelHeight();
   await at(6000);
   await expect.poll(scale).toBe(2.5);
   expect(await labelHeight()).toBe(near);
+  await clear();
   await at(1500);
   await expect.poll(scale).toBeGreaterThan(1);
   expect(await scale()).toBeLessThan(2.5);
+  await clear();
   // 点の近く（道のり 700 より内）では 1 倍。
   const node = await page.evaluate((id) => {
     const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
@@ -334,9 +361,10 @@ test('遠くの点は形を大きく描き（2.5 倍まで）、名の札は大�
     net.graph.cameraPosition({ x: n.x + 200, y: n.y, z: n.z + 200 }, n, 0);
   }, node);
   await expect.poll(scale).toBe(1);
+  await clear();
 });
 
-test('凡例は役割ごとの印（形の SVG）と名を並べ、model の名を出さない。目盛りの字は筋の名の札より上', async ({ page }) => {
+test('凡例は役割ごとの印（形の SVG）と名を並べ、model の名を出さない。目盛りの字は輪の上 75', async ({ page }) => {
   await open(page);
   const keys = page.locator('#legend svg.role-key');
   await expect(keys).toHaveCount(9);
@@ -552,6 +580,11 @@ test('セッションに重ねた時の説明は、人にだけ種類（人）�
   expect(tpm.lines[1]).toBe('TPM');
   expect(tpm.lines.at(-1)).toBe('稼働中');
   expect((await tip(byName(answer, 'other.1').id)).lines.at(-1)).toBe('停止（推し）');
+  // 英語の頁でも、役割の行を選んだ言語の字で出す。
+  await page.context().addCookies([{ name: 'callboard-lang', value: 'en', url: test.info().project.use.baseURL! }]);
+  await open(page);
+  expect((await tip(byName(answer, 'tpm.1').id)).lines[1]).toBe('TPM');
+  expect((await tip(byName(answer, 'se.1').id)).lines[1]).toBe('No role');
 });
 
 test('説明の字は字のまま置き、HTML として読まない', async ({ page }) => {
