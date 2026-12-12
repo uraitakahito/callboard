@@ -348,10 +348,8 @@ test('遠くの点は形を大きく描き（2.5 倍まで）、名の札は大�
   expect(await labelHeight()).toBe(near);
   await clear();
   await at(1500);
-  // 倍率は次に描く時（形の onBeforeRender）に替わるので、カメラを寄せた直後は 6000 の時の 2.5 が残っている。
-  // 2.5 から下がるのを待ってから、1 倍より大きいことを見る（逆の順では、待ちが 2.5 ですぐ抜け、次の読みが描く前だと落ちる。t-gvvn）。
-  await expect.poll(scale).toBeLessThan(2.5);
-  expect(await scale()).toBeGreaterThan(1);
+  await expect.poll(scale).toBeGreaterThan(1);
+  expect(await scale()).toBeLessThan(2.5);
   await clear();
   // 点の近く（道のり 700 より内）では 1 倍。
   const node = await page.evaluate((id) => {
