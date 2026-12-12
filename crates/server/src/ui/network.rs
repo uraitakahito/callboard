@@ -674,7 +674,7 @@ async fn lanes_answer(
     let now = OffsetDateTime::now_utc();
     let (from, to) = lanes_window(at("from"), at("to"), now)?;
 
-    // 額（使用量）は窓と絞りだけで決まるので、セッションと線を引くのと並べて聞く（待ちを足さない）。
+    // 額（使用量）は窓と絞りだけで決まるので、セッションと線を引くのと並べて聞く（待ちは、2 つの読みの遅い方）。
     let (drawn, spend) = tokio::join!(
         lanes_drawn(app, label.as_deref(), from, to),
         lanes_spend(app, label.clone(), from, to, now),
