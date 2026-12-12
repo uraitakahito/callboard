@@ -17,10 +17,10 @@ pub struct CreateFileInput {
     pub n: ::std::option::Option<::std::string::String>,
     /// 取り込みの時だけ: 置いた時刻（UTC・ミリ秒まで）。無ければ artifact-shelf の今。
     pub created_at: ::std::option::Option<::aws_smithy_types::DateTime>,
-    /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    /// 古い名（今の `sessionIssuer`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
     #[deprecated(note = "sessionIssuer を使う", since = "1.1.0")]
     pub actor_issuer: ::std::option::Option<::std::string::String>,
-    /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    /// 古い名（今の `sessionRef`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
     #[deprecated(note = "sessionRef を使う", since = "1.1.0")]
     pub actor_ref: ::std::option::Option<::std::string::String>,
     /// 中身の種類。拡張子の種類と同じ物（`;` の後ろと大小は問わない）。
@@ -61,12 +61,12 @@ impl CreateFileInput {
     pub fn created_at(&self) -> ::std::option::Option<&::aws_smithy_types::DateTime> {
         self.created_at.as_ref()
     }
-    /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    /// 古い名（今の `sessionIssuer`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
     #[deprecated(note = "sessionIssuer を使う", since = "1.1.0")]
     pub fn actor_issuer(&self) -> ::std::option::Option<&str> {
         self.actor_issuer.as_deref()
     }
-    /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    /// 古い名（今の `sessionRef`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
     #[deprecated(note = "sessionRef を使う", since = "1.1.0")]
     pub fn actor_ref(&self) -> ::std::option::Option<&str> {
         self.actor_ref.as_deref()
@@ -220,36 +220,36 @@ impl CreateFileInputBuilder {
     pub fn get_created_at(&self) -> &::std::option::Option<::aws_smithy_types::DateTime> {
         &self.created_at
     }
-    /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    /// 古い名（今の `sessionIssuer`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
     #[deprecated(note = "sessionIssuer を使う", since = "1.1.0")]
     pub fn actor_issuer(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
         self.actor_issuer = ::std::option::Option::Some(input.into());
         self
     }
-    /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    /// 古い名（今の `sessionIssuer`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
     #[deprecated(note = "sessionIssuer を使う", since = "1.1.0")]
     pub fn set_actor_issuer(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
         self.actor_issuer = input;
         self
     }
-    /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    /// 古い名（今の `sessionIssuer`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
     #[deprecated(note = "sessionIssuer を使う", since = "1.1.0")]
     pub fn get_actor_issuer(&self) -> &::std::option::Option<::std::string::String> {
         &self.actor_issuer
     }
-    /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    /// 古い名（今の `sessionRef`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
     #[deprecated(note = "sessionRef を使う", since = "1.1.0")]
     pub fn actor_ref(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
         self.actor_ref = ::std::option::Option::Some(input.into());
         self
     }
-    /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    /// 古い名（今の `sessionRef`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
     #[deprecated(note = "sessionRef を使う", since = "1.1.0")]
     pub fn set_actor_ref(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
         self.actor_ref = input;
         self
     }
-    /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    /// 古い名（今の `sessionRef`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
     #[deprecated(note = "sessionRef を使う", since = "1.1.0")]
     pub fn get_actor_ref(&self) -> &::std::option::Option<::std::string::String> {
         &self.actor_ref

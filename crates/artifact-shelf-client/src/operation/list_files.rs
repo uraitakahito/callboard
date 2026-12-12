@@ -204,11 +204,6 @@ impl ::aws_smithy_runtime_api::client::interceptors::Intercept
                 captured.insert("q", value);
             }
         }
-        if requested.should_capture("actor") {
-            if let ::std::option::Option::Some(value) = input.actor.as_deref() {
-                captured.insert("actor", value);
-            }
-        }
         if requested.should_capture("sort") {
             if let ::std::option::Option::Some(value) = input.sort.as_deref() {
                 captured.insert("sort", value);
@@ -222,6 +217,11 @@ impl ::aws_smithy_runtime_api::client::interceptors::Intercept
         if requested.should_capture("session") {
             if let ::std::option::Option::Some(value) = input.session.as_deref() {
                 captured.insert("session", value);
+            }
+        }
+        if requested.should_capture("actor") {
+            if let ::std::option::Option::Some(value) = input.actor.as_deref() {
+                captured.insert("actor", value);
             }
         }
 
@@ -323,32 +323,32 @@ impl ::aws_smithy_runtime_api::client::ser_de::SerializeRequest for ListFilesReq
                         query.push_kv("q", &::aws_smithy_http::query::fmt_string(inner_5));
                     }
                 }
-                if let ::std::option::Option::Some(inner_6) = &_input.actor {
+                if let ::std::option::Option::Some(inner_6) = &_input.sort {
                     {
-                        query.push_kv("actor", &::aws_smithy_http::query::fmt_string(inner_6));
+                        query.push_kv("sort", &::aws_smithy_http::query::fmt_string(inner_6));
                     }
                 }
-                if let ::std::option::Option::Some(inner_7) = &_input.sort {
-                    {
-                        query.push_kv("sort", &::aws_smithy_http::query::fmt_string(inner_7));
-                    }
-                }
-                if let ::std::option::Option::Some(inner_8) = &_input.max_results {
+                if let ::std::option::Option::Some(inner_7) = &_input.max_results {
                     {
                         query.push_kv(
                             "maxResults",
-                            ::aws_smithy_types::primitive::Encoder::from(*inner_8).encode(),
+                            ::aws_smithy_types::primitive::Encoder::from(*inner_7).encode(),
                         );
                     }
                 }
-                if let ::std::option::Option::Some(inner_9) = &_input.next_token {
+                if let ::std::option::Option::Some(inner_8) = &_input.next_token {
                     {
-                        query.push_kv("nextToken", &::aws_smithy_http::query::fmt_string(inner_9));
+                        query.push_kv("nextToken", &::aws_smithy_http::query::fmt_string(inner_8));
                     }
                 }
-                if let ::std::option::Option::Some(inner_10) = &_input.session {
+                if let ::std::option::Option::Some(inner_9) = &_input.session {
                     {
-                        query.push_kv("session", &::aws_smithy_http::query::fmt_string(inner_10));
+                        query.push_kv("session", &::aws_smithy_http::query::fmt_string(inner_9));
+                    }
+                }
+                if let ::std::option::Option::Some(inner_10) = &_input.actor {
+                    {
+                        query.push_kv("actor", &::aws_smithy_http::query::fmt_string(inner_10));
                     }
                 }
                 ::std::result::Result::Ok(())
@@ -448,9 +448,6 @@ mod list_files_test {
             .set_session(::std::option::Option::Some(
                 "019abcde-0000-7000-8000-000000000001".to_owned(),
             ))
-            .set_actor(::std::option::Option::Some(
-                "019abcde-0000-7000-8000-000000000001".to_owned(),
-            ))
             .set_sort(::std::option::Option::Some("createdAt".to_owned()))
             .set_max_results(::std::option::Option::Some(10))
             .set_next_token(::std::option::Option::Some("abc".to_owned()))
@@ -465,7 +462,6 @@ mod list_files_test {
             "workspace=workspace%3A1",
             "q=screen",
             "session=019abcde-0000-7000-8000-000000000001",
-            "actor=019abcde-0000-7000-8000-000000000001",
             "sort=createdAt",
             "maxResults=10",
             "nextToken=abc",

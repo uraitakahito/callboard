@@ -21,7 +21,7 @@ fn row(id: &str, name: &str, labels: Value, present: bool) -> Value {
         "lastExitedAt": if present { Value::Null } else { json!("2026-12-03T02:00:00Z") },
         "present": present, "inferred": false,
         "model": "claude-opus-5-5", "effort": "high",
-        "url": format!("http://127.0.0.1/actors/{id}"),
+        "url": format!("/graph/network?session={id}"),
     })
 }
 

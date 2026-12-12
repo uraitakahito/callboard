@@ -24,7 +24,7 @@ impl crate::operation::create_page::builders::CreatePageInputBuilder {
 ///
 /// ページを 1 枚置く。本文は HTML をそのまま（`Content-Type: text/html`）。答えに本文は入らない。 番号（`n`）を書かなければ、同じ project・key・kind の置いた番号と消した番号の最大 + 1（初めは 1）。 書けば（取り込み）その番号で置き、置いた・消した番号なら 409（何も替えない）。 題は本文の初めの `
 /// <title>`（無ければ空）。
-/// 付随する id（`sessionIssuer`・`sessionRef`。古い名 `actorIssuer`・`actorRef` も 2.0.0 まで受ける）を書けば、送り手を castlist に聞き（書く前に。1 秒・送り直さない）、答えと一緒に残す。
+/// 付随する id（`sessionIssuer`・`sessionRef`。古い名 `actorIssuer`・`actorRef` は、2.0.0 から 1 つでもあれば 400 で断る）を書けば、送り手を castlist に聞き（書く前に。1 秒・送り直さない）、答えと一緒に残す。
 /// castlist に登録の無い送り手は 400、castlist に聞けなければ 503（どちらも何も残さない）。castlist の無い artifact-shelf は、聞かずに付随する id だけを残す。</title>
 #[derive(::std::clone::Clone, ::std::fmt::Debug)]
 pub struct CreatePageFluentBuilder {
@@ -218,36 +218,36 @@ impl CreatePageFluentBuilder {
     pub fn get_created_at(&self) -> &::std::option::Option<::aws_smithy_types::DateTime> {
         self.inner.get_created_at()
     }
-    /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    /// 古い名（今の `sessionIssuer`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
     #[deprecated(note = "sessionIssuer を使う", since = "1.1.0")]
     pub fn actor_issuer(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
         self.inner = self.inner.actor_issuer(input.into());
         self
     }
-    /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    /// 古い名（今の `sessionIssuer`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
     #[deprecated(note = "sessionIssuer を使う", since = "1.1.0")]
     pub fn set_actor_issuer(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
         self.inner = self.inner.set_actor_issuer(input);
         self
     }
-    /// 古い名（`sessionIssuer` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    /// 古い名（今の `sessionIssuer`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
     #[deprecated(note = "sessionIssuer を使う", since = "1.1.0")]
     pub fn get_actor_issuer(&self) -> &::std::option::Option<::std::string::String> {
         self.inner.get_actor_issuer()
     }
-    /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    /// 古い名（今の `sessionRef`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
     #[deprecated(note = "sessionRef を使う", since = "1.1.0")]
     pub fn actor_ref(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
         self.inner = self.inner.actor_ref(input.into());
         self
     }
-    /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    /// 古い名（今の `sessionRef`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
     #[deprecated(note = "sessionRef を使う", since = "1.1.0")]
     pub fn set_actor_ref(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
         self.inner = self.inner.set_actor_ref(input);
         self
     }
-    /// 古い名（`sessionRef` と同じ。2.0.0 で断る）。新しい名と両方あって値が違えば 400。
+    /// 古い名（今の `sessionRef`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
     #[deprecated(note = "sessionRef を使う", since = "1.1.0")]
     pub fn get_actor_ref(&self) -> &::std::option::Option<::std::string::String> {
         self.inner.get_actor_ref()

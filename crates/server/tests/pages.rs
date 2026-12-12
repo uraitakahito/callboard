@@ -254,8 +254,8 @@ async fn 行は_記録と印を出す() {
     );
 }
 
-/// 送り手のセッションは、artifact-shelf 1.1.0 の `session` だけを読む（t-2gjz）。
-/// - `session` の無い送り手（castlist の答えの無い物・前の名 `actor` だけの 1.1.0 より古い答え）は「未確認」で、link は無い
+/// 送り手のセッションは、artifact-shelf の `session` を読む（t-2gjz。2.0.0 で前の名 `actor` は答えから消えた）。
+/// - `session` の無い送り手（castlist の答えの無い物）は「未確認」で、link は無い
 ///   （`session` は model で任意の欄。無いのは読めない答えでなく、確かめられなかった送り手）。
 /// - `session` が在るのに id か名が無い・空（生成した client が空の字で埋める）答えは、読めない答えとして 503 の画面にする
 ///   （castlist の新しい名の欄と同じ扱い。空の id の link は作らない）。ページの一覧（ListPages）も、file の枠（ListFiles）も同じ。
@@ -263,8 +263,8 @@ async fn 行は_記録と印を出す() {
 async fn 送り手は_新しい名の_session_を読み_無ければ未確認_空なら読めない答え() {
     let summary = json!({ "id": SESSION, "name": "t-1.swe.1", "kind": "ai" });
     let pages = json!({ "pages": [
-        with(page("p", "A-1", "plan", 1), json!({ "sender": { "issuer": "tpm", "ref": "claude.session:a", "actor": summary } })),
-        with(page("p", "A-1", "plan", 2), json!({ "sender": { "issuer": "tpm", "ref": "claude.session:b", "actor": summary, "session": summary } })),
+        with(page("p", "A-1", "plan", 1), json!({ "sender": { "issuer": "tpm", "ref": "claude.session:a" } })),
+        with(page("p", "A-1", "plan", 2), json!({ "sender": { "issuer": "tpm", "ref": "claude.session:b", "session": summary } })),
     ]});
     let app = start(pages).await;
     let html = app.html("/pages/").await;

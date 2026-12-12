@@ -22,7 +22,7 @@ impl crate::operation::list_files::builders::ListFilesInputBuilder {
 }
 /// Fluent builder constructing a request to `ListFiles`.
 ///
-/// file を探す（新しい順が既定）。どの条件も、書いた物だけで絞る（重ねれば、どれにも合う物）。 - `q` は前後の空白を落とし、空なら絞らない。名（`&lt;語&gt;.&lt;拡張子&gt;`）に、小文字にした `q` を含む物。 - `session` は送り手の castlist のセッションの id（castlist の答えの無い送り手の file には当たらない）。古い名 `actor` も 2.0.0 まで受ける。 - 頁は `createdAt` と行の順で続ける（ListPages と同じ）。`nextToken` は同じ `sort` の答えの物を渡す。
+/// file を探す（新しい順が既定）。どの条件も、書いた物だけで絞る（重ねれば、どれにも合う物）。 - `q` は前後の空白を落とし、空なら絞らない。名（`&lt;語&gt;.&lt;拡張子&gt;`）に、小文字にした `q` を含む物。 - `session` は送り手の castlist のセッションの id（castlist の答えの無い送り手の file には当たらない）。1.x の古い名 `actor` は、2.0.0 から、あれば 400 で断る。 - 頁は `createdAt` と行の順で続ける（ListPages と同じ）。`nextToken` は同じ `sort` の答えの物を渡す。
 #[derive(::std::clone::Clone, ::std::fmt::Debug)]
 pub struct ListFilesFluentBuilder {
     handle: ::std::sync::Arc<crate::client::Handle>,
@@ -190,23 +190,6 @@ impl ListFilesFluentBuilder {
     pub fn get_q(&self) -> &::std::option::Option<::std::string::String> {
         self.inner.get_q()
     }
-    /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
-    #[deprecated(note = "session を使う", since = "1.1.0")]
-    pub fn actor(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
-        self.inner = self.inner.actor(input.into());
-        self
-    }
-    /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
-    #[deprecated(note = "session を使う", since = "1.1.0")]
-    pub fn set_actor(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
-        self.inner = self.inner.set_actor(input);
-        self
-    }
-    /// 古い名（`session` と同じ。2.0.0 で消す）。`session` と両方あって値が違えば 400。
-    #[deprecated(note = "session を使う", since = "1.1.0")]
-    pub fn get_actor(&self) -> &::std::option::Option<::std::string::String> {
-        self.inner.get_actor()
-    }
     /// `-createdAt`（新しい順。既定）か `createdAt`（古い順）。同じ時刻は置いた順。
     pub fn sort(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
         self.inner = self.inner.sort(input.into());
@@ -262,5 +245,22 @@ impl ListFilesFluentBuilder {
     /// 送り手の castlist のセッションの id。
     pub fn get_session(&self) -> &::std::option::Option<::std::string::String> {
         self.inner.get_session()
+    }
+    /// 古い名（今の `session`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
+    #[deprecated(note = "session を使う", since = "1.1.0")]
+    pub fn actor(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
+        self.inner = self.inner.actor(input.into());
+        self
+    }
+    /// 古い名（今の `session`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
+    #[deprecated(note = "session を使う", since = "1.1.0")]
+    pub fn set_actor(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
+        self.inner = self.inner.set_actor(input);
+        self
+    }
+    /// 古い名（今の `session`）。2.0.0 から、あれば 400 で断る（断るために形だけ残す）。
+    #[deprecated(note = "session を使う", since = "1.1.0")]
+    pub fn get_actor(&self) -> &::std::option::Option<::std::string::String> {
+        self.inner.get_actor()
     }
 }

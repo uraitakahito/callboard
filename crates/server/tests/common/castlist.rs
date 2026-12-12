@@ -27,7 +27,7 @@ pub fn row(id: &str, name: &str, kind: &str) -> Value {
         "id": id, "name": name, "kind": kind, "issuer": "tpm",
         "sentAt": "2026-11-22T00:00:00Z", "receivedAt": "2026-11-22T00:00:00Z", "clockSkew": false,
         "labels": {}, "present": true, "inferred": false, "presence": "entered", "skewed": false,
-        "url": format!("/actors/{id}"),
+        "url": format!("/graph/network?session={id}"),
     })
 }
 

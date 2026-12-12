@@ -40,18 +40,18 @@ sha_for() {
 # 下の castlist の版の common.smithy が合わない時は、smithy build が落ちる（その時は、castlist と 2 つの版を揃えて上げる）。
 # AI-59 で、ページと file は artifact-shelf に、メッセージの記録は pagetray 3.0.0 に分かれた。
 # 並びは「置く folder:file:digest」。
-# artifact-shelf 1.1.0・pagetray 3.1.0 の tag の model/model/ には diff-suppressions.smithy（smithy diff だけが読む metadata）も在るが、
+# artifact-shelf 2.0.1・pagetray 4.0.1 の tag の model/model/ には diff-suppressions.smithy（smithy diff だけが読む metadata）も在るが、
 # 取らない（API の定義でなく、同じ名の file が 2 つの folder に在ると smithy build の sources が名の重なりで落ちる。t-2gjz）。
-CASTLIST_TAG=v4.1.0
-ARTIFACT_SHELF_TAG=v1.1.0
-PAGETRAY_TAG=v3.1.0
+CASTLIST_TAG=v5.0.0
+ARTIFACT_SHELF_TAG=v2.0.1
+PAGETRAY_TAG=v4.0.1
 # four-keys の定義は ai.common を使わない（castlist の版と揃える要は無い）。t-9gxu で足した。
 FOURKEYS_TAG=v0.1.1
-PINS="castlist:common.smithy:83d057757319de160f6a3e429558b640a5316edf4bdc1443c00bb386dd484df1
-castlist:castlist.smithy:3ec3bb6e80a9553b5322f402129fec2f847d667b4f4fe9e50b36e2b7cfdfe975
-castlist:sessions.smithy:ed594f7d4c658185a65f44f37eb8ce3a3c91eeec82ca08684ea27293ce7d29ed
-artifact-shelf:artifact-shelf.smithy:75df097b33d73efb4b430f66fce6ebc9b30a45baa3c7a011b8e76e5c7e891556
-pagetray:pagetray.smithy:d08cbc7bb195d2fef9cda0df615c6d9d8d2ed5ad6478abb860531f6b379cfe46"
+PINS="castlist:common.smithy:c6adf457af7fe18ce1a748ea23fe68a80b9ee46ceec7f263aa41e9911268e1f7
+castlist:castlist.smithy:6a2114348c167a625e4947de8fda481394cb995b8e2f1481cf48adaccdf5e0db
+castlist:sessions.smithy:6e4f5716817879ab93e51c1964d06f49c1437eac7ac81c97d0ec34066b058777
+artifact-shelf:artifact-shelf.smithy:2cc63ecd370c4c0a6902271c8a9be7e3dfed1924cec1cf4882f8f21e7b411c74
+pagetray:pagetray.smithy:ab3f72fd556e487c4ef90205b3cb3a69a92715c31cd71b264c4536ac8733cd1d"
 # four-keys の行は、名の「keys」で gitleaks が digest を鍵と見違えるので、行の終わりに断りを書けるよう別に足す（t-9gxu）。
 PINS="$PINS
 four-keys:four-keys.smithy:49699af7f360873c80d2644f79a563b49c156c6832ba958f63b287dd086ebcfe" # gitleaks:allow
