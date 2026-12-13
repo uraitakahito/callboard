@@ -9,7 +9,7 @@
 //   CALLBOARD_E2E_FOUR_KEYS 起こす four-keys-server の binary（必ず書く。ci/four-keys-binary.sh が、出した版の image から取り出す。
 //                           手元では、four-keys の同じ版の tag を build した物）
 //   CALLBOARD_E2E_SERVER    起こす callboard-server の binary（既定は ../target/debug/callboard-server を cargo build してから）
-//   CALLBOARD_E2E_CHANNEL   この機械に入っている browser を使う時の名（chrome など）。無ければ Playwright の Chromium
+//   CALLBOARD_E2E_CHANNEL   この環境に入っている browser を使う時の名（chrome など）。無ければ Playwright の Chromium
 // castlist は一時の DB で起こし、見本の記録は tests/seed.setup.ts が castlist の API で置く（ほかの試験より先に 1 度だけ）。
 // artifact-shelf と pagetray も一時の DB で起こし、ページと file は試験が artifact-shelf の API で、メッセージの記録は pagetray の
 // API で置く（tests/pages.spec.ts・tests/messages.spec.ts）。four-keys も一時の DB で起こし、repo とデプロイは試験が four-keys の

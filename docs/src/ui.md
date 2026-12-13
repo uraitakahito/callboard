@@ -1,6 +1,6 @@
 # 画面
 
-callboard が HTML を組んで返す画面（askama。`templates/`）。callboard を動かす機械の browser で `http://127.0.0.1:8803/` を開く。
+callboard が HTML を組んで返す画面（askama。`templates/`）。callboard を動かす環境の browser で `http://127.0.0.1:8803/` を開く。
 
 - 字はみな HTML として逃がす（ラベル・名・出来事の `detail` など、送り手が書いた字も）。
 - どの画面も、`<head>` で字の差し替えの script（取り込んだ i18next・訳 2 つ・`GET /static/i18n.js`。下の「画面の字の言語」）を読む。そのほかに script を使うのは相関図（`GET /static/network.js` と、束ねた 3D の library `network3d`）・メッセージの一覧（`GET /static/messages.js`）・課題の一覧と課題のやりとり（`GET /static/tasks.js`）・ページの一覧（`GET /static/pages.js`）だけで、callboard が配る file だけを読む。JavaScript を切っても日本語で読める（相関図は、3D の図のほかの物。下のセッションの表と盤）。inline の script は無い。style は callboard が配る CSS（`GET /static/site.css`。相関図は、束ねた library の CSS `GET /static/vendor/network3d.css` も）だけで、inline の style も無い。どの file も binary に埋め込む。
@@ -441,7 +441,7 @@ script（`/static/messages.js`）が、`GET /api/events` を `EventSource` で�
 - pagetray の答えの頭は 4 秒まで待つ。届かない・知らせの流れでない答え（200 でない・型が `text/event-stream` でない）は 503 `Unavailable`。
 - script が動かなくても、一覧は開き、絞り込みも続きも link で動く（新着は、読み直すと出る）。
 
-pagetray の画面との違いは 3 つ: 時刻を callboard が日本時間で組むこと（pagetray の画面は、UTC の字を出して、script がその機械の時刻に書き替える）・値の形が違う引数と読めない続きの印を 400 の画面にすること（pagetray の画面は、条件が無い物として出す）・頭の帯。外す前（pagetray 1.3.0 まで）は、CI の browser の試験が、同じ pagetray を相手に、pagetray の画面と中身を比べていた（動いている置き場の 109 画面でも、違いは 0）。比べる相手が無くなったので、その試験は外した（1.0.0）。
+pagetray の画面との違いは 3 つ: 時刻を callboard が日本時間で組むこと（pagetray の画面は、UTC の字を出して、script が browser を動かす環境の時刻に書き替える）・値の形が違う引数と読めない続きの印を 400 の画面にすること（pagetray の画面は、条件が無い物として出す）・頭の帯。外す前（pagetray 1.3.0 まで）は、CI の browser の試験が、同じ pagetray を相手に、pagetray の画面と中身を比べていた（動いている置き場の 109 画面でも、違いは 0）。比べる相手が無くなったので、その試験は外した（1.0.0）。
 
 
 ## `GET /messages/tasks` 課題の一覧

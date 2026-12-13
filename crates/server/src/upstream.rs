@@ -1,7 +1,7 @@
 //! 呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）。どれも、その定義（Smithy）から作った client で呼ぶ（crates/castlist-client/・
 //! crates/artifact-shelf-client/・crates/pagetray-client/・crates/four-keys-client/）。four-keys だけは任意（[`crate::config`]）。
 //!
-//! - HTTP の client は、TLS の無い HTTP/1.1（`aws-smithy-http-client` の hyper の作りの `build_http`）。呼ぶ先は同じ機械の中の
+//! - HTTP の client は、TLS の無い HTTP/1.1（`aws-smithy-http-client` の hyper の作りの `build_http`）。呼ぶ先は同じ host の中の
 //!   `http://` だけなので、TLS の crate を build しない。接続は使い回さない（1 度ごとにつなぐ。古い接続で落ちて送り直す、が起きない）。
 //! - 待つのは 1 度に [`TIMEOUT`]（つなぐ・送る・答えを読み終えるまでの全部）。送り直さない。
 //! - castlist・pagetray・four-keys は、`Host` が 127.0.0.1・localhost でない要求と、`Origin` の付いた書く要求を断る。だから、つなぐ先が
