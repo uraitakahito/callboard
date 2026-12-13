@@ -101,10 +101,10 @@ pub fn assert_refused(addr: &str) {
     match std::net::TcpStream::connect_timeout(&to, Duration::from_secs(2)) {
         Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => {}
         Ok(_) => panic!(
-            "{addr} で何かが待ち受けている。だれも待っていない所の試験は、この機械では流せない"
+            "{addr} で何かが待ち受けている。だれも待っていない所の試験は、この環境では流せない"
         ),
         Err(e) => panic!(
-            "{addr} へつなぐと、断られずに {e} になった。だれも待っていない所の試験は、この機械では流せない"
+            "{addr} へつなぐと、断られずに {e} になった。だれも待っていない所の試験は、この環境では流せない"
         ),
     }
 }

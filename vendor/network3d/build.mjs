@@ -4,7 +4,7 @@
 //   network3d.css           library が読んだ時に <style> で差し込む決まりを、抜き出した物（CSP の style-src 'self' が
 //                           <style> の差し込みを断るので、差し込みを止め、callboard が file で配る）
 //   network3d-LICENSES.txt  束ねに入った package の許しの文（package の名の順）
-// 同じ lock から束ねれば、どの機械でも同じ byte になること（ci/check-bundle.sh が見る）。そのため、出す字に path・時刻を入れない。
+// 同じ lock から束ねれば、どの環境でも同じ byte になること（ci/check-bundle.sh が見る）。そのため、出す字に path・時刻を入れない。
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';

@@ -1,4 +1,4 @@
-//! 試験の道具の「だれも待っていない所」（`common::nowhere`）が、この機械で使えるか（AI-56）。
+//! 試験の道具の「だれも待っていない所」（`common::nowhere`）が、この環境で使えるか（AI-56）。
 mod common;
 
 use std::time::{Duration, Instant};

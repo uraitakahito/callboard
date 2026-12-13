@@ -1,6 +1,6 @@
 # 動かす
 
-Apple Container（`container` CLI）で、release の image を動かす。host（callboard を動かす機械）の `127.0.0.1` だけに出し、LAN にもインターネットにも開かない。
+Apple Container（`container` CLI）で、release の image を動かす。host（callboard を動かす環境）の `127.0.0.1` だけに出し、LAN にもインターネットにも開かない。
 
 > [!WARNING]
 > callboard の container を起こす・止める・消す・版を上げるのは、roster では **DevOps Engineer メンバーだけ**がする（repo の `.claude/roles/config.jsonc` の `infra.callboard` は `tpm`で、`--name callboard`・`container start callboard`・`container stop callboard` などに当たる命令は、ほかのメンバーには断られる）。ほかのメンバーは `roster ask devops` で頼む。
@@ -46,7 +46,7 @@ container run -d --name callboard -p 127.0.0.1:8803:8080 -m 200M -c 1 -e CALLBOA
 
 - castlist は container の名 `castlist.box` で、artifact-shelf は `artifact-shelf.box` で、pagetray は `pagetray.box` で届く（既定の network では、Apple Container の DNS が domain `box` の名を答える）。
 - 1.12.0 を `CALLBOARD_ARTIFACT_SHELF_URL` 無しで動かしていた所は、2.0.0 に上げる時に足す（無いと起きない）。
-- four-keys の 4 つの数も出す所（four-keys の container `four-keys.box` が動いている所）では、上の行の image の前に `-e CALLBOARD_FOUR_KEYS_URL=http://four-keys.box:8080` を足す。上の行は four-keys を起こさない所（roster の `roster setup` が起こす機械）と同じにしておくので、足すのはこの 1 つだけ（書かなければ、入口の four-keys の節と Four Keys の頁（`/four-keys/`）に「設定がありません」と出るだけで、ほかは同じ）。**four-keys は 0.1.1 から**（Four Keys の頁が、`GetMetrics`・`ListChanges`・`ListIncidents`・`ListGaps`・`ListRepos`・`GetSyncState` を使う）。
+- four-keys の 4 つの数も出す所（four-keys の container `four-keys.box` が動いている所）では、上の行の image の前に `-e CALLBOARD_FOUR_KEYS_URL=http://four-keys.box:8080` を足す。上の行は four-keys を起こさない所（roster の `roster setup` が起こす環境）と同じにしておくので、足すのはこの 1 つだけ（書かなければ、入口の four-keys の節と Four Keys の頁（`/four-keys/`）に「設定がありません」と出るだけで、ほかは同じ）。**four-keys は 0.1.1 から**（Four Keys の頁が、`GetMetrics`・`ListChanges`・`ListIncidents`・`ListGaps`・`ListRepos`・`GetSyncState` を使う）。
 - pagetray の container の名が、domain の付かない `pagetray`（pagetray 1.1.x までの docs の名）のままだと、**名では届かない**（Apple Container の DNS は、domain（`box`）の付いた名だけを答える。0.1.0 を起こした時に確かめた: `Name does not resolve`）。届かない間、入口の画面は pagetray を「届きません」と出し、メッセージの一覧は 503 の画面になる（callboard は起き、castlist の画面はみな使える）。pagetray の container を `pagetray.box` の名で作り直す（pagetray の docs の「動かす」）。
 - **castlist は 5.0.0 から、artifact-shelf は 2.0.1 から、pagetray は 4.0.1 から**（5.1.1 から。t-2gjz）: 前の名（「アクター」）を消した castlist 5.0.0 と、その定義を写し直した artifact-shelf 2.0.1・pagetray 4.0.1 の定義で作った client で呼び、この 3 つの版で試した。callboard が呼ぶ操作と欄の形は 5.1.0 と同じなので、castlist 4.1.x・artifact-shelf 1.1.0〜2.0.0・pagetray 3.1.0〜4.0.0 でも動く見込みだが、試していないので支えない。それより古い版に向けた時は、下の 5.1.0 の行と同じになる。
 - 5.1.0 の callboard は、**castlist は 4.1.0 から**（t-2gjz）: castlist 4.1.0 で足したセッションの名の操作（`ListSessions`・`GetSession`・`GetSessionLineage`）と欄（`sessionId`・`sessions`）を使う。4.1.0 より古い castlist に向けると、相関図・セッションの表と盤は「castlist に聞けません（404 が返りました）」に、使用量は「castlist に聞けません（答えを読めません）」になる。
@@ -71,7 +71,7 @@ container stop callboard
 container delete callboard
 ```
 
-- host の機械を起こし直すと止まったままになる。`container system start` の後に `container start callboard` を打ち、「確かめる」をする。castlist と pagetray より先に起こしてもよい（呼ぶ先が答えなくても起き、入口の画面に「届きません」と出す）。
+- host を起こし直すと止まったままになる。`container system start` の後に `container start callboard` を打ち、「確かめる」をする。castlist と pagetray より先に起こしてもよい（呼ぶ先が答えなくても起き、入口の画面に「届きません」と出す）。
 
 ## 確かめる
 

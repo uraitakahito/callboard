@@ -21,7 +21,7 @@ use crate::errors::reply;
 use crate::ui::i18n::Text;
 use crate::{BODY_LIMIT, CSP, UPLOAD_LIMIT};
 
-/// host（callboard を動かす機械）の中からの要求だけを受ける。
+/// host（callboard を動かす環境）の中からの要求だけを受ける。
 /// - `Host` が 127.0.0.1・localhost でなければ断る（外の site が名前を付け替えて届ける要求を防ぐ）。
 /// - `GET`・`HEAD` のほかの要求に `Origin` が付いていれば断る（browser の中のページからは書かせない）。
 ///   例外は 1 つだけ: ページの一覧の form が file を上げる道（[`is_upload`]）。この道は、この callboard の画面の form からの

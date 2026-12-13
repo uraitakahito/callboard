@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # 出した版の artifact-shelf の image（ci/upstream.env）から、server の binary（image の中の /artifact-shelf-server）を取り出す。
 # browser の試験（e2e/）が、この binary を一時の DB で起こして、callboard の相手にする（CI の job e2e）。
-# image は arm64 の Linux の静的な binary なので、同じ種類の機械（CI の ubuntu-24.04-arm）でだけ動く。
-# ほかの機械（macOS など）では、artifact-shelf の同じ版の tag を build した binary を使う（docs/src/development.md）。
+# image は arm64 の Linux の静的な binary なので、同じ種類の runner（CI の ubuntu-24.04-arm）でだけ動く。
+# ほかの OS・CPU（macOS など）では、artifact-shelf の同じ版の tag を build した binary を使う（docs/src/development.md）。
 # 使い方: ci/artifact-shelf-binary.sh <置く path>
 set -euo pipefail
 
