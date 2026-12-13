@@ -5,7 +5,7 @@
 pub enum Error {
     /// 同じ id の物がもうあり、中身が違う。
     Conflict(crate::types::error::Conflict),
-    /// 受けない要求。castlist を動かす機械の外からの名（`Host`）と、browser の中のページからの書く要求（`Origin` の付いた `GET`・`HEAD` のほか）を断る。どの操作の前でも効く（server の守りの層）。
+    /// 受けない要求。`Host` が 127.0.0.1・localhost でない要求と、browser の中のページからの書く要求（`Origin` の付いた `GET`・`HEAD` のほか）を断る。どの操作の前でも効く（server の守りの層）。
     Forbidden(crate::types::error::Forbidden),
     /// server の中で失敗した（DB の誤りなど）。送り直しても直らない見込みなので、@retryable は付けない。 訳は server の記録に書き、答えの `message` は決まった字にする（中の誤りの字を外に出さない）。
     InternalError(crate::types::error::InternalError),
@@ -464,6 +464,57 @@ impl From<crate::operation::get_tool_use_frame::GetToolUseFrameError> for Error 
                 Error::PayloadTooLarge(inner)
             }
             crate::operation::get_tool_use_frame::GetToolUseFrameError::Unhandled(inner) => {
+                Error::Unhandled(inner)
+            }
+        }
+    }
+}
+impl<R>
+    From<
+        ::aws_smithy_runtime_api::client::result::SdkError<
+            crate::operation::get_usage_frame::GetUsageFrameError,
+            R,
+        >,
+    > for Error
+where
+    R: Send + Sync + std::fmt::Debug + 'static,
+{
+    fn from(
+        err: ::aws_smithy_runtime_api::client::result::SdkError<
+            crate::operation::get_usage_frame::GetUsageFrameError,
+            R,
+        >,
+    ) -> Self {
+        match err {
+            ::aws_smithy_runtime_api::client::result::SdkError::ServiceError(context) => {
+                Self::from(context.into_err())
+            }
+            _ => Error::Unhandled(crate::error::sealed_unhandled::Unhandled {
+                meta: ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(&err).clone(),
+                source: err.into(),
+            }),
+        }
+    }
+}
+impl From<crate::operation::get_usage_frame::GetUsageFrameError> for Error {
+    fn from(err: crate::operation::get_usage_frame::GetUsageFrameError) -> Self {
+        match err {
+            crate::operation::get_usage_frame::GetUsageFrameError::ValidationError(inner) => {
+                Error::ValidationError(inner)
+            }
+            crate::operation::get_usage_frame::GetUsageFrameError::Unavailable(inner) => {
+                Error::Unavailable(inner)
+            }
+            crate::operation::get_usage_frame::GetUsageFrameError::InternalError(inner) => {
+                Error::InternalError(inner)
+            }
+            crate::operation::get_usage_frame::GetUsageFrameError::Forbidden(inner) => {
+                Error::Forbidden(inner)
+            }
+            crate::operation::get_usage_frame::GetUsageFrameError::PayloadTooLarge(inner) => {
+                Error::PayloadTooLarge(inner)
+            }
+            crate::operation::get_usage_frame::GetUsageFrameError::Unhandled(inner) => {
                 Error::Unhandled(inner)
             }
         }

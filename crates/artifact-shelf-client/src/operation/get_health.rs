@@ -374,7 +374,7 @@ mod get_health_test {
 #[non_exhaustive]
 #[derive(::std::fmt::Debug)]
 pub enum GetHealthError {
-    /// 受けない要求。castlist を動かす機械の外からの名（`Host`）と、browser の中のページからの書く要求（`Origin` の付いた `GET`・`HEAD` のほか）を断る。どの操作の前でも効く（server の守りの層）。
+    /// 受けない要求。`Host` が 127.0.0.1・localhost でない要求と、browser の中のページからの書く要求（`Origin` の付いた `GET`・`HEAD` のほか）を断る。どの操作の前でも効く（server の守りの層）。
     Forbidden(crate::types::error::Forbidden),
     /// 本文が上限より大きい。どの操作の前でも効く（server の守りの層。上限は server が決める）。
     PayloadTooLarge(crate::types::error::PayloadTooLarge),

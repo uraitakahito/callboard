@@ -135,6 +135,8 @@ mod close_incident;
 /// ```
 pub mod customize;
 
+mod dismiss_gap;
+
 mod get_health;
 
 mod get_metrics;
@@ -158,6 +160,8 @@ mod put_changes;
 mod put_deployment;
 
 mod put_deployment_commits;
+
+mod put_image_versions;
 
 mod put_releases;
 

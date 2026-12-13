@@ -9,7 +9,7 @@ use smithy.test#httpRequestTests
 use smithy.test#httpResponseTests
 
 /// 開発の Four Keys（デプロイの頻度・変更のリードタイム・変更障害率・復元時間）を数えるサーバー。
-/// 受けるのは、この機械の中からの要求（`Host` が 127.0.0.1・localhost）だけ。
+/// 受けるのは、`Host` が 127.0.0.1・localhost の要求だけ。
 @restJson1
 @title("four-keys")
 service FourKeys {
@@ -25,6 +25,7 @@ service FourKeys {
         ListIncidents
         PutChanges
         PutReleases
+        PutImageVersions
         PutDeploymentCommits
         PutSyncRun
         GetSyncState
@@ -33,6 +34,7 @@ service FourKeys {
         ListGaps
         VoidIncident
         VoidDeployment
+        DismissGap
     ]
     errors: [
         Forbidden
@@ -115,7 +117,7 @@ list ImageAliases {
 
 // ---- 誤り ----
 
-/// 受けない要求（この機械の外からの名 `Host`・browser の中のページからの書く要求）。どの操作の前でも効く。
+/// 受けない要求（`Host` が 127.0.0.1・localhost でない要求・browser の中のページからの書く要求）。どの操作の前でも効く。
 @error("client")
 @httpError(403)
 structure Forbidden {
@@ -616,6 +618,53 @@ operation PutReleases {
     ]
 }
 
+@length(min: 0, max: 500)
+list ImageVersionList {
+    member: ImageVersion
+}
+
+/// image の digest の版（ghcr の packages の記録の、版と読める tag）。repo と digest で 1 件。
+structure ImageVersion {
+    @required
+    digest: Digest
+
+    @required
+    version: Version
+}
+
+/// digest だけで起こしたデプロイの版を足す（CLI の sync が ghcr の packages から読んで送る。AI-55・review-24）。
+/// デプロイの行は書き換えず、読む時（数・推し量り・候補・一覧）に、版の無いデプロイの版をこの記録から引く。
+/// 同じ digest にもう違う版があれば、前の物を残して conflicts に数える。
+@http(method: "POST", uri: "/api/repos/{owner}/{name}/image-versions", code: 200)
+operation PutImageVersions {
+    input := {
+        @required
+        @httpLabel
+        owner: Owner
+
+        @required
+        @httpLabel
+        name: Name
+
+        @required
+        versions: ImageVersionList
+    }
+    output := {
+        @required
+        added: Integer
+
+        @required
+        known: Integer
+
+        /// 同じ digest に、もう違う版があった数。
+        @required
+        conflicts: Integer
+    }
+    errors: [
+        NotFound
+    ]
+}
+
 @length(min: 0, max: 5000)
 list ShaList {
     member: Sha
@@ -1015,6 +1064,33 @@ operation VoidDeployment {
         @required
         @httpLabel
         id: DeploymentId
+
+        @required
+        reason: VoidReason
+    }
+    output := {}
+    errors: [
+        NotFound
+        Conflict
+    ]
+}
+
+/// 記し忘れの候補「直しの版で、記した障害に結ばれていない」（`fix-without-incident`）を、障害でないと記して外す
+/// （行を足す。外すのは候補だけで、デプロイの数・リードタイム・変更障害率・復元時間は変えない）。版は、その repo に
+/// 記したデプロイのある物だけ（無ければ 404）。同じ版の 2 度目は 409。戻す手は無い（後で障害と分かれば、障害を記せば数に入る）。
+@http(method: "POST", uri: "/api/repos/{owner}/{name}/dismissed-versions", code: 200)
+operation DismissGap {
+    input := {
+        @required
+        @httpLabel
+        owner: Owner
+
+        @required
+        @httpLabel
+        name: Name
+
+        @required
+        version: Version
 
         @required
         reason: VoidReason
