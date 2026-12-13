@@ -48,6 +48,8 @@ pub(crate) mod shape_get_timeline;
 
 pub(crate) mod shape_get_tool_use_frame;
 
+pub(crate) mod shape_get_usage_frame;
+
 pub(crate) mod shape_list_events;
 
 pub(crate) mod shape_list_session_settings;
@@ -203,3 +205,11 @@ pub(crate) mod shape_validation_exception_field;
 pub(crate) mod shape_work;
 
 pub(crate) mod shape_work_session;
+
+pub(crate) mod shape_frame_links;
+
+pub(crate) mod shape_frame_link;
+
+pub(crate) mod shape_frame_link_except;
+
+pub(crate) mod shape_frame_link_label;

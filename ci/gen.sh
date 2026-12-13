@@ -37,24 +37,25 @@ sha_for() {
 # 取る定義を固める所。ここだけに書く。上げる時は tag と digest を一緒に替え、ci/gen.sh を流して、取った定義と
 # 4 つの crate を作り直し、同じ commit に入れる。
 # artifact-shelf と pagetray の定義は ai.common（castlist の common.smithy）を使う。その版が固めている castlist の版と、
-# 下の castlist の版の common.smithy が合わない時は、smithy build が落ちる（その時は、castlist と 2 つの版を揃えて上げる）。
+# 下の castlist の版の common.smithy の形が合わない時は、smithy build が落ちる（その時は、castlist と 2 つの版を揃えて上げる）。
+# doc の字だけの違いなら落ちない（artifact-shelf 2.0.1・pagetray 4.0.1 は castlist v5.0.0 を固めるが、v5.1.1 の common.smithy は doc の字だけが違う。t-3xtr）。
 # AI-59 で、ページと file は artifact-shelf に、メッセージの記録は pagetray 3.0.0 に分かれた。
 # 並びは「置く folder:file:digest」。
 # artifact-shelf 2.0.1・pagetray 4.0.1 の tag の model/model/ には diff-suppressions.smithy（smithy diff だけが読む metadata）も在るが、
 # 取らない（API の定義でなく、同じ名の file が 2 つの folder に在ると smithy build の sources が名の重なりで落ちる。t-2gjz）。
-CASTLIST_TAG=v5.0.0
+CASTLIST_TAG=v5.1.1
 ARTIFACT_SHELF_TAG=v2.0.1
 PAGETRAY_TAG=v4.0.1
 # four-keys の定義は ai.common を使わない（castlist の版と揃える要は無い）。t-9gxu で足した。
-FOURKEYS_TAG=v0.1.1
-PINS="castlist:common.smithy:c6adf457af7fe18ce1a748ea23fe68a80b9ee46ceec7f263aa41e9911268e1f7
-castlist:castlist.smithy:6a2114348c167a625e4947de8fda481394cb995b8e2f1481cf48adaccdf5e0db
+FOURKEYS_TAG=v0.2.1
+PINS="castlist:common.smithy:376053f4fa78dbe6d7657217759f803d8cac07222bbeaec70ca563704f4d6bc0
+castlist:castlist.smithy:566916703c227931054e8118dabc8d15f529372d734cc28e9b0b403157b8c03e
 castlist:sessions.smithy:6e4f5716817879ab93e51c1964d06f49c1437eac7ac81c97d0ec34066b058777
 artifact-shelf:artifact-shelf.smithy:2cc63ecd370c4c0a6902271c8a9be7e3dfed1924cec1cf4882f8f21e7b411c74
 pagetray:pagetray.smithy:ab3f72fd556e487c4ef90205b3cb3a69a92715c31cd71b264c4536ac8733cd1d"
 # four-keys の行は、名の「keys」で gitleaks が digest を鍵と見違えるので、行の終わりに断りを書けるよう別に足す（t-9gxu）。
 PINS="$PINS
-four-keys:four-keys.smithy:49699af7f360873c80d2644f79a563b49c156c6832ba958f63b287dd086ebcfe" # gitleaks:allow
+four-keys:four-keys.smithy:4de73e403582c7ca24d9a6bdeea57d1c731cb1f4d25eefa884656f0662cb38d5" # gitleaks:allow
 # 取る所（folder の名 → その repo の、tag の model/model/）。
 raw_for() {
   case "$1" in

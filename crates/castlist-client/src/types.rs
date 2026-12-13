@@ -47,6 +47,10 @@ pub use crate::types::_frame_text::FrameText;
 
 pub use crate::types::_frame_field::FrameField;
 
+pub use crate::types::_frame_link::FrameLink;
+
+pub use crate::types::_frame_link_label::FrameLinkLabel;
+
 mod _binding;
 
 mod _event;
@@ -54,6 +58,10 @@ mod _event;
 mod _event_row;
 
 mod _frame_field;
+
+mod _frame_link;
+
+mod _frame_link_label;
 
 mod _frame_source;
 

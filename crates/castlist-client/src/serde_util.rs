@@ -280,6 +280,47 @@ pub(crate) fn get_tool_use_frame_output_output_correct_errors(
     builder
 }
 
+pub(crate) fn get_usage_frame_output_output_correct_errors(
+    mut builder: crate::operation::get_usage_frame::builders::GetUsageFrameOutputBuilder,
+) -> crate::operation::get_usage_frame::builders::GetUsageFrameOutputBuilder {
+    if builder.protocol.is_none() {
+        builder.protocol = Some(Default::default())
+    }
+    if builder.source.is_none() {
+        builder.source = {
+            let builder = crate::types::builders::FrameSourceBuilder::default();
+            crate::serde_util::frame_source_correct_errors(builder)
+                .build()
+                .ok()
+        }
+    }
+    if builder.table.is_none() {
+        builder.table = Some(Default::default())
+    }
+    if builder.from.is_none() {
+        builder.from = Some(::aws_smithy_types::DateTime::from_fractional_secs(0, 0_f64))
+    }
+    if builder.to.is_none() {
+        builder.to = Some(::aws_smithy_types::DateTime::from_fractional_secs(0, 0_f64))
+    }
+    if builder.as_of.is_none() {
+        builder.as_of = Some(::aws_smithy_types::DateTime::from_fractional_secs(0, 0_f64))
+    }
+    if builder.fields.is_none() {
+        builder.fields = Some(Default::default())
+    }
+    if builder.values.is_none() {
+        builder.values = Some(Default::default())
+    }
+    if builder.truncated.is_none() {
+        builder.truncated = Some(Default::default())
+    }
+    if builder.hints.is_none() {
+        builder.hints = Some(Default::default())
+    }
+    builder
+}
+
 pub(crate) fn list_events_output_output_correct_errors(
     mut builder: crate::operation::list_events::builders::ListEventsOutputBuilder,
 ) -> crate::operation::list_events::builders::ListEventsOutputBuilder {
@@ -1150,6 +1191,15 @@ pub(crate) fn work_session_correct_errors(
     }
     if builder.labels.is_none() {
         builder.labels = Some(Default::default())
+    }
+    builder
+}
+
+pub(crate) fn frame_link_correct_errors(
+    mut builder: crate::types::builders::FrameLinkBuilder,
+) -> crate::types::builders::FrameLinkBuilder {
+    if builder.url.is_none() {
+        builder.url = Some(Default::default())
     }
     builder
 }

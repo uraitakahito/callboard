@@ -24,6 +24,9 @@ pub mod get_timeline;
 /// Types for the `GetToolUseFrame` operation.
 pub mod get_tool_use_frame;
 
+/// Types for the `GetUsageFrame` operation.
+pub mod get_usage_frame;
+
 /// Types for the `ListEvents` operation.
 pub mod list_events;
 

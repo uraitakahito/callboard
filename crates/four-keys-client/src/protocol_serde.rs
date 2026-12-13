@@ -34,6 +34,8 @@ pub fn parse_http_error_metadata(
 
 pub(crate) mod shape_close_incident;
 
+pub(crate) mod shape_dismiss_gap;
+
 pub(crate) mod shape_get_health;
 
 pub(crate) mod shape_get_metrics;
@@ -58,6 +60,8 @@ pub(crate) mod shape_put_deployment;
 
 pub(crate) mod shape_put_deployment_commits;
 
+pub(crate) mod shape_put_image_versions;
+
 pub(crate) mod shape_put_releases;
 
 pub(crate) mod shape_put_repo;
@@ -80,6 +84,8 @@ pub(crate) mod shape_close_incident_input;
 
 pub(crate) mod shape_conflict;
 
+pub(crate) mod shape_dismiss_gap_input;
+
 pub(crate) mod shape_forbidden;
 
 pub(crate) mod shape_internal_error;
@@ -95,6 +101,8 @@ pub(crate) mod shape_put_changes_input;
 pub(crate) mod shape_put_deployment_commits_input;
 
 pub(crate) mod shape_put_deployment_input;
+
+pub(crate) mod shape_put_image_versions_input;
 
 pub(crate) mod shape_put_releases_input;
 
@@ -117,6 +125,8 @@ pub(crate) mod shape_deployment;
 pub(crate) mod shape_deployment_list;
 
 pub(crate) mod shape_gap_list;
+
+pub(crate) mod shape_image_version;
 
 pub(crate) mod shape_incident;
 

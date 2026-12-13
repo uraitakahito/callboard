@@ -46,3 +46,7 @@ pub use crate::types::_work_session::WorkSessionBuilder;
 pub use crate::types::_frame_text::FrameTextBuilder;
 
 pub use crate::types::_frame_field::FrameFieldBuilder;
+
+pub use crate::types::_frame_link::FrameLinkBuilder;
+
+pub use crate::types::_frame_link_label::FrameLinkLabelBuilder;

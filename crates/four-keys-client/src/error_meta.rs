@@ -5,7 +5,7 @@
 pub enum Error {
     /// 同じ id の物がもうあり、中身が違う。か、閉じた障害をもう 1 度閉じる。
     Conflict(crate::types::error::Conflict),
-    /// 受けない要求（この機械の外からの名 `Host`・browser の中のページからの書く要求）。どの操作の前でも効く。
+    /// 受けない要求（`Host` が 127.0.0.1・localhost でない要求・browser の中のページからの書く要求）。どの操作の前でも効く。
     Forbidden(crate::types::error::Forbidden),
     /// server の中で失敗した。訳は server の記録に書き、答えの `message` は決まった字にする。
     InternalError(crate::types::error::InternalError),
@@ -117,6 +117,60 @@ impl From<crate::operation::close_incident::CloseIncidentError> for Error {
                 Error::Unavailable(inner)
             }
             crate::operation::close_incident::CloseIncidentError::Unhandled(inner) => {
+                Error::Unhandled(inner)
+            }
+        }
+    }
+}
+impl<R>
+    From<
+        ::aws_smithy_runtime_api::client::result::SdkError<
+            crate::operation::dismiss_gap::DismissGapError,
+            R,
+        >,
+    > for Error
+where
+    R: Send + Sync + std::fmt::Debug + 'static,
+{
+    fn from(
+        err: ::aws_smithy_runtime_api::client::result::SdkError<
+            crate::operation::dismiss_gap::DismissGapError,
+            R,
+        >,
+    ) -> Self {
+        match err {
+            ::aws_smithy_runtime_api::client::result::SdkError::ServiceError(context) => {
+                Self::from(context.into_err())
+            }
+            _ => Error::Unhandled(crate::error::sealed_unhandled::Unhandled {
+                meta: ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(&err).clone(),
+                source: err.into(),
+            }),
+        }
+    }
+}
+impl From<crate::operation::dismiss_gap::DismissGapError> for Error {
+    fn from(err: crate::operation::dismiss_gap::DismissGapError) -> Self {
+        match err {
+            crate::operation::dismiss_gap::DismissGapError::NotFound(inner) => {
+                Error::NotFound(inner)
+            }
+            crate::operation::dismiss_gap::DismissGapError::Conflict(inner) => {
+                Error::Conflict(inner)
+            }
+            crate::operation::dismiss_gap::DismissGapError::Forbidden(inner) => {
+                Error::Forbidden(inner)
+            }
+            crate::operation::dismiss_gap::DismissGapError::PayloadTooLarge(inner) => {
+                Error::PayloadTooLarge(inner)
+            }
+            crate::operation::dismiss_gap::DismissGapError::InternalError(inner) => {
+                Error::InternalError(inner)
+            }
+            crate::operation::dismiss_gap::DismissGapError::Unavailable(inner) => {
+                Error::Unavailable(inner)
+            }
+            crate::operation::dismiss_gap::DismissGapError::Unhandled(inner) => {
                 Error::Unhandled(inner)
             }
         }
@@ -713,6 +767,57 @@ impl From<crate::operation::put_deployment_commits::PutDeploymentCommitsError> f
             crate::operation::put_deployment_commits::PutDeploymentCommitsError::InternalError(inner) => Error::InternalError(inner),
             crate::operation::put_deployment_commits::PutDeploymentCommitsError::Unavailable(inner) => Error::Unavailable(inner),
             crate::operation::put_deployment_commits::PutDeploymentCommitsError::Unhandled(inner) => Error::Unhandled(inner),
+        }
+    }
+}
+impl<R>
+    From<
+        ::aws_smithy_runtime_api::client::result::SdkError<
+            crate::operation::put_image_versions::PutImageVersionsError,
+            R,
+        >,
+    > for Error
+where
+    R: Send + Sync + std::fmt::Debug + 'static,
+{
+    fn from(
+        err: ::aws_smithy_runtime_api::client::result::SdkError<
+            crate::operation::put_image_versions::PutImageVersionsError,
+            R,
+        >,
+    ) -> Self {
+        match err {
+            ::aws_smithy_runtime_api::client::result::SdkError::ServiceError(context) => {
+                Self::from(context.into_err())
+            }
+            _ => Error::Unhandled(crate::error::sealed_unhandled::Unhandled {
+                meta: ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(&err).clone(),
+                source: err.into(),
+            }),
+        }
+    }
+}
+impl From<crate::operation::put_image_versions::PutImageVersionsError> for Error {
+    fn from(err: crate::operation::put_image_versions::PutImageVersionsError) -> Self {
+        match err {
+            crate::operation::put_image_versions::PutImageVersionsError::NotFound(inner) => {
+                Error::NotFound(inner)
+            }
+            crate::operation::put_image_versions::PutImageVersionsError::Forbidden(inner) => {
+                Error::Forbidden(inner)
+            }
+            crate::operation::put_image_versions::PutImageVersionsError::PayloadTooLarge(inner) => {
+                Error::PayloadTooLarge(inner)
+            }
+            crate::operation::put_image_versions::PutImageVersionsError::InternalError(inner) => {
+                Error::InternalError(inner)
+            }
+            crate::operation::put_image_versions::PutImageVersionsError::Unavailable(inner) => {
+                Error::Unavailable(inner)
+            }
+            crate::operation::put_image_versions::PutImageVersionsError::Unhandled(inner) => {
+                Error::Unhandled(inner)
+            }
         }
     }
 }

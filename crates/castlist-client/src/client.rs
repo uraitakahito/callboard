@@ -149,6 +149,8 @@ mod get_timeline;
 
 mod get_tool_use_frame;
 
+mod get_usage_frame;
+
 mod list_events;
 
 mod list_session_settings;

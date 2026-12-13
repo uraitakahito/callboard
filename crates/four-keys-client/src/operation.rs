@@ -3,6 +3,9 @@
 /// Types for the `CloseIncident` operation.
 pub mod close_incident;
 
+/// Types for the `DismissGap` operation.
+pub mod dismiss_gap;
+
 /// Types for the `GetHealth` operation.
 pub mod get_health;
 
@@ -38,6 +41,9 @@ pub mod put_deployment;
 
 /// Types for the `PutDeploymentCommits` operation.
 pub mod put_deployment_commits;
+
+/// Types for the `PutImageVersions` operation.
+pub mod put_image_versions;
 
 /// Types for the `PutReleases` operation.
 pub mod put_releases;
