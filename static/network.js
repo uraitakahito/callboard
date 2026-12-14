@@ -19,7 +19,6 @@
   const container = document.getElementById('network');
   const status = document.getElementById('network-status');
   const controls = document.getElementById('network-controls');
-  const views = document.getElementById('network-views');
   const nowebgl = document.getElementById('network-nowebgl');
   const tip = document.getElementById('network-tip');
   const modelSelect = document.getElementById('f-model');
@@ -372,13 +371,6 @@
     return values.has(NONE) ? [...named, NONE] : named;
   }
 
-  const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
-  const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
-  const unit = (a) => {
-    const l = Math.hypot(a.x, a.y, a.z) || 1;
-    return { x: a.x / l, y: a.y / l, z: a.z / l };
-  };
-
   /**
    * 点を置き場に固める（fx・fy・fz）。x・y・z にも同じ値を入れる（力学の 1 回目が回る前から、library の箱（zoomToFit）と
    * 画面の位置が、置き場の値で決まるように）。
@@ -620,45 +612,8 @@
     });
     graph.postProcessingComposer().addPass(new UnrealBloomPass(new THREE.Vector2(width(), height()), 0.8, 0.5, 0.35));
 
-    // カメラ: 横（既定）・正面・動いている課題へ。
-    const cameras = {
-      side: () => [{ x: RING * 3.5, y: RING * 0.9, z: -DEPTH * 0.45 }, { x: 0, y: 0, z: -DEPTH * 0.5 }],
-      front: () => [{ x: 0, y: 0, z: RING * 2 }, { x: 0, y: 0, z: -DEPTH * 0.2 }],
-      // 動いている課題へ: 寄る先は、筋の上の動いているセッションだけ（軸のセッションは真ん中に在り、入れると寄る先が真ん中へ引かれ、
-      // 筋が画面の外に出る）。筋の上に動いているセッションが無ければ、軸の動いているセッションへ。どれも無ければ横から。
-      live: () => {
-        const shown = sessions.filter((a) => a.live && !hidden.has(a.id));
-        const on = shown.some((a) => a.lane) ? shown.filter((a) => a.lane) : shown;
-        if (on.length === 0) return cameras.side();
-        const m = on.reduce((s, a) => ({ x: s.x + a.fx / on.length, y: s.y + a.fy / on.length, z: s.z + a.fz / on.length }), { x: 0, y: 0, z: 0 });
-        // 筋の外側から、手前から見る向き（長さ 1）。
-        const flat = Math.hypot(m.x, m.y);
-        const out = flat > 1 ? { x: m.x / flat, y: m.y / flat } : { x: 0, y: 0 };
-        const dir = unit({ x: out.x * 0.6, y: out.y * 0.6, z: 1 });
-        // カメラの右と上（世界の上 y を基に）。
-        const right = unit(cross(dir, Math.abs(dir.y) > 0.99 ? { x: 0, y: 0, z: 1 } : { x: 0, y: 1, z: 0 }));
-        const up = cross(right, dir);
-        // 遠さ: どのセッションも、縦と横の視野に収まる長さ（セッションの手前までの奥行き × tan(視野の半分) ≥ 横と縦のずれ）。名の札の分、縁を空ける。
-        const camera = graph.camera();
-        const tanV = Math.tan(((camera.fov * Math.PI) / 180) / 2) * 0.85;
-        const tanH = tanV * camera.aspect;
-        const margin = 30;
-        const far = Math.max(
-          260,
-          ...on.map((a) => {
-            const v = { x: a.fx - m.x, y: a.fy - m.y, z: a.fz - m.z };
-            const depth = dot(v, dir);
-            return depth + Math.max((Math.abs(dot(v, right)) + margin) / tanH, (Math.abs(dot(v, up)) + margin) / tanV);
-          }),
-        );
-        return [{ x: m.x + dir.x * far, y: m.y + dir.y * far, z: m.z + dir.z * far }, m];
-      },
-    };
-    const look = (name, ms) => {
-      const [position, target] = cameras[name]();
-      graph.cameraPosition(position, target, ms);
-    };
-    look('side', 0);
+    // カメラは横から（筋の並びと奥行きの時刻が見える向き）。後はドラッグで回し、ホイールで寄る。
+    graph.cameraPosition({ x: RING * 3.5, y: RING * 0.9, z: -DEPTH * 0.45 }, { x: 0, y: 0, z: -DEPTH * 0.5 }, 0);
 
     // 数。見えている数は、絞りで隠したセッションを除いて数える。
     const lanesOf = (ids) => new Set(sessions.filter((a) => ids.has(a.id) && a.lane).map((a) => a.lane)).size;
@@ -676,7 +631,6 @@
     update();
 
     controls.hidden = false;
-    views.hidden = false;
     fillSelect(modelSelect, choices(sessions, 'modelKey'));
     fillSelect(effortSelect, choices(sessions, 'effortKey'));
     const apply = () => {
@@ -694,9 +648,6 @@
     };
     modelSelect.addEventListener('change', apply);
     effortSelect.addEventListener('change', apply);
-    for (const button of views.querySelectorAll('button[data-view]')) {
-      button.addEventListener('click', () => look(button.dataset.view, 800));
-    }
 
     // 押した点: セッションはその盤を、筋の名の札は課題の盤を、図の横に出す（t-fg7q。課題のやりとりの画面へは、盤の中の link で行く）。
     drawnWindow = answer.window;
@@ -881,7 +832,6 @@
       tickLift: () => tickLabels.map((l) => l.position.y - RING),
       /** 役割の鍵ごとの、site.css の色。 */
       roleColors: () => ({ ...colors }),
-      look,
       /** 選んだセッションの id（無ければ null。課題を選んでいる時も null）。 */
       selected: () => selected,
       /** 選んでいる物（`{ kind, value }`。無ければ null）。 */
