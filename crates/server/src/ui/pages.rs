@@ -219,7 +219,7 @@ fn reply_label(answered: bool, on: &str) -> Text {
 /// 絞り込みの列の、候補 1 つ。
 struct Choice {
     label: Text,
-    /// 候補に添える字（workspace の Key）。無ければ空。
+    /// 候補に添える字（workspace の Key）。無ければ空。画面では 1 行で切り、全部は `title` に書く。
     note: String,
     count: i64,
     href: String,
@@ -228,9 +228,44 @@ struct Choice {
 
 /// 絞り込みの列の、見出し 1 つと、その候補。
 struct FilterGroup {
+    /// 組の名（見出しの字の鍵）。画面の script が、描き直しの前と後で同じ組を見分ける。
+    id: &'static str,
     title: Text,
+    /// いつも出す候補。
     choices: Vec<Choice>,
+    /// 畳む候補（「ほか N 件を表示」を押すと出る）。畳まない組では空。
+    rest: Vec<Choice>,
 }
+
+impl FilterGroup {
+    /// 候補が [`FOLD_OVER`] 件を超える組は、頭の [`FOLD_HEAD`] 件だけを出し、残りを畳む（候補は減らさない）。
+    /// 選んである候補が畳む側にあれば、出す側の終わりへ移す（何で絞っているかが、開かなくても見える）。
+    fn new(id: &'static str, mut choices: Vec<Choice>) -> Self {
+        let mut rest = if choices.len() > FOLD_OVER {
+            choices.split_off(FOLD_HEAD)
+        } else {
+            Vec::new()
+        };
+        if let Some(at) = rest.iter().position(|c| c.active) {
+            choices.push(rest.remove(at));
+        }
+        Self {
+            id,
+            title: Text::new(id),
+            choices,
+            rest,
+        }
+    }
+
+    /// 畳みの見出しの字（「ほか N 件を表示」）。
+    fn rest_label(&self) -> Text {
+        Text::new("common.tray.rest").with_num("n", self.rest.len())
+    }
+}
+
+/// 絞り込みの列の組を畳み始める候補の数（これを超えたら畳む）と、畳んだ時に出しておく頭の数。
+const FOLD_OVER: usize = 10;
+const FOLD_HEAD: usize = 5;
 
 /// 操作の帯の、待ちの数の釦 1 つ（押すと、その待ちだけに絞る）。数が 0 なら隠す。
 struct Counter {
@@ -257,7 +292,8 @@ struct ReviewView {
     verdict_label: Option<Text>,
 }
 
-/// 行に出す送り手: castlist の名（callboard のプロフィールへの link）と、その下に小さく付随する id。
+/// 行に出す送り手: castlist の名（callboard のプロフィールへの link）。付随する id は、行では名の `title` に書き（マウスを重ねると出る）、
+/// Key の画面の file の枠では名の下に小さく出す。
 struct SenderView {
     /// castlist の名。castlist の答えが無ければ「未確認」。
     name: Text,
@@ -516,24 +552,26 @@ async fn page(
     let group = |title,
                  counts: Vec<FacetCount>,
                  field: fn(&mut View) -> &mut Option<String>,
-                 show: fn(&FacetCount) -> (Text, String)| FilterGroup {
-        title: Text::new(title),
-        choices: counts
-            .into_iter()
-            .map(|c| {
-                let mut probe = view.clone();
-                let active = field(&mut probe).as_deref() == Some(c.value.as_str());
-                let (label, note) = show(&c);
-                let next = (!active).then_some(c.value);
-                Choice {
-                    label,
-                    note,
-                    count: c.count,
-                    href: view.with(|v| *field(v) = next),
-                    active,
-                }
-            })
-            .collect(),
+                 show: fn(&FacetCount) -> (Text, String)| {
+        FilterGroup::new(
+            title,
+            counts
+                .into_iter()
+                .map(|c| {
+                    let mut probe = view.clone();
+                    let active = field(&mut probe).as_deref() == Some(c.value.as_str());
+                    let (label, note) = show(&c);
+                    let next = (!active).then_some(c.value);
+                    Choice {
+                        label,
+                        note,
+                        count: c.count,
+                        href: view.with(|v| *field(v) = next),
+                        active,
+                    }
+                })
+                .collect(),
+        )
     };
     // 値そのものを出す候補（空の値は「（不明）」）と、添える字。
     let plain: fn(&FacetCount) -> (Text, String) = |c| {
@@ -548,9 +586,9 @@ async fn page(
         view.reply.as_deref() == Some(reply) && view.on.as_deref().unwrap_or("") == on
     };
     // 返事の候補は、値でなく画面の字で出す。件数が 0 の候補は出さない。
-    let replies = FilterGroup {
-        title: Text::new("pages.filters.reply"),
-        choices: [
+    let replies = FilterGroup::new(
+        "pages.filters.reply",
+        [
             ("waiting", "", facets.waiting),
             ("answered", "", facets.answered),
             ("waiting", "review", facets.review_waiting),
@@ -572,7 +610,7 @@ async fn page(
             }
         })
         .collect(),
-    };
+    );
     // 操作の帯の釦は、ほかの絞り込みを外して、その待ちだけに絞り込む（並びは保つ）。
     let counter = |id, label: &'static str, title: &'static str, on: &str, count| Counter {
         id,

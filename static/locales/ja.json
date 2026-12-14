@@ -50,6 +50,7 @@
       "reset": "絞り込みを外す",
       "fresh": "● 新着",
       "more": "続きを出す",
+      "rest": "ほか {{n}} 件を表示",
       "freshAbove": "● 新着 {{count}} 件（上へ）"
     },
     "quickRange": {

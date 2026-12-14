@@ -73,6 +73,11 @@
     const from = anchor && anchor.getBoundingClientRect().top - top;
     const focused = document.activeElement?.closest?.('#list li[data-path]')?.dataset.path;
     band();
+    // 開いてある畳み（「ほか N 件を表示」）は、描き直した後も開いたままにする。
+    for (const open of filters.querySelectorAll('details.rest[open]')) {
+      const match = [...nextFilters.querySelectorAll('details.rest')].find((d) => d.dataset.group === open.dataset.group);
+      if (match) match.open = true;
+    }
     if (filters.innerHTML !== nextFilters.innerHTML) filters.replaceChildren(...nextFilters.childNodes);
     if (next) {
       list.replaceChildren(...next.childNodes);

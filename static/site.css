@@ -405,6 +405,11 @@ body.fill footer { padding: 4px 16px; border-top: 1px solid var(--line); }
 .tray nav li a span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .tray .n { color: var(--muted); font-variant-numeric: tabular-nums; }
 .tray nav li a.on, .tray nav li a:hover { background: var(--chip); }
+/* 候補の多い組の、畳んだ残り（「ほか N 件を表示」）。 */
+.tray nav details.rest { margin: 0; }
+.tray nav details.rest > summary { padding: 2px 6px; border-radius: 4px; font-size: 0.8rem; color: var(--accent); }
+.tray nav details.rest > summary:hover { background: var(--chip); }
+.tray nav details.rest[open] > summary { color: var(--muted); }
 .tray .rows li { border-bottom: 1px solid var(--line); padding: 6px 12px; background: var(--card); }
 .tray .rows li[data-state="waiting"] { box-shadow: inset 3px 0 var(--warn); }
 .tray .rows li[data-state="undeliverable"] { box-shadow: inset 3px 0 var(--bad); }
@@ -462,7 +467,7 @@ body.fill footer { padding: 4px 16px; border-top: 1px solid var(--line); }
 .pages #waiting, .pages #review-waiting { color: var(--warn); font-weight: 700; border-color: var(--warn); }
 .pages #escalated { color: var(--bad); font-weight: 700; border-color: var(--bad); }
 .pages #waiting.on, .pages #review-waiting.on, .pages #escalated.on { background: var(--chip); }
-.pages nav small { display: block; color: var(--muted); font-size: 0.75rem; }
+.pages nav small { display: block; color: var(--muted); font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pages .rows li { padding: 0; }
 .pages .rows li > a { display: block; padding: 6px 12px; }
 .pages .rows li > a.on, .pages .rows li > a:hover { background: var(--chip); }
