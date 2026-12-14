@@ -2,6 +2,13 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+相関図のカメラの釦を消す版（t-tqgp。Product Manager の言葉: 「相関図のこのボタンは不要です。削除してください。」）。道・設定・呼ぶ先の要る版は 5.5.0 と同じ。
+
+- **カメラの釦**: 図の上の「横から」「正面から」「動いている課題へ」（英語は「Side」「Front」「Go to running issues」）の 3 つを消した。カメラは今までどおり初めは横から見て、ドラッグで回し、ホイールで寄る。
+- 訳の鍵 `network.views.*` を消した。
+
 ## 5.5.0
 
 相関図に、額と effort を足す（t-ktwr）。前は、どのセッションがいつ多く使ったか・どの effort で動いているかを、図から読めなかった。道と設定は 5.4.1 と同じ。呼ぶ先の要る版も同じ（額は castlist の `ListUsage` で読む。castlist 2.1.0 から在り、セッションの一覧の額の列がもう使っている）。image を `ghcr.io/uraitakahito/callboard:v5.5.0` にして起こし直す。

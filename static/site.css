@@ -335,9 +335,6 @@ ul.plain { margin: 2px 0 0; padding-left: 1.2em; }
   white-space: pre;
 }
 .network-tip[hidden] { display: none; }
-/* カメラの釦（横・正面・動いている課題へ）。 */
-.network-views { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
-.network-views[hidden] { display: none; }
 /* 相関図の凡例: 役割の印（形を真横から見た絵。色は --r-*。CSP で style="" を使えないので class で塗る）。 */
 .legend .role-key { flex: none; width: 14px; height: 14px; stroke: #02030a; stroke-width: 0.8; fill: var(--r-none); }
 .legend .role-key.r-tpm { fill: var(--r-tpm); }

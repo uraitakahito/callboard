@@ -346,7 +346,7 @@ async fn 相関図も利用者の字を_html_で逃がす() {
 }
 
 #[tokio::test]
-async fn 相関図は_見出しと行き来と説明と凡例とカメラの釦を決めた字で書く() {
+async fn 相関図は_見出しと行き来と説明と凡例を決めた字で書き_カメラの釦は無い() {
     let app = start().await;
     let body = app.html("/graph/network").await;
     for word in [
@@ -368,9 +368,6 @@ async fn 相関図は_見出しと行き来と説明と凡例とカメラの釦�
         "線の色: 起こした側の役割",
         "太い線と流れる粒: 起動した",
         "紫の線: 引き継いだ",
-        "<button type=\"button\" data-view=\"side\" data-i18n=\"network.views.side\">横から</button>",
-        "<button type=\"button\" data-view=\"front\" data-i18n=\"network.views.front\">正面から</button>",
-        "<button type=\"button\" data-view=\"live\" data-i18n=\"network.views.live\">動いている課題へ</button>",
         "時刻は日本時間（UTC+9）で、castlist が受け取った時刻です。",
     ] {
         assert!(body.contains(word), "{word}: {body}");
@@ -381,6 +378,10 @@ async fn 相関図は_見出しと行き来と説明と凡例とカメラの釦�
         "network.keys.otherModel",
         "色は最新の model",
         "奥行きは時刻",
+        // カメラの釦（横から・正面から・動いている課題へ）は 5.5.0 まで。消した（t-tqgp）。
+        "network-views",
+        "data-view=",
+        "network.views",
     ] {
         assert!(!body.contains(gone), "{gone}: {body}");
     }

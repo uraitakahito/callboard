@@ -144,8 +144,8 @@ test('筋は課題の数、セッションはセッションの数、線は線�
     expect(p.z).toBeGreaterThanOrEqual(-1400);
   }
   await expect(page.locator('#network-status')).toContainText('2 の課題・5 のセッション・4 の線');
-  // カメラの釦が出る。
-  await expect(page.locator('#network-views button')).toHaveText(['横から', '正面から', '動いている課題へ']);
+  // カメラの釦（横から・正面から・動いている課題へ）は無い（5.5.0 まで。t-tqgp）。
+  await expect(page.locator('#network-views')).toHaveCount(0);
 });
 
 test('筋のセッションごとに、稼働した間を帯に描く。停止と再入で 2 本に切れ、推しの幕引きで終わった帯は印を持つ。軸のセッションは帯を持たない', async ({ page }) => {
@@ -508,59 +508,6 @@ test('下のセッションの表の名を押すと、頁を読み直さずに�
   await expect(page.locator('#network')).toBeInViewport();
 });
 
-test('釦「動いている課題へ」は、筋の上の動いているセッションだけへ寄り、それらを画面に入れる', async ({ page }) => {
-  await open(page);
-  await page.locator('#network-views button[data-view="live"]').click();
-  // 見る先（カメラの向く点）が、筋の上の動いているセッション（見本では se.2 だけ）の真ん中になる。軸の TPM メンバー（tpm.1）は入れない。
-  const where = () =>
-    page.evaluate(() => {
-      const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
-      const on = net.sessions.filter((a: any) => a.live && a.lane);
-      const t = net.graph.controls().target;
-      const m = on.reduce((s: any, a: any) => ({ x: s.x + a.fx / on.length, y: s.y + a.fy / on.length, z: s.z + a.fz / on.length }), { x: 0, y: 0, z: 0 });
-      return { names: on.map((a: any) => a.name), gap: Math.hypot(t.x - m.x, t.y - m.y, t.z - m.z) };
-    });
-  await expect.poll(async () => (await where()).gap).toBeLessThan(1);
-  expect((await where()).names).toEqual(['se.2']);
-  // そのセッションは、画面（絵の容れ物）の中に映る（カメラが動き終わるのを待つ）。
-  const inside = () => page.evaluate(() => {
-    const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
-    const box = document.getElementById('network')!.getBoundingClientRect();
-    return net.sessions
-      .filter((a: any) => a.live && a.lane)
-      .every((a: any) => {
-        const p = net.screen(a.id);
-        return p.x > 0 && p.y > 0 && p.x < box.width && p.y < box.height;
-      });
-  });
-  await expect.poll(inside, { timeout: 5000 }).toBe(true);
-});
-
-test('釦「動いている課題へ」は、離れた筋のセッションがいくつも動いていても、みなを画面に入れる', async ({ page }) => {
-  await open(page);
-  // 見本で動いている筋のセッションは 1 つなので、離れた筋（t-99）のセッションも、図の中で動いていることにする（寄る先は押す時に読む）。
-  await page.evaluate(() => {
-    const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
-    for (const a of net.sessions) if (a.lane) a.live = true;
-  });
-  await page.locator('#network-views button[data-view="live"]').click();
-  const outside = () =>
-    page.evaluate(() => {
-      const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
-      const box = document.getElementById('network')!.getBoundingClientRect();
-      return net.sessions
-        .filter((a: any) => a.live && a.lane)
-        .filter((a: any) => {
-          const p = net.screen(a.id);
-          return !(p.x > 0 && p.y > 0 && p.x < box.width && p.y < box.height);
-        })
-        .map((a: any) => a.name);
-    });
-  // カメラが動き終わるのを待って、どのセッションも外に出ていない。
-  await expect.poll(outside, { timeout: 5000 }).toEqual([]);
-  expect(await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.sessions.filter((a: any) => a.live && a.lane).length)).toBe(3);
-});
-
 test('課題の名を押すと、図の横に課題の盤を出し、盤の link でセッションの盤と課題のやりとりの画面へ行ける。戻ると前の盤、閉じると盤が消える', async ({ page, request }) => {
   // t-99 のメッセージ（依頼書と、それに返した【done】の往復 1 つ）を、この試験の project に置く。
   const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -882,7 +829,6 @@ test('ラベルの絞りは材料の道に渡し、その答えだけを描く',
 test('期間に稼働したセッションがなければ、そう書く', async ({ page }) => {
   await open(page, '/graph/network?from=9000-01-01T00:00:00Z', 'empty');
   await expect(page.locator('#network-status')).toContainText('この期間に稼働したセッションはありません');
-  await expect(page.locator('#network-views')).toBeHidden();
 });
 
 test('材料は callboard の道から引き、browser は castlist に直には聞かない', async ({ page }) => {
@@ -947,7 +893,6 @@ test.describe('JavaScript を切った browser', () => {
     await expect(note.locator('a[href="#sessions"]')).toBeVisible();
     await expect(page.locator('#sessions')).toBeVisible();
     await expect(page.locator('#network-controls')).toBeHidden();
-    await expect(page.locator('#network-views')).toBeHidden();
   });
 });
 
