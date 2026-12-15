@@ -37,7 +37,7 @@ release の image を Apple Container（`container` CLI）で動かし、host �
 | `CALLBOARD_PAGETRAY_URL` | pagetray | 必ず書く |
 | `CALLBOARD_FOUR_KEYS_URL` | four-keys | 任意 |
 
-castlist は 5.0.0 から、artifact-shelf は 2.0.1 から、pagetray は 4.0.1 からが要る（5.1.1 から）。起こす命令・ほかの設定・確かめ方は [動かす](run.md)。
+起こす命令・ほかの設定・確かめ方は [動かす](run.md)。
 
 ## 守り
 
