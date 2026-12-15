@@ -36,6 +36,11 @@
         "name": "docs-build",
         "run": ["mdbook", "build", "docs"],
       },
+      // 英語の本（docs/en/）。日本語の本の出力の下の en/ に出るので、docs-build の後に流す。
+      {
+        "name": "docs-en-build",
+        "run": ["mdbook", "build", "docs/en"],
+      },
     ],
   },
   "infra": {
