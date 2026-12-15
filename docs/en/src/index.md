@@ -8,11 +8,12 @@ callboard is a server that brings together the screens of castlist (session ledg
 - callboard holds no data (no database, no volume). Nothing is lost when it is stopped or restarted.
 - The server builds the HTML of each screen and returns it. Screens are shown in Japanese and English.
 
-This English edition covers the overview and how to run callboard. The other chapters exist only in the Japanese edition, which is the source of truth:
+This English edition is a translation of the Japanese edition, which is the source of truth. If the two differ, go by the Japanese edition.
 
-- [Screens (画面)](../ui.html): the rules of each screen and the language of the screen text
-- [Releasing (release を出す)](../release.html): how a version is released and what goes into the image
-- [Development (開発)](../development.html): tools, layout, definitions and generated code, tests
+- [Run](run.md): settings, how to start and stop callboard, and how to check it
+- [Screens](ui.md): the rules of each screen and the language of the screen text
+- [Release](release.md): how a version is released and what goes into the image
+- [Development](development.md): tools, layout, definitions and generated code, tests
 
 The current version and its image are on the first page of the [Japanese edition](../index.html). What changed in each version is in [CHANGELOG.md](https://github.com/uraitakahito/callboard/blob/main/CHANGELOG.md) in the repo (Japanese).
 
