@@ -153,7 +153,7 @@ const PAGE: &str = "/graph/network?label=tpm.key:t-23zs&from=2026-11-22T13:00&to
 const WINDOW: &str = "from=2026-11-22T13:00:00%2B09:00&to=2026-11-22T15:00:00%2B09:00";
 
 #[tokio::test]
-async fn 表は図と同じラベルと稼働した期間で聞き_名は相関図の盤を開く() {
+async fn 表は図と同じラベルと稼働した期間で聞き_名は相関図のパネルを開く() {
     let app = start().await;
     let body = app.html(PAGE).await;
     common::check_i18n("network_table.rs:表", &body);
@@ -174,7 +174,7 @@ async fn 表は図と同じラベルと稼働した期間で聞き_名は相関�
         part.contains("<form class=\"filters\" method=\"get\" action=\"/graph/network#sessions\">"),
         "{part}"
     );
-    // 名は、同じ絞りと期間の相関図で、そのセッションの盤を開く（script があれば、頁を替えずに盤だけを替える）。
+    // 名は、同じ絞りと期間の相関図で、そのセッションのパネルを開く（script があれば、頁を替えずにパネルだけを替える）。
     let want = format!(
         "<a class=\"name\" href=\"/graph/network?label=tpm.key:t-23zs&{WINDOW}&session={SE1}\">se.1</a>"
     );
@@ -475,7 +475,7 @@ async fn 表に当たるセッションがなければ_そう書き_表を出さ
     assert!(!section.contains("<table"), "{section}");
 }
 
-/// つながるが答えない castlist（盤の 3 つの問いと、表の ListSessions・ListUsage）。
+/// つながるが答えない castlist（パネルの 3 つの問いと、表の ListSessions・ListUsage）。
 fn hanging() -> Router {
     async fn hang() -> axum::response::Response {
         tokio::time::sleep(std::time::Duration::from_secs(30)).await;
@@ -489,11 +489,11 @@ fn hanging() -> Router {
 }
 
 #[tokio::test]
-async fn castlist_が答えなくても_セッションを選んだ頁は時間切れの前に出し_盤と表にそれぞれ訳を書く()
-{
+async fn castlist_が答えなくても_セッションを選んだ頁は時間切れの前に出し_パネルと表にそれぞれ訳を書く()
+ {
     let app = start_with(hanging()).await;
     let started = std::time::Instant::now();
-    // 期間を書かずにセッションを名指すと、表は盤の後に引く（窓を盤のセッションから決めるため）。合わせて upstream::TIMEOUT の内。
+    // 期間を書かずにセッションを名指すと、表はパネルの後に引く（窓をパネルのセッションから決めるため）。合わせて upstream::TIMEOUT の内。
     let (status, _, body) = app
         .send(get(&format!("/graph/network?session={SE1}")))
         .await;

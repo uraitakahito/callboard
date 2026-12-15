@@ -1,5 +1,5 @@
-//! 相関図の盤の中身（断片の道 `GET /graph/network/session/{id}` と、相関図の頁の `?session=<id>`）。前のプロフィール（`GET /actors/{id}`。
-//! 5.0.0 で消し、相関図へ 308 で送る）の試験を、同じ中身を出す盤に移した物。castlist の画面の試験（castlist の tests/ui.rs の
+//! 相関図のパネルの中身（断片の道 `GET /graph/network/session/{id}` と、相関図の頁の `?session=<id>`）。前のプロフィール（`GET /actors/{id}`。
+//! 5.0.0 で消し、相関図へ 308 で送る）の試験を、同じ中身を出すパネルに移した物。castlist の画面の試験（castlist の tests/ui.rs の
 //! 「プロフィール」）を、castlist の API の答え（偽の castlist）から組む形に移したのが元。
 mod common;
 
@@ -24,7 +24,7 @@ async fn start_with(session: serde_json::Value, lineage: serde_json::Value) -> A
     .await
 }
 
-/// `id` の盤の断片の道（今の絞りの無い物）。
+/// `id` のパネルの断片の道（今の絞りの無い物）。
 fn fragment(id: &str) -> String {
     format!("/graph/network/session/{id}")
 }
@@ -45,11 +45,11 @@ fn time(iso: &str, local: &str) -> String {
 }
 
 #[tokio::test]
-async fn 盤は_名_id_issuer_ラベル_今の状態を出す() {
+async fn パネルは_名_id_issuer_ラベル_今の状態を出す() {
     let app = start().await;
     let body = app.html(&fragment(SE1)).await;
     common::check_i18n("panel.rs:44", &body);
-    // 盤の見出しは名（AI には種類の印を付けない）。
+    // パネルの見出しは名（AI には種類の印を付けない）。
     assert!(
         body.contains("<h2 id=\"session-panel-name\">se.1</h2>"),
         "{body}"
@@ -120,7 +120,7 @@ async fn 盤は_名_id_issuer_ラベル_今の状態を出す() {
 }
 
 #[tokio::test]
-async fn 盤の外部の_id_は_受けた順に出し_鍵と今の物に印を付ける() {
+async fn パネルの外部の_id_は_受けた順に出し_鍵と今の物に印を付ける() {
     let app = start().await;
     let body = app.html(&fragment(SE1)).await;
     let bindings = section(&body, "bindings");
@@ -138,13 +138,13 @@ async fn 盤の外部の_id_は_受けた順に出し_鍵と今の物に印を�
 }
 
 #[tokio::test]
-async fn 盤は_起動した人を人の起点まで_起動したセッション_引き継ぎを出し_ほかのセッションへは今の絞りの相関図の盤で行く()
+async fn パネルは_起動した人を人の起点まで_起動したセッション_引き継ぎを出し_ほかのセッションへは今の絞りの相関図のパネルで行く()
  {
     let app = start().await;
     let body = app
         .html(&format!("{}?label=tpm.key:AI-47", fragment(SE1)))
         .await;
-    // ほかのセッションへの link は、今の絞りのままの相関図の盤（HTML の属性の `&` は `&#38;`）。
+    // ほかのセッションへの link は、今の絞りのままの相関図のパネル（HTML の属性の `&` は `&#38;`）。
     let to = |id: &str| format!("/graph/network?label=tpm.key:AI-47&#38;session={id}");
     assert!(!body.contains("href=\"/actors/"), "{body}");
     let chain = section(&body, "launched-by");
@@ -228,7 +228,7 @@ async fn 起点のセッションは_起動した人が無いと書き_人には
 }
 
 #[tokio::test]
-async fn 盤の_model_と_effort_の履歴は_指定と違う実際の行に食い違いの印を付ける() {
+async fn パネルの_model_と_effort_の履歴は_指定と違う実際の行に食い違いの印を付ける() {
     let app = start().await;
     let body = app.html(&fragment(SE1)).await;
     let settings = section(&body, "settings");
@@ -256,7 +256,7 @@ async fn 盤の_model_と_effort_の履歴は_指定と違う実際の行に食�
 }
 
 #[tokio::test]
-async fn 盤の出来事は_日本語の名と理由ときっかけと送り手の時刻と_時刻ずれの印を出す() {
+async fn パネルの出来事は_日本語の名と理由ときっかけと送り手の時刻と_時刻ずれの印を出す() {
     let app = start().await;
     let body = app.html(&fragment(SE1)).await;
     let events = section(&body, "events");
@@ -391,7 +391,7 @@ async fn 利用者の字は_html_で逃がす() {
     lineage["nodes"][2]["name"] = json!("<u>se</u>.1");
     lineage["nodes"][1]["name"] = json!("<u>tpm</u>.1");
     let app = start_with(session, lineage).await;
-    // 断片の道は盤だけ（頁の頭の script も無い）。
+    // 断片の道はパネルだけ（頁の頭の script も無い）。
     let body = app.html(&fragment(SE1)).await;
     for raw in ["<script", "<b>", "<i>", "<u>", "<img"] {
         assert!(!body.contains(raw), "{raw}: {body}");
@@ -404,9 +404,10 @@ async fn 利用者の字は_html_で逃がす() {
 }
 
 #[tokio::test]
-async fn 盤は_inline_の_script_と_style_が無く_断片は頁の枠を持たず_頁の盤は頭の_link_の下に出す() {
+async fn パネルは_inline_の_script_と_style_が無く_断片は頁の枠を持たず_頁のパネルは頭の_link_の下に出す()
+ {
     let app = start().await;
-    // 断片の道は、盤だけ（頭の link も nav も無い）。
+    // 断片の道は、パネルだけ（頭の link も nav も無い）。
     let (status, headers, body) = app.send(get(&fragment(SE1))).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     for inline in ["<script", "<style", "style="] {
@@ -419,7 +420,7 @@ async fn 盤は_inline_の_script_と_style_が無く_断片は頁の枠を持�
     );
     assert!(!body.contains("<html") && !body.contains("<nav"), "{body}");
 
-    // 相関図の頁の ?session= は、頭の link と nav のある頁に盤を出す。
+    // 相関図の頁の ?session= は、頭の link と nav のある頁にパネルを出す。
     let (status, headers, body) = app
         .send(get(&format!("/graph/network?session={SE1}")))
         .await;
@@ -446,7 +447,7 @@ async fn 盤は_inline_の_script_と_style_が無く_断片は頁の枠を持�
 #[tokio::test]
 async fn castlist_には_host_127_0_0_1_で_3_つを聞き_browser_の_header_を渡さない() {
     let app = start().await;
-    // 相関図の頁は下の表にも castlist の一覧を聞くので、盤だけを引く断片の道で数える。
+    // 相関図の頁は下の表にも castlist の一覧を聞くので、パネルだけを引く断片の道で数える。
     let request = Request::get(fragment(SE1))
         .header(header::HOST, "localhost:8803")
         .header(header::COOKIE, "a=b")
@@ -478,7 +479,7 @@ async fn castlist_には_host_127_0_0_1_で_3_つを聞き_browser_の_header_�
 }
 
 #[tokio::test]
-async fn 知らない_id_の盤は_断片の道は_404_で訳を書き_頁は_200_で盤に訳を書く() {
+async fn 知らない_id_のパネルは_断片の道は_404_で訳を書き_頁は_200_でパネルに訳を書く() {
     let not_found = "<p class=\"error\" data-i18n=\"profile.notFound\">そのセッションは無い</p>";
     let app = start().await;
     let (status, _, body) = app.send(get(&fragment(MISSING))).await;
@@ -491,7 +492,7 @@ async fn 知らない_id_の盤は_断片の道は_404_で訳を書き_頁は_20
     // セッション 1 つ・辿った先・数の 3 つを、一緒に聞く。
     assert_eq!(app.castlist.seen().len(), 3);
 
-    // 相関図の頁は 200 で、盤に訳を書く。
+    // 相関図の頁は 200 で、パネルに訳を書く。
     let body = app.html(&format!("/graph/network?session={MISSING}")).await;
     assert!(body.contains(not_found), "{body}");
 
@@ -519,7 +520,7 @@ async fn 辿った先に自分がいなければ_断片の道は_404() {
 }
 
 #[tokio::test]
-async fn castlist_に聞けなければ_断片の道は_503_で盤に訳を書き_聞く先を出さない() {
+async fn castlist_に聞けなければ_断片の道は_503_でパネルに訳を書き_聞く先を出さない() {
     // 止まっている。
     let down = common::nowhere().await;
     let pagetray = common::Fake::start(common::pagetray_routes()).await;
@@ -563,7 +564,7 @@ async fn castlist_に聞けなければ_断片の道は_503_で盤に訳を書�
         "{body}"
     );
     assert!(!body.contains("秘密の訳"), "{body}");
-    // 相関図の頁は 200 で、盤に同じ訳を書く。
+    // 相関図の頁は 200 で、パネルに同じ訳を書く。
     let body = app.html(&format!("/graph/network?session={SE1}")).await;
     assert!(
         body.contains("castlist に聞けません（500 が返りました）"),
@@ -719,9 +720,9 @@ async fn 使用量の節の線は_時ごとの_main_の最大の_total_input_tok
     let start = usage.find("<svg class=\"chart\"").expect("図が無い");
     let svg = &usage[start..start + usage[start..].find("</svg>").unwrap()];
     assert!(svg.contains("role=\"img\""), "{svg}");
-    // 使用量の画面の額の棒と同じ macro で描くが、押す link（区切りに絞る）は、盤の図には無い。
+    // 使用量の画面の額の棒と同じ macro で描くが、押す link（区切りに絞る）は、パネルの図には無い。
     assert!(!svg.contains("<a "), "{svg}");
-    // 棒の下の升（区切りごと × 役割）も、盤の図には無い。図の高さも今のまま。
+    // 棒の下の升（区切りごと × 役割）も、パネルの図には無い。図の高さも今のまま。
     assert!(
         !svg.contains("class=\"role\"") && !svg.contains("class=\"cell"),
         "{svg}"
@@ -794,7 +795,7 @@ async fn 使用量の節は_行が無ければ_そう書く() {
 }
 
 #[tokio::test]
-async fn 数を聞けなくても_盤は_200_で出し_使用量の節だけに訳を書く() {
+async fn 数を聞けなくても_パネルは_200_で出し_使用量の節だけに訳を書く() {
     // castlist が古い（ListUsage を持たない。404）。
     let app = start().await;
     let body = app.html(&fragment(SE1)).await;
@@ -835,7 +836,7 @@ async fn 数を聞けなくても_盤は_200_で出し_使用量の節だけに�
     );
 }
 
-/// se.1 の辿った先の答えの、自分の行のラベルを替えた物（盤はラベルを辿った先の自分の行から読む）。
+/// se.1 の辿った先の答えの、自分の行のラベルを替えた物（パネルはラベルを辿った先の自分の行から読む）。
 fn lineage_labels(labels: serde_json::Value) -> serde_json::Value {
     let mut lineage = se1_lineage();
     let me = lineage["nodes"]
@@ -849,7 +850,7 @@ fn lineage_labels(labels: serde_json::Value) -> serde_json::Value {
 }
 
 #[tokio::test]
-async fn 筋に乗るセッションの盤は_課題の盤と名簿の_key_のメッセージへ_link_を出し_課題のやりとりの画面へは出さない()
+async fn 筋に乗るセッションのパネルは_課題のパネルと名簿の_key_のメッセージへ_link_を出し_課題のやりとりの画面へは出さない()
  {
     let app = start().await;
     // se.1 は tpm.key が t-23zs（筋 t-23zs に乗る）。
@@ -857,16 +858,16 @@ async fn 筋に乗るセッションの盤は_課題の盤と名簿の_key_の�
     let body = app.html(&format!("{}?{query}", fragment(SE1))).await;
     common::check_i18n("panel.rs:related", &body);
     let related = section(&body, "related");
-    // 課題の盤は、今の絞りと期間のまま。
+    // 課題のパネルは、今の絞りと期間のまま。
     assert!(
         related.contains("href=\"/graph/network?label=tpm.key:t-23zs&#38;from=2026-11-22T09:00:00%2B09:00&#38;to=2026-11-22T12:00:00%2B09:00&#38;task=t-23zs\""),
         "{related}"
     );
     assert!(
-        related.contains(">課題 t-23zs（課題の盤へ）</span>"),
+        related.contains(">課題 t-23zs（課題のパネルへ）</span>"),
         "{related}"
     );
-    // 課題のやりとりの画面へは、課題の盤から移る（盤が記録の有無を見て link を出す。記録の無い課題で 404 へ行かないため）。
+    // 課題のやりとりの画面へは、課題のパネルから移る（パネルが記録の有無を見て link を出す。記録の無い課題で 404 へ行かないため）。
     assert!(!related.contains("/messages/tasks/"), "{related}");
     assert!(
         related.contains("href=\"/messages?key=t-23zs\""),
@@ -876,7 +877,7 @@ async fn 筋に乗るセッションの盤は_課題の盤と名簿の_key_の�
 }
 
 #[tokio::test]
-async fn 軸のセッションの盤は_名簿の_key_が送った_受けたメッセージへ_link_を出し_課題の_link_は出さない()
+async fn 軸のセッションのパネルは_名簿の_key_が送った_受けたメッセージへ_link_を出し_課題の_link_は出さない()
  {
     let app = start_with(
         se1_session(),
@@ -893,7 +894,7 @@ async fn 軸のセッションの盤は_名簿の_key_が送った_受けたメ�
 }
 
 #[tokio::test]
-async fn 課題も名簿の_key_も無いセッションの盤は_課題とメッセージの節を出さない() {
+async fn 課題も名簿の_key_も無いセッションのパネルは_課題とメッセージの節を出さない() {
     let app = start_with(se1_session(), lineage_labels(json!({}))).await;
     let body = app.html(&fragment(SE1)).await;
     assert!(!body.contains("<section id=\"related\">"), "{body}");
