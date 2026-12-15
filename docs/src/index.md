@@ -2,7 +2,7 @@
 
 [English](en/index.html)
 
-castlist（セッションの台帳）・artifact-shelf（ページの置き場）・pagetray（メッセージの記録）・four-keys（開発の 4 つの数。任意）の画面をまとめるサーバー。
+[castlist](https://github.com/uraitakahito/castlist)（セッションの台帳）・[artifact-shelf](https://github.com/uraitakahito/artifact-shelf)（ページの置き場）・[pagetray](https://github.com/uraitakahito/pagetray)（メッセージの記録）・[four-keys](https://github.com/uraitakahito/four-keys)（開発の 4 つの数。任意）の画面をまとめるサーバー。
 
 - 画面は callboard が持ち、castlist・artifact-shelf（ページの置き場）・pagetray（メッセージの記録）・four-keys（開発の 4 つの数）は API を通して使う。API の形は、それぞれの repo の Smithy の定義で決まり、callboard はその定義から作った client で呼ぶ。
 - data は持たない（DB も volume も無い）。止めても、起こし直しても、失う物は無い。
