@@ -2,7 +2,7 @@
 
 [日本語](../index.html)
 
-callboard is a server that brings together the screens of castlist (session ledger), artifact-shelf (page store), pagetray (message log) and, optionally, four-keys (four development metrics).
+callboard is a server that brings together the screens of [castlist](https://github.com/uraitakahito/castlist) (session ledger), [artifact-shelf](https://github.com/uraitakahito/artifact-shelf) (page store), [pagetray](https://github.com/uraitakahito/pagetray) (message log) and, optionally, [four-keys](https://github.com/uraitakahito/four-keys) (four development metrics).
 
 - callboard owns the screens. It uses castlist, artifact-shelf, pagetray and four-keys through their APIs. The shape of each API is set by the Smithy definition in its own repo, and callboard calls it with a client generated from that definition.
 - callboard holds no data (no database, no volume). Nothing is lost when it is stopped or restarted.
