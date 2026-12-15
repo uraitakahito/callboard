@@ -39,9 +39,9 @@ release の image を Apple Container（`container` CLI）で動かし、host �
 
 起こす命令・ほかの設定・確かめ方は [動かす](run.md)。
 
-## 守り
+## セキュリティ
 
-castlist・pagetray と同じ守りを、callboard の入口に持つ。
+castlist・pagetray と同じセキュリティの決まりを、callboard の入口に持つ。
 
 - host（callboard を動かす環境）の外からは届かない（`127.0.0.1` だけに出す）。`Host` が `127.0.0.1`・`localhost` でない要求と、`Origin` の付いた書く要求は 403（browser で開いたほかのページからの読み書きを断る物）。
 - 画面の応答には Content-Security-Policy を付け、callboard 自身が配る script と style だけを許す（inline の script と style も断る。form は callboard 自身へだけ送れる）。画面の字は日本語と英語で出す（サーバーが日本語を書き、英語はブラウザーの i18next が差し替える。JavaScript を切っても、相関図のほかは日本語で読める）。外の library（字の i18next と、相関図の 3D を描く three.js・3d-force-graph などを束ねた network3d。MIT・ISC・BSD-3-Clause・Apache-2.0）も CDN から読まず、npm の物と同じか（i18next）・lock から束ね直した物と同じか（network3d）を CI で確かめて callboard が配る。
