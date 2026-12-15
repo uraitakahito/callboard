@@ -45,9 +45,9 @@ Run the release image with Apple Container (the `container` CLI) and publish it 
 
 The command, the other settings and how to check the result are in [Run](run.md).
 
-## Guard
+## Security
 
-callboard has the same guard at its entrance as castlist and pagetray.
+callboard has the same security rules at its entrance as castlist and pagetray.
 
 - It cannot be reached from outside the host (the environment that runs callboard): it is published only on `127.0.0.1`. A request whose `Host` is not `127.0.0.1` or `localhost`, and a writing request that carries `Origin`, gets 403. This refuses reads and writes from other pages open in the browser.
 - Screen responses carry a Content-Security-Policy that allows only the scripts and styles callboard itself serves (inline scripts and styles are refused too; forms can post only to callboard itself). The external libraries (i18next for the screen text, and network3d, a bundle of three.js, 3d-force-graph and others that draws the 3D graph; MIT, ISC, BSD-3-Clause and Apache-2.0) are not loaded from a CDN. CI checks that they match the npm packages (i18next) or a rebuild from the lock file (network3d), and callboard serves them itself.
