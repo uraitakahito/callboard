@@ -13,7 +13,7 @@ This page covers the settings and commands in use today. Notes on older versions
 | container | `callboard` (`127.0.0.1:8803` → 8080 inside; memory is 200 MiB, the lower limit of Apple Container; 1 CPU) |
 | URL | `http://127.0.0.1:8803/` from a browser on the host (the Home screen) |
 | data | none (no database, no volume) |
-| log | `container logs callboard` (stdout only: the startup line, the stop signal, failures to reach an upstream service, and requests the guard refused; there is no line per request) |
+| log | `container logs callboard` (stdout only: the startup line, the stop signal, failures to reach an upstream service, and requests the security layer refused; there is no line per request) |
 
 ## Settings
 

@@ -11,7 +11,7 @@ Apple Container（`container` CLI）で、release の image を動かす。host�
 | container | `callboard`（`127.0.0.1:8803` → 中の 8080。メモリは Apple Container の下限の 200 MiB、CPU は 1） |
 | URL | host の browser から `http://127.0.0.1:8803/`（入口） |
 | data | 無い（DB も volume も持たない） |
-| 記録 | `container logs callboard`（stdout だけ。起きた時の行・止める合図・呼ぶ先に聞けなかった時の行・守りが断った要求の行。問い合わせごとの行は出さない） |
+| 記録 | `container logs callboard`（stdout だけ。起きた時の行・止める合図・呼ぶ先に聞けなかった時の行・セキュリティの層が断った要求の行。問い合わせごとの行は出さない） |
 
 ## 設定
 
