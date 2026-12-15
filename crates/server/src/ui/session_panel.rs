@@ -1,9 +1,9 @@
-//! 選んだセッションの盤（t-q7bu）。相関図の盤（`GET /graph/network?session=<id>` と、断片の道 `GET /graph/network/session/{id}`）が
-//! 描く（castlist の画面から移した物。前のプロフィール `/actors/{id}` は 5.0.0 で消し、相関図の盤へ送る）。
+//! 選んだセッションのパネル（t-q7bu）。相関図のパネル（`GET /graph/network?session=<id>` と、断片の道 `GET /graph/network/session/{id}`）が
+//! 描く（castlist の画面から移した物。前のプロフィール `/actors/{id}` は 5.0.0 で消し、相関図のパネルへ送る）。
 //!
 //! castlist の API の 2 つの答えから組む: セッション 1 つ（GetSession）と、起こした・継いだ線を辿った先（GetSessionLineage。
 //! 上は人の根まで、下は 1 段）。2 つは別々の読みなので、間に記録が足されると、片方にだけ出ることがある（名が引けない
-//! セッションは、id のまま出す）。節「使用量」は 3 つ目の問い（直近 31 日の使用量）で、落ちても盤は出す。
+//! セッションは、id のまま出す）。節「使用量」は 3 つ目の問い（直近 31 日の使用量）で、落ちてもパネルは出す。
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use askama::Template;
@@ -50,7 +50,7 @@ pub fn event_name(kind: &str) -> Text {
         .map_or_else(|| Text::plain(kind), |(_, key)| Text::new(key))
 }
 
-/// 盤と表の中の、セッションへの link の行き先: そのセッションを選んだ相関図（`/graph/network?<引数>&session=<id>`）。引数は、session を
+/// パネルと表の中の、セッションへの link の行き先: そのセッションを選んだ相関図（`/graph/network?<引数>&session=<id>`）。引数は、session を
 /// 除いた今の頁の絞りをみな（図の label・from・to と、表の絞り・並べ・頁の引数）。
 pub struct Hrefs(pub Pairs);
 
@@ -59,7 +59,7 @@ impl Hrefs {
         self.with("session", id)
     }
 
-    /// その課題を選んだ相関図（課題の盤。t-fg7q）。
+    /// その課題を選んだ相関図（課題のパネル。t-fg7q）。
     pub fn task(&self, key: &str) -> String {
         self.with("task", key)
     }
@@ -71,7 +71,7 @@ impl Hrefs {
     }
 }
 
-/// 盤のセッションの課題とメッセージへの link（t-fg7q）。乗る筋は相関図と同じ決まり（[`network_lanes::place_of`]）で引き、
+/// パネルのセッションの課題とメッセージへの link（t-fg7q）。乗る筋は相関図と同じ決まり（[`network_lanes::place_of`]）で引き、
 /// メッセージは名簿の Key（`tpm.key` のラベル）で引く。
 struct Related {
     /// 乗る筋の Key（軸のセッション・筋に乗らないセッションは無し）。
@@ -149,7 +149,7 @@ pub struct Me {
     skewed: bool,
 }
 
-/// 盤（プロフィールの頭の名の下の、節のみな）。
+/// パネル（プロフィールの頭の名の下の、節のみな）。
 #[derive(Template)]
 #[template(path = "session_panel.html")]
 pub struct SessionPanel {
@@ -170,9 +170,9 @@ pub struct SessionPanel {
     events: Vec<EventRow>,
     usage: UsageSection,
     pub as_of: Time,
-    /// セッションの居た時（相関図の期間を、盤のセッションから決める時に使う。[`window`]）。
+    /// セッションの居た時（相関図の期間を、パネルのセッションから決める時に使う。[`window`]）。
     pub span: Span,
-    /// 盤の中の、ほかのセッションへの link の行き先（相関図は、期間を決めてから替える）。
+    /// パネルの中の、ほかのセッションへの link の行き先（相関図は、期間を決めてから替える）。
     pub hrefs: Hrefs,
 }
 
@@ -185,11 +185,11 @@ pub struct Span {
     pub present: bool,
 }
 
-/// 盤のセッションから決める相関図の期間の、長さの上限と下限。
+/// パネルのセッションから決める相関図の期間の、長さの上限と下限。
 const WINDOW_MAX: time::Duration = time::Duration::days(7);
 const WINDOW_MIN: time::Duration = time::Duration::hours(24);
 
-/// 期間を書かずに盤のセッションだけを名指した時（`/actors/<id>` から来た時）の相関図の期間: 終わりは最後の退場（今居れば今）、
+/// 期間を書かずにパネルのセッションだけを名指した時（`/actors/<id>` から来た時）の相関図の期間: 終わりは最後の退場（今居れば今）、
 /// 始めは最初の登場（登場が無ければ登録の時刻）。ただし 7 日より長ければ終わりから 7 日に、24 時間に満たなければ終わりから
 /// 24 時間に広げる（長く居る人や TPM メンバーで図が重くならないように。短い者も、前後が見えるように）。
 pub fn window(span: Span, now: OffsetDateTime) -> (OffsetDateTime, OffsetDateTime) {
@@ -202,7 +202,7 @@ pub fn window(span: Span, now: OffsetDateTime) -> (OffsetDateTime, OffsetDateTim
     (start.max(back(WINDOW_MAX)).min(back(WINDOW_MIN)), end)
 }
 
-/// 盤を引いた結果（相関図の課題の盤 [`super::task_panel`] も、同じ形で返す）。
+/// パネルを引いた結果（相関図の課題のパネル [`super::task_panel`] も、同じ形で返す）。
 pub enum Loaded<T = SessionPanel> {
     Found(Box<T>),
     /// 無いセッション（形の違う id・castlist が知らない・断った）・無い課題（形の違う Key）。
@@ -211,12 +211,12 @@ pub enum Loaded<T = SessionPanel> {
     Unavailable(Text),
 }
 
-/// 盤を castlist から引く（GetSession・GetSessionLineage・31 日の使用量を同時に）。
+/// パネルを castlist から引く（GetSession・GetSessionLineage・31 日の使用量を同時に）。
 pub async fn load(app: &App, id: &str, hrefs: Hrefs) -> Loaded {
     if !is_session_id(id) {
         return Loaded::NotFound;
     }
-    // 節「使用量」の数は 3 つ目の問い。これが落ちても、盤は出す（節にだけ訳を書く）。
+    // 節「使用量」の数は 3 つ目の問い。これが落ちても、パネルは出す（節にだけ訳を書く）。
     let window = usage::recent(OffsetDateTime::now_utc());
     let search = usage::search(window, Vec::new(), Some(id.to_owned()));
     let (session, lineage, found) = tokio::join!(

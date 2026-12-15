@@ -137,7 +137,7 @@ pub fn role_of(session: &Session) -> Option<String> {
     role_in(&session.labels, &session.name)
 }
 
-/// ラベルと名から役割の名を取る（[`role_of`] の中身。セッションの盤の、castlist の行からも使う）。
+/// ラベルと名から役割の名を取る（[`role_of`] の中身。セッションのパネルの、castlist の行からも使う）。
 fn role_in(labels: &HashMap<String, String>, name: &str) -> Option<String> {
     labels
         .get(ROLE)
@@ -154,7 +154,7 @@ pub fn role_short(role: &str) -> Option<&'static str> {
         .map(|(s, _)| *s)
 }
 
-/// 筋をまとめる時の Key の形（大小をそろえる。`AI-47` と、名の決まりから取った `ai-47` は同じ筋）。相関図の筋・課題の盤・セッションの盤が、
+/// 筋をまとめる時の Key の形（大小をそろえる。`AI-47` と、名の決まりから取った `ai-47` は同じ筋）。相関図の筋・課題のパネル・セッションのパネルが、
 /// みなこれで Key を比べる。
 pub fn fold(key: &str) -> String {
     key.to_lowercase()
@@ -165,7 +165,7 @@ pub fn lane_key(session: &Session) -> Option<(String, bool)> {
     key_of(&session.labels, &session.name)
 }
 
-/// [`lane_key`] を、ラベルと名から取る（セッションの盤のように、[`Session`] を組まない所から呼ぶ）。
+/// [`lane_key`] を、ラベルと名から取る（セッションのパネルのように、[`Session`] を組まない所から呼ぶ）。
 /// `tpm.key` から取る時、名簿の Key の印（`t-m4pw.staff` の `.staff`）は落とす（`tpm.subject` の無い前の版のセッション）。
 pub fn key_of(labels: &HashMap<String, String>, name: &str) -> Option<(String, bool)> {
     let label = |k: &str| labels.get(k).filter(|v| !v.is_empty()).cloned();
@@ -195,7 +195,7 @@ pub fn place(session: &Session) -> Place {
     place_of(&session.kind, &session.labels, &session.name)
 }
 
-/// 種類・ラベル・名からセッションの置き場を決める（[`place`] の中身。セッションの盤が、乗る筋を図と同じ決まりで引くのにも使う）。
+/// 種類・ラベル・名からセッションの置き場を決める（[`place`] の中身。セッションのパネルが、乗る筋を図と同じ決まりで引くのにも使う）。
 pub fn place_of(kind: &str, labels: &HashMap<String, String>, name: &str) -> Place {
     if kind == "human" {
         return Place::Axis;

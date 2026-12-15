@@ -16,7 +16,7 @@ v5.5.0 を出した（image は `ghcr.io/uraitakahito/callboard:v5.5.0`）。版
 | 道 | 画面 | 読む先 |
 |---|---|---|
 | `/` | 入口。呼ぶ先が生きているかと版、それぞれの画面への link | みな |
-| `/graph/network` | 相関図。メンバーたちの起動の関わりを 3D で表示する。図の下にセッションの表、図の横にセッションの盤と課題の盤 | castlist（課題の盤のメッセージの数は pagetray） |
+| `/graph/network` | 相関図。メンバーたちの起動の関わりを 3D で表示する。図の下にセッションの表、図の横にセッションのパネルと課題のパネル | castlist（課題のパネルのメッセージの数は pagetray） |
 | `/usage/` | 使用量。セッションが使ったトークンの数と額の表 | castlist |
 | `/messages` | メッセージの一覧 | pagetray |
 | `/messages/tasks` | 課題の一覧。メッセージの記録を課題ごとにまとめる | pagetray |
