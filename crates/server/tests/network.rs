@@ -146,8 +146,8 @@ async fn 相関図の_v_の_href_は_束ねた_library_と_css_と_network_js_�
         assert!(headers.get(header::CONTENT_SECURITY_POLICY).is_none());
         assert!(served.len() > 500, "{path}");
     }
-    // network.js は、材料を data-src から引き、押したセッションは盤の断片（/graph/network/session/<id>）を DOMParser で読んで出し、
-    // 課題の名は課題の盤の断片（/graph/network/task/<Key>）を同じく読んで出し（t-fg7q。前は課題のやりとりの画面へ移った）、字を innerHTML で
+    // network.js は、材料を data-src から引き、押したセッションはパネルの断片（/graph/network/session/<id>）を DOMParser で読んで出し、
+    // 課題の名は課題のパネルの断片（/graph/network/task/<Key>）を同じく読んで出し（t-fg7q。前は課題のやりとりの画面へ移った）、字を innerHTML で
     // 置かず、library の nodeLabel（innerHTML に入る）に名を渡さない。
     let (_, _, script) = app.send(get(href(&body, "/static/network.js"))).await;
     assert!(script.contains("container.dataset.src"), "data-src を読む");
@@ -482,7 +482,7 @@ async fn 前の引数_actor_で来たら_session_に替えた相関図へ_308_�
 }
 
 #[tokio::test]
-async fn 前の盤の道は_今の盤の道へ_308_で送り_引数を運ぶ() {
+async fn 前のパネルの道は_今のパネルの道へ_308_で送り_引数を運ぶ() {
     use common::castlist::SE1;
     let app = start().await;
     for (from, to) in [
@@ -507,7 +507,7 @@ async fn 前の盤の道は_今の盤の道へ_308_で送り_引数を運ぶ() {
 }
 
 #[tokio::test]
-async fn 前のプロフィールの道は_相関図の盤へ_308_で送り_期間を付けない() {
+async fn 前のプロフィールの道は_相関図のパネルへ_308_で送り_期間を付けない() {
     use common::castlist::SE1;
     let app = start().await;
     for (from, to) in [
@@ -525,7 +525,7 @@ async fn 前のプロフィールの道は_相関図の盤へ_308_で送り_期�
         assert_eq!(status, StatusCode::PERMANENT_REDIRECT, "{from}");
         assert_eq!(headers.get(header::LOCATION).unwrap(), &to, "{from}");
     }
-    // 送った先は、期間をセッションから決めて盤を出す（下の「期間を書かずにセッションを名指すと」）。
+    // 送った先は、期間をセッションから決めてパネルを出す（下の「期間を書かずにセッションを名指すと」）。
     let app = start_panel().await;
     let body = app.html(&format!("/graph/network?session={SE1}")).await;
     assert!(aside(&body).contains("se.1"), "{body}");
@@ -579,7 +579,7 @@ async fn 前の一覧の道は_期間が無ければ_前の既定の直近_7_日
     assert_eq!(to - from, time::Duration::days(7), "{location}");
 }
 
-// --- 選んだセッションの盤（t-q7bu） ---
+// --- 選んだセッションのパネル（t-q7bu） ---
 
 /// 偽の castlist（se.1 の答え。ほかの id は 404）で起こす。
 async fn start_panel() -> App {
@@ -594,19 +594,19 @@ async fn start_panel() -> App {
     .await
 }
 
-/// 盤（`<aside id="session-panel">` から `</aside>` まで）。
+/// パネル（`<aside id="session-panel">` から `</aside>` まで）。
 fn aside(body: &str) -> &str {
     let start = body
         .find("<aside id=\"session-panel\"")
-        .unwrap_or_else(|| panic!("盤が無い: {body}"));
-    &body[start..start + body[start..].find("</aside>").expect("盤の終わり") + 8]
+        .unwrap_or_else(|| panic!("パネルが無い: {body}"));
+    &body[start..start + body[start..].find("</aside>").expect("パネルの終わり") + 8]
 }
 
 const SE1_FROM: &str = "2026-11-21T13:00:00%2B09:00";
 const SE1_TO: &str = "2026-11-22T13:00:00%2B09:00";
 
 #[tokio::test]
-async fn 期間を書かずにセッションを名指すと_期間をセッションから決め_盤を図の横に出す() {
+async fn 期間を書かずにセッションを名指すと_期間をセッションから決め_パネルを図の横に出す() {
     use common::castlist::{SE1, TPM};
     let app = start_panel().await;
     let body = app.html(&format!("/graph/network?session={SE1}")).await;
@@ -646,7 +646,7 @@ async fn 期間を書かずにセッションを名指すと_期間をセッシ�
         )),
         "{panel}"
     );
-    // 盤の中の、ほかのセッションへの link は相関図の盤を指す（今の絞りのまま）。
+    // パネルの中の、ほかのセッションへの link は相関図のパネルを指す（今の絞りのまま）。
     assert!(
         panel.contains(&format!(
             "href=\"/graph/network?{}&#38;session={TPM}\"",
@@ -682,7 +682,7 @@ async fn 期間を書いてセッションを名指すと_期間はそのまま(
 }
 
 #[tokio::test]
-async fn 無いセッションを名指すと_盤にその訳を書き_期間は既定のまま() {
+async fn 無いセッションを名指すと_パネルにその訳を書き_期間は既定のまま() {
     use common::castlist::MISSING;
     let app = start_panel().await;
     for id in [MISSING, "nope"] {
@@ -704,7 +704,7 @@ async fn 無いセッションを名指すと_盤にその訳を書き_期間は
 }
 
 #[tokio::test]
-async fn castlist_に聞けなければ_頁は_200_で図の枠を出し_盤に訳を書き_断片の道は_503() {
+async fn castlist_に聞けなければ_頁は_200_で図の枠を出し_パネルに訳を書き_断片の道は_503() {
     use common::castlist::SE1;
     // 止まっている。
     let down = common::nowhere().await;
@@ -743,7 +743,7 @@ async fn castlist_に聞けなければ_頁は_200_で図の枠を出し_盤に�
 }
 
 #[tokio::test]
-async fn 盤の断片の道は盤だけを返し_中身はプロフィールと同じ() {
+async fn パネルの断片の道はパネルだけを返し_中身はプロフィールと同じ() {
     use common::castlist::{MISSING, SE1};
     let app = start_panel().await;
     let query = "label=tpm.key:AI-47&from=2026-11-22T09:00&to=2026-11-22T12:00";
@@ -764,12 +764,12 @@ async fn 盤の断片の道は盤だけを返し_中身はプロフィールと�
     );
     assert!(!fragment.contains("<html"), "{fragment}");
     common::check_i18n("network.rs:fragment", &fragment);
-    // 頁の ?session= と同じ盤。
+    // 頁の ?session= と同じパネル。
     let page = app
         .html(&format!("/graph/network?{query}&session={SE1}"))
         .await;
     assert_eq!(aside(&page), aside(&fragment));
-    // ほかのセッションへの link は、今の絞りのまま相関図の盤を指す（前のプロフィールの頁は指さない）。
+    // ほかのセッションへの link は、今の絞りのまま相関図のパネルを指す（前のプロフィールの頁は指さない）。
     let link = "/graph/network?label=tpm.key:AI-47&#38;from=2026-11-22T09:00:00%2B09:00&#38;to=2026-11-22T12:00:00%2B09:00&#38;session=";
     assert!(fragment.contains(link), "{fragment}");
     assert!(!fragment.contains("/actors/"), "{fragment}");
@@ -801,9 +801,9 @@ async fn 盤の断片の道は盤だけを返し_中身はプロフィールと�
     }
 }
 
-// ---- 課題の盤（t-fg7q）: 筋の名の札を押すと図の横に出す、課題の期間の中の動きとメッセージの数。 ----
+// ---- 課題のパネル（t-fg7q）: 筋の名の札を押すと図の横に出す、課題の期間の中の動きとメッセージの数。 ----
 
-/// 課題の盤の試験の期間（日本時間の 2026-12-03 09:00〜21:00。UTC で 00:00〜12:00）。
+/// 課題のパネルの試験の期間（日本時間の 2026-12-03 09:00〜21:00。UTC で 00:00〜12:00）。
 const TASK_WINDOW: &str = "from=2026-12-03T09:00&to=2026-12-03T21:00";
 
 /// 期間に稼働したセッション（ListSessions の行）。
@@ -885,7 +885,7 @@ async fn start_task(pagetray: axum::Router) -> App {
 }
 
 #[tokio::test]
-async fn 課題を名指すと_盤に課題の期間_メッセージの数_この課題のセッションを出し_課題のやりとりの画面へ_link()
+async fn 課題を名指すと_パネルに課題の期間_メッセージの数_この課題のセッションを出し_課題のやりとりの画面へ_link()
  {
     let app = start_task(common::pagetray_messages(task_messages(), &["AI-47"])).await;
     let body = app
@@ -903,7 +903,7 @@ async fn 課題を名指すと_盤に課題の期間_メッセージの数_こ�
         "{panel}"
     );
     assert!(panel.contains("href=\"/messages/tasks/AI-47\""), "{panel}");
-    // 盤の字は「筋」と言わない（t-hars）: link は「この課題のやりとりを見る」、見出しは「課題の期間」と「この課題のセッション」。
+    // パネルの字は「筋」と言わない（t-hars）: link は「この課題のやりとりを見る」、見出しは「課題の期間」と「この課題のセッション」。
     for word in [
         ">この課題のやりとりを見る</a>",
         "<h2 data-i18n=\"network.task.lane.heading\">課題の期間</h2>",
@@ -934,7 +934,7 @@ async fn 課題を名指すと_盤に課題の期間_メッセージの数_こ�
         messages.contains(">2026-12-03 14:00:00</time>"),
         "{messages}"
     );
-    // この課題のセッション: 登場の順に、相関図のそのセッションの盤への link（今の絞りのまま）と役割。軸の TPM は入らない。
+    // この課題のセッション: 登場の順に、相関図のそのセッションのパネルへの link（今の絞りのまま）と役割。軸の TPM は入らない。
     let list = &panel[panel.find("<ol class=\"task-sessions\">").unwrap()..];
     let w1 = list.find(">ai-47-swe.1</a>").expect("w1");
     let s1 = list.find(">ai-47-staff.1</a>").expect("s1");
@@ -961,7 +961,7 @@ async fn 課題を名指すと_盤に課題の期間_メッセージの数_こ�
         "{body}"
     );
 
-    // 断片の道も同じ盤。Key の大小は筋の字にそろえる（メッセージも筋の字で読む）。
+    // 断片の道も同じパネル。Key の大小は筋の字にそろえる（メッセージも筋の字で読む）。
     let (status, _, fragment) = app
         .send(get(&format!("/graph/network/task/ai-47?{TASK_WINDOW}")))
         .await;
@@ -1011,7 +1011,7 @@ async fn 期間に筋が無く記録も無い課題は_そう書き_課題のや
 }
 
 #[tokio::test]
-async fn pagetray_に聞けなければ_メッセージの欄に訳を書き_盤は_200() {
+async fn pagetray_に聞けなければ_メッセージの欄に訳を書き_パネルは_200() {
     // pagetray が止まっている。
     let down = common::nowhere().await;
     let castlist = common::Fake::start(common::castlist::with_sessions(
@@ -1038,7 +1038,7 @@ async fn pagetray_に聞けなければ_メッセージの欄に訳を書き_盤
 }
 
 #[tokio::test]
-async fn castlist_に聞けなければ_課題の盤に訳を書き_断片の道は_503_形の違う_key_は_404() {
+async fn castlist_に聞けなければ_課題のパネルに訳を書き_断片の道は_503_形の違う_key_は_404() {
     let down = common::nowhere().await;
     let pagetray = common::Fake::start(common::pagetray_routes()).await;
     let router = callboard::app(&common::settings(&down, &pagetray.url()));
@@ -1073,7 +1073,7 @@ async fn castlist_に聞けなければ_課題の盤に訳を書き_断片の道
             .all(|s| !s.uri.starts_with("/api/sessions"))
     );
     for key in bad {
-        // 頁では盤に訳を書き、Key は持ち回さない。
+        // 頁ではパネルに訳を書き、Key は持ち回さない。
         let page = app.html(&format!("/graph/network?task={key}")).await;
         assert!(
             aside(&page).contains("network.panel.taskNotFound"),
@@ -1086,7 +1086,7 @@ async fn castlist_に聞けなければ_課題の盤に訳を書き_断片の道
 }
 
 #[tokio::test]
-async fn session_と_task_の両方なら_セッションの盤を出し_task_は持ち回さない() {
+async fn session_と_task_の両方なら_セッションのパネルを出し_task_は持ち回さない() {
     use common::castlist::SE1;
     let app = start_panel().await;
     let body = app
@@ -1102,7 +1102,8 @@ async fn session_と_task_の両方なら_セッションの盤を出し_task_�
 }
 
 #[tokio::test]
-async fn 期間なしの_task_は既定の_24_時間のままで_盤のセッションの_link_は効いている期間を持つ() {
+async fn 期間なしの_task_は既定の_24_時間のままで_パネルのセッションの_link_は効いている期間を持つ()
+{
     let app = start_task(common::pagetray_messages(task_messages(), &["AI-47"])).await;
     let body = app.html("/graph/network?task=AI-47").await;
     let panel = aside(&body);
@@ -1110,7 +1111,7 @@ async fn 期間なしの_task_は既定の_24_時間のままで_盤のセッシ
     assert!(panel.contains(">ai-47-staff.1</a>"), "{panel}");
     // 図は課題から期間を決めない（材料の道に期間を付けない = 既定の直近 24 時間）。
     assert!(!data_src(&body).contains("from="), "{body}");
-    // script の無い時も、押した先の図が同じ窓になるように、盤のセッションの link は効いている期間を明示して持つ。
+    // script の無い時も、押した先の図が同じ窓になるように、パネルのセッションの link は効いている期間を明示して持つ。
     let list = &panel[panel.find("<ol class=\"task-sessions\">").unwrap()..];
     let at = list.find("session=s1\"").expect("s1 の link");
     let link = &list[list[..at].rfind("href=\"").unwrap()..at];
@@ -1119,7 +1120,7 @@ async fn 期間なしの_task_は既定の_24_時間のままで_盤のセッシ
 }
 
 #[tokio::test]
-async fn 期間のセッションを読み切れない時と_メッセージを読み切れていない時は_盤にそう書く() {
+async fn 期間のセッションを読み切れない時と_メッセージを読み切れていない時は_パネルにそう書く() {
     // 候補が 100 を越える（pagetray が名指した Key を後ろに足した 101 個）。
     let mut keys: Vec<String> = (0..100).map(|i| format!("AI-47.m{i}")).collect();
     keys.push("AI-47".to_owned());
@@ -1211,7 +1212,7 @@ async fn 名の決まりだけの筋は小文字の_key_で見出し_記録は�
     );
 }
 
-/// 課題の盤の頁を開き、頁が REQUEST_TIMEOUT の内に 200 で、表が盤を待たずに出たのを見て、盤を返す。
+/// 課題のパネルの頁を開き、頁が REQUEST_TIMEOUT の内に 200 で、表がパネルを待たずに出たのを見て、パネルを返す。
 async fn task_page_in_time(app: &App) -> String {
     let started = std::time::Instant::now();
     let (status, _, body) = app
@@ -1223,7 +1224,7 @@ async fn task_page_in_time(app: &App) -> String {
         started.elapsed()
     );
     assert_eq!(status, StatusCode::OK, "{body}");
-    // 表は盤と並べて読むので、盤を待たずに出る。
+    // 表はパネルと並べて読むので、パネルを待たずに出る。
     let table = &body[body
         .find("<section id=\"sessions\"")
         .unwrap_or_else(|| panic!("{body}"))..];
@@ -1233,7 +1234,7 @@ async fn task_page_in_time(app: &App) -> String {
 }
 
 #[tokio::test]
-async fn pagetray_が答えなくても_頁と表は待たずに出し_盤のメッセージの節に訳を書く() {
+async fn pagetray_が答えなくても_頁と表は待たずに出し_パネルのメッセージの節に訳を書く() {
     let app = start_task(common::pagetray_messages_slow(
         task_messages(),
         &["AI-47"],
@@ -1241,7 +1242,7 @@ async fn pagetray_が答えなくても_頁と表は待たずに出し_盤のメ
     ))
     .await;
     let panel = task_page_in_time(&app).await;
-    // 盤の上限と上流の口の待ちは同じ長さ（upstream::TIMEOUT）なので、先に切れた方の訳になる: 盤ごとの「時間内に終わらない」か、
+    // パネルの上限と上流の口の待ちは同じ長さ（upstream::TIMEOUT）なので、先に切れた方の訳になる: パネルごとの「時間内に終わらない」か、
     // メッセージの節だけの「時間内に答えがありません」（筋は出す）。どちらでも、頁と表は出ている。
     assert!(
         panel.contains("data-i18n=\"network.task.slow\"")
@@ -1251,8 +1252,9 @@ async fn pagetray_が答えなくても_頁と表は待たずに出し_盤のメ
 }
 
 #[tokio::test]
-async fn 期間のセッションの頁が続いて課題の盤が読み終わらなくても_頁と表は出し_盤に訳を書く() {
-    // 1 頁は 1 秒で返る（表の待ち 2 秒の内。負荷の高い時も余りを残す）が、次の頁の印がいつも付くので、盤は 10 頁を順に読み、上流の待ちの上限を越える。
+async fn 期間のセッションの頁が続いて課題のパネルが読み終わらなくても_頁と表は出し_パネルに訳を書く()
+ {
+    // 1 頁は 1 秒で返る（表の待ち 2 秒の内。負荷の高い時も余りを残す）が、次の頁の印がいつも付くので、パネルは 10 頁を順に読み、上流の待ちの上限を越える。
     let app = App::start_with(
         common::castlist::with_sessions_more_slow(
             common::castlist_routes(),
@@ -1266,4 +1268,8 @@ async fn 期間のセッションの頁が続いて課題の盤が読み終わ�
     let panel = task_page_in_time(&app).await;
     assert!(panel.contains("data-task=\"AI-47\""), "{panel}");
     assert!(panel.contains("data-i18n=\"network.task.slow\""), "{panel}");
+    assert!(
+        panel.contains("課題のパネルの読みが時間内に終わりませんでした。"),
+        "{panel}"
+    );
 }

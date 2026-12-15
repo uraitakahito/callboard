@@ -412,7 +412,7 @@ async function quickSessions(page: Page): Promise<(string | null)[]> {
   return hrefs.map((href) => new URL(href).searchParams.get('session'));
 }
 
-test('セッションを押すと、図の横にそのセッションの盤を出し、URL に session と期間を足す。戻ると盤を閉じる', async ({ page }) => {
+test('セッションを押すと、図の横にそのセッションのパネルを出し、URL に session と期間を足す。戻るとパネルを閉じる', async ({ page }) => {
   // 筋の上の稼働中のセッション（軸のセッションと重ならない所）。
   const se2 = byName(await lanes(page), 'se.2');
   await open(page);
@@ -435,7 +435,7 @@ test('セッションを押すと、図の横にそのセッションの盤を�
   for (const field of await page.locator('form.filters input[name="session"]').all()) await expect(field).toHaveValue(se2.id);
   // すぐ選ぶ期間の link も持ち回す。
   expect(new Set(await quickSessions(page))).toEqual(new Set([se2.id]));
-  // 選んでいる点をもう 1 度押しても、履歴を積まない（盤が出て図の幅が替わったのを、図が受けてから押す）。
+  // 選んでいる点をもう 1 度押しても、履歴を積まない（パネルが出て図の幅が替わったのを、図が受けてから押す）。
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -448,7 +448,7 @@ test('セッションを押すと、図の横にそのセッションの盤を�
   await press(page, se2.id);
   expect(await page.evaluate(() => history.length)).toBe(depth);
 
-  // 戻ると、盤を閉じる。
+  // 戻ると、パネルを閉じる。
   await page.goBack();
   await expect(page).toHaveURL('/graph/network');
   await expect(panel).toHaveCount(0);
@@ -461,7 +461,7 @@ test('セッションを押すと、図の横にそのセッションの盤を�
   await expect(panel).toHaveAttribute('data-session', se2.id);
 });
 
-test('?session= で開くと、盤を出したまま描く。閉じる link で盤を閉じ、URL から session を外す', async ({ page }) => {
+test('?session= で開くと、パネルを出したまま描く。閉じる link でパネルを閉じ、URL から session を外す', async ({ page }) => {
   const se2 = byName(await lanes(page), 'se.2');
   await open(page, `/graph/network?session=${se2.id}`);
   const panel = page.locator('#session-panel');
@@ -475,7 +475,7 @@ test('?session= で開くと、盤を出したまま描く。閉じる link で�
   expect(new Set(await quickSessions(page))).toEqual(new Set([null]));
 });
 
-test('盤の中の、ほかのセッションへの link は、頁を読み直さずに盤を替える', async ({ page }) => {
+test('パネルの中の、ほかのセッションへの link は、頁を読み直さずにパネルを替える', async ({ page }) => {
   const answer = await lanes(page);
   const se2 = byName(answer, 'se.2');
   await open(page, `/graph/network?session=${se2.id}`);
@@ -495,7 +495,7 @@ test('盤の中の、ほかのセッションへの link は、頁を読み直�
   expect(new Set(await quickSessions(page))).toEqual(new Set([id]));
 });
 
-test('下のセッションの表の名を押すと、頁を読み直さずに図の横にそのセッションの盤を出し、図の所へ戻る', async ({ page }) => {
+test('下のセッションの表の名を押すと、頁を読み直さずに図の横にそのセッションのパネルを出し、図の所へ戻る', async ({ page }) => {
   const se2 = byName(await lanes(page), 'se.2');
   await open(page);
   await page.evaluate(() => ((window as unknown as { __same: boolean }).__same = true));
@@ -508,7 +508,7 @@ test('下のセッションの表の名を押すと、頁を読み直さずに�
   await expect(page.locator('#network')).toBeInViewport();
 });
 
-test('課題の名を押すと、図の横に課題の盤を出し、盤の link でセッションの盤と課題のやりとりの画面へ行ける。戻ると前の盤、閉じると盤が消える', async ({ page, request }) => {
+test('課題の名を押すと、図の横に課題のパネルを出し、パネルの link でセッションのパネルと課題のやりとりの画面へ行ける。戻ると前のパネル、閉じるとパネルが消える', async ({ page, request }) => {
   // t-99 のメッセージ（依頼書と、それに返した【done】の往復 1 つ）を、この試験の project に置く。
   const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   const message = (heading: string, from: string, to: string, sentAt: string, change: Partial<Message> = {}): Message => ({
@@ -520,7 +520,7 @@ test('課題の名を押すと、図の横に課題の盤を出し、盤の link
   const other = byName(answer, 'other.1');
   await open(page);
   await press(page, 'lane:t-99');
-  // 頁は替えず、URL に task を足して盤を出す。
+  // 頁は替えず、URL に task を足してパネルを出す。
   await expect(page).toHaveURL(/[?&]task=t-99(&|$)/);
   const panel = page.locator('#session-panel');
   await expect(panel).toHaveAttribute('data-task', 't-99');
@@ -529,28 +529,28 @@ test('課題の名を押すと、図の横に課題の盤を出し、盤の link
   await expect(panel.locator('#task-lane dt')).toHaveText(['始め', '終わり']);
   await expect(panel.locator('#task-sessions li')).toHaveCount(1);
 
-  // 筋のセッションの名: 頁を読み直さずに、そのセッションの盤へ替わる。
+  // 筋のセッションの名: 頁を読み直さずに、そのセッションのパネルへ替わる。
   await panel.locator('#task-sessions').getByRole('link', { name: 'other.1' }).click();
   await expect(panel).toHaveAttribute('data-session', other.id);
   await expect(page).toHaveURL(new RegExp(`[?&]session=${other.id}(&|$)`));
-  // セッションの盤の「課題とメッセージ」から、課題の盤へ戻れる。
-  await expect(panel.locator('#related')).toContainText('課題 t-99（課題の盤へ）');
-  // 戻る: 前の課題の盤。
+  // セッションのパネルの「課題とメッセージ」から、課題のパネルへ戻れる。
+  await expect(panel.locator('#related')).toContainText('課題 t-99（課題のパネルへ）');
+  // 戻る: 前の課題のパネル。
   await page.goBack();
   await expect(panel).toHaveAttribute('data-task', 't-99');
-  // 閉じる: 盤が消え、URL から task が外れる。
+  // 閉じる: パネルが消え、URL から task が外れる。
   await panel.getByRole('link', { name: '閉じる' }).click();
   await expect(page.locator('#session-panel')).toHaveCount(0);
   expect(new URL(page.url()).searchParams.has('task')).toBe(false);
 
-  // 課題のやりとりの画面へは、盤の link で行く。
+  // 課題のやりとりの画面へは、パネルの link で行く。
   await open(page, '/graph/network?task=t-99');
   await page.locator('#session-panel').getByRole('link', { name: 'この課題のやりとりを見る' }).click();
   await expect(page).toHaveURL('/messages/tasks/t-99');
 });
 
-test('課題の盤と、筋・軸のセッションの盤を、明るい色と暗い色で撮って報告に付ける', async ({ page, request }, info) => {
-  // t-99 に記録を置く（課題の盤の数の節を埋める。同じ id で置き直すので、ほかの試験と重ねても数は同じ）。
+test('課題のパネルと、筋・軸のセッションのパネルを、明るい色と暗い色で撮って報告に付ける', async ({ page, request }, info) => {
+  // t-99 に記録を置く（課題のパネルの数の節を埋める。同じ id で置き直すので、ほかの試験と重ねても数は同じ）。
   const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   const message = (heading: string, from: string, to: string, sentAt: string, change: Partial<Message> = {}): Message => ({
     key: 't-99', heading, from, to, text: `【${heading}】`, sentAt, state: 'delivered', deliveredAt: sentAt, ...change,
@@ -559,9 +559,9 @@ test('課題の盤と、筋・軸のセッションの盤を、明るい色と�
   await putMessage(request, 'net-fg7q', 'd1', message('done', 't-99', 'tpm', at(60), { replyTo: 'b1' }));
   const answer = await lanes(page);
   const shots: [string, string, string][] = [
-    ['課題の盤（t-99）', '/graph/network?task=t-99', 'data-task'],
-    ['筋のセッションの盤（se.1）', `/graph/network?session=${byName(answer, 'se.1').id}`, 'data-session'],
-    ['軸のセッションの盤（tpm.1）', `/graph/network?session=${byName(answer, 'tpm.1').id}`, 'data-session'],
+    ['課題のパネル（t-99）', '/graph/network?task=t-99', 'data-task'],
+    ['筋のセッションのパネル（se.1）', `/graph/network?session=${byName(answer, 'se.1').id}`, 'data-session'],
+    ['軸のセッションのパネル（tpm.1）', `/graph/network?session=${byName(answer, 'tpm.1').id}`, 'data-session'],
   ];
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -577,13 +577,13 @@ test('課題の盤と、筋・軸のセッションの盤を、明るい色と�
   }
 });
 
-test('セッションの盤の「課題とメッセージ」の課題の link は、頁を読み直さずに課題の盤へ替える', async ({ page }) => {
+test('セッションのパネルの「課題とメッセージ」の課題の link は、頁を読み直さずに課題のパネルへ替える', async ({ page }) => {
   const se2 = byName(await lanes(page), 'se.2');
   await open(page, `/graph/network?session=${se2.id}`);
   // 頁を読み直したら消える印を置いておく。
   await page.evaluate(() => ((window as unknown as { marker: number }).marker = 1));
   const panel = page.locator('#session-panel');
-  await panel.locator('#related').getByRole('link', { name: '課題 t-23zs（課題の盤へ）' }).click();
+  await panel.locator('#related').getByRole('link', { name: '課題 t-23zs（課題のパネルへ）' }).click();
   await expect(panel).toHaveAttribute('data-task', 't-23zs');
   await expect(page).toHaveURL(/[?&]task=t-23zs(&|$)/);
   expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1);
@@ -842,7 +842,7 @@ test('材料は callboard の道から引き、browser は castlist に直には
 
 test('相関図から、頭の link と下の表で行き来できる。前のセッションの頁への link は無い。前のタイムラインの道は相関図へ送る', async ({ page }) => {
   await open(page);
-  // 頭の link: castlist の画面は、みな callboard の中。セッションの一覧とプロフィールは、下の表と盤にした（t-q7bu）ので、頭にも
+  // 頭の link: castlist の画面は、みな callboard の中。セッションの一覧とプロフィールは、下の表とパネルにした（t-q7bu）ので、頭にも
   // 見出しにも、前の頁への link は無い。
   const nav = page.locator('header nav');
   await expect(nav.getByRole('link', { name: '相関図' })).toHaveAttribute('href', '/graph/network');
@@ -897,7 +897,7 @@ test.describe('JavaScript を切った browser', () => {
 });
 
 test.describe('WebGL の無い browser', () => {
-  test('3D を描かず、WebGL が使えないことと、下のセッションの表への link を書く。表の名から盤を読める', async ({ page }) => {
+  test('3D を描かず、WebGL が使えないことと、下のセッションの表への link を書く。表の名からパネルを読める', async ({ page }) => {
     // WebGL の無い browser に見せる（canvas が WebGL の文脈を返さない。launch の旗は describe の中で替えられないので、page の前に替える）。
     await page.addInitScript(() => {
       const original = HTMLCanvasElement.prototype.getContext;
@@ -912,14 +912,14 @@ test.describe('WebGL の無い browser', () => {
     await expect(note.locator('a[href="#sessions"]')).toBeVisible();
     await expect(page.locator('#network')).toBeHidden();
     await expect(page.locator('#network-controls')).toBeHidden();
-    // 表と盤は WebGL に依らない。
+    // 表とパネルは WebGL に依らない。
     const name = page.locator('#sessions table.sessions a.name', { hasText: 'se.2' });
     await expect(name).toBeVisible();
     await name.click();
     await expect(page.locator('#session-panel #session-panel-name')).toContainText('se.2');
   });
 
-  test('?task= で開くと、図を描かずに課題の盤を出し、盤の link でセッションの盤を読める', async ({ page }) => {
+  test('?task= で開くと、図を描かずに課題のパネルを出し、パネルの link でセッションのパネルを読める', async ({ page }) => {
     await page.addInitScript(() => {
       const original = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {

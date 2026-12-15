@@ -11,8 +11,8 @@
 // - 点・帯・線の色は役割で、site.css の色（--r-tpm など）を読む。点の形も役割で分ける（色で分けにくい組も形で分かれる。t-ss4n）。
 //   地はいつも暗い（光が映えるように）ので、役割の色は明るい画面と暗い画面で同じ。遠くの点は形だけを大きく描く（名の札は大きくしない）。
 // - 字は DOM の textContent でだけ置く（innerHTML は使わない）。点に重ねた時の説明も、library の nodeLabel（innerHTML に入る）を使わない。
-// - 点か帯を押すと、図の横に選んだセッションの盤（プロフィールと同じ中身。t-q7bu）を出す。盤は callboard が HTML の断片で返す
-//   （/graph/network/session/<id>。DOMParser で読み、要素ごと差し替える）。URL は ?session=<id> と今の期間を持ち、戻る・進むで盤も替わる。
+// - 点か帯を押すと、図の横に選んだセッションのパネル（プロフィールと同じ中身。t-q7bu）を出す。パネルは callboard が HTML の断片で返す
+//   （/graph/network/session/<id>。DOMParser で読み、要素ごと差し替える）。URL は ?session=<id> と今の期間を持ち、戻る・進むでパネルも替わる。
 (() => {
   'use strict';
 
@@ -111,11 +111,11 @@
   /** 課題の名の札の字（名の後に期間の額。額が無ければ名だけ）。 */
   const tagLabel = (lane) => (lane.cost > 0 ? `${lane.key} ${money(lane.cost)}` : lane.key);
 
-  // --- 選んだセッション・課題の盤 ---
+  // --- 選んだセッション・課題のパネル ---
 
-  /** 盤の種類ごとの断片の道（種類は頁の引数の名で、盤の枠の data- 属性の名でもある。t-fg7q）。 */
+  /** パネルの種類ごとの断片の道（種類は頁の引数の名で、パネルの枠の data- 属性の名でもある。t-fg7q）。 */
   const PANEL_PATHS = { session: '/graph/network/session/', task: '/graph/network/task/' };
-  /** 盤の種類ごとの見出しの上の字。 */
+  /** パネルの種類ごとの見出しの上の字。 */
   const PANEL_LABELS = { session: 'network.panel.label', task: 'network.panel.taskLabel' };
   /** URL が選んでいる物（`{ kind, value }`。無ければ null）。セッションと課題を両方書いた URL はセッション（server と同じ）。 */
   function pickOf(url) {
@@ -125,7 +125,7 @@
     return null;
   }
   const samePick = (a, b) => a?.kind === b?.kind && a?.value === b?.value;
-  /** 選んでいる物（盤の中身）と、選んだセッションの id（点の印。課題を選んでいる時は null）。 */
+  /** 選んでいる物（パネルの中身）と、選んだセッションの id（点の印。課題を選んでいる時は null）。 */
   let picked = pickOf(new URL(window.location.href));
   let selected = picked?.kind === 'session' ? picked.value : null;
   /** 描いた図の期間（ミリ秒。描く前は null）と、選んだ点の印を塗り直す手（描いた後に render が置く）。 */
@@ -187,7 +187,7 @@
     main?.classList.remove('with-panel');
   }
 
-  /** 盤を引けなかった時の盤（名の見出し・閉じる link・訳。server の断片と同じ形を DOM で組む）。 */
+  /** パネルを引けなかった時のパネル（名の見出し・閉じる link・訳。server の断片と同じ形を DOM で組む）。 */
   function failedPanel(pick, why, close) {
     const el = (tag, props, ...children) => {
       const node = Object.assign(document.createElement(tag), props);
@@ -207,10 +207,10 @@
     return panel;
   }
 
-  /** セッションか課題を選ぶ（`{ kind, value }`。null なら盤を閉じる）。push なら、履歴に URL を足す。 */
+  /** セッションか課題を選ぶ（`{ kind, value }`。null ならパネルを閉じる）。push なら、履歴に URL を足す。 */
   async function select(pick, push) {
-    // 選んでいる物をもう 1 度押した: 同じ URL を積まず、盤も引き直さない。
-    // 引けなかった訳の盤なら、押し直しで引き直す。
+    // 選んでいる物をもう 1 度押した: 同じ URL を積まず、パネルも引き直さない。
+    // 引けなかった訳のパネルなら、押し直しで引き直す。
     const shown = document.getElementById('session-panel');
     if (push && pick && samePick(pick, picked) && shown?.dataset[pick.kind] === pick.value && !shown.hasAttribute('data-failed')) return;
     picked = pick;
@@ -234,18 +234,18 @@
       const panel = doc.getElementById('session-panel');
       if (!panel) throw new Error(`${response.status} ${response.statusText}`.trim());
       if (!samePick(picked, pick)) return; // 待つ間に、ほかの物を選んだ。
-      // 無いセッション・課題は持ち回さない（絞りを替えるたびに「見つからない」の盤が出続けないように。server が頁を組む時と同じ）。
+      // 無いセッション・課題は持ち回さない（絞りを替えるたびに「見つからない」のパネルが出続けないように。server が頁を組む時と同じ）。
       if (response.status === 404) keep(null);
       const adopted = document.importNode(panel, true);
       window.callboardLocalize(adopted);
       showPanel(adopted);
     } catch (e) {
-      // 訳は盤の所に書く（前の盤を残さない。図の状態の行は替えない）。
+      // 訳はパネルの所に書く（前のパネルを残さない。図の状態の行は替えない）。
       if (samePick(picked, pick)) showPanel(failedPanel(pick, e.message, `/graph/network?${query}`));
     }
   }
 
-  // 盤の中の link: 閉じる link と、ほかのセッション・課題の盤への link は、頁を読み直さずに盤だけを替える（修飾の鍵を押した時は、ふつうに開く）。
+  // パネルの中の link: 閉じる link と、ほかのセッション・課題のパネルへの link は、頁を読み直さずにパネルだけを替える（修飾の鍵を押した時は、ふつうに開く）。
   main?.addEventListener('click', (e) => {
     const link = e.target.closest?.('#session-panel a[href]');
     if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -261,7 +261,7 @@
       select(pick, true);
     }
   });
-  // 下の表の名: 頁を読み直さずに、図の横にそのセッションの盤を出し、図の所へ戻る（script が無ければ、ふつうに開いて同じ盤になる）。
+  // 下の表の名: 頁を読み直さずに、図の横にそのセッションのパネルを出し、図の所へ戻る（script が無ければ、ふつうに開いて同じパネルになる）。
   document.getElementById('sessions')?.addEventListener('click', (e) => {
     const link = e.target.closest?.('a.name[href]');
     if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -419,7 +419,7 @@
       }
       return pin({ ...session, id: a.id }, 0, axisY(a), zAt);
     });
-    // 筋の名の札（押すと課題の盤。t-fg7q）。管の手前の端の少し外。
+    // 筋の名の札（押すと課題のパネル。t-fg7q）。管の手前の端の少し外。
     const tags = lanes.map((l) =>
       pin(
         { id: `lane:${l.key}`, kind_: 'lane', key: l.key, live: l.live, cost: l.cost },
@@ -649,12 +649,12 @@
     modelSelect.addEventListener('change', apply);
     effortSelect.addEventListener('change', apply);
 
-    // 押した点: セッションはその盤を、筋の名の札は課題の盤を、図の横に出す（t-fg7q。課題のやりとりの画面へは、盤の中の link で行く）。
+    // 押した点: セッションはそのパネルを、筋の名の札は課題のパネルを、図の横に出す（t-fg7q。課題のやりとりの画面へは、パネルの中の link で行く）。
     drawnWindow = answer.window;
     repaint = () => graph.nodeThreeObject(graph.nodeThreeObject());
     const go = (n) => select(n.kind_ === 'lane' ? { kind: 'task', value: n.key } : { kind: 'session', value: n.id }, true);
     graph.onNodeClick(go);
-    // 帯を押すと、そのセッションの盤を出す（帯は library の点でないので、地を押した時に、重ねている帯を見る）。
+    // 帯を押すと、そのセッションのパネルを出す（帯は library の点でないので、地を押した時に、重ねている帯を見る）。
     graph.onBackgroundClick(() => {
       if (overBand) go(overBand.userData.session);
     });

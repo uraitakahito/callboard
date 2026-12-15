@@ -54,7 +54,7 @@ test('使用量は、見本の数の行を、全体・役割ごと・課題ご�
   expect(problems).toEqual([]);
 });
 
-test('使用量の画面に図と幅の欄は無く（script も使わない）、相関図の表の額の列と、盤の使用量の節を出す', async ({ page }) => {
+test('使用量の画面に図と幅の欄は無く（script も使わない）、相関図の表の額の列と、パネルの使用量の節を出す', async ({ page }) => {
   const problems = collectProblems(page);
   // 使用量の画面の「total input tokens の段ごとの額」と「日ごとの額」の図と、幅の欄は外した（t-kd82）。
   await page.goto('/usage/');
@@ -73,7 +73,7 @@ test('使用量の画面に図と幅の欄は無く（script も使わない）�
   await expect(row('se.1').locator('td.num')).toHaveText(['$1.75', '230k']);
   await expect(row('se.2').locator('td.num')).toHaveText(['—', '—']);
 
-  // 盤の使用量の節（表の名を押すと、図の横に盤を出す）。要約の出来事（要約の前と後のトークン付き）は seed.setup.ts が置く。印の時刻は
+  // パネルの使用量の節（表の名を押すと、図の横にパネルを出す）。要約の出来事（要約の前と後のトークン付き）は seed.setup.ts が置く。印の時刻は
   // castlist が受けた時刻で、図の横は数の行の在る時だけなので、試験の中で置くと、seed との間に UTC の時が替わった回だけ印が図の外に
   // 出る（AI-67）。
   await row('se.1').locator('a.name').click();

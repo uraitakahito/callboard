@@ -23,7 +23,7 @@ test('相関図の表は、見本のセッションを絞りのとおりに出�
   expect(names(all).sort()).toEqual(['other.1', 'pm.1', 'se.1', 'se.2', 'tpm.1']);
   // 時刻ずれ: pm.1 は登録・tpm.1 は出来事・other.1 は model と effort（seed.setup.ts）。
   expect(all.match(/class="skew"/g)).toHaveLength(3);
-  // 名は、そのセッションを選んだ相関図（盤）を指す。
+  // 名は、そのセッションを選んだ相関図（パネル）を指す。
   expect(all).toMatch(/<a class="name" href="\/graph\/network\?[^"]*session=[0-9a-f-]+">se\.1<\/a>/);
   expect(names(await table(request, '?label=tpm.key:t-23zs')).sort()).toEqual(['se.1', 'se.2', 'tpm.1']);
   expect(names(await table(request, '?kind=human'))).toEqual(['pm.1']);
