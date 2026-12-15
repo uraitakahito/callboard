@@ -1,0 +1,15 @@
+# callboard の英語の本（mdBook）。作るのは `mdbook build docs/en`（日本語の本 `mdbook build docs` の後。CI の docs.yml も同じ）。
+# 出す先は、日本語の本の出力の下の en/（Pages では /callboard/en/）。
+[book]
+title = "callboard"
+description = "A server that brings together the screens of castlist, artifact-shelf, pagetray and four-keys"
+language = "en"
+src = "src"
+
+[build]
+build-dir = "../book/en"
+
+[output.html]
+git-repository-url = "https://github.com/uraitakahito/callboard"
+edit-url-template = "https://github.com/uraitakahito/callboard/edit/main/docs/en/{path}"
+site-url = "/callboard/en/"

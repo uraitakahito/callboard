@@ -19,7 +19,7 @@ ci/check-vendor.sh                                                 # 取り込�
 ci/check-bundle.sh                                                 # 束ねた 3D の library（static/vendor/network3d.*）が、vendor/network3d/ の lock から束ね直した物と同じか（Node と pnpm が要る）
 (cd e2e && CALLBOARD_E2E_CASTLIST=<castlist-server の binary> CALLBOARD_E2E_ARTIFACT_SHELF=<artifact-shelf-server の binary> CALLBOARD_E2E_PAGETRAY=<pagetray-server の binary> CALLBOARD_E2E_FOUR_KEYS=<four-keys-server の binary> pnpm test)   # 画面を、本物の castlist・artifact-shelf・pagetray・four-keys を相手に、本物の browser で見る（下の「browser の試験の相手」）
 CALLBOARD_LISTEN=127.0.0.1:18813 CALLBOARD_CASTLIST_URL=http://127.0.0.1:8802 CALLBOARD_ARTIFACT_SHELF_URL=http://127.0.0.1:8801 CALLBOARD_PAGETRAY_URL=http://127.0.0.1:8806 CALLBOARD_FOUR_KEYS_URL=http://127.0.0.1:8807 cargo run --bin callboard-server   # 手元で起こす（動いている callboard の 8803 とは別の port。呼ぶ先は読むだけ。four-keys は任意）
-mdbook build docs                                                  # この本を作る
+mdbook build docs && mdbook build docs/en                          # この本を作る（日本語の本、英語の本の順。英語の本は docs/book/en に出る）
 ci/gen.sh                                                          # castlist・artifact-shelf・pagetray・four-keys の定義を tag から取り直し、呼ぶ側の crate を作り直す
 ci/gen.sh --check                                                  # 取った定義と、作り直した物が、入れてある物と同じか（CI の job model）
 ci/gen.sh --lock                                                   # 生成器とその依存の jar の一覧（model/smithy-lock.json）を作り直す（model/smithy-build.json の Maven の物か取り先を替えた時。gen.sh はこの一覧の jar を取って sha1 を見、Smithy の CLI に Maven で依存を解かせない）
@@ -47,7 +47,7 @@ ci/gen.sh --lock                                                   # 生成器�
 | `vendor/network3d/` | 相関図の 3D の library を esbuild で束ねる所（版を固めた `package.json` と lock・入口・束ねる手順）。image には入らない |
 | `e2e/` | 画面の browser の試験（Playwright） |
 | `ci/` | 生成（`gen.sh`）と、出す image に入ってよい物だけが入っているか・動くかを見る script |
-| `docs/` | この本（mdBook。日本語だけ） |
+| `docs/` | この本（mdBook。日本語）。`docs/en/` は英語の本（概要と「動かす」だけ。ほかの章は日本語の本を指す）。Pages では、日本語の本が `/callboard/`、英語の本が `/callboard/en/` |
 
 ## 定義と生成
 
