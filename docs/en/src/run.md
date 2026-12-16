@@ -2,8 +2,6 @@
 
 Run the release image with Apple Container (the `container` CLI). Publish it only on `127.0.0.1` of the host (the environment that runs callboard); do not open it to the LAN or the internet.
 
-This page covers the settings and commands in use today. Notes on older versions and older upstream services are in the [Japanese edition](../run.html), which is the source of truth.
-
 > [!WARNING]
 > In roster, **only the DevOps Engineer member** starts, stops, deletes or upgrades the callboard container (`infra.callboard` in the repo's `.claude/roles/config.jsonc` is `tpm`, and commands that match `--name callboard`, `container start callboard`, `container stop callboard` and the like are refused for other members). Other members ask with `roster ask devops`.
 
@@ -45,8 +43,7 @@ container run -d --name callboard -p 127.0.0.1:8803:8080 -m 200M -c 1 -e CALLBOA
 ```
 
 - castlist is reached by its container name `castlist.box`, artifact-shelf by `artifact-shelf.box` and pagetray by `pagetray.box` (on the default network, the DNS of Apple Container answers names in the domain `box`; a name without the domain is not resolved).
-- Where the four-keys container (`four-keys.box`) is running and you want its metrics, add `-e CALLBOARD_FOUR_KEYS_URL=http://four-keys.box:8080` before the image. four-keys must be 0.1.1 or later.
-- **Required upstream versions** (since callboard 5.1.1): castlist 5.0.0 or later, artifact-shelf 2.0.1 or later, pagetray 4.0.1 or later. Older combinations are described in the [Japanese edition](../run.html).
+- Where the four-keys container (`four-keys.box`) is running and you want its metrics, add `-e CALLBOARD_FOUR_KEYS_URL=http://four-keys.box:8080` before the image.
 
 > [!WARNING]
 > Always write `127.0.0.1:` in `-p`. `-p 8803:8080` opens the port to the LAN.
