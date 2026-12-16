@@ -31,6 +31,8 @@ pub struct MessageSearch {
     pub to: Option<String>,
     pub from: Option<String>,
     pub state: Option<String>,
+    /// 探す字（本文・送り手・受け手に含む物）。
+    pub q: Option<String>,
     /// 前の頁の答えの `nextToken`。
     pub after: Option<String>,
     /// 1 頁の数。
@@ -94,6 +96,7 @@ impl Pagetray {
             .set_to(search.to.clone())
             .set_from(search.from.clone())
             .set_state(search.state.clone())
+            .set_q(search.q.clone())
             .set_next_token(search.after.clone())
             .max_results(search.limit)
             .customize()

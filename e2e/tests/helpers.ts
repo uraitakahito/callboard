@@ -146,7 +146,7 @@ export const scrollListDown = (page: Page, by: number) =>
     else window.scrollTo(0, list.getBoundingClientRect().top + window.scrollY + by);
   }, by);
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** 絞り込みの列の候補。見出し（状態・受け手・送り手・Key・project）と、候補の名で選ぶ。 */
+/** 絞り込みの列の候補。見出し（状態・project など）と、候補の名で選ぶ。 */
 export const choice = (page: Page, heading: string, label: string) =>
   page
     .locator('#filters')

@@ -209,7 +209,8 @@ test('英語のブラウザーでは、どの画面も字と属性と題を英�
   const { context, page } = await open(browser, 'en-US');
   const problems = collectProblems(page);
   const found: Record<string, string[]> = {};
-  for (const path of await screens(request)) {
+  // 絞ったメッセージの一覧も見る（今の絞りの釦は、絞っている時だけ出る。t-qxas）。
+  for (const path of [...(await screens(request)), '/messages?project=i18n-en&to=pm.1&q=text']) {
     // メッセージとページの一覧は、知らせにつながると server の HTML を読み直して差し替える。読み直しが済んでから見る
     // （読み直した木も訳す。段 5）。
     if (path === '/messages' || path === '/pages/') await openLive(page, path);
