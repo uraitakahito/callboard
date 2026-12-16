@@ -169,7 +169,7 @@ pub fn pagetray_routes() -> Router {
     Router::new().route("/healthz", route(|| async { pagetray_health("1.1.1") }))
 }
 
-/// メッセージを返す偽の pagetray（tests/thread.rs と tests/network.rs の課題の盤）。ListMessages は Key の完全一致（`key`）で絞って
+/// メッセージを返す偽の pagetray（tests/thread.rs と tests/network.rs の課題のパネル）。ListMessages は Key の完全一致（`key`）で絞って
 /// 新しい順に返し、候補（GetMessageFacets）は `keys`。
 pub fn pagetray_messages(records: Vec<serde_json::Value>, keys: &[&str]) -> Router {
     pagetray_messages_slow(records, keys, Duration::ZERO)

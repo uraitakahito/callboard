@@ -1,6 +1,6 @@
 name: docs
 
-# docs/ の本（mdBook）を作り、GitHub Pages（https://uraitakahito.github.io/callboard/）に出す。
+# docs/ の本（mdBook。日本語）と docs/en/ の本（英語）を作り、GitHub Pages（https://uraitakahito.github.io/callboard/ と、その下の en/）に出す。
 #   - PR・main への push: 作れるかを見るだけ（job docs）。出さない。
 #   - release の workflow（release.yml）が image を置いた後に呼ぶ（workflow_call）・手動の起動: 作った物を Pages に出す（job deploy）。
 #     tag の push では、ここは動かない。release の check か push が落ちれば呼ばれず、出ていない版を指す本は出ない（t-kt48）。
@@ -39,7 +39,12 @@ jobs:
           tar -xzf "$RUNNER_TEMP/mdbook.tar.gz" -C "$HOME/docs-tools/bin"
           echo "$HOME/docs-tools/bin" >> "$GITHUB_PATH"
       - name: 本を作る
-        run: mdbook build docs
+        # 日本語の本（docs/）を先に作る（mdbook は出力の folder を空にしてから作る）。英語の本（docs/en/）は、その下の en/ に出す。
+        run: |
+          mdbook build docs
+          mdbook build docs/en
+          test -f docs/book/index.html
+          test -f docs/book/en/index.html
       - if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

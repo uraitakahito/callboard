@@ -8,7 +8,7 @@
 //!   値の形は pagetray が確かめる（断られたら、pagetray の訳を書いた 400 の画面）。
 //! - 「まだ届いていない n 件」と絞り込みの候補（状態・project）は、絞りに関わらず置き場の全部（GetMessageFacets の
 //!   答えのまま）。受け手・送り手・Key の候補は並べない（名は数百あり、並べても選べないため。t-qxas）。受け手・送り手は
-//!   行の名を押して絞り、今の絞りは操作の帯の札に出す（札を押すと、その絞りだけ外す）。
+//!   行の名を押して絞り、今の絞りは操作の帯の釦に出す（釦を押すと、その絞りだけ外す）。
 //! - 字はみな HTML として逃がす（本文も。HTML として出さない）。
 //! - script（`static/messages.js`）が無くても一覧は動く。script は、新着の知らせで一覧の列と絞り込みの列を差し替える。
 use std::sync::Arc;
@@ -139,7 +139,7 @@ impl View {
     }
 }
 
-/// 条件 1 つの置き場を指す物（候補の組と札が、どの条件を変えるかを言う）。
+/// 条件 1 つの置き場を指す物（候補の組と釦が、どの条件を変えるかを言う）。
 type Field = fn(&mut View) -> &mut Option<String>;
 
 /// 絞り込みの列の、候補 1 つ。
@@ -156,7 +156,7 @@ struct FilterGroup {
     choices: Vec<Choice>,
 }
 
-/// 操作の帯の札 1 つ（今の絞り 1 つ）。押すと、その絞りだけ外す。
+/// 操作の帯の釦 1 つ（今の絞り 1 つ）。押すと、その絞りだけ外す。
 struct Tag {
     title: Text,
     value: String,
@@ -381,7 +381,7 @@ fn head(text: &str) -> Option<String> {
     })
 }
 
-/// 今の絞りの札（受け手・送り手・Key・探す字。絞っている物だけ）。
+/// 今の絞りの釦（受け手・送り手・Key・探す字。絞っている物だけ）。
 fn tags(view: &View) -> Vec<Tag> {
     let fields: [(&str, Field); 4] = [
         ("filters.recipient", |v| &mut v.to),
@@ -487,9 +487,9 @@ mod tests {
     }
 
     #[test]
-    fn 札は_絞っている物だけで_押すとその絞りだけ外す() {
+    fn 釦は_絞っている物だけで_押すとその絞りだけ外す() {
         assert!(tags(&View::default()).is_empty());
-        // 状態と project は左の列に出るので、札にしない。
+        // 状態と project は左の列に出るので、釦にしない。
         let view = View::read(pairs([
             ("to", "tpm"),
             ("q", "図"),

@@ -11,15 +11,14 @@
 // - 点・帯・線の色は役割で、site.css の色（--r-tpm など）を読む。点の形も役割で分ける（色で分けにくい組も形で分かれる。t-ss4n）。
 //   地はいつも暗い（光が映えるように）ので、役割の色は明るい画面と暗い画面で同じ。遠くの点は形だけを大きく描く（名の札は大きくしない）。
 // - 字は DOM の textContent でだけ置く（innerHTML は使わない）。点に重ねた時の説明も、library の nodeLabel（innerHTML に入る）を使わない。
-// - 点か帯を押すと、図の横に選んだセッションの盤（プロフィールと同じ中身。t-q7bu）を出す。盤は callboard が HTML の断片で返す
-//   （/graph/network/session/<id>。DOMParser で読み、要素ごと差し替える）。URL は ?session=<id> と今の期間を持ち、戻る・進むで盤も替わる。
+// - 点か帯を押すと、図の横に選んだセッションのパネル（プロフィールと同じ中身。t-q7bu）を出す。パネルは callboard が HTML の断片で返す
+//   （/graph/network/session/<id>。DOMParser で読み、要素ごと差し替える）。URL は ?session=<id> と今の期間を持ち、戻る・進むでパネルも替わる。
 (() => {
   'use strict';
 
   const container = document.getElementById('network');
   const status = document.getElementById('network-status');
   const controls = document.getElementById('network-controls');
-  const views = document.getElementById('network-views');
   const nowebgl = document.getElementById('network-nowebgl');
   const tip = document.getElementById('network-tip');
   const modelSelect = document.getElementById('f-model');
@@ -112,11 +111,11 @@
   /** 課題の名の札の字（名の後に期間の額。額が無ければ名だけ）。 */
   const tagLabel = (lane) => (lane.cost > 0 ? `${lane.key} ${money(lane.cost)}` : lane.key);
 
-  // --- 選んだセッション・課題の盤 ---
+  // --- 選んだセッション・課題のパネル ---
 
-  /** 盤の種類ごとの断片の道（種類は頁の引数の名で、盤の枠の data- 属性の名でもある。t-fg7q）。 */
+  /** パネルの種類ごとの断片の道（種類は頁の引数の名で、パネルの枠の data- 属性の名でもある。t-fg7q）。 */
   const PANEL_PATHS = { session: '/graph/network/session/', task: '/graph/network/task/' };
-  /** 盤の種類ごとの見出しの上の字。 */
+  /** パネルの種類ごとの見出しの上の字。 */
   const PANEL_LABELS = { session: 'network.panel.label', task: 'network.panel.taskLabel' };
   /** URL が選んでいる物（`{ kind, value }`。無ければ null）。セッションと課題を両方書いた URL はセッション（server と同じ）。 */
   function pickOf(url) {
@@ -126,7 +125,7 @@
     return null;
   }
   const samePick = (a, b) => a?.kind === b?.kind && a?.value === b?.value;
-  /** 選んでいる物（盤の中身）と、選んだセッションの id（点の印。課題を選んでいる時は null）。 */
+  /** 選んでいる物（パネルの中身）と、選んだセッションの id（点の印。課題を選んでいる時は null）。 */
   let picked = pickOf(new URL(window.location.href));
   let selected = picked?.kind === 'session' ? picked.value : null;
   /** 描いた図の期間（ミリ秒。描く前は null）と、選んだ点の印を塗り直す手（描いた後に render が置く）。 */
@@ -188,7 +187,7 @@
     main?.classList.remove('with-panel');
   }
 
-  /** 盤を引けなかった時の盤（名の見出し・閉じる link・訳。server の断片と同じ形を DOM で組む）。 */
+  /** パネルを引けなかった時のパネル（名の見出し・閉じる link・訳。server の断片と同じ形を DOM で組む）。 */
   function failedPanel(pick, why, close) {
     const el = (tag, props, ...children) => {
       const node = Object.assign(document.createElement(tag), props);
@@ -208,10 +207,10 @@
     return panel;
   }
 
-  /** セッションか課題を選ぶ（`{ kind, value }`。null なら盤を閉じる）。push なら、履歴に URL を足す。 */
+  /** セッションか課題を選ぶ（`{ kind, value }`。null ならパネルを閉じる）。push なら、履歴に URL を足す。 */
   async function select(pick, push) {
-    // 選んでいる物をもう 1 度押した: 同じ URL を積まず、盤も引き直さない。
-    // 引けなかった訳の盤なら、押し直しで引き直す。
+    // 選んでいる物をもう 1 度押した: 同じ URL を積まず、パネルも引き直さない。
+    // 引けなかった訳のパネルなら、押し直しで引き直す。
     const shown = document.getElementById('session-panel');
     if (push && pick && samePick(pick, picked) && shown?.dataset[pick.kind] === pick.value && !shown.hasAttribute('data-failed')) return;
     picked = pick;
@@ -235,18 +234,18 @@
       const panel = doc.getElementById('session-panel');
       if (!panel) throw new Error(`${response.status} ${response.statusText}`.trim());
       if (!samePick(picked, pick)) return; // 待つ間に、ほかの物を選んだ。
-      // 無いセッション・課題は持ち回さない（絞りを替えるたびに「見つからない」の盤が出続けないように。server が頁を組む時と同じ）。
+      // 無いセッション・課題は持ち回さない（絞りを替えるたびに「見つからない」のパネルが出続けないように。server が頁を組む時と同じ）。
       if (response.status === 404) keep(null);
       const adopted = document.importNode(panel, true);
       window.callboardLocalize(adopted);
       showPanel(adopted);
     } catch (e) {
-      // 訳は盤の所に書く（前の盤を残さない。図の状態の行は替えない）。
+      // 訳はパネルの所に書く（前のパネルを残さない。図の状態の行は替えない）。
       if (samePick(picked, pick)) showPanel(failedPanel(pick, e.message, `/graph/network?${query}`));
     }
   }
 
-  // 盤の中の link: 閉じる link と、ほかのセッション・課題の盤への link は、頁を読み直さずに盤だけを替える（修飾の鍵を押した時は、ふつうに開く）。
+  // パネルの中の link: 閉じる link と、ほかのセッション・課題のパネルへの link は、頁を読み直さずにパネルだけを替える（修飾の鍵を押した時は、ふつうに開く）。
   main?.addEventListener('click', (e) => {
     const link = e.target.closest?.('#session-panel a[href]');
     if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -262,7 +261,7 @@
       select(pick, true);
     }
   });
-  // 下の表の名: 頁を読み直さずに、図の横にそのセッションの盤を出し、図の所へ戻る（script が無ければ、ふつうに開いて同じ盤になる）。
+  // 下の表の名: 頁を読み直さずに、図の横にそのセッションのパネルを出し、図の所へ戻る（script が無ければ、ふつうに開いて同じパネルになる）。
   document.getElementById('sessions')?.addEventListener('click', (e) => {
     const link = e.target.closest?.('a.name[href]');
     if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -372,13 +371,6 @@
     return values.has(NONE) ? [...named, NONE] : named;
   }
 
-  const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
-  const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
-  const unit = (a) => {
-    const l = Math.hypot(a.x, a.y, a.z) || 1;
-    return { x: a.x / l, y: a.y / l, z: a.z / l };
-  };
-
   /**
    * 点を置き場に固める（fx・fy・fz）。x・y・z にも同じ値を入れる（力学の 1 回目が回る前から、library の箱（zoomToFit）と
    * 画面の位置が、置き場の値で決まるように）。
@@ -427,7 +419,7 @@
       }
       return pin({ ...session, id: a.id }, 0, axisY(a), zAt);
     });
-    // 筋の名の札（押すと課題の盤。t-fg7q）。管の手前の端の少し外。
+    // 筋の名の札（押すと課題のパネル。t-fg7q）。管の手前の端の少し外。
     const tags = lanes.map((l) =>
       pin(
         { id: `lane:${l.key}`, kind_: 'lane', key: l.key, live: l.live, cost: l.cost },
@@ -620,45 +612,8 @@
     });
     graph.postProcessingComposer().addPass(new UnrealBloomPass(new THREE.Vector2(width(), height()), 0.8, 0.5, 0.35));
 
-    // カメラ: 横（既定）・正面・動いている課題へ。
-    const cameras = {
-      side: () => [{ x: RING * 3.5, y: RING * 0.9, z: -DEPTH * 0.45 }, { x: 0, y: 0, z: -DEPTH * 0.5 }],
-      front: () => [{ x: 0, y: 0, z: RING * 2 }, { x: 0, y: 0, z: -DEPTH * 0.2 }],
-      // 動いている課題へ: 寄る先は、筋の上の動いているセッションだけ（軸のセッションは真ん中に在り、入れると寄る先が真ん中へ引かれ、
-      // 筋が画面の外に出る）。筋の上に動いているセッションが無ければ、軸の動いているセッションへ。どれも無ければ横から。
-      live: () => {
-        const shown = sessions.filter((a) => a.live && !hidden.has(a.id));
-        const on = shown.some((a) => a.lane) ? shown.filter((a) => a.lane) : shown;
-        if (on.length === 0) return cameras.side();
-        const m = on.reduce((s, a) => ({ x: s.x + a.fx / on.length, y: s.y + a.fy / on.length, z: s.z + a.fz / on.length }), { x: 0, y: 0, z: 0 });
-        // 筋の外側から、手前から見る向き（長さ 1）。
-        const flat = Math.hypot(m.x, m.y);
-        const out = flat > 1 ? { x: m.x / flat, y: m.y / flat } : { x: 0, y: 0 };
-        const dir = unit({ x: out.x * 0.6, y: out.y * 0.6, z: 1 });
-        // カメラの右と上（世界の上 y を基に）。
-        const right = unit(cross(dir, Math.abs(dir.y) > 0.99 ? { x: 0, y: 0, z: 1 } : { x: 0, y: 1, z: 0 }));
-        const up = cross(right, dir);
-        // 遠さ: どのセッションも、縦と横の視野に収まる長さ（セッションの手前までの奥行き × tan(視野の半分) ≥ 横と縦のずれ）。名の札の分、縁を空ける。
-        const camera = graph.camera();
-        const tanV = Math.tan(((camera.fov * Math.PI) / 180) / 2) * 0.85;
-        const tanH = tanV * camera.aspect;
-        const margin = 30;
-        const far = Math.max(
-          260,
-          ...on.map((a) => {
-            const v = { x: a.fx - m.x, y: a.fy - m.y, z: a.fz - m.z };
-            const depth = dot(v, dir);
-            return depth + Math.max((Math.abs(dot(v, right)) + margin) / tanH, (Math.abs(dot(v, up)) + margin) / tanV);
-          }),
-        );
-        return [{ x: m.x + dir.x * far, y: m.y + dir.y * far, z: m.z + dir.z * far }, m];
-      },
-    };
-    const look = (name, ms) => {
-      const [position, target] = cameras[name]();
-      graph.cameraPosition(position, target, ms);
-    };
-    look('side', 0);
+    // カメラは横から（筋の並びと奥行きの時刻が見える向き）。後はドラッグで回し、ホイールで寄る。
+    graph.cameraPosition({ x: RING * 3.5, y: RING * 0.9, z: -DEPTH * 0.45 }, { x: 0, y: 0, z: -DEPTH * 0.5 }, 0);
 
     // 数。見えている数は、絞りで隠したセッションを除いて数える。
     const lanesOf = (ids) => new Set(sessions.filter((a) => ids.has(a.id) && a.lane).map((a) => a.lane)).size;
@@ -676,7 +631,6 @@
     update();
 
     controls.hidden = false;
-    views.hidden = false;
     fillSelect(modelSelect, choices(sessions, 'modelKey'));
     fillSelect(effortSelect, choices(sessions, 'effortKey'));
     const apply = () => {
@@ -694,16 +648,13 @@
     };
     modelSelect.addEventListener('change', apply);
     effortSelect.addEventListener('change', apply);
-    for (const button of views.querySelectorAll('button[data-view]')) {
-      button.addEventListener('click', () => look(button.dataset.view, 800));
-    }
 
-    // 押した点: セッションはその盤を、筋の名の札は課題の盤を、図の横に出す（t-fg7q。課題のやりとりの画面へは、盤の中の link で行く）。
+    // 押した点: セッションはそのパネルを、筋の名の札は課題のパネルを、図の横に出す（t-fg7q。課題のやりとりの画面へは、パネルの中の link で行く）。
     drawnWindow = answer.window;
     repaint = () => graph.nodeThreeObject(graph.nodeThreeObject());
     const go = (n) => select(n.kind_ === 'lane' ? { kind: 'task', value: n.key } : { kind: 'session', value: n.id }, true);
     graph.onNodeClick(go);
-    // 帯を押すと、そのセッションの盤を出す（帯は library の点でないので、地を押した時に、重ねている帯を見る）。
+    // 帯を押すと、そのセッションのパネルを出す（帯は library の点でないので、地を押した時に、重ねている帯を見る）。
     graph.onBackgroundClick(() => {
       if (overBand) go(overBand.userData.session);
     });
@@ -881,7 +832,6 @@
       tickLift: () => tickLabels.map((l) => l.position.y - RING),
       /** 役割の鍵ごとの、site.css の色。 */
       roleColors: () => ({ ...colors }),
-      look,
       /** 選んだセッションの id（無ければ null。課題を選んでいる時も null）。 */
       selected: () => selected,
       /** 選んでいる物（`{ kind, value }`。無ければ null）。 */

@@ -54,7 +54,7 @@ test('行: 送った時刻・Key・見出し・送り手と受け手・状態の
 
   // 絞り込み: 受け手・送り手・Key の候補は左の列に並べない（状態と project だけ）。
   await expect(page.locator('#filters h2')).toHaveText(['状態', 'project']);
-  // 行の受け手の名を押すと、その受け手の行だけになり、操作の帯に札が出る。札を押すと外れる。
+  // 行の受け手の名を押すと、その受け手の行だけになり、操作の帯に釦が出る。釦を押すと外れる。
   const tags = page.locator('#toolbar .tag');
   await expect(tags).toHaveCount(0);
   await messageRow(page, 'msg-rows', 'm-3').locator('.route').getByRole('link', { name: 'pm.1', exact: true }).click();
@@ -65,7 +65,7 @@ test('行: 送った時刻・Key・見出し・送り手と受け手・状態の
   await tags.click();
   await expect(page).not.toHaveURL(/[?&]to=/);
   await expect(messageRows(page)).toHaveCount(3);
-  // 探す欄: 本文か名に字を含む行だけになる（project の絞りは保つ）。札を押すと外れる。
+  // 探す欄: 本文か名に字を含む行だけになる（project の絞りは保つ）。釦を押すと外れる。
   await page.getByRole('searchbox', { name: '名と本文を探す' }).fill('みかん');
   await page.locator('#toolbar').getByRole('button', { name: '探す', exact: true }).click();
   await expect(page).toHaveURL(/[?&]project=msg-rows/);

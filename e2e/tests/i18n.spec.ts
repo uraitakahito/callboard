@@ -9,7 +9,7 @@ const navTexts = (page: Page) => page.locator('header.bar nav.screens a').allTex
 const JA_NAV = ['相関図', '使用量', 'Four Keys', 'ページ', 'メッセージ'];
 const EN_NAV = ['Network', 'Usage', 'Four Keys', 'Pages', 'Messages'];
 
-/** 鍵を見る画面: 5 つの画面と、相関図の盤（seed のセッション se.1。前のプロフィールの中身）。セッションの表は相関図の頁の中。 */
+/** 鍵を見る画面: 5 つの画面と、相関図のパネル（seed のセッション se.1。前のプロフィールの中身）。セッションの表は相関図の頁の中。 */
 async function screens(request: APIRequestContext): Promise<string[]> {
   const response = await request.get(`${CASTLIST}/api/graph`);
   expect(response.ok()).toBeTruthy();

@@ -301,7 +301,7 @@ ul.plain { margin: 2px 0 0; padding-left: 1.2em; }
   overflow: hidden;
 }
 .network.pointing { cursor: pointer; }
-/* 選んだセッションの盤（t-q7bu）。広い画面では図の右に、狭い画面では図の下に。中身はプロフィールと同じ部品で、長ければ盤の中で巻く。 */
+/* 選んだセッションのパネル（t-q7bu）。広い画面では図の右に、狭い画面では図の下に。中身はプロフィールと同じ部品で、長ければパネルの中で巻く。 */
 .network-main.with-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 28rem); gap: 12px; align-items: start; }
 .session-panel {
   max-height: 72vh;
@@ -315,7 +315,7 @@ ul.plain { margin: 2px 0 0; padding-left: 1.2em; }
 .session-panel-head p { flex-basis: 100%; margin: 0; font-size: 0.8rem; }
 .session-panel-head h2 { margin: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
 .session-panel h2 { font-size: 1.05rem; }
-/* 課題の盤の筋のセッション（登場の順。t-fg7q）。 */
+/* 課題のパネルの筋のセッション（登場の順。t-fg7q）。 */
 .task-sessions { margin: 0; padding-left: 1.6em; }
 .task-sessions li { margin: 2px 0; overflow-wrap: anywhere; }
 @media (max-width: 900px) {
@@ -335,9 +335,6 @@ ul.plain { margin: 2px 0 0; padding-left: 1.2em; }
   white-space: pre;
 }
 .network-tip[hidden] { display: none; }
-/* カメラの釦（横・正面・動いている課題へ）。 */
-.network-views { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
-.network-views[hidden] { display: none; }
 /* 相関図の凡例: 役割の印（形を真横から見た絵。色は --r-*。CSP で style="" を使えないので class で塗る）。 */
 .legend .role-key { flex: none; width: 14px; height: 14px; stroke: #02030a; stroke-width: 0.8; fill: var(--r-none); }
 .legend .role-key.r-tpm { fill: var(--r-tpm); }

@@ -285,11 +285,6 @@
       "human": "Human",
       "none": "No role"
     },
-    "views": {
-      "side": "Side",
-      "front": "Front",
-      "live": "Go to running issues"
-    },
     "panel": {
       "label": "Selected session",
       "taskLabel": "Selected issue",

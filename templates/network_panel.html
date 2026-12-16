@@ -1,6 +1,6 @@
-{#- 相関図の盤（t-q7bu）。選んだセッションの盤（session_panel.html）か、選んだ課題の盤（task_panel.html。t-fg7q）に、名の見出しと閉じる
+{#- 相関図のパネル（t-q7bu）。選んだセッションのパネル（session_panel.html）か、選んだ課題のパネル（task_panel.html。t-fg7q）に、名の見出しと閉じる
    link を付けた物。相関図の頁（?session=・?task=）と、script が引く断片の道（/graph/network/session/{id}・/graph/network/task/{key}）が
-   出す（crates/server/src/ui/network.rs）。枠の data-session か data-task が、script の読む盤の種類と値。 #}
+   出す（crates/server/src/ui/network.rs）。枠の data-session か data-task が、script の読むパネルの種類と値。 #}
 {% import "macros.html" as m %}
 <aside id="session-panel" class="session-panel" data-{{ kind }}="{{ id }}" aria-labelledby="session-panel-name">
 <header class="session-panel-head">

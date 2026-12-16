@@ -206,7 +206,7 @@ test "$(curl -s -D "$tmp/lanes-head.txt" -o "$tmp/lanes.json" -w '%{http_code}' 
 tr -d '\r' <"$tmp/lanes-head.txt" | grep -qix 'x-amzn-errortype: ValidationException'
 jq -e '.code == "params.pair"' "$tmp/lanes.json" >/dev/null
 test "$(code "$url/api/castlist/graph")" = 404
-# 前のセッションの一覧とプロフィール（t-q7bu の 5.0.0 で消した）は、相関図の表と盤へ 308 で送る。
+# 前のセッションの一覧とプロフィール（t-q7bu の 5.0.0 で消した）は、相関図の表とパネルへ 308 で送る。
 test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$url/actors/?label=tpm.key:x&active_from=2026-11-22T13:00&active_to=2026-11-22T15:00&nope=1")" = "308 $url/graph/network?label=tpm.key:x&from=2026-11-22T13:00&to=2026-11-22T15:00#sessions"
 test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$url/actors/019a0000-0000-7000-8000-0000000000ff")" = "308 $url/graph/network?session=019a0000-0000-7000-8000-0000000000ff"
 # 前のタイムライン（AI-47 で消した）は、相関図へ 308 で送る。
@@ -237,7 +237,7 @@ if grep -qF '聞けません' "$tmp/page.html"; then
   exit 1
 fi
 test "$(code "$url/four-keys/?recorded=1")" = 400
-# セッションの盤の断片: castlist に無いセッションは 404 で、訳を盤に書く（castlist に聞いた答え）。
+# セッションのパネルの断片: castlist に無いセッションは 404 で、訳をパネルに書く（castlist に聞いた答え）。
 test "$(curl -s -o "$tmp/panel.html" -w '%{http_code}' "$url/graph/network/session/019a0000-0000-7000-8000-0000000000ff")" = 404
 grep -qF 'そのセッションは無い' "$tmp/panel.html"
 # メッセージの一覧: 同じ CSP が付き、inline の style が無く、script は callboard が配る 1 つを src で読むだけ。本物の pagetray（空の置き場）の

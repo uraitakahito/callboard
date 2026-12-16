@@ -374,7 +374,7 @@ async fn 絞り込みの列と_まだ届いていない数を出す() {
         assert!(page.contains(choice), "{choice}: {page}");
     }
     assert!(!page.contains("絞り込みを外す"), "{page}");
-    // 受け手・送り手・Key の候補は並べない（pagetray が返しても）。札も、絞っていなければ出さない。
+    // 受け手・送り手・Key の候補は並べない（pagetray が返しても）。釦も、絞っていなければ出さない。
     for gone in [
         "filters.recipient",
         "filters.sender",
@@ -438,9 +438,9 @@ async fn 絞り込みの列と_まだ届いていない数を出す() {
 }
 
 /// 行の送り手・受け手の名は、その名で絞る link（今の条件に重ね、続きの印は外す。値は % で包む）。今の絞り（受け手・
-/// 送り手・Key・探す字）は操作の帯の札に出て、札を押すと、その絞りだけ外れる。
+/// 送り手・Key・探す字）は操作の帯の釦に出て、釦を押すと、その絞りだけ外れる。
 #[tokio::test]
-async fn 行の名を押して絞り_札で外す() {
+async fn 行の名を押して絞り_釦で外す() {
     let mut odd = message("p", "m-2");
     odd["from"] = json!("a b?c&d");
     let list = json!({ "messages": [message("p", "m-1"), odd] });

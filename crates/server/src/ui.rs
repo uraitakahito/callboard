@@ -232,7 +232,7 @@ pub struct Nav {
 impl Nav {
     pub fn new(apps: &crate::config::Apps) -> Self {
         Self {
-            // 相関図は callboard に移した。セッションの一覧とプロフィールは、相関図の下の表と盤にした（t-q7bu。前の道は相関図へ送る）。
+            // 相関図は callboard に移した。セッションの一覧とプロフィールは、相関図の下の表とパネルにした（t-q7bu。前の道は相関図へ送る）。
             network: "/graph/network".to_owned(),
             // 使用量（トークンの数と額。castlist 2.1.0 の ListUsage から）。
             usage: usage::PATH.to_owned(),
