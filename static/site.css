@@ -301,7 +301,7 @@ ul.plain { margin: 2px 0 0; padding-left: 1.2em; }
   overflow: hidden;
 }
 .network.pointing { cursor: pointer; }
-/* 選んだセッションのパネル（t-q7bu）。広い画面では図の右に、狭い画面では図の下に。中身はプロフィールと同じ部品で、長ければパネルの中で巻く。 */
+/* 選んだセッションのパネル（t-q7bu）。広い画面では図の右に、狭い画面では図の下に。中身が長ければパネルの中で巻く。 */
 .network-main.with-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 28rem); gap: 12px; align-items: start; }
 .session-panel {
   max-height: 72vh;

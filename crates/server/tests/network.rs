@@ -743,7 +743,7 @@ async fn castlist_に聞けなければ_頁は_200_で図の枠を出し_パネ�
 }
 
 #[tokio::test]
-async fn パネルの断片の道はパネルだけを返し_中身はプロフィールと同じ() {
+async fn パネルの断片の道はパネルだけを返し_中身は頁のパネルと同じ() {
     use common::castlist::{MISSING, SE1};
     let app = start_panel().await;
     let query = "label=tpm.key:AI-47&from=2026-11-22T09:00&to=2026-11-22T12:00";
