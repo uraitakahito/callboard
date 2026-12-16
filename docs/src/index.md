@@ -5,7 +5,7 @@
 [castlist](https://github.com/uraitakahito/castlist)（セッションの台帳）・[artifact-shelf](https://github.com/uraitakahito/artifact-shelf)（ページの置き場）・[pagetray](https://github.com/uraitakahito/pagetray)（メッセージの記録）・[four-keys](https://github.com/uraitakahito/four-keys)（開発の 4 つの数。任意）の画面をまとめるサーバー。
 
 - 画面は callboard が持ち、castlist・artifact-shelf（ページの置き場）・pagetray（メッセージの記録）・four-keys（開発の 4 つの数）は API を通して使う。API の形は、それぞれの repo の Smithy の定義で決まり、callboard はその定義から作った client で呼ぶ。
-- data は持たない（DB も volume も無い）。止めても、起こし直しても、失う物は無い。
+- data は持たない（DB も volume も無い）。止めても、再起動しても、失う物は無い。
 - 画面は、サーバーが HTML を組んで返す。
 
 <!-- release の時は、下の行の版と image の tag だけを替える。版ごとに変えたことは CHANGELOG.md に書き、ここには足さない。 -->
@@ -37,7 +37,7 @@ release の image を Apple Container（`container` CLI）で動かし、host �
 | `CALLBOARD_PAGETRAY_URL` | pagetray | 必ず書く |
 | `CALLBOARD_FOUR_KEYS_URL` | four-keys | 任意 |
 
-起こす命令・ほかの設定・確かめ方は [動かす](run.md)。
+起動する命令・ほかの設定・確かめ方は [動かす](run.md)。
 
 ## セキュリティ
 
@@ -47,7 +47,7 @@ castlist・pagetray と同じセキュリティの決まりを、callboard の�
 - 画面の応答には Content-Security-Policy を付け、callboard 自身が配る script と style だけを許す（inline の script と style も断る。form は callboard 自身へだけ送れる）。画面の字は日本語と英語で出す（サーバーが日本語を書き、英語はブラウザーの i18next が差し替える。JavaScript を切っても、相関図のほかは日本語で読める）。外の library（字の i18next と、相関図の 3D を描く three.js・3d-force-graph などを束ねた network3d。MIT・ISC・BSD-3-Clause・Apache-2.0）も CDN から読まず、npm の物と同じか（i18next）・lock から束ね直した物と同じか（network3d）を CI で確かめて callboard が配る。
 - 1 つの問い合わせは 5 秒まで（過ぎれば 503）、本文は 2 MiB まで（超えれば 413）。
 - castlist と pagetray には、browser から来た header（`Origin`・`Cookie` など）を渡さない。`Host: 127.0.0.1` で聞く。言語だけは、`ja` か `en` に直して `Accept-Language` で伝える（[画面](ui.md) の「呼ぶ先に頼む言語」）。
-- container を起こす・止める・版を上げるのは、DevOps Engineer メンバーだけ（repo の設定の `infra.callboard` は `tpm`。[動かす](run.md)）。
+- container を起動する・止める・版を上げるのは、DevOps Engineer メンバーだけ（repo の設定の `infra.callboard` は `tpm`。[動かす](run.md)）。
 
 ## license
 

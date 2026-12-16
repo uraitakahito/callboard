@@ -3,7 +3,7 @@
 Apple Container（`container` CLI）で、release の image を動かす。host（callboard を動かす環境）の `127.0.0.1` だけに出し、LAN にもインターネットにも開かない。
 
 > [!WARNING]
-> callboard の container を起こす・止める・消す・版を上げるのは、roster では **DevOps Engineer メンバーだけ**がする（repo の `.claude/roles/config.jsonc` の `infra.callboard` は `tpm`で、`--name callboard`・`container start callboard`・`container stop callboard` などに当たる命令は、ほかのメンバーには断られる）。ほかのメンバーは `roster ask devops` で頼む。
+> callboard の container を起動する・止める・消す・版を上げるのは、roster では **DevOps Engineer メンバーだけ**がする（repo の `.claude/roles/config.jsonc` の `infra.callboard` は `tpm`で、`--name callboard`・`container start callboard`・`container stop callboard` などに当たる命令は、ほかのメンバーには断られる）。ほかのメンバーは `roster ask devops` で頼む。
 
 | 物 | 値 |
 |---|---|
@@ -11,19 +11,19 @@ Apple Container（`container` CLI）で、release の image を動かす。host�
 | container | `callboard`（`127.0.0.1:8803` → 中の 8080。メモリは Apple Container の下限の 200 MiB、CPU は 1） |
 | URL | host の browser から `http://127.0.0.1:8803/`（入口） |
 | data | 無い（DB も volume も持たない） |
-| 記録 | `container logs callboard`（stdout だけ。起きた時の行・止める合図・呼ぶ先に聞けなかった時の行・セキュリティの層が断った要求の行。問い合わせごとの行は出さない） |
+| 記録 | `container logs callboard`（stdout だけ。起動した時の行・止める合図・呼ぶ先に聞けなかった時の行・セキュリティの層が断った要求の行。問い合わせごとの行は出さない） |
 
 ## 設定
 
-環境変数で渡す。起きる時に 1 度読み、形が違えば、訳を出して起きない。
+環境変数で渡す。起動する時に 1 度読み、形が違えば、訳を出して起動しない。
 
 | 名 | 中身 | 既定 |
 |---|---|---|
 | `CALLBOARD_LISTEN` | 待ち受ける所 | `0.0.0.0:8080`（image の既定のままでよい） |
 | `CALLBOARD_CASTLIST_URL` | castlist に聞く先 | 無い（必ず書く） |
 | `CALLBOARD_PAGETRAY_URL` | pagetray に聞く先（メッセージの記録） | 無い（必ず書く） |
-| `CALLBOARD_ARTIFACT_SHELF_URL` | artifact-shelf（ページと file を持つ server）に聞く先。ページの一覧・Key の file の枠・file を上げる form と、その新着の知らせを、ここに聞く。**`CALLBOARD_PAGETRAY_URL` と別の server を書く**（同じ値（字の大小だけが違う物も）なら起きない。`localhost` と `127.0.0.1` のような、字の違う同じ所は見分けられないので、書き損じない。同じ所を指すと、新着の知らせが 2 度流れ、入口に同じ server が 2 つの名で出る） | 無い（必ず書く） |
-| `CALLBOARD_FOUR_KEYS_URL` | four-keys（開発の 4 つの数）に聞く先。入口の four-keys の節と、Four Keys の頁（`/four-keys/`。[画面](ui.md)）が読む。**任意**（ほかの聞く先と違い、書かなくても起きる） | 無い（入口の four-keys の節と Four Keys の頁は「設定がありません」。聞かない） |
+| `CALLBOARD_ARTIFACT_SHELF_URL` | artifact-shelf（ページと file を持つ server）に聞く先。ページの一覧・Key の file の枠・file を上げる form と、その新着の知らせを、ここに聞く。**`CALLBOARD_PAGETRAY_URL` と別の server を書く**（同じ値（字の大小だけが違う物も）なら起動しない。`localhost` と `127.0.0.1` のような、字の違う同じ所は見分けられないので、書き損じない。同じ所を指すと、新着の知らせが 2 度流れ、入口に同じ server が 2 つの名で出る） | 無い（必ず書く） |
+| `CALLBOARD_FOUR_KEYS_URL` | four-keys（開発の 4 つの数）に聞く先。入口の four-keys の節と、Four Keys の頁（`/four-keys/`。[画面](ui.md)）が読む。**任意**（ほかの聞く先と違い、書かなくても起動する） | 無い（入口の four-keys の節と Four Keys の頁は「設定がありません」。聞かない） |
 | `CALLBOARD_ARTIFACT_SHELF_LINK_URL` | browser が、ページの本文と file を開く URL の頭（ページの一覧の、本文の枠と file の link。その画面の CSP にも入る）。指すのは artifact-shelf の口 | `http://127.0.0.1:8801` |
 | `CALLBOARD_HEXASCOPE_LINK_URL` | 頭の帯の「ほかの画面」で、browser が hexascope を開く URL の頭 | `http://127.0.0.1:8804` |
 | `CALLBOARD_AUTHZDESK_LINK_URL` | 頭の帯の「ほかの画面」で、browser が authzdesk を開く URL の頭。authzdesk の `AUTHZDESK_PUBLIC_URL` と同じ字にする（`localhost` と `127.0.0.1` を取り違えると、サインインの cookie の host が戻り先と食い違い、サインインが通らない） | `http://127.0.0.1:8805` |
@@ -34,9 +34,9 @@ Apple Container（`container` CLI）で、release の image を動かす。host�
 - **聞く先と link の頭は別**。callboard は container の中から聞くので、聞く先は同じ network の container の名で書く（container の中の `127.0.0.1` は container 自身で、host の port には届かない）。link は人が host の browser で開くので、`127.0.0.1` の port で書く。
 - **artifact-shelf と pagetray の聞き分け**: ページと file の問い（ListPages・GetPageFacets・ListReviews・ListFiles・GetFileRules・CreateFile）は artifact-shelf に、メッセージの記録の問い（ListMessages・GetMessageFacets）は pagetray に聞く（それぞれの定義から作った client で。[開発](development.md)の「定義と生成」）。新着の知らせの中継（`/api/events`）は、両方の `GET /api/events` につなぎ、知らせ 1 つ（空の行で終わる所まで）ずつ混ぜて流す。どちらかにつなげなければ 503（画面の script は少し待ってつなぎ直す）、どちらかが流れを閉じれば中継も閉じる（browser が両方につなぎ直す）。空の行が来ないまま 1 MiB を超えて bytes が来た流れも、誤りで閉じる（browser がつなぎ直す）。入口の画面は、artifact-shelf（ページの一覧）と pagetray（メッセージ）を別の節にして、それぞれが生きているかと版を出す。
 - castlist・artifact-shelf・pagetray・four-keys へは、つなぐ先に関わらず `Host: 127.0.0.1` で送る（どれも、`Host` が `127.0.0.1`・`localhost` でない要求を断る）。
-- 起きた時の行（`container logs callboard` の頭）に、聞く先を `castlist=… pagetray=… artifact-shelf=… four-keys=…` の形で出す（four-keys を書かなければ `four-keys=-`）。
+- 起動した時の行（`container logs callboard` の頭）に、聞く先を `castlist=… pagetray=… artifact-shelf=… four-keys=…` の形で出す（four-keys を書かなければ `four-keys=-`）。
 
-## 起こす
+## 起動
 
 ```sh
 container image pull ghcr.io/uraitakahito/callboard:v<version>
@@ -44,32 +44,32 @@ container run -d --name callboard -p 127.0.0.1:8803:8080 -m 200M -c 1 -e CALLBOA
 ```
 
 - castlist は container の名 `castlist.box` で、artifact-shelf は `artifact-shelf.box` で、pagetray は `pagetray.box` で届く（既定の network では、Apple Container の DNS が domain `box` の名を答える）。
-- four-keys の 4 つの数も出す所（four-keys の container `four-keys.box` が動いている所）では、上の行の image の前に `-e CALLBOARD_FOUR_KEYS_URL=http://four-keys.box:8080` を足す。上の行は four-keys を起こさない所（roster の `roster setup` が起こす環境）と同じにしておくので、足すのはこの 1 つだけ（書かなければ、入口の four-keys の節と Four Keys の頁（`/four-keys/`）に「設定がありません」と出るだけで、ほかは同じ）。
-- pagetray の container の名が、domain の付かない `pagetray` だと、**名では届かない**（Apple Container の DNS は、domain（`box`）の付いた名だけを答える: `Name does not resolve`）。届かない間、入口の画面は pagetray を「届きません」と出し、メッセージの一覧は 503 の画面になる（callboard は起き、castlist の画面はみな使える）。pagetray の container を `pagetray.box` の名で作り直す（pagetray の docs の「動かす」）。
+- four-keys の 4 つの数も出す所（four-keys の container `four-keys.box` が動いている所）では、上の行の image の前に `-e CALLBOARD_FOUR_KEYS_URL=http://four-keys.box:8080` を足す。上の行は four-keys を起動しない所（roster の `roster setup` が起動する環境）と同じにしておくので、足すのはこの 1 つだけ（書かなければ、入口の four-keys の節と Four Keys の頁（`/four-keys/`）に「設定がありません」と出るだけで、ほかは同じ）。
+- pagetray の container の名が、domain の付かない `pagetray` だと、**名では届かない**（Apple Container の DNS は、domain（`box`）の付いた名だけを答える: `Name does not resolve`）。届かない間、入口の画面は pagetray を「届きません」と出し、メッセージの一覧は 503 の画面になる（callboard は起動し、castlist の画面はみな使える）。pagetray の container を `pagetray.box` の名で作り直す（pagetray の docs の「動かす」）。
 
 > [!WARNING]
 > `-p` には必ず `127.0.0.1:` を書く。`-p 8803:8080` と書くと LAN に開く。
 
-## 止める・起こし直す・版を上げる
+## 停止・再起動・バージョンアップ
 
 ```sh
 container stop callboard
 container start callboard
 ```
 
-版を上げる時は、止めて消し、新しい版で「起こす」の `container run` を打つ。data を持たないので、写しも移行も無い。戻す時は、前の版で同じことをする。
+版を上げる時は、止めて消し、新しい版で「起動」の `container run` を打つ。data を持たないので、写しも移行も無い。戻す時は、前の版で同じことをする。
 
 ```sh
 container stop callboard
 container delete callboard
 ```
 
-- host を起こし直すと止まったままになる。`container system start` の後に `container start callboard` を打ち、「確かめる」をする。castlist と pagetray より先に起こしてもよい（呼ぶ先が答えなくても起き、入口の画面に「届きません」と出す）。
+- host を再起動すると止まったままになる。`container system start` の後に `container start callboard` を打ち、「確かめる」をする。castlist と pagetray より先に起動してもよい（呼ぶ先が答えなくても起動し、入口の画面に「届きません」と出す）。
 
 ## 確かめる
 
 1. `container list` で `callboard` が `running`。
-2. `curl -s http://127.0.0.1:8803/healthz` が `{"status":"ok","version":"<version>","now":"…"}` を返す（`version` が起こした版）。これは callboard 自身が生きているかで、castlist と pagetray には聞かない。
+2. `curl -s http://127.0.0.1:8803/healthz` が `{"status":"ok","version":"<version>","now":"…"}` を返す（`version` が起動した版）。これは callboard 自身が生きているかで、castlist と pagetray には聞かない。
 3. `lsof -nP -iTCP:8803 -sTCP:LISTEN` が `127.0.0.1:8803` だけを出す（`*:` で始まる行があれば LAN に開いている）。
 4. browser で `http://127.0.0.1:8803/` を開き、入口の画面で、castlist・artifact-shelf・pagetray の 3 つとも「つながっています」と版が出る。four-keys の節は、`CALLBOARD_FOUR_KEYS_URL` を書いていれば「つながっています」と版、書いていなければ「設定がありません」。four-keys を書いていれば、`http://127.0.0.1:8803/four-keys/` を開き、週の棒と repo の表が出て、どこにも「聞けません」が出ないことも見る。「届きません」と出たら、その横の訳（つながりません・時間内に答えがありません・`<状態>` が返りました・答えを読めません）を見て、`container logs callboard` の `呼ぶ先に聞けない` の行（`upstream=` どの呼ぶ先か・`api=` 聞く先・`error=` 詳しい訳。名が引けないのか、port が違うのかは、ここで分かる）を読む。
 5. 画面が 403 になる時は、`container logs callboard` の `refused` の行（`reason="host"` は `Host` が `127.0.0.1`・`localhost` でない、`reason="origin"` は `Origin` の付いた書く要求）を読む。
