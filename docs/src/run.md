@@ -7,7 +7,7 @@ Apple Container（`container` CLI）で、release の image を動かす。host�
 
 | 物 | 値 |
 |---|---|
-| image | `ghcr.io/uraitakahito/callboard:v<version>`（release に digest がある。arm64） |
+| image | `ghcr.io/uraitakahito/callboard:latest`（いちばん新しい release。版ごとの `:v<version>` もあり、release に digest がある。arm64） |
 | container | `callboard`（`127.0.0.1:8803` → 中の 8080。メモリは Apple Container の下限の 200 MiB、CPU は 1） |
 | URL | host の browser から `http://127.0.0.1:8803/`（入口） |
 | data | 無い（DB も volume も持たない） |
@@ -39,8 +39,8 @@ Apple Container（`container` CLI）で、release の image を動かす。host�
 ## 起動
 
 ```sh
-container image pull ghcr.io/uraitakahito/callboard:v<version>
-container run -d --name callboard -p 127.0.0.1:8803:8080 -m 200M -c 1 -e CALLBOARD_CASTLIST_URL=http://castlist.box:8080 -e CALLBOARD_ARTIFACT_SHELF_URL=http://artifact-shelf.box:8080 -e CALLBOARD_PAGETRAY_URL=http://pagetray.box:8080 ghcr.io/uraitakahito/callboard:v<version>
+container image pull ghcr.io/uraitakahito/callboard:latest
+container run -d --name callboard -p 127.0.0.1:8803:8080 -m 200M -c 1 -e CALLBOARD_CASTLIST_URL=http://castlist.box:8080 -e CALLBOARD_ARTIFACT_SHELF_URL=http://artifact-shelf.box:8080 -e CALLBOARD_PAGETRAY_URL=http://pagetray.box:8080 ghcr.io/uraitakahito/callboard:latest
 ```
 
 - castlist は container の名 `castlist.box` で、artifact-shelf は `artifact-shelf.box` で、pagetray は `pagetray.box` で届く（既定の network では、Apple Container の DNS が domain `box` の名を答える）。
@@ -57,7 +57,7 @@ container stop callboard
 container start callboard
 ```
 
-版を上げる時は、止めて消し、新しい版で「起動」の `container run` を打つ。data を持たないので、写しも移行も無い。戻す時は、前の版で同じことをする。
+版を上げる時は、止めて消し、「起動」の 2 行（`container image pull` で latest を取り直し、`container run`）を打つ（`latest` は手元に取った時の版のままなので、`pull` を飛ばすと前の版で起動する）。data を持たないので、写しも移行も無い。戻す時は、「起動」の 2 行の `latest` を前の版の `v<version>` に替えて同じことをする（出した版は CHANGELOG.md と release にある）。
 
 ```sh
 container stop callboard

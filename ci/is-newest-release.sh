@@ -5,4 +5,24 @@
 # 使い方: ci/is-newest-release.sh <tag> [<repo の folder>]（folder の既定は今の folder。tag を見るので、clone は fetch-depth: 0 で）
 set -euo pipefail
 
-echo false
+ng() {
+  echo "NG: $*" >&2
+  exit 1
+}
+
+tag=${1:-}
+dir=${2:-.}
+[ -n "$tag" ] || ng "tag が空"
+case "$tag" in v*) ;; *) ng "tag が v で始まらない: $tag" ;; esac
+tags=$(git -C "$dir" tag -l 'v*') || ng "$dir の tag を読めない"
+grep -qxF -- "$tag" <<<"$tags" || ng "$tag が $dir の tag に無い"
+
+case "$tag" in
+  *-rc.*)
+    echo false
+    exit 0
+    ;;
+esac
+# 版の数の大きさで並べる（sort -V。字の並びだと v1.9.0 が v1.10.0 より後になる）。
+newest=$(grep -vF -- '-rc.' <<<"$tags" | sort -V | tail -n 1)
+if [ "$newest" = "$tag" ]; then echo true; else echo false; fi
