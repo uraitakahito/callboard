@@ -8,8 +8,9 @@
 #   - 待ちは PULL_IMAGE_WAIT 秒から倍ずつ、PULL_IMAGE_MAX_WAIT 秒まで延ばす。始めから PULL_IMAGE_TOTAL_SECONDS 秒たつまで取り直し、
 #     その終わりの 1 回も取れなければ落ちる（数分続く不調を越えられる長さ。回数で切ると、DNS の誤りはすぐ返るので、数十秒で尽きる）。
 #   - 在らない image・digest・CPU の違い（書き違い）と、取った物が digest と違う時は、待っても直らないので、やり直さずに落ちる。
-#   - login が断られた時（unauthorized・too many failed login attempts）も、やり直さずに落ちる。待っても直らず、続けて取りに行くと
-#     断りが長引きうる（AI-92。Docker Hub が、runner の共用の login を断った）。
+#   - login が断られた時（incorrect username or password・too many failed login attempts）も、やり直さずに落ちる。待っても直らず、続けて取りに行くと
+#     断りが長引きうる（AI-92。Docker Hub が、runner の共用の login を断った）。unauthorized の字だけでは止めない。
+#     release で image を置いた後の取り直しが、registry の一時の断りで落ちると、版が半分だけ出た形になる。
 #   - 取りすぎの断り（toomanyrequests）だけなら取り直す。ECR Public の login 無しの上限は 1 秒に 1 回なので、待てば越えられる。
 # やり直したら warning を出す（通った回でも、起きたことが run の画面に残る）。
 # 使い方: ci/pull-image.sh <file>…（例: ci/pull-image.sh Containerfile ci/upstream.env）
@@ -44,7 +45,7 @@ for ref in "${refs[@]}"; do
     timeout -k 5 "$try_seconds" docker pull --quiet "$ref" >"$log" 2>&1 || code=$?
     [ "$code" -ne 0 ] || break
     cat "$log" >&2
-    if grep -qiE 'unauthorized|too many failed login attempts' "$log"; then
+    if grep -qiE 'incorrect username or password|too many failed login attempts' "$log"; then
       echo "::error::$ref の registry が login を断った（待っても直らず、続けて取りに行くと断りが長引きうるので、やり直さない）"
       exit 1
     fi

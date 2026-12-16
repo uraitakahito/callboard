@@ -86,6 +86,7 @@ expect "取りすぎの断り（login とは別）は、待って取り直す" 0
 # login の断りは、待っても直らず、続けると断りが長引きうるので、取り直さずに落ちる。
 expect "login が断られたら、すぐ落ちる" 1 1 "login を断った" "unauthorized: incorrect username or password" "$work/Containerfile"
 expect "login の断りが続いて止められた時も、すぐ落ちる" 1 1 "login を断った" "toomanyrequests: too many failed login attempts for username or IP address" "$work/Containerfile"
+expect "ただの unauthorized は、一時の断りかもしれないので、取り直す" 0 2 "::warning::" "Error response from daemon: unauthorized" "$work/pushed.txt"
 # 書き違いは、待っても直らないので、取り直さずに落ちる。
 expect "digest の物が無ければ、すぐ落ちる" 1 1 "::error::" "Error response from daemon: manifest unknown" "$work/upstream.env"
 expect "在らない image は、すぐ落ちる" 1 1 "::error::" "Error response from daemon: pull access denied for nope, repository does not exist or may require 'docker login'" "$work/Containerfile"
