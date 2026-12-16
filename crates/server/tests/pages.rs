@@ -59,6 +59,11 @@ fn rules() -> Value {
 
 /// 決めた答えを返す偽の pagetray（ListPages・GetPageFacets・ListReviews・ListFiles・GetFileRules）。
 fn pagetray(pages: Value, reviews: Value, files: Value) -> Router {
+    pagetray_with(pages, reviews, files, facets())
+}
+
+/// 候補の答えも決めた、偽の pagetray。
+fn pagetray_with(pages: Value, reviews: Value, files: Value, facets: Value) -> Router {
     let answer = |value: Value| {
         route_get(move || {
             let value = value.clone();
@@ -67,7 +72,7 @@ fn pagetray(pages: Value, reviews: Value, files: Value) -> Router {
     };
     common::pagetray_routes()
         .route("/api/pages", answer(pages))
-        .route("/api/pages/facets", answer(facets()))
+        .route("/api/pages/facets", answer(facets))
         .route("/api/reviews", answer(reviews))
         .route("/api/files", answer(files))
         .route("/api/files/rules", answer(rules()))
@@ -203,8 +208,8 @@ async fn 行は_記録と印を出す() {
         r#"<span class="verdict concerns" data-i18n="pages.verdict.concerns">気になる所あり</span><span class="reply waiting tpm" data-i18n="pages.reply.escalated">上げた</span>"#,
         r#"<span class="title" data-i18n="pages.untitled">（題なし）</span><span class="who">staff-engineer</span></a>"#,
         r#"<span class="links targets"><span data-i18n="pages.targets.seen">見た物</span>: <a href="/pages/?kind=x&#38;open=%2Fp%2FA-1%2Fplan-1.html">plan-1</a> <a href="/pages/?kind=x&#38;open=%2Fp%2FB-2%2Fplan-3.html">B-2/plan-3</a> <a href="/pages/?kind=x&#38;open=%2Fq%2FZ-9%2Fbrief-2.html">q/Z-9/brief-2</a> <a href="https://github.com/o/r/pull/191" target="_blank" rel="noopener">r#191</a> <a href="https://example.com/x" target="_blank" rel="noopener">https://example.com/x</a></span>"#,
-        // 送り手: castlist の名（callboard のプロフィールへ）と、付随する id。
-        r#"<span class="sender"><a class="session" href="/graph/network?session=019a0000-0000-7000-8000-00000000000a" target="_blank" rel="noopener">t-1.swe.1</a><small>claude.session:a</small></span>"#,
+        // 送り手: castlist の名（callboard のプロフィールへ）。付随する id は行に出さず、名の title に書く。
+        r#"<span class="sender"><a class="session" href="/graph/network?session=019a0000-0000-7000-8000-00000000000a" title="claude.session:a" target="_blank" rel="noopener">t-1.swe.1</a></span>"#,
     ] {
         assert!(line.contains(part), "{part}: {line}");
     }
@@ -215,7 +220,7 @@ async fn 行は_記録と印を出す() {
         r#"<time datetime="2026-11-24T00:00:00.000Z" title="2026-11-24T00:00:00.000Z">11-24 09:00</time>"#,
         r#"<span class="title">plan の題</span><span class="who">software-engineer ・ workspace:1</span></a>"#,
         r#"<span class="links reviews"><span data-i18n="pages.reviews">レビュー:</span> <a href="/pages/?kind=x&#38;open=%2Fp%2FA-1%2Freview-1.html">review-1</a><span class="verdict concerns" data-i18n="pages.verdict.concerns">気になる所あり</span> <a href="/pages/?kind=x&#38;open=%2Fq%2FZ-9%2Freview-4.html">q/Z-9/review-4</a></span>"#,
-        r#"<span class="sender"><span data-i18n="pages.unconfirmed">未確認</span><small>claude.session:b</small></span>"#,
+        r#"<span class="sender"><span title="claude.session:b" data-i18n="pages.unconfirmed">未確認</span></span>"#,
     ] {
         assert!(line.contains(part), "{part}: {line}");
     }
@@ -270,11 +275,11 @@ async fn 送り手は_新しい名の_session_を読み_無ければ未確認_�
     let html = app.html("/pages/").await;
     common::assert_here(&html, "/pages/");
     assert!(
-        row(&html, "/p/A-1/plan-1.html").contains(r#"<span class="sender"><span data-i18n="pages.unconfirmed">未確認</span><small>claude.session:a</small></span>"#),
+        row(&html, "/p/A-1/plan-1.html").contains(r#"<span class="sender"><span title="claude.session:a" data-i18n="pages.unconfirmed">未確認</span></span>"#),
         "{html}"
     );
     assert!(
-        row(&html, "/p/A-1/plan-2.html").contains(r#"<span class="sender"><a class="session" href="/graph/network?session=019a0000-0000-7000-8000-00000000000a" target="_blank" rel="noopener">t-1.swe.1</a><small>claude.session:b</small></span>"#),
+        row(&html, "/p/A-1/plan-2.html").contains(r#"<span class="sender"><a class="session" href="/graph/network?session=019a0000-0000-7000-8000-00000000000a" title="claude.session:b" target="_blank" rel="noopener">t-1.swe.1</a></span>"#),
         "{html}"
     );
 
@@ -394,7 +399,7 @@ async fn 操作の帯と_絞り込みの列を出す() {
         r#"<a href="/pages/?role=tpm"><span><span>tpm</span></span><span class="n">1</span></a>"#,
         r#"<h2 data-i18n="filters.workspace">workspace</h2>"#,
         // workspace には、その ID で置かれた Key を添える。空の値は「（不明）」。
-        r#"<a href="/pages/?workspace=workspace%3A1"><span><span>workspace:1</span><small>A-1, B-2</small></span><span class="n">3</span></a>"#,
+        r#"<a href="/pages/?workspace=workspace%3A1"><span><span>workspace:1</span><small title="A-1, B-2">A-1, B-2</small></span><span class="n">3</span></a>"#,
         r#"<a href="/pages/?workspace="><span><span data-i18n="pages.unknown">（不明）</span></span><span class="n">1</span></a>"#,
         r#"<h2 data-i18n="filters.kind">種類</h2>"#,
         r#"<h2 data-i18n="filters.key">Key</h2>"#,
@@ -441,6 +446,107 @@ async fn 操作の帯と_絞り込みの列を出す() {
         !html.contains(r#"name="q" value="み" type="hidden""#),
         "{html}"
     );
+}
+
+/// 絞り込みの列の組 1 つ（見出しから、次の見出しか列の終わりまで）。
+fn group<'a>(page: &'a str, title: &str) -> &'a str {
+    let from = page
+        .find(&format!(r#"<h2 data-i18n="{title}">"#))
+        .unwrap_or_else(|| panic!("{title}: {page}"));
+    let rest = &page[from + 1..];
+    &rest[..rest
+        .find("<h2")
+        .unwrap_or_else(|| rest.find("</nav>").unwrap())]
+}
+
+/// 候補が 10 件を超える組は、頭の 5 件だけを出し、残りを「ほか N 件を表示」に畳む（候補は減らさない）。10 件までの組は畳まない。
+/// 選んである候補が畳む側にあれば、出す側の終わりに出す。
+#[tokio::test]
+async fn 候補の多い組は_頭の_5_件を出して残りを畳む() {
+    let many = |prefix: &str, n: i64| -> Vec<Value> {
+        (1..=n).map(|i| count(&format!("{prefix}{i}"), i)).collect()
+    };
+    let mut facets = facets();
+    facets["keys"] = json!(many("K-", 11));
+    facets["workspaces"] = json!(many("workspace:", 10));
+    let app = App::start_with(
+        common::castlist_routes(),
+        pagetray_with(
+            json!({ "pages": [page("p", "A-1", "plan", 1)] }),
+            json!({ "reviews": [] }),
+            json!({ "files": [] }),
+            facets,
+        ),
+        callboard::Config::default(),
+    )
+    .await;
+    // 見出しの前（出す側）と後（畳む側）の、候補の値の並び。
+    let split = |section: &str, name: &str| -> (Vec<String>, Vec<String>) {
+        let values = |part: &str| {
+            part.split(&format!("{name}="))
+                .skip(1)
+                .map(|s| s[..s.find(['"', '&']).unwrap()].to_owned())
+                .collect::<Vec<_>>()
+        };
+        let (shown, rest) = section.split_once("<details").unwrap_or((section, ""));
+        (values(shown), values(rest))
+    };
+    let keys = |from: i64, to: i64| (from..=to).map(|i| format!("K-{i}")).collect::<Vec<_>>();
+
+    let html = app.html("/pages/").await;
+    common::check_i18n("pages.rs: 畳み", &html);
+    let section = group(&html, "filters.key");
+    assert!(
+        section.contains(r#"<details class="rest" data-group="filters.key"><summary data-i18n="common.tray.rest" data-i18n-options="{&#34;n&#34;:6}">ほか 6 件を表示</summary>"#),
+        "{section}"
+    );
+    // 開いた姿では書かない（初めは畳んである）。
+    assert!(
+        !section.contains("<details class=\"rest\" open") && !section.contains(" open>"),
+        "{section}"
+    );
+    assert_eq!(split(section, "key"), (keys(1, 5), keys(6, 11)));
+    // 10 件ちょうどの組は畳まない。
+    let section = group(&html, "filters.workspace");
+    assert!(!section.contains("<details"), "{section}");
+    assert_eq!(split(section, "workspace").0.len(), 10);
+
+    // 畳む側の候補を選んでいる時: 出す側の終わり（6 行目）に、印を付けて出す。畳む側からは抜く。
+    let html = app.html("/pages/?key=K-9").await;
+    let section = group(&html, "filters.key");
+    let (shown, _) = section.split_once("<details").unwrap();
+    assert!(
+        shown.contains(r#"<a href="/pages/" class="on" aria-current="true"><span><span>K-9</span></span><span class="n">9</span></a>"#),
+        "{shown}"
+    );
+    assert_eq!(shown.matches("<li>").count(), 6, "{shown}");
+    assert!(
+        shown.rfind("K-9").unwrap() > shown.rfind("K-5").unwrap(),
+        "{shown}"
+    );
+    assert!(section.contains(">ほか 5 件を表示</summary>"), "{section}");
+    assert!(
+        !section
+            .split_once("<details")
+            .unwrap()
+            .1
+            .contains("<span>K-9</span>"),
+        "{section}"
+    );
+
+    // 出す側の候補を選んでいる時は、並びは変わらない。
+    let html = app.html("/pages/?key=K-2").await;
+    let section = group(&html, "filters.key");
+    assert_eq!(
+        section
+            .split_once("<details")
+            .unwrap()
+            .0
+            .matches("<li>")
+            .count(),
+        5
+    );
+    assert!(section.contains(">ほか 6 件を表示</summary>"), "{section}");
 }
 
 /// 続きがあれば（答えに nextToken）、同じ条件に続きの印を付けた link を出す。
