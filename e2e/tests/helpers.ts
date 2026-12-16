@@ -146,12 +146,20 @@ export const scrollListDown = (page: Page, by: number) =>
     else window.scrollTo(0, list.getBoundingClientRect().top + window.scrollY + by);
   }, by);
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** 絞り込みの列の候補。見出し（状態・project など）と、候補の名で選ぶ。 */
+/** 絞り込みの列の候補。見出し（状態・project など）と、候補の名で選ぶ。畳みの中（「ほか N 件を表示」）の候補も当たる（字は畳まれたまま読める。押すなら `choose`）。 */
 export const choice = (page: Page, heading: string, label: string) =>
   page
     .locator('#filters')
-    .locator(`h2:text-is("${heading}") + ul a`)
+    .locator(`h2:text-is("${heading}") + ul a, h2:text-is("${heading}") + ul + details.rest a`)
     .filter({ has: page.locator('span:first-child', { hasText: new RegExp(`^${escape(label)}`) }) });
+/** 絞り込みの列の候補を押す。畳まれていれば、人と同じように畳みを開いてから押す（候補の数は、先に流れた試験が置いた物で変わる）。 */
+export async function choose(page: Page, heading: string, label: string): Promise<void> {
+  const target = choice(page, heading, label);
+  await expect(target).toHaveCount(1);
+  const closed = target.locator('xpath=ancestor::details[not(@open)]');
+  if (await closed.count()) await closed.locator('summary').click();
+  await target.click();
+}
 
 // ページの一覧の区画: 行（`li[data-path]`）・待ちの数の釦・本文の枠・Key の画面の file の枠と上げる枠。
 export const pageRows = (page: Page) => page.locator('#list li[data-path]');

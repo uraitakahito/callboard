@@ -3,7 +3,7 @@
 // HTML の字は crates/server/tests/pages.rs（Rust）が見る。
 // 待ちの数（返事待ち・レビュー待ち・上げた）は置き場の全部を数えるので、待ちにしたページは、試験の終わりまでに答えたにする。
 import { expect, test } from '@playwright/test';
-import { SHELF, PNG, bandBottom, choice, collectProblems, fileRows, fresh, openLive, pageRow, pageRows, placeFile, placePage, reply, reviewMarks, scrollListDown, uploadBox, viewer, waitingCount } from './helpers';
+import { SHELF, PNG, bandBottom, choice, choose, collectProblems, fileRows, fresh, openLive, pageRow, pageRows, placeFile, placePage, reply, reviewMarks, scrollListDown, uploadBox, viewer, waitingCount } from './helpers';
 
 const html = (title: string, body = '<p>本文</p>') => `<!doctype html><title>${title}</title><h1>${title}</h1>${body}`;
 
@@ -43,11 +43,11 @@ test('行を押すと本文の枠に 1 枚だけ出る。絞り込み・検索�
   await expect(pageRow(page, plan).locator(':scope > a')).toHaveAttribute('aria-current', 'true');
 
   // 絞り込み: 候補を押すと合う行だけになり、もう一度押すと外れる。本文の枠は、そのまま。
-  await choice(page, 'Key', 'B-2').click();
+  await choose(page, 'Key', 'B-2');
   await expect(pageRows(page)).toHaveCount(1);
   await expect(pageRow(page, brief)).toBeVisible();
   await expect(viewer(page).locator('iframe')).toHaveAttribute('src', `${SHELF}${plan}`);
-  await choice(page, 'Key', 'B-2').click();
+  await choose(page, 'Key', 'B-2');
   await expect(pageRows(page)).toHaveCount(3);
   // 検索: 題と本文。
   await page.getByRole('searchbox').fill('りんご');
@@ -116,6 +116,13 @@ test('絞り込みの列: 候補の多い組は畳まれ、開いた畳みは、
   // 畳む側の候補を選ぶと、出す側の終わり（6 行目）に印を付けて出る。
   await rest.locator('li a').last().click();
   await expect(shown).toHaveCount(6);
+  await expect(shown.last().locator('a')).toHaveClass(/on/);
+
+  // 試験の道具の choose は、畳まれた候補も選べる（開き直すと畳みは閉じている。新しい順なので、FOLD-7 は頭の 5 件に入らない）。
+  await page.goto('/pages/?project=pg-fold');
+  await expect(choice(page, 'Key', 'FOLD-7')).toBeHidden();
+  await choose(page, 'Key', 'FOLD-7');
+  await expect(pageRows(page)).toHaveCount(1);
   await expect(shown.last().locator('a')).toHaveClass(/on/);
   expect(problems).toEqual([]);
 });
