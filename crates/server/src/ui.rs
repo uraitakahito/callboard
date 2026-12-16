@@ -14,6 +14,7 @@ mod four_keys_summary;
 pub(crate) mod i18n;
 mod messages;
 mod network;
+mod network_ci;
 mod network_lanes;
 mod pages;
 mod params;

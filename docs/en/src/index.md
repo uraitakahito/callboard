@@ -42,6 +42,7 @@ Run the release image with Apple Container (the `container` CLI) and publish it 
 | `CALLBOARD_ARTIFACT_SHELF_URL` | artifact-shelf | yes |
 | `CALLBOARD_PAGETRAY_URL` | pagetray | yes |
 | `CALLBOARD_FOUR_KEYS_URL` | four-keys | optional |
+| `CALLBOARD_ACTIONS_STOPWATCH_URL` | actions-stopwatch | optional |
 
 The command, the other settings and how to check the result are in [Startup and operations](run.md).
 

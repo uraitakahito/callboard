@@ -36,6 +36,7 @@ release の image を Apple Container（`container` CLI）で動かし、host �
 | `CALLBOARD_ARTIFACT_SHELF_URL` | artifact-shelf | 必ず書く |
 | `CALLBOARD_PAGETRAY_URL` | pagetray | 必ず書く |
 | `CALLBOARD_FOUR_KEYS_URL` | four-keys | 任意 |
+| `CALLBOARD_ACTIONS_STOPWATCH_URL` | actions-stopwatch | 任意 |
 
 起動する命令・ほかの設定・確かめ方は [起動と運用](run.md)。
 

@@ -314,9 +314,15 @@ castlist の `ListUsage` を、セッションの 2 つの問いと一緒に、3
   - 額を出せない時も、図の材料は返す（200）。額は 0・`spend` は空で、`cost.note`（`{"code","message","values"}`）に訳を載せる: 揃えた期間が 31 日を越える（`network.costNote.tooLong`。使用量を読まず、`window` は null）・時間内に読めない（`network.costNote.slow`。1 頁目が時間切れの時は、`unreadable` の訳の中に時間切れと出る）・記録が多すぎる（`network.costNote.tooMany`）・castlist が読めない（`network.costNote.unreadable`）。script は、管をどれも元の太さで描き、図の上に訳を書く。
   - 手元の記録での測り（2026-12-12）: 30 日の期間で 656 セッション・額の行 1,718・答え 499 KB・0.38 秒。
 - 目盛り（`ticks`。日本時間の切りのよい時刻）の間（`step`）は、期間の長さで替える: 2 時間まで 15 分・2 日まで 3 時間・14 日まで 1 日・それより長ければ 7 日。
-- 時刻はみな UNIX の時からのミリ秒。答えの形: `{"asOf","now","window":{"from","to"},"step","ticks":[…],"lanes":[{"key","start","end","live","cost","sessions":[id…]}],"sessions":[{"id","name","kind","role","lane","axis","model","effort","present","live","inferred","start","end","cost","spend":[{"start","end","cost"}…],"spans":[{"start","end","open","inferred"}…]}],"edges":[{"id","type","from","to"}],"unplaced","truncated"}`。
+- 時刻はみな UNIX の時からのミリ秒。答えの形: `{"asOf","now","window":{"from","to"},"step","ticks":[…],"lanes":[{"key","start","end","live","cost","sessions":[id…]}],"sessions":[{"id","name","kind","role","lane","axis","model","effort","present","live","inferred","start","end","cost","spend":[{"start","end","cost"}…],"spans":[{"start","end","open","inferred"}…]}],"edges":[{"id","type","from","to"}],"ci":{…},"unplaced","truncated"}`。
 - 引数の誤りは 400 `ValidationException`、castlist に聞けなければ 503 `Unavailable`（どちらも `code`・`values` の付いた誤りの JSON）。
 
+- CI（`ci`。ACTSW-1）: actions-stopwatch（GitHub Actions の run の待ちと実行の記録。聞く先は任意）の `GetCollectorState`・`ListRepos`・`ListRunTimelines` を、castlist の問いと並べて、図と同じ窓で読む（計算は純な関数 `crates/server/src/ui/network_ci.rs`）。待つのは合わせて 1 秒まで。どの時も図のほかの材料は変わらず 200 で、様子は `state` に出る。
+  - `state`: `unset`（聞く先の設定が無い。聞かない）・`unreadable`（応えない・1 秒で読めない。`note`（`{"code","message","values"}`。`network.ciNote.unreadable`）に訳）・`running`・`waiting`（収集が上限などで待っている。`resumes` に再開の時刻）・`stopped`（収集が止まっている。`stateSince` から。知らない語もこれにする）。
+  - `until` は記録が届いている時刻（repo ごとに違えば最も古い。1 度も一覧を取れていない repo が在れば null）、`since` は記録の始まり（窓の始めより後の時だけ）、`repos` は repo ごとの `{"name","until","since","failures"}`。
+  - `attempts` は run の試み 1 回ごとの `{"repo","run","attempt","workflow","event","branch","title","key","lane","status","conclusion","hitTimeLimit","url","start","end","live","failedAt","running":[{"start","end"}…],"waiting":[{"start","end"}…]}`。`running` は job が 1 つでも動いていた間、`waiting` は、どの job も動かずに runner を 3 分を越えて待った間。`failedAt` は、落ちて終わった時刻（時間の上限で切れた物を含む。ほかの取り消しは含まない）。終わっていない試みは、動いていたと分かる時刻（actions-stopwatch の `seenAt`）までで切る（収集が止まっている間に延びないように）。`live` は、窓が今まで届き、収集が止まっていない時の、終わっていない試みだけ true。
+  - `key` は branch の名（`<key>/<段>`）から、読めなければ commit の題（`Merge pull request #N from <owner>/<key>/<段>`）から読んだ課題の Key。定期の run（`schedule`）と手で起こした run（`workflow_dispatch`）は読まずに null。図の筋と大小を分けずに合えば、その筋の Key を `lane` に入れる。合わなければ null（「課題に結べない CI」）。
+  - 試みは 1000 ずつ 10 頁まで。越えたら `ci.truncated` が真。
 ### 取り込んだ外の JavaScript
 
 - [i18next](https://www.i18next.com/) 27.2.9（MIT）。画面の字を言語ごとに差し替える（AI-50）。npm の tarball の `package/dist/umd/i18next.min.js` を、そのまま `static/vendor/i18next-27.2.9.min.js` に置く。license の写しは `static/vendor/i18next-LICENSE`。

@@ -369,6 +369,9 @@
     "reviews": "Reviews:",
     "empty": "No matching pages",
     "files": {
+    "ciNote": {
+      "unreadable": "Cannot read the CI record ({{why}}). CI bands are not shown."
+    },
       "label": "Files panel",
       "heading": "Files for this key",
       "empty": "No files for this key"

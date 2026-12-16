@@ -369,6 +369,9 @@
     "reviews": "レビュー:",
     "empty": "合うページは無い",
     "files": {
+    "ciNote": {
+      "unreadable": "CI の記録を読めません（{{why}}）。CI の帯は出していません。"
+    },
       "label": "file の枠",
       "heading": "この Key の file",
       "empty": "この Key の file は無い"

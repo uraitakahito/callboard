@@ -1,8 +1,8 @@
 //! 相関図（`GET /graph/network`）と、その script が材料を引く道（`GET /api/network/lanes`）。AI-47 で「期間の筋」の時のトンネル（3D）にした。
 //!
 //! HTML は枠だけで、絵は `static/network.js` が、束ねた 3D の library（`static/vendor/network3d.min.js`）で描く。材料（課題ごとの筋・
-//! 真ん中の軸のセッション・目盛り・線）は、callboard が castlist から組んで [`LANES_PATH`] で返す（browser は castlist に直には聞かない。
-//! CSP の `connect-src 'self'`）。期間は「稼働した期間」（既定は直近 24 時間）。
+//! 真ん中の軸のセッション・目盛り・線と、CI の記録）は、callboard が castlist と actions-stopwatch から組んで [`LANES_PATH`] で返す
+//! （browser は castlist にも actions-stopwatch にも直には聞かない。CSP の `connect-src 'self'`）。期間は「稼働した期間」（既定は直近 24 時間）。
 //!
 //! 点を押すと、図の横に選んだセッションのパネル（[`super::session_panel`]）を出す（t-q7bu）。頁は `?session=<id>` で
 //! パネルごと出し、script は断片の道（[`PANEL_ROUTE`]）からパネルだけを引いて差し替える。
@@ -18,6 +18,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use super::i18n::{Text, filters};
+use super::network_ci::{self, Ci};
 use super::network_lanes::{self, Line, Session, Spend};
 use super::params::{self, GraphForm, PageError, Pairs, bad_request};
 use super::presence::{self, Presence};
@@ -34,6 +35,7 @@ use super::{
 };
 use crate::App;
 use crate::errors::reply;
+use crate::upstream::actions_stopwatch::Span;
 use crate::upstream::castlist::{Cut, SessionEvent, SessionSearch};
 
 /// 下の表を待つ長さ。表は図の脇なので短く待ち、過ぎたら表の所に訳を書く（頁は出す）。パネルを先に待った時は、パネルと合わせて
@@ -602,9 +604,9 @@ const LANES_PAGE_SIZE: i32 = 1000;
 const LANES_MAX_PAGES: usize = 10;
 
 /// `GET /api/network/lanes?label=…&from=…&to=…`: 期間に稼働したセッションを、課題ごとの筋と真ん中の軸に分けた物（JSON。
-/// 形は [`network_lanes::build`]）。期間を書かなければ直近 24 時間。`from` だけなら今まで（24 時間に満たなければ `from` から
+/// 形は [`network_lanes::build`]。CI の記録は `ci` の欄で、形は [`network_ci::build`]）。期間を書かなければ直近 24 時間。`from` だけなら今まで（24 時間に満たなければ `from` から
 /// 24 時間）、`to` だけなら `to` の 24 時間前から。
-/// 引数の誤りは 400、castlist に聞けなければ 503（どちらも `reply` の形。browser が `code` で字を組む）。
+/// 引数の誤りは 400、castlist に聞けなければ 503（どちらも `reply` の形。browser が `code` で字を組む）。CI の記録を読めなくても 200。
 pub async fn lanes(
     State(app): State<Arc<App>>,
     q: Result<Query<Pairs>, QueryRejection>,
@@ -674,21 +676,115 @@ async fn lanes_answer(
     let now = OffsetDateTime::now_utc();
     let (from, to) = lanes_window(at("from"), at("to"), now)?;
 
-    // 額（使用量）は窓と絞りだけで決まるので、セッションと線を引くのと並べて聞く（待ちは、2 つの読みの遅い方）。
-    let (drawn, spend) = tokio::join!(
+    // 額（使用量）と CI の記録は窓と絞りだけで決まるので、セッションと線を引くのと並べて聞く（待ちは、3 つの読みの最も遅い物）。
+    let (drawn, spend, ci) = tokio::join!(
         lanes_drawn(app, label.as_deref(), from, to),
         lanes_spend(app, label.clone(), from, to, now),
+        lanes_ci(app, from, to),
     );
     let (sessions, lines, as_of, truncated) = drawn?;
-    Ok(network_lanes::build(
+    let window = (millis(from), millis(to));
+    let mut answer = network_lanes::build(
         &sessions,
         &lines,
-        (millis(from), millis(to)),
+        window,
         millis(now),
         as_of.unwrap_or(millis(now)),
         truncated,
         &spend,
-    ))
+    );
+    let ci = network_ci::build(
+        &ci,
+        window,
+        millis(now),
+        answer["lanes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|lane| lane["key"].as_str()),
+    );
+    answer["ci"] = ci;
+    Ok(answer)
+}
+
+/// 相関図の CI の材料。ラベルの絞りは掛けない（run はラベルを持たない。どの筋に添えるかは [`network_ci::build`] が決める）。
+/// 読めない時は、帯を載せず訳だけを返す（図は出す）。
+async fn lanes_ci(app: &App, from: OffsetDateTime, to: OffsetDateTime) -> Ci {
+    let Some(stopwatch) = &app.actions_stopwatch else {
+        return Ci::Unset;
+    };
+    let reading = match stopwatch.read(smithy(from), smithy(to)).await {
+        Ok(reading) => reading,
+        Err(why) => {
+            return Ci::Unreadable(note(
+                Text::new("network.ciNote.unreadable").with_text("why", &why),
+            ));
+        }
+    };
+    let state = match reading.state.state() {
+        "running" => network_ci::State::Running,
+        "waiting" => network_ci::State::Waiting,
+        // 知らない語は、動いていると言い切れないので、止まっているとして扱う。
+        _ => network_ci::State::Stopped,
+    };
+    let at = |t: &Option<aws_smithy_types::DateTime>| t.as_ref().map(smithy_millis);
+    let spans = |spans: &[Span]| {
+        spans
+            .iter()
+            .map(|s| (smithy_millis(&s.start), at(&s.end)))
+            .collect()
+    };
+    Ci::Read(network_ci::Record {
+        state,
+        state_since: at(&reading.state.since),
+        resumes: at(&reading.state.resumes_at),
+        repos: reading
+            .repos
+            .iter()
+            .map(|repo| {
+                let listing = reading.state.repos.iter().find(|l| l.name == repo.name);
+                network_ci::Repo {
+                    name: repo.name.clone(),
+                    until: listing.and_then(|l| at(&l.listed_at)),
+                    since: at(&repo.recorded_since),
+                    failures: listing.map_or(0, |l| l.failures),
+                }
+            })
+            .collect(),
+        attempts: reading
+            .timelines
+            .iter()
+            .map(|t| network_ci::Attempt {
+                repo: t.repo.clone(),
+                run: t.run_id,
+                number: t.attempt,
+                workflow: t.workflow.clone(),
+                event: t.event.clone(),
+                branch: t.branch.clone(),
+                title: t.commit_title.clone(),
+                status: t.status.clone(),
+                conclusion: t.conclusion.clone(),
+                url: t.url.clone(),
+                started: smithy_millis(&t.started_at),
+                ended: at(&t.ended_at),
+                hit_time_limit: t.hit_time_limit,
+                jobs_known: t.jobs_known,
+                seen: smithy_millis(&t.seen_at),
+                waiting: spans(&t.waiting),
+                running: spans(&t.running),
+            })
+            .collect(),
+        truncated: reading.truncated,
+    })
+}
+
+/// 材料の一部を出せない訳（browser が `code` で字を組む）。
+fn note(text: Text) -> serde_json::Value {
+    serde_json::json!({
+        "message": text.to_string(),
+        "code": text.key(),
+        "values": text.values(),
+    })
 }
 
 /// 相関図の額の材料: 期間を時の境に揃え（[`usage::align`]。一覧の額の列と同じ）、使用量を 1 度読む。待つ長さは castlist の口の期限の
@@ -701,13 +797,7 @@ async fn lanes_spend(
     to: OffsetDateTime,
     now: OffsetDateTime,
 ) -> Spend {
-    let note = |text: Text| {
-        Some(serde_json::json!({
-            "message": text.to_string(),
-            "code": text.key(),
-            "values": text.values(),
-        }))
-    };
+    let note = |text: Text| Some(note(text));
     let window = match usage::align(Some(from), Some(to), now) {
         Ok(window) => window,
         Err(Misfit::TooLong) => {

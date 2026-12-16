@@ -4,7 +4,7 @@
 # 一覧・タイムライン・相関図・プロフィール・使用量が castlist の API を、メッセージの一覧が pagetray の API を、ページの一覧・file を上げる道が
 # artifact-shelf の API を、Four Keys の頁が four-keys の API を、新着の知らせの中継が artifact-shelf と pagetray の流れを通して動き、止める合図で（流れを開いたままでも）自分から終わり、
 # 起こし直しても答えるかを見る。
-# 呼ぶ先は、出した版の castlist・artifact-shelf・pagetray・four-keys の image（ghcr.io の物を digest で取る）を、同じ network に起こす。
+# 呼ぶ先は、出した版の castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch の image（ghcr.io の物を digest で取る）を、同じ network に起こす。
 # 使い方: ci/smoke-image.sh <image>
 # container の名は smoke-callboard で始める（callboard・castlist・artifact-shelf・pagetray の設定の守りの match（--name callboard など）に当てないため）。
 # 手元で流す時は、名と port を SMOKE_NAME・SMOKE_PORT で替えられる（既定は smoke-callboard と 18813。
@@ -33,8 +33,11 @@ pagetray=$PAGETRAY_IMAGE
 pagetray_version=$PAGETRAY_VERSION
 four_keys=$FOUR_KEYS_IMAGE
 four_keys_version=$FOUR_KEYS_VERSION
+stopwatch=$ACTIONS_STOPWATCH_IMAGE
+stopwatch_version=$ACTIONS_STOPWATCH_VERSION
 # 定義を取った版と、ここで起こす image の版がずれていないか（片方だけ上げると、古い image を相手に通ってしまう）。
-for pair in "CASTLIST_TAG:$castlist_version" "ARTIFACT_SHELF_TAG:$shelf_version" "PAGETRAY_TAG:$pagetray_version" "FOURKEYS_TAG:$four_keys_version"; do
+for pair in "CASTLIST_TAG:$castlist_version" "ARTIFACT_SHELF_TAG:$shelf_version" "PAGETRAY_TAG:$pagetray_version" "FOURKEYS_TAG:$four_keys_version" \
+  "ACTIONS_STOPWATCH_TAG:$stopwatch_version"; do
   tag=$(sed -n "s/^${pair%%:*}=v\(.*\)\$/\1/p" "$here/gen.sh")
   if [ "$tag" != "${pair#*:}" ]; then
     echo "NG: ci/gen.sh の ${pair%%:*}（v${tag}）と、ci/upstream.env の版（${pair#*:}）が違う" >&2
@@ -51,7 +54,7 @@ up() {
 }
 # 後片付け: container と network を消す（落ちた時は、消す前に log を出す）。
 cleanup() {
-  for c in "$name" "$name-castlist" "$name-shelf" "$name-pagetray" "$name-four-keys"; do
+  for c in "$name" "$name-castlist" "$name-shelf" "$name-pagetray" "$name-four-keys" "$name-stopwatch"; do
     if docker inspect "$c" >/dev/null 2>&1; then docker logs "$c" || true; fi
     docker rm -f -v "$c" >/dev/null 2>&1 || true
   done
@@ -65,11 +68,14 @@ docker run -d --name "$name-castlist" --network "$name-net" "$castlist"
 docker run -d --name "$name-shelf" --network "$name-net" "$shelf"
 docker run -d --name "$name-pagetray" --network "$name-net" "$pagetray"
 docker run -d --name "$name-four-keys" --network "$name-net" "$four_keys"
+# token は使われない字（測る repo を登録しないので、収集は GitHub に聞かない）。
+docker run -d --name "$name-stopwatch" --network "$name-net" -e ACTIONS_STOPWATCH_TOKEN=smoke "$stopwatch"
 docker run -d --name "$name" --network "$name-net" -p "127.0.0.1:$port:8080" \
   -e "CALLBOARD_CASTLIST_URL=http://$name-castlist:8080" \
   -e "CALLBOARD_ARTIFACT_SHELF_URL=http://$name-shelf:8080" \
   -e "CALLBOARD_PAGETRAY_URL=http://$name-pagetray:8080" \
   -e "CALLBOARD_FOUR_KEYS_URL=http://$name-four-keys:8080" \
+  -e "CALLBOARD_ACTIONS_STOPWATCH_URL=http://$name-stopwatch:8809" \
   "$image"
 up | tee "$tmp/healthz.json"
 jq -e '.status == "ok" and (.version | length > 0) and (.now | length > 0)' "$tmp/healthz.json" >/dev/null
@@ -201,6 +207,16 @@ test "$(code "$url/licenses/musl-COPYRIGHT")" = 404
 curl -fsS -D "$tmp/lanes-head.txt" -o "$tmp/lanes.json" "$url/api/network/lanes"
 tr -d '\r' <"$tmp/lanes-head.txt" | grep -qix 'content-type: application/json'
 jq -e '.lanes == [] and .sessions == [] and .edges == [] and (.window.to - .window.from == 86400000) and (.ticks | length > 0)' "$tmp/lanes.json" >/dev/null
+# CI の材料（ci）: 本物の actions-stopwatch に名で届き、収集が動いていると読める（測る repo が無いので、試みは無い）。
+for _ in $(seq 1 40); do
+  curl -fsS -o "$tmp/lanes.json" "$url/api/network/lanes"
+  if jq -e '.ci.state == "running"' "$tmp/lanes.json" >/dev/null; then break; fi
+  sleep 0.5
+done
+if ! jq -e '.ci | .state == "running" and .repos == [] and .attempts == []' "$tmp/lanes.json" >/dev/null; then
+  echo "NG: 相関図の材料の ci が、本物の actions-stopwatch を読めていない: $(jq -c .ci "$tmp/lanes.json")" >&2
+  exit 1
+fi
 # 誤った引数は、誤りの JSON（型の名と訳の鍵）で断る。中継の道（/api/castlist/graph）はもう無い。
 test "$(curl -s -D "$tmp/lanes-head.txt" -o "$tmp/lanes.json" -w '%{http_code}' "$url/api/network/lanes?label=x")" = 400
 tr -d '\r' <"$tmp/lanes-head.txt" | grep -qix 'x-amzn-errortype: ValidationException'
@@ -331,7 +347,7 @@ up
 # 起きた時の行に、版と聞く先が出る（grep -q に pipe でつながない: grep が先に終わると、書く側が SIGPIPE で落ちる）。
 logs=$(mktemp)
 docker logs "$name" >"$logs" 2>&1
-grep -q "callboard .* listen=0.0.0.0:8080 castlist=http://$name-castlist:8080 pagetray=http://$name-pagetray:8080 artifact-shelf=http://$name-shelf:8080 four-keys=http://$name-four-keys:8080" "$logs"
+grep -q "callboard .* listen=0.0.0.0:8080 castlist=http://$name-castlist:8080 pagetray=http://$name-pagetray:8080 artifact-shelf=http://$name-shelf:8080 four-keys=http://$name-four-keys:8080 actions-stopwatch=http://$name-stopwatch:8809" "$logs"
 grep -q 'signal SIGTERM' "$logs"
 rm -f "$logs"
 # 呼ぶ先を止めても、callboard は生きていると答え、入口は届かないと出す。

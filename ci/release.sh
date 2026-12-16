@@ -26,7 +26,7 @@
 #      `## Unreleased` の節を `## <版>` にし、docs/src/index.md の「v<版> を出した」の行を替える。README.md は本への link だけで、
 #      版を書かない。英語の本も版を書かない（日本語の本の概要を指す）。
 #      本は、release の workflow が image を置けた時に tag の commit から出て、tag は打ち直さないので、tag の前に替える。
-#      CHANGELOG.md の節には、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版を書く（無ければ prepare が注意を出す）。
+#      CHANGELOG.md の節には、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch）の要る版を書く（無ければ prepare が注意を出す）。
 #   2. 書き替えた file を commit し、PR を出して merge する（CI が通ってから）。
 #   3. ci/release.sh tag <版>
 #      origin の main の先に tag を打って push する。打つ前に、main の Cargo.toml・CHANGELOG.md・docs/src/index.md が版に合うかと、
@@ -158,7 +158,7 @@ prepare() {
 
   # 節に、呼ぶ先の要る版が書いてあるか（書き方は決まっていないので、字だけ見て、無ければ注意を出す）。
   if ! awk -v h="## $version" '$0 == h { on = 1; next } on && /^## / { exit } on' "$root/CHANGELOG.md" | grep '要る版' >/dev/null; then
-    echo "注意: CHANGELOG.md の ${version} の節に、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版が書いてない。足してから PR にする" >&2
+    echo "注意: CHANGELOG.md の ${version} の節に、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch）の要る版が書いてない。足してから PR にする" >&2
   fi
   echo "${current} → ${version} に書き替えた（Cargo.toml・Cargo.lock・CHANGELOG.md・docs/src/index.md）。"
   echo "次: 差分を commit して PR を出し、CI が通ったら merge する。その後 ci/release.sh tag ${version}"
