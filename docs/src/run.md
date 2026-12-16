@@ -1,4 +1,4 @@
-# 動かす
+# 起動と運用
 
 Apple Container（`container` CLI）で、release の image を動かす。host（callboard を動かす環境）の `127.0.0.1` だけに出し、LAN にもインターネットにも開かない。
 

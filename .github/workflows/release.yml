@@ -145,7 +145,7 @@ jobs:
             case "$GITHUB_REF_NAME" in
               *-rc.*) echo "rc: 次の版の候補（pre-release）。"; echo ;;
             esac
-            echo "変えたことは [CHANGELOG.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)。動かし方は [動かす](https://uraitakahito.github.io/callboard/run.html)。"
+            echo "変えたことは [CHANGELOG.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)。動かし方は [起動と運用](https://uraitakahito.github.io/callboard/run.html)。"
             echo
             cat out/image-report.md
           } > notes.md
@@ -155,7 +155,7 @@ jobs:
           case "$GITHUB_REF_NAME" in *-rc.*) prerelease=(--prerelease) ;; esac
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag "${prerelease[@]}"
   latest:
-    # 版の tag を打たずに image を取れるように（docs の「動かす」の命令をそのまま写せるように）、いちばん新しい版の image に latest も付ける。
+    # 版の tag を打たずに image を取れるように（docs の「起動と運用」の命令をそのまま写せるように）、いちばん新しい版の image に latest も付ける。
     # 置くのは push が置いたその image（digest で取った物）で、作り直さない。job を分けるのは、ここだけが落ちた時に
     # `gh run rerun <id> --failed` でこの job だけを流し直せるようにするため（push を流し直すと「同じ tag がもうある」で落ちる）。
     needs: [check, push]
@@ -189,7 +189,7 @@ jobs:
           got=$(grep -oE 'digest: sha256:[0-9a-f]{64}' "$RUNNER_TEMP/latest.txt" | cut -d' ' -f2)
           test "$got" = "$DIGEST" || { echo "latest の digest（${got:-無い}）が、置いた版の digest（$DIGEST）と違う" >&2; exit 1; }
   docs:
-    # 本（run.md の「動かす」の版）は、image を置き release を書けた時だけ出す。push が落ちれば呼ばない（t-kt48）。
+    # 本（run.md の「起動と運用」の版）は、image を置き release を書けた時だけ出す。push が落ちれば呼ばない（t-kt48）。
     # 呼ばれる側の job deploy が pages・id-token を使うので、ここで渡す（呼ばれる側は、ここで渡した物より広くはなれない）。
     needs: push
     permissions:
