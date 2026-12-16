@@ -16,6 +16,7 @@ ci/check-wording.sh                                                # whether the
 ci/test-check-wording.sh                                           # whether the check above catches the bad examples (paths containing spaces too)
 ci/test-check-release-version.sh                                   # tests of matching the release tag against the version
 ci/test-is-newest-release.sh                                       # tests of whether the release tag is the newest version apart from rc tags (whether the image also gets latest)
+ci/test-release.sh                                                 # tests of the release steps (ci/release.sh)
 ci/test-pull-image.sh                                              # tests the retry of the image pulls in CI (against a fake docker)
 ci/check-vendor.sh                                                 # whether the vendored i18next is identical to the one on npm (static/vendor/SOURCES.md)
 ci/check-bundle.sh                                                 # whether the bundled 3D library (static/vendor/network3d.*) is identical to what is bundled again from the lock in vendor/network3d/ (needs Node and pnpm)
@@ -50,7 +51,7 @@ The tests in `e2e/` start the released versions of the castlist, artifact-shelf,
 | `templates/`, `static/` | The screen templates (askama), and the served CSS and scripts, the vendored i18next and the bundled network3d (`static/vendor/`). Embedded in the binary |
 | `vendor/network3d/` | Where the 3D library of the Network screen is bundled with esbuild (a `package.json` with pinned versions and its lock, the entry point, and the bundling procedure). Not included in the image |
 | `e2e/` | The browser tests of the screens (Playwright) |
-| `ci/` | Code generation (`gen.sh`), and the scripts that check that the released image contains only what may go into it and that it runs |
+| `ci/` | Code generation (`gen.sh`), the release steps (`release.sh`), and the scripts that check that the released image contains only what may go into it and that it runs |
 | `docs/` | This book (mdBook; Japanese). `docs/en/` is the English book (a translation of the Japanese book, with the same chapters; "Startup and operations" covers only the current settings and steps; where the two differ, the Japanese book is right). On Pages, the Japanese book is at `/callboard/` and the English book at `/callboard/en/`. Table width is set in `docs/tables.css` (the English book uses `docs/en/tables.css`, with the same content; tables may be wider than the text, up to the page width or 1000px, leaving room for the chapter arrows) |
 
 ## Definitions and generated code
@@ -90,6 +91,7 @@ Test layers:
 | Wording check | Catches the bad examples (down to the file and line that matched and the NG line), catches them with paths containing spaces too (a named file, a named folder, and the default targets of a repo cloned into a folder whose name contains spaces), and fails on a missing path and on an unreadable file | `ci/test-check-wording.sh` (the CI job `test`) |
 | Release version | Exercises the matching of the tag against the version in `Cargo.toml` and the section in `CHANGELOG.md`, with cases that pass and cases that fail | `ci/test-check-release-version.sh` (the CI job `test`) |
 | latest decision | Exercises whether a release tag is the newest version apart from rc tags (whether the image also gets `latest`), with the newest version, an older version, comparing version numbers by size, rc tags, a fix to an older version, and wrong arguments | `ci/test-is-newest-release.sh` (the CI job `test`) |
+| Release steps | Exercises that `ci/release.sh prepare` changes only the agreed lines of copies of `Cargo.toml`, `Cargo.lock`, `CHANGELOG.md` and `docs/src/index.md` (rc versions too), that it warns about a section that does not state the required versions, and that it fails without changing any file on a malformed version, the current version, a missing `## Unreleased` section, a section for that version that already exists, and a missing version line on the overview; and wrong arguments to `tag` and `check` (the parts that touch the network and gh are not exercised) | `ci/test-release.sh` (the CI job `test`) |
 | Image pull | Runs the script that pulls the images ahead of time against a fake docker (when a pull fails part-way or hangs it pulls again; an image or digest that does not exist, or content that does not match its digest, fails at once) | `ci/test-pull-image.sh` (the CI job `test`) |
 | Image | It starts inside an empty image, reaches the released castlist, artifact-shelf, pagetray and four-keys images by name ("Connected" 4 times on Home), shows Network and its data path through a real castlist and the Four Keys page through a real four-keys, refuses what it must refuse, and ends on the stop signal | `ci/smoke-image.sh <image>` (the CI job `image`) |
 

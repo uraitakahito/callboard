@@ -8,7 +8,7 @@
 - data は持たない（DB も volume も無い）。止めても、再起動しても、失う物は無い。
 - 画面は、サーバーが HTML を組んで返す。
 
-<!-- release の時は、下の行の版と image の tag だけを替える。版ごとに変えたことは CHANGELOG.md に書き、ここには足さない。 -->
+<!-- release の時は、ci/release.sh prepare が下の行の版と image の tag だけを替える。版ごとに変えたことは CHANGELOG.md に書き、ここには足さない。 -->
 v5.7.1 を出した（image は `ghcr.io/uraitakahito/callboard:v5.7.1`）。版ごとに変えたことは repo の [CHANGELOG.md](https://github.com/uraitakahito/callboard/blob/main/CHANGELOG.md)。
 
 ## 画面
