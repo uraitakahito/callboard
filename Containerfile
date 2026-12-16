@@ -25,6 +25,12 @@ RUN cargo build --release --locked -p callboard
 # COPYRIGHT-library.html）・static に入る musl libc（licenses/musl-COPYRIGHT）・LICENSE も authors も持たない
 # crate の著作権の行（licenses/third-party-holders.txt）・画面が browser に配る取り込んだ script（i18next・束ねた network3d）の
 # LICENSE（static/vendor。server も /licenses/ の道で返す）・callboard 自身の LICENSE。
+# static に入る musl libc は、Rust の self-contained の musl（Rust の版で決まる。Rust の source の src/ci/docker/scripts/musl.sh の
+# MUSL=。今は 1.2.5）で、この段の image（Alpine）の musl は link されない。Rust の版（rust-toolchain.toml とこの段の image）を替える時は、
+# その版の musl.sh を見るか、この段で `cargo rustc --release --locked … -- --print link-args` を 1 度流して crt1.o・-lc が
+# …/lib/self-contained/ から来るのを見て、版が替わっていれば licenses/musl-COPYRIGHT をその版の COPYRIGHT に替える。
+# cargo about generate は、許しの式を読めない crate・about.toml の clarify の checksum と違う file があれば --fail で落ちる。
+# 落ちた時の直し方は ci/check-licenses.sh の頭。
 # --frozen（offline）にするため、先に cargo fetch で全ての target の crate を取る。
 RUN cargo fetch --locked && mkdir /licenses \
  && cargo about generate --frozen --fail -m crates/server/Cargo.toml \

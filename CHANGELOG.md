@@ -2,6 +2,13 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+release を出す手順を script にした版。画面・道・設定・呼ぶ先の要る版・image の中身は 5.7.1 と同じ。
+
+- **release の手順**: 手で打っていた段を `ci/release.sh` にした（`prepare <版>` で版を上げる file を書き替え、`tag <版>` で origin の main に tag を打って push し、`check <版>` で release の run を待って image・`latest`・release の中身の一覧・本が出たかを見る）。手順の訳・落ちた時の流し直し・rc・戻す時・機微な物が出てしまった時は、script の頭の注に移した。試験は `ci/test-release.sh`（CI の job `test`）。
+- **docs**: 「release を出す」を、script の 3 つの命令への案内と「image に入る物」の表に縮めた。表の下にあった直し方の注（musl の版など）は、`Containerfile` などそれぞれの file の注に移した。
+
 ## 5.7.1
 
 image に tag `latest` も付ける版。画面・道・設定・呼ぶ先の要る版は 5.7.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v5.7.1` か `:latest` にして起動し直す）。docs の「動かす」の命令は `ghcr.io/uraitakahito/callboard:latest` を取るので、版を書き替えずにそのまま写して打てる。

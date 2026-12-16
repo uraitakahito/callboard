@@ -16,6 +16,7 @@ ci/check-wording.sh                                                # 公開す�
 ci/test-check-wording.sh                                           # 上の見張りが、悪い例を当てるか（空白を含む path も）
 ci/test-check-release-version.sh                                   # release の tag と版の突き合わせの試験
 ci/test-is-newest-release.sh                                       # release の tag が rc を除いていちばん新しい版か（image に latest も付けるか）の試験
+ci/test-release.sh                                                 # release を出す手順（ci/release.sh）の試験
 ci/test-pull-image.sh                                              # CI の image の取りのやり直しの試験（偽の docker で打つ）
 ci/check-vendor.sh                                                 # 取り込んだ i18next が npm の物と同じか（static/vendor/SOURCES.md）
 ci/check-bundle.sh                                                 # 束ねた 3D の library（static/vendor/network3d.*）が、vendor/network3d/ の lock から束ね直した物と同じか（Node と pnpm が要る）
@@ -50,7 +51,7 @@ ci/gen.sh --lock                                                   # 生成器�
 | `templates/`・`static/` | 画面の template（askama）と、配る CSS・script・取り込んだ i18next・束ねた network3d（`static/vendor/`）。binary に埋め込む |
 | `vendor/network3d/` | 相関図の 3D の library を esbuild で束ねる所（版を固めた `package.json` と lock・入口・束ねる手順）。image には入らない |
 | `e2e/` | 画面の browser の試験（Playwright） |
-| `ci/` | 生成（`gen.sh`）と、出す image に入ってよい物だけが入っているか・動くかを見る script |
+| `ci/` | 生成（`gen.sh`）・release を出す手順（`release.sh`）と、出す image に入ってよい物だけが入っているか・動くかを見る script |
 | `docs/` | この本（mdBook。日本語）。`docs/en/` は英語の本（日本語の本の訳。章は同じ。「起動と運用」は今の設定と手順だけを書く。食い違う時は日本語の本を正とする）。Pages では、日本語の本が `/callboard/`、英語の本が `/callboard/en/`。表の幅は `docs/tables.css`（英語の本は同じ中身の `docs/en/tables.css`。表は本文より広く、頁の幅の 1000px まで出る。章を送る矢印の所は空ける） |
 
 ## 定義と生成
@@ -90,6 +91,7 @@ callboard は自分の API の定義を持たない。castlist・artifact-shelf�
 | 字の見張り | 悪い例を当て（当たった file と行と NG の行まで）、空白を含む path（名指した file・folder・空白を含む folder に clone した repo の既定の見る所）でも当て、無い path と読めない file で落ちる | `ci/test-check-wording.sh`（CI の job `test`） |
 | release の版 | tag と `Cargo.toml` の版・`CHANGELOG.md` の節の突き合わせを、通る形と落ちる形で打つ | `ci/test-check-release-version.sh`（CI の job `test`） |
 | latest の判定 | release の tag が、rc を除いていちばん新しい版か（image に `latest` も付けるか）を、新しい版・古い版・版の数の大きさ・rc・古い版の直し・誤った引数で打つ | `ci/test-is-newest-release.sh`（CI の job `test`） |
+| release の手順 | `ci/release.sh prepare` が、写した `Cargo.toml`・`Cargo.lock`・`CHANGELOG.md`・`docs/src/index.md` の決めた行だけを替えること（rc の版も）、要る版を書いていない節に注意を出すこと、版の形の誤り・今と同じ版・`## Unreleased` の節が無い・その版の節がもうある・概要の版の行が無い時に、file を替えずに落ちることと、`tag`・`check` の引数の誤りを打つ（網と gh に触る所は打たない） | `ci/test-release.sh`（CI の job `test`） |
 | image の取り | image を先に取る script を、偽の docker で打つ（途中で落ちる・答えずに止まる時は取り直し、在らない image・digest と、digest の違いはすぐ落ちる） | `ci/test-pull-image.sh`（CI の job `test`） |
 | image | 空の image の中で起動し、出した版の castlist・artifact-shelf・pagetray・four-keys の image に名で届き（入口の「つながっています」が 4 つ）、相関図と材料の道が本物の castlist を通して、Four Keys の頁が本物の four-keys を通して出て、断るべき物を断り、止める合図で終わる | `ci/smoke-image.sh <image>`（CI の job `image`） |
 
