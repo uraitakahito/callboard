@@ -13,13 +13,13 @@ image は public で、だれでも取って中を見られる。**出すのは 
      - `push` が落ちた時は、run を流し直さない（`push` は「同じ tag がもうある」で必ず落ちる）。本は `gh workflow run docs.yml --ref v<version>` で tag の本を出す（日が経って run を流し直せない時も、これ）。release を書けていなければ、書くのは別の手（Product Manager に知らせる）。
      - GitHub Pages の環境は、`main` と tag `v*` からの公開を許している。`--ref main` で出すと、tag の後に main へ入った文も出る。
    - tag を続けて打つ時は、前の release の run が終わってから打つ（本は release の run の終わりに出るので、先に打った版の run が後で終わると、古い版の本が残る）。
-7. roster で、`.callboard-version` を新しい版にする PR を出す（DevOps Engineer メンバーが、この版で起こす。roster の docs の「開発」）。
-8. DevOps Engineer メンバーに、[動かす](run.md) の「止める・起こし直す・版を上げる」を頼む（roster では `roster ask devops`）。castlist・pagetray の版も上げる release なら、先に castlist・pagetray を上げてから callboard を上げる（新しい操作を呼ぶ callboard を、古い castlist・pagetray に向けると、その画面が 503 になる）。
+7. roster で、`.callboard-version` を新しい版にする PR を出す（DevOps Engineer メンバーが、この版で起動する。roster の docs の「開発」）。
+8. DevOps Engineer メンバーに、[動かす](run.md) の「停止・再起動・バージョンアップ」を頼む（roster では `roster ask devops`）。castlist・pagetray の版も上げる release なら、先に castlist・pagetray を上げてから callboard を上げる（新しい操作を呼ぶ callboard を、古い castlist・pagetray に向けると、その画面が 503 になる）。
 
 - 出した tag は打ち直さない（digest が変わり、書き留めた値と合わなくなる）。直す時は、次の版を出す。
 - **rc**: tag に `-rc.` の付く物（`v<版>-rc.<n>`。`Cargo.toml` の版も `CHANGELOG.md` の節も `<版>-rc.<n>`）は、GitHub の pre-release にする。作り方と確かめは、ほかの tag と同じ。
 - image は `Containerfile` で作る（server の crate `crates/server`（package `callboard`）の binary `callboard-server` を `/callboard-server` に置く）。確かめは `ci/smoke-image.sh <image>`。
-- **戻す時**: 前の版の image で起こし直すだけ（data を持たないので、戻す物は無い）。roster の `.callboard-version` を先に戻す（新しい版のままだと、次に起こし直す時に、また新しい版で起こしてしまう）。
+- **戻す時**: 前の版の image で再起動するだけ（data を持たないので、戻す物は無い）。roster の `.callboard-version` を先に戻す（新しい版のままだと、次に再起動する時に、また新しい版で起動してしまう）。
 - **機微な物が出てしまった時**: GitHub の package の画面で、その版を消す。秘密なら、すぐ替える（消しても、pull した人の手元には残る前提で動く）。直して次の版を出し、`ci/` の決まりに、同じ物を止める形を足す。
 - **置いた時から public**: この repo は public で、image に repo を指す label を付けて置くので、package は初めの release から、だれでも pull できる見込み（castlist・pagetray はそうだった）。人が見られるのは、tag を打つ前だけ。だから、3 の確かめを push の前に置いてあり、決まりを緩める PR（`ci/` の file・`.dockerignore`・`Containerfile`）は、よく見てから merge する。
 
@@ -34,7 +34,7 @@ image は外に出す物なので、入ってよい物を決めてあり、CI（
 | 許しの文（`/licenses`） | 第三者の crate の一覧 `callboard-server.third-party.txt`（cargo-about が build の段で `Cargo.lock` から作る）・Rust の std とその依存の `rust-std-COPYRIGHT.html`（toolchain の `COPYRIGHT-library.html`）・static に入る musl libc の `musl-COPYRIGHT`・LICENSE の file も authors も持たない crate の著作権の行の `third-party-holders.txt`・取り込んだ script の `i18next-LICENSE`・束ねた script の `network3d-LICENSES.txt`（`static/vendor/` の写し）・callboard の `callboard-LICENSE`。型どおりの文の crate が、みな authors か著作権の行を持つ | `about.toml`・`about.hbs`・`licenses/`・`ci/check-licenses.sh` |
 | 設定 | 環境変数は待ち受けの 1 つだけ（聞く先は、動かす時に渡す）。label は `org.opencontainers.image.source`・`version`・`revision` だけ。開ける port は 8080 だけ | `ci/check-image.sh` の頭 |
 | binary の中の字 | home の path・mail の形・秘密の鍵や token の頭が無い。gitleaks も掛ける（source にも） | `ci/scan-binary.sh`・`ci/strings-deny.txt`・`ci/strings-allow.txt` |
-| 動くか | 空の image の中で起き、外の Host と browser からの書き込みを断り（断る答えは restJson1 の形）、出した版の castlist と pagetray の image に名で届き、画面（相関図も）と CSS と script が CSP の決まりどおりに出て、取り込んだ script の許しの文が `/licenses/` で読めて、相関図の材料の道（`/api/network/lanes`）が本物の castlist に聞いて答え、止める合図で終わって起こし直せる | `ci/smoke-image.sh <image>` |
+| 動くか | 空の image の中で起動し、外の Host と browser からの書き込みを断り（断る答えは restJson1 の形）、出した版の castlist と pagetray の image に名で届き、画面（相関図も）と CSS と script が CSP の決まりどおりに出て、取り込んだ script の許しの文が `/licenses/` で読めて、相関図の材料の道（`/api/network/lanes`）が本物の castlist に聞いて答え、止める合図で終わって再起動できる | `ci/smoke-image.sh <image>` |
 
 - binary には、画面の template・CSS・script・tab の印と、取り込んだ i18next（MIT。`static/vendor/`）と、束ねた network3d（相関図の 3D の library。`vendor/network3d/`）が埋め込まれる。i18next は npm の物と同じかを `ci/check-vendor.sh` が、network3d は lock から束ね直した物と同じかを `ci/check-bundle.sh` が見る。
 - 許しの文の一覧は、build の段で `cargo about generate --frozen --fail` が作る（cargo-about は release の binary を digest で確かめて取る）。許しの式を読めない crate・`about.toml` の clarify の checksum と違う file があれば、build が落ちる。`ci/check-licenses.sh` が落ちたら、その crate の LICENSE の file が crate の中に在れば `about.toml` に clarify を足し、無ければ upstream の LICENSE の著作権の行を `licenses/third-party-holders.txt` に足す。`deny.toml` に許しを足したら、`about.toml` の `accepted` にも足す。

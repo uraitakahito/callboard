@@ -19,18 +19,18 @@ ci/test-pull-image.sh                                              # CI の imag
 ci/check-vendor.sh                                                 # 取り込んだ i18next が npm の物と同じか（static/vendor/SOURCES.md）
 ci/check-bundle.sh                                                 # 束ねた 3D の library（static/vendor/network3d.*）が、vendor/network3d/ の lock から束ね直した物と同じか（Node と pnpm が要る）
 (cd e2e && CALLBOARD_E2E_CASTLIST=<castlist-server の binary> CALLBOARD_E2E_ARTIFACT_SHELF=<artifact-shelf-server の binary> CALLBOARD_E2E_PAGETRAY=<pagetray-server の binary> CALLBOARD_E2E_FOUR_KEYS=<four-keys-server の binary> pnpm test)   # 画面を、本物の castlist・artifact-shelf・pagetray・four-keys を相手に、本物の browser で見る（下の「browser の試験の相手」）
-CALLBOARD_LISTEN=127.0.0.1:18813 CALLBOARD_CASTLIST_URL=http://127.0.0.1:8802 CALLBOARD_ARTIFACT_SHELF_URL=http://127.0.0.1:8801 CALLBOARD_PAGETRAY_URL=http://127.0.0.1:8806 CALLBOARD_FOUR_KEYS_URL=http://127.0.0.1:8807 cargo run --bin callboard-server   # 手元で起こす（動いている callboard の 8803 とは別の port。呼ぶ先は読むだけ。four-keys は任意）
+CALLBOARD_LISTEN=127.0.0.1:18813 CALLBOARD_CASTLIST_URL=http://127.0.0.1:8802 CALLBOARD_ARTIFACT_SHELF_URL=http://127.0.0.1:8801 CALLBOARD_PAGETRAY_URL=http://127.0.0.1:8806 CALLBOARD_FOUR_KEYS_URL=http://127.0.0.1:8807 cargo run --bin callboard-server   # 手元で起動する（動いている callboard の 8803 とは別の port。呼ぶ先は読むだけ。four-keys は任意）
 mdbook build docs && mdbook build docs/en                          # この本を作る（日本語の本、英語の本の順。英語の本は docs/book/en に出る）
 ci/gen.sh                                                          # castlist・artifact-shelf・pagetray・four-keys の定義を tag から取り直し、呼ぶ側の crate を作り直す
 ci/gen.sh --check                                                  # 取った定義と、作り直した物が、入れてある物と同じか（CI の job model）
 ci/gen.sh --lock                                                   # 生成器とその依存の jar の一覧（model/smithy-lock.json）を作り直す（model/smithy-build.json の Maven の物か取り先を替えた時。gen.sh はこの一覧の jar を取って sha1 を見、Smithy の CLI に Maven で依存を解かせない）
 ```
 
-手元で起こすのは、試しの callboard だけにする。動いている callboard の container を起こす・止めるのは、DevOps Engineer メンバーだけ（[動かす](run.md)）。
+手元で起動するのは、試しの callboard だけにする。動いている callboard の container を起動する・止めるのは、DevOps Engineer メンバーだけ（[動かす](run.md)）。
 
 ### browser の試験の相手
 
-`e2e/` の試験は、出した版の castlist・artifact-shelf・pagetray・four-keys の server を一時の DB で起こし、それぞれの API で見本の記録を置いてから、callboard の画面を開く。pagetray の画面（古い画面）と中身を比べていた試験（新旧の比べ）は、pagetray が 2.0.0 で画面を外したので、1.0.0 で外した。
+`e2e/` の試験は、出した版の castlist・artifact-shelf・pagetray・four-keys の server を一時の DB で起動し、それぞれの API で見本の記録を置いてから、callboard の画面を開く。pagetray の画面（古い画面）と中身を比べていた試験（新旧の比べ）は、pagetray が 2.0.0 で画面を外したので、1.0.0 で外した。
 
 - CI（job `e2e`）は、`ci/castlist-binary.sh`・`ci/artifact-shelf-binary.sh`・`ci/pagetray-binary.sh`・`ci/four-keys-binary.sh` が、出した版の image（`ci/upstream.env`）から binary を取り出す（arm64 の Linux の binary なので、同じ種類の runner で流す）。
 - CI の job `e2e`・`image` と release の workflow は、要る image（`Containerfile` の元の image と `ci/upstream.env`）を、`ci/pull-image.sh` で先に取る。registry（Docker Hub・ghcr.io）との通信が切れたら、8 分まで間を空けて取り直し、run に warning を残す。build と試験はやり直さない。release の `push` が、置いた image を digest で取り直して見る所も、同じ script を使う。
@@ -81,14 +81,14 @@ callboard は自分の API の定義を持たない。castlist・artifact-shelf�
 
 | 層 | 中身 | 在り処 |
 |---|---|---|
-| 受け入れ | 本物の binary を空いた port で起こし、HTTP で叩く（起きる・設定の誤りで起きない・止める合図で終わる） | `crates/server/tests/server.rs` |
+| 受け入れ | 本物の binary を空いた port で起動し、HTTP で叩く（起動する・設定の誤りで起動しない・止める合図で終わる） | `crates/server/tests/server.rs` |
 | 道筋 | castlist・artifact-shelf・pagetray の代わりに、決めた答えを返す偽の server を process の中に立て、Router を直に呼ぶ。偽の server が受けた要求（path・header）も見る | `crates/server/tests/` の `guard.rs`（セキュリティの層）・`health.rs`・`home.rs`（入口）・`network.rs`（相関図の画面と、前のタイムライン・前のセッションの一覧・前のプロフィールの道を相関図へ 308 で送ること）・`network_table.rs`（相関図の下のセッションの表。前の一覧の試験を移した物）・`panel.rs`（相関図のセッションのパネルと、パネルの断片の道。前のプロフィールの試験を移した物）・`network_lanes.rs`（期間の筋の材料の道。castlist に聞く引数と、頁をみな引くこと・人のセッションを線の端の点から足すこと・期間の決め方と範囲の外の 400）・`usage.rs`（使用量。時の境に揃えた期間と、頁をまたいで引くこと・model と役割ごとの行列）・`messages.rs`（メッセージの一覧と、新着の知らせの中継）・`tasks.rs`（課題の一覧）・`thread.rs`（課題のやりとり）・`pages.rs`（ページの一覧と、file を上げる道とそのセキュリティ）・`artifact_shelf.rs`（ページと file は artifact-shelf に、メッセージは pagetray に聞く呼び分けと、2 つの新着の知らせを混ぜる中継）・`four_keys.rs`（Four Keys の頁。偽の four-keys と偽の castlist で: 頁が出る・問いのみなに同じ窓の from と to（ListChanges は from を 4 週前に広げる）と `Host: 127.0.0.1`・今を `Config::now` で固め、月曜 0 時 UTC の直前と直後でも数が同じ週に入る（偽の server は時計を読まず、問いの from・to から答えを作る）・`?recorded=true`・four-keys が止まった時と castlist だけが止まった時に 200 で、その所だけに訳・聞く先の設定が無い時・400 `ValidationException` の写し・頭の帯と入口の link）（道具は `crates/server/tests/common/`。偽の four-keys は `common/four_keys.rs`） |
-| browser | 出した版の castlist・artifact-shelf・pagetray・four-keys と、同じ commit の callboard を、それぞれが自分で取った port（`127.0.0.1:0`）で起こし（castlist は 2.2.1 から、pagetray は 2.1.1 から、artifact-shelf は 1.0.0 から、four-keys は 0.1.0 から、取った port を起きた行に出す）、それぞれの API で見本を置き、Chromium で開く。相関図（WebGL をソフトで描く Chromium で、筋とセッションと線の数・セッションと課題の名を押した先・重ねた説明・絞り・色・絵が空でないこと・WebGL の無い browser の文・console の誤りと CSP の違反が 0）、相関図のセッションのパネルの中身、相関図の下のセッションの表の中身と期間の欄・前のタイムラインと前のセッションの一覧・プロフィールの道が相関図へ送られること、使用量の表（図と幅の欄が無いこと）・セッションの表の額の列・セッションのパネルの節「使用量」（見本の数の行は、castlist の `PutUsage` で置く）、引数の誤りの画面、課題の一覧（課題ごと → 課題のやりとり・返事待ちの絞り・英語・新着の印）、課題のやりとり（棒の色と幅・行を開く・時間の軸を絞る・英語・新着の印）、メッセージの一覧（新着の知らせでの差し替え・つなぎ直し・続きの頁）、ページの一覧（本文の枠・新着と未読・返事と判定の印・file を上げる・続きの頁）、Four Keys の頁（four-keys の API で repo とデプロイを置き、週の棒と repo の行が出ること・記した物だけ）、相手の castlist と pagetray が画面を持たないことを見る | `e2e/`（Playwright。CI の job `e2e`。Node の依存の弱点は job `advisories` の `pnpm audit`） |
+| browser | 出した版の castlist・artifact-shelf・pagetray・four-keys と、同じ commit の callboard を、それぞれが自分で取った port（`127.0.0.1:0`）で起動し（castlist は 2.2.1 から、pagetray は 2.1.1 から、artifact-shelf は 1.0.0 から、four-keys は 0.1.0 から、取った port を起動した行に出す）、それぞれの API で見本を置き、Chromium で開く。相関図（WebGL をソフトで描く Chromium で、筋とセッションと線の数・セッションと課題の名を押した先・重ねた説明・絞り・色・絵が空でないこと・WebGL の無い browser の文・console の誤りと CSP の違反が 0）、相関図のセッションのパネルの中身、相関図の下のセッションの表の中身と期間の欄・前のタイムラインと前のセッションの一覧・プロフィールの道が相関図へ送られること、使用量の表（図と幅の欄が無いこと）・セッションの表の額の列・セッションのパネルの節「使用量」（見本の数の行は、castlist の `PutUsage` で置く）、引数の誤りの画面、課題の一覧（課題ごと → 課題のやりとり・返事待ちの絞り・英語・新着の印）、課題のやりとり（棒の色と幅・行を開く・時間の軸を絞る・英語・新着の印）、メッセージの一覧（新着の知らせでの差し替え・つなぎ直し・続きの頁）、ページの一覧（本文の枠・新着と未読・返事と判定の印・file を上げる・続きの頁）、Four Keys の頁（four-keys の API で repo とデプロイを置き、週の棒と repo の行が出ること・記した物だけ）、相手の castlist と pagetray が画面を持たないことを見る | `e2e/`（Playwright。CI の job `e2e`。Node の依存の弱点は job `advisories` の `pnpm audit`） |
 | 単体 | 外に触らない純な関数（メッセージの記録を往復と片道に分ける `src/ui/exchanges.rs` と、課題のやりとりの棒の位置・本文の中の link `src/ui/thread.rs` と、課題ごとのまとめ `src/ui/tasks.rs`。セッションごとの帯の決め方 `src/ui/presence.rs` と時刻の目盛り `src/ui/ticks.rs` は、前のタイムラインの並べる計算（castlist から試験ごと移した物。4.0.0 で消した）から、試験ごと移した。使用量のまとめる計算と model と役割ごとの行列 `src/ui/usage_summary.rs` と、セッションのパネルの図の座標の計算 `src/ui/usage_chart.rs` と、絞りのラベルの候補 `src/ui/usage_labels.rs`。Four Keys の頁の週の数の計算（窓・週の境・推し量りの差と負の差・障害率・中央・欠けた週・額の週・repo の表・取り込みの時刻）`src/ui/four_keys_summary.rs` と、週の棒の座標と数の字（長さの字の境） `src/ui/four_keys.rs`） | 各 file の `#[cfg(test)]` |
 | 字の見張り | 悪い例を当て（当たった file と行と NG の行まで）、空白を含む path（名指した file・folder・空白を含む folder に clone した repo の既定の見る所）でも当て、無い path と読めない file で落ちる | `ci/test-check-wording.sh`（CI の job `test`） |
 | release の版 | tag と `Cargo.toml` の版・`CHANGELOG.md` の節の突き合わせを、通る形と落ちる形で打つ | `ci/test-check-release-version.sh`（CI の job `test`） |
 | image の取り | image を先に取る script を、偽の docker で打つ（途中で落ちる・答えずに止まる時は取り直し、在らない image・digest と、digest の違いはすぐ落ちる） | `ci/test-pull-image.sh`（CI の job `test`） |
-| image | 空の image の中で起き、出した版の castlist・artifact-shelf・pagetray・four-keys の image に名で届き（入口の「つながっています」が 4 つ）、相関図と材料の道が本物の castlist を通して、Four Keys の頁が本物の four-keys を通して出て、断るべき物を断り、止める合図で終わる | `ci/smoke-image.sh <image>`（CI の job `image`） |
+| image | 空の image の中で起動し、出した版の castlist・artifact-shelf・pagetray・four-keys の image に名で届き（入口の「つながっています」が 4 つ）、相関図と材料の道が本物の castlist を通して、Four Keys の頁が本物の four-keys を通して出て、断るべき物を断り、止める合図で終わる | `ci/smoke-image.sh <image>`（CI の job `image`） |
 
 ## 待たせない書き方
 
