@@ -2,12 +2,13 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
-## Unreleased
+## 5.7.1
 
-image に tag `latest` も付ける。docs の「動かす」の命令は `ghcr.io/uraitakahito/callboard:latest` を取るので、版を書き替えずにそのまま写して打てる。道・設定・画面・呼ぶ先の要る版は変わらない。
+image に tag `latest` も付ける版。画面・道・設定・呼ぶ先の要る版は 5.7.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v5.7.1` か `:latest` にして起動し直す）。docs の「動かす」の命令は `ghcr.io/uraitakahito/callboard:latest` を取るので、版を書き替えずにそのまま写して打てる。
 
 - **release の workflow**: 版の tag（`v<版>`）を置いた後、新しい job `latest` が、その image（同じ digest）に `latest` も付ける。付けるのは、tag が rc を除いていちばん新しい版の時だけ（`ci/is-newest-release.sh`。試験は `ci/test-is-newest-release.sh`）。rc と、新しい版の後に出した古い版の直しは、`latest` を動かさない。版ごとの `:v<版>` は今までどおり置く。
 - **docs**: 「動かす」の image と起動の 2 行を `:latest` にし、版を上げる時は `container image pull` で取り直してから起動する、戻す時は前の版の `:v<版>` で起動する、と書いた。「release を出す」に job `latest` と、それだけが落ちた時の流し直しを書いた。
+- **image の取り**（AI-90）: CI と release で、元の image・相手の image・置いた image を先に取り、registry との通信が切れたら取りだけをやり直す（`ci/pull-image.sh`）。image の中身は変わらない。
 
 ## 5.7.0
 
