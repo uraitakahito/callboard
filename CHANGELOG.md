@@ -2,13 +2,14 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
-## Unreleased
+## 5.5.1
 
-相関図のカメラの釦を消す版（t-tqgp。Product Manager の言葉: 「相関図のこのボタンは不要です。削除してください。」）。道・設定・呼ぶ先の要る版は 5.5.0 と同じ。
+相関図のカメラの釦を消す版（t-tqgp。Product Manager の言葉: 「相関図のこのボタンは不要です。削除してください。」）。道・設定・呼ぶ先の要る版は 5.5.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v5.5.1` にして起こし直す）。
 
 - **カメラの釦**: 図の上の「横から」「正面から」「動いている課題へ」（英語は「Side」「Front」「Go to running issues」）の 3 つを消した。カメラは今までどおり初めは横から見て、ドラッグで回し、ホイールで寄る。
 - 訳の鍵 `network.views.*` を消した。
 - **「盤」を「パネル」に**: 相関図の図の横に出す、選んだセッションと課題の中身の枠の呼び名を、「盤」から「パネル」にした（「セッションのパネル」「課題のパネル」。英語の画面と本は、前から panel）。画面の日本語の字は、図の説明の文と、「課題 `<Key>`（課題のパネルへ）」「課題のパネルの読みが時間内に終わりませんでした。頁を読み直してください。」「セッションのパネルを読めませんでした（訳）」を替えた（訳の鍵 `network.legend`・`profile.related.task`・`network.task.slow`・`network.js.panelFailed`。鍵は同じ）。本（日本語）と code の注も合わせた。道・訳の鍵・code の名（panel）は替えない。この file の前の版の節は「盤」のまま（出した版の記録）で、`ci/check-wording.sh` は、ほかの所の「盤」を止める。
+- **client の作り直し**: castlist と four-keys の client を、castlist 5.1.1・four-keys 0.2.1 の定義で作り直した（t-3xtr）。足された操作（`GetUsageFrame`・`PutImageVersions`・`DismissGap`）は呼ばないので、要る版は変わらない。CI で試す相手の image も、この 2 つの版にした。
 
 ## 5.5.0
 
