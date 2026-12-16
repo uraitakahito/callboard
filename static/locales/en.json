@@ -264,6 +264,7 @@
       "continued": "Purple line: continued (/clear handoff or fork)",
       "band": "Thin tube: a session's running span (colored by role; faint if the stop was inferred)",
       "spend": "Tube width: cost in that hour (capped at $20 per hour)",
+      "coin": "Coin above an issue name: the issue's cost in this period (more cost, a bigger coin and more stars; hover over the name for the amount)",
       "effort": "Small dots above a node: effort (low 1 to max 5; none when not recorded)"
     },
     "roles": {

@@ -701,17 +701,51 @@ test('額を使った 1 時間の管は太く薄く描き、額の無い管は�
     expect(await dots(a.id), a.name).toBe(a.kind === 'human' ? 0 : steps.indexOf(a.effort ?? '') + 1);
   }
   expect(await dots(byName(answer, 'pm.1').id)).toBe(0);
-  // 課題の名の札は、名の後に期間の額。
+  // 課題の名の札は名だけ。期間の額は、札の上の金貨（大きさと星の数）と、重ねた説明で出す（AI-83）。
   const tag = (key: string) => page.evaluate((k) => (window as unknown as { callboardNetwork: any }).callboardNetwork.tag(k), key);
-  expect(await tag('t-23zs')).toBe('t-23zs $1.8');
-  expect(await tag('t-99')).toBe('t-99 $0.01');
+  expect(await tag('t-23zs')).toBe('t-23zs');
+  expect(await tag('t-99')).toBe('t-99');
+  const coin = (key: string) => page.evaluate((k) => (window as unknown as { callboardNetwork: any }).callboardNetwork.coin(k), key);
+  // いちばん額の大きい課題は径 20・星 8。ほかは、その課題との比の根（$0.01 ÷ $1.75）。
+  expect(await coin('t-23zs')).toMatchObject({ size: 20, stars: 8 });
+  const small = await coin('t-99');
+  expect(small.size).toBeCloseTo(4 + 16 * Math.sqrt(0.01 / 1.75), 5);
+  expect(small.stars).toBe(1);
+  // 額の無い課題には金貨を出さない。
+  const look = (cost: number) => page.evaluate((c) => (window as unknown as { callboardNetwork: any }).callboardNetwork.coinLook(c, 1_750_000), cost);
+  expect(await look(0)).toBeNull();
+  const describeLane = (key: string) => page.evaluate((k) => (window as unknown as { callboardNetwork: any }).callboardNetwork.describeLane(k), key);
+  expect(await describeLane('t-23zs')).toEqual(['t-23zs', '額 $1.8（この期間）']);
+  expect(await describeLane('t-99')).toEqual(['t-99', '額 $0.01（この期間）']);
   // セッションに重ねた説明: 額の在るセッションは終わりに期間の額、無いセッションには出さない。
   const describe = (id: string) => page.evaluate((nodeId) => (window as unknown as { callboardNetwork: any }).callboardNetwork.describe(nodeId), id);
   expect((await describe(se1.id)).at(-1)).toBe('額 $1.8（この期間）');
   expect((await describe(se2.id)).join('\n')).not.toContain('$');
 });
 
-test('図の上に額の期間と計を書き、凡例に管の太さと effort の点の行を出す（日本語と英語）。31 日を越える期間は、額を出さない訳を書く', async ({ page }) => {
+test('課題の金貨は回って星がまたたき、動きを減らす設定では止まる。名に重ねると額が出る', async ({ page }) => {
+  const coin = () => page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.coin('t-23zs'));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page);
+  const first = await coin();
+  await expect.poll(async () => (await coin()).width).not.toBe(first.width);
+  await expect.poll(async () => (await coin()).glints).not.toEqual(first.glints);
+  // 開いたまま設定を替えても止まる: 金貨は正面（幅＝径）、星はみな半分の大きさ。
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const still = { size: 20, stars: 8, width: 20, glints: Array(8).fill((3 + 20 * 0.35) / 2) };
+  await expect.poll(coin).toEqual(still);
+  await page.waitForTimeout(500);
+  expect(await coin()).toEqual(still);
+  // 名に重ねる（library の知らせを呼ぶ）と、名と期間の額の 2 行。
+  await page.evaluate(() => {
+    const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+    net.graph.onNodeHover()(net.graph.graphData().nodes.find((n: any) => n.id === 'lane:t-23zs'));
+  });
+  await expect(page.locator('#network-tip')).toBeVisible();
+  await expect(page.locator('#network-tip > div')).toHaveText(['t-23zs', '額 $1.8（この期間）']);
+});
+
+test('図の上に額の期間と計を書き、凡例に管の太さと金貨と effort の点の行を出す（日本語と英語）。31 日を越える期間は、額を出さない訳を書く', async ({ page }) => {
   const answer = await lanes(page);
   await open(page);
   const local = (ms: number) =>
@@ -724,6 +758,7 @@ test('図の上に額の期間と計を書き、凡例に管の太さと effort 
   expect(to % 3_600_000).toBe(0);
   await expect(line).toHaveText(`額の期間: ${local(from)} から ${local(to)}（UTC の時の境に揃えています）。計 $1.8`);
   await expect(page.locator('#legend li:has(.key.band.spend)')).toHaveText('管の太さ: その 1 時間に使った額（1 時間 $20 で上限）');
+  await expect(page.locator('#legend li:has(.coin-key) [data-i18n]')).toHaveText('課題の名の上の金貨: 課題の期間の額（大きいほど金貨が大きく、星が多い。名に重ねると額）');
   await expect(page.locator('#legend li:has(.effort-key)')).toHaveText('点の上の小さな点: effort（low 1 〜 max 5。記録なしは点なし）');
   // 31 日を越える期間: 額を読まず、訳を書く。管はどれも元の太さ。
   const long = `from=${encodeURIComponent(new Date(Date.now() - 40 * 86_400_000).toISOString())}&to=${encodeURIComponent(new Date(Date.now() + 60_000).toISOString())}`;
@@ -745,6 +780,7 @@ test('図の上に額の期間と計を書き、凡例に管の太さと effort 
   await expect(line).toContainText('Cost period: ');
   await expect(line).toContainText('(aligned to UTC hour boundaries). Total $1.8');
   await expect(page.locator('#legend li:has(.key.band.spend)')).toHaveText('Tube width: cost in that hour (capped at $20 per hour)');
+  await expect(page.locator('#legend li:has(.coin-key) [data-i18n]')).toHaveText("Coin above an issue name: the issue's cost in this period (more cost, a bigger coin and more stars; hover over the name for the amount)");
   await expect(page.locator('#legend li:has(.effort-key)')).toHaveText('Small dots above a node: effort (low 1 to max 5; none when not recorded)');
 });
 
