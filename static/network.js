@@ -561,6 +561,8 @@
       const group = new THREE.Group();
       const glow = shine(coinGlow, 0.45);
       pin(glow, size * 2.4, size * 2.4, 0, middle);
+      // 光は名の下に描く（上に足すと、稼働中の明るい名が白く飛んで読みにくくなる）。
+      glow.renderOrder = -1;
       const coin = coinSprite({ map: coinFace, color: new THREE.Color().setScalar(COIN_SHADE) });
       // 回る金貨の代わりに pointer に当てる、回らない見えない札（横を向いた時も、重ねた説明が消えず、押せるように）。
       const target = coinSprite({ opacity: 0 }, true);
@@ -912,7 +914,7 @@
       },
       /** 課題の名の札の字（札がまだ作られていなければ null）。 */
       tag: (key) => tagOf(key)?.children.find((c) => c.isSprite)?.text ?? null,
-      /** 課題の金貨の径と星の数の式（額・期間でいちばん大きい額。マイクロドル）。 */
+      /** 課題の金貨の径と星の数の式（額・図に出ている課題のうち、いちばん大きい額。マイクロドル）。 */
       coinLook,
       /** 課題の金貨の径と星の数と、今の絵の金貨の幅・星ごとの大きさ（消えている星は 0）。額が無いか、札がまだ作られていなければ null。 */
       coin: (key) => {

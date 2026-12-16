@@ -752,11 +752,12 @@ test('課題の名と金貨に重ねると期間の額が出る。横を向い�
     const { x, y, z } = n.__threeObj.position;
     graph.cameraPosition({ x, y, z: z + 150 }, { x, y, z }, 0);
   });
-  await page.waitForTimeout(300);
   await page.locator('#network').scrollIntoViewIfNeeded();
   const box = (await page.locator('#network').boundingBox())!;
-  const at = await net<{ x: number; y: number; radius: number }>('coinScreen');
-  expect(at.radius).toBeGreaterThan(10);
+  // カメラの向きは、次に描く時に替わる。
+  const where = () => net<{ x: number; y: number; radius: number }>('coinScreen');
+  await expect.poll(async () => (await where()).radius).toBeGreaterThan(20);
+  const at = await where();
   const tip = page.locator('#network-tip');
   /** 金貨の真ん中から、半径の何倍か右・上へ pointer を置く。 */
   const point = async (right: number, up: number) => {
@@ -772,8 +773,8 @@ test('課題の名と金貨に重ねると期間の額が出る。横を向い�
     expect(await tip.isVisible()).toBe(true);
     await page.waitForTimeout(100);
   }
-  // 光だけの所（光の半径は、金貨の 2.4 倍）では出ない。
-  await point(0, 1.8);
+  // 光だけの所（光の半径は、金貨の 2.4 倍）では出ない。真上には後ろの点と帯が写るので、横に置く。
+  await point(1.8, 0);
   await expect(tip).toBeHidden();
   // 名。
   const name = await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.screen('lane:t-23zs'));
