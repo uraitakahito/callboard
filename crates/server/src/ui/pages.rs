@@ -292,7 +292,7 @@ struct ReviewView {
     verdict_label: Option<Text>,
 }
 
-/// 行に出す送り手: castlist の名（callboard のプロフィールへの link）。付随する id は、行では名の `title` に書き（マウスを重ねると出る）、
+/// 行に出す送り手: castlist の名（そのセッションを選んだ相関図への link）。付随する id は、行では名の `title` に書き（マウスを重ねると出る）、
 /// Key の画面の file の枠では名の下に小さく出す。
 struct SenderView {
     /// castlist の名。castlist の答えが無ければ「未確認」。

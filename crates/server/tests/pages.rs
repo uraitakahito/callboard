@@ -208,7 +208,7 @@ async fn 行は_記録と印を出す() {
         r#"<span class="verdict concerns" data-i18n="pages.verdict.concerns">気になる所あり</span><span class="reply waiting tpm" data-i18n="pages.reply.escalated">上げた</span>"#,
         r#"<span class="title" data-i18n="pages.untitled">（題なし）</span><span class="who">staff-engineer</span></a>"#,
         r#"<span class="links targets"><span data-i18n="pages.targets.seen">見た物</span>: <a href="/pages/?kind=x&#38;open=%2Fp%2FA-1%2Fplan-1.html">plan-1</a> <a href="/pages/?kind=x&#38;open=%2Fp%2FB-2%2Fplan-3.html">B-2/plan-3</a> <a href="/pages/?kind=x&#38;open=%2Fq%2FZ-9%2Fbrief-2.html">q/Z-9/brief-2</a> <a href="https://github.com/o/r/pull/191" target="_blank" rel="noopener">r#191</a> <a href="https://example.com/x" target="_blank" rel="noopener">https://example.com/x</a></span>"#,
-        // 送り手: castlist の名（callboard のプロフィールへ）。付随する id は行に出さず、名の title に書く。
+        // 送り手: castlist の名（そのセッションを選んだ相関図へ）。付随する id は行に出さず、名の title に書く。
         r#"<span class="sender"><a class="session" href="/graph/network?session=019a0000-0000-7000-8000-00000000000a" title="claude.session:a" target="_blank" rel="noopener">t-1.swe.1</a></span>"#,
     ] {
         assert!(line.contains(part), "{part}: {line}");

@@ -130,7 +130,7 @@ fn session_link(id: &str, nodes: &BTreeMap<&str, &SessionRow>) -> SessionLink {
     }
 }
 
-/// プロフィールの頭と「今の状態」に出す物。
+/// パネルの頭に出す物。
 pub struct Me {
     pub name: String,
     pub kind: Option<Text>,
@@ -149,7 +149,7 @@ pub struct Me {
     skewed: bool,
 }
 
-/// パネル（プロフィールの頭の名の下の、節のみな）。
+/// パネル（名の見出しの下の、節のみな）。
 #[derive(Template)]
 #[template(path = "session_panel.html")]
 pub struct SessionPanel {
