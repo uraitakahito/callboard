@@ -79,6 +79,7 @@ test('行: 送った時刻・Key・見出し・送り手と受け手・状態の
   await expect(messageRows(page).locator('pre')).toHaveText(['りんごにする']);
   await expect(tags).toHaveText(['送り手: pm.1 ×']);
   await tags.click();
+  await expect(messageRows(page)).toHaveCount(3);
   await choice(page, '状態', '期限切れ').click();
   await expect(page).toHaveURL(/[?&]state=expired/);
   await expect(messageRows(page).locator('pre')).toHaveText('みかん');
@@ -118,6 +119,9 @@ test('新着の知らせ: 置かれると押さずに頭に入り、書き足さ
   await messageRow(page, 'msg-live', 'm-1').locator('summary').click();
   // 画面ごと読み直したら消える印。
   await page.evaluate(() => ((window as any).__kept = true));
+  // 探す欄に打ちかけた字（まだ送らない）。
+  const search = page.getByRole('searchbox', { name: '名と本文を探す' });
+  await search.fill('打ちかけ');
 
   // ほかの project の記録は、一覧の列に入らない（数は置き場の全部なので増える）。
   await putMessage(request, 'msg-live-other', 'm-1', message({ sentAt: '2026-11-02T00:00:00Z', state: 'waiting' }));
@@ -132,6 +136,8 @@ test('新着の知らせ: 置かれると押さずに頭に入り、書き足さ
   await expect(page).toHaveTitle('まだ届いていない 2 件 ・ メッセージの記録（pagetray） ・ callboard');
   // 絞り込みの列も新しくなる。
   await expect(choice(page, '状態', 'まだ届いていない').locator('.n')).toHaveText('2');
+  // 打ちかけの字は、差し替えても残る。
+  await expect(search).toHaveValue('打ちかけ');
   // 開いていた本文は、差し替えても開いたまま。
   await expect(messageRow(page, 'msg-live', 'm-1').locator('details pre')).toBeVisible();
 

@@ -299,25 +299,35 @@ async fn page(
         .find(|c| c.value == "waiting")
         .map_or(0, |c| c.count);
     // 候補の並び。押すと今の条件に重ね、選んである候補をもう 1 度押すと外す。`show` が、候補の字を決める（値そのものか、状態の字）。
-    let group =
-        |title, counts: Vec<FacetCount>, field: Field, show: fn(&str) -> Text| FilterGroup {
+    // pagetray は件数が 0 の状態・project を返さないので、今絞っている値が答えに無ければ 0 件の候補として足す（絞りが画面から
+    // 消えて、外せないまま残らないように）。
+    let group = |title, counts: Vec<FacetCount>, field: Field, show: fn(&str) -> Text| {
+        let current = field(&mut view.clone()).clone();
+        let mut counts: Vec<(String, i64)> =
+            counts.into_iter().map(|c| (c.value, c.count)).collect();
+        if let Some(value) = &current
+            && !counts.iter().any(|(v, _)| v == value)
+        {
+            counts.push((value.clone(), 0));
+        }
+        FilterGroup {
             title: Text::new(title),
             choices: counts
                 .into_iter()
-                .map(|c| {
-                    let mut probe = view.clone();
-                    let active = field(&mut probe).as_deref() == Some(c.value.as_str());
-                    let label = show(&c.value);
-                    let next = (!active).then_some(c.value);
+                .map(|(value, count)| {
+                    let active = current.as_ref() == Some(&value);
+                    let label = show(&value);
+                    let next = (!active).then_some(value);
                     Choice {
                         label,
-                        count: c.count,
+                        count,
                         href: view.with(|v| *field(v) = next),
                         active,
                     }
                 })
                 .collect(),
-        };
+        }
+    };
     Ok(MessagesPage {
         css: &CSS_HREF,
         nav: app.nav.at(Screen::Messages),
@@ -345,7 +355,7 @@ async fn page(
         },
         tags: tags(&view),
         filters: vec![
-            // 状態の候補は、値でなく画面の字で出す（並びは pagetray の答えの順: 決まった順で、件数が 0 の物は無い）。
+            // 状態の候補は、値でなく画面の字で出す（並びは pagetray の答えの順: 決まった順で、件数が 0 の物は、今絞っている時だけ）。
             group(
                 "filters.state",
                 facets.states,

@@ -435,6 +435,15 @@ async fn 絞り込みの列と_まだ届いていない数を出す() {
         "{page}"
     );
     assert!(!page.contains("filters.key"), "{page}");
+
+    // 今絞っている状態・project は、答えに無くても（件数が 0 になっても）候補に 0 件で残り、押すと外せる。
+    let page = app.html("/messages?project=gone&state=waiting").await;
+    for choice in [
+        r#"<a href="/messages?project=gone" class="on" aria-current="true"><span data-i18n="messages.state.waiting">まだ届いていない</span><span class="n">0</span></a>"#,
+        r#"<a href="/messages?state=waiting" class="on" aria-current="true"><span>gone</span><span class="n">0</span></a>"#,
+    ] {
+        assert!(page.contains(choice), "{choice}: {page}");
+    }
 }
 
 /// 行の送り手・受け手の名は、その名で絞る link（今の条件に重ね、続きの印は外す。値は % で包む）。今の絞り（受け手・
