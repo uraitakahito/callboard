@@ -12,7 +12,7 @@ trap 'rm -rf "$work"' EXIT
 fail=0
 
 # 偽の docker: `docker pull <ref>` の回ごとに、$FAKE_PLAN の file の次の行のとおりに振る舞い、打たれた引数を calls.txt に書く。
-#   ok = 取れる・hang = 答えずに止まる・ほかの字 = その字を誤りに出して 1 で終わる。行が尽きたら ok。
+#   ok = 取れる・hang = 答えずに止まる・stuck = 止まり、終われの合図（TERM）も聞かない・ほかの字 = その字を誤りに出して 1 で終わる。行が尽きたら ok。
 mkdir "$work/bin"
 cat >"$work/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
@@ -21,6 +21,7 @@ step=$(sed -n "$(grep -c '' "$FAKE_DIR/calls.txt")p" "$FAKE_DIR/plan.txt")
 case "${step:-ok}" in
   ok) echo "Status: Downloaded newer image" ;;
   hang) exec sleep 30 ;;
+  stuck) trap '' TERM; exec sleep 30 ;;
   *) echo "$step" >&2; exit 1 ;;
 esac
 FAKE
@@ -40,7 +41,7 @@ expect() {
   shift 5
   printf '%s\n' "$plan" >"$work/plan.txt"
   : >"$work/calls.txt"
-  PATH="$work/bin:$PATH" FAKE_DIR="$work" PULL_IMAGE_WAIT=1 PULL_IMAGE_TRY_SECONDS=2 PULL_IMAGE_TOTAL_SECONDS="${total:-20}" \
+  PATH="$work/bin:$PATH" FAKE_DIR="$work" PULL_IMAGE_WAIT=1 PULL_IMAGE_MAX_WAIT="${max:-60}" PULL_IMAGE_TRY_SECONDS=2 PULL_IMAGE_TOTAL_SECONDS="${total:-20}" \
     "$script" "$@" >"$work/out.txt" 2>&1 || got=$?
   count=$(grep -c '' "$work/calls.txt" || true)
   if [ "$got" = "$want" ] && [ "$count" = "$pulls" ] && { [ -z "$text" ] || grep -qF -- "$text" "$work/out.txt"; }; then
@@ -65,8 +66,18 @@ fi
 expect "DNS が引けずに落ちたら、取り直す" 0 2 "::warning::" "$dns" "$work/Containerfile"
 expect "EOF が 2 度続いても、取り直す" 0 3 "::warning::" "$eof
 $eof" "$work/upstream.env"
-expect "答えずに止まったら、切って取り直す" 0 2 "::warning::" hang "$work/Containerfile"
-total=3 expect "長さの内に取れなければ、落ちる" 1 2 "::error::" "$eof
+expect "答えずに止まったら、切って取り直す" 0 2 "2 秒で終わらないので切った" hang "$work/Containerfile"
+expect "終われの合図を聞かなくても、切って取り直す" 0 2 "2 秒で終わらないので切った" stuck "$work/Containerfile"
+max=1 expect "待ちは、上限より延ばさない" 0 4 "::warning::" "$eof
+$eof
+$eof" "$work/upstream.env"
+if [ "$(grep -cF '。1 秒待って取り直す' "$work/out.txt")" != 3 ]; then
+  echo "NG: 待ちが上限（1 秒）を越えた" >&2
+  cat "$work/out.txt" >&2
+  fail=1
+fi
+# 待ちは 1 秒・2 秒。2 つ目の待ちで長さ（3 秒）に届くが、あきらめずに、その終わりでもう 1 度取る。
+total=3 expect "長さを使い切るまで取り直し、それでも取れなければ落ちる" 1 3 "::error::" "$eof
 $eof
 $eof
 $eof" "$work/upstream.env"
@@ -74,6 +85,7 @@ $eof" "$work/upstream.env"
 expect "digest の物が無ければ、すぐ落ちる" 1 1 "::error::" "Error response from daemon: manifest unknown" "$work/upstream.env"
 expect "在らない image は、すぐ落ちる" 1 1 "::error::" "Error response from daemon: pull access denied for nope, repository does not exist or may require 'docker login'" "$work/Containerfile"
 expect "ghcr.io は、在らない image に denied とだけ返す" 1 1 "::error::" 'Error response from daemon: Get "https://ghcr.io/v2/example/b/manifests/sha256:0": denied' "$work/upstream.env"
+expect "その CPU の image が無ければ、すぐ落ちる" 1 1 "::error::" "no matching manifest for linux/arm64/v8 in the manifest list entries" "$work/Containerfile"
 expect "1 つ目が在らなければ、2 つ目は取らない" 1 1 "::error::" "Error response from daemon: $a: not found" "$work/Containerfile" "$work/upstream.env"
 # 何も取らないまま通ると、後の docker build が取り直しの無い取りに戻る。
 expect "digest の付いた image の無い file は断る" 1 0 "NG: " ok "$work/Containerfile" "$work/none"
