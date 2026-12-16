@@ -27,7 +27,7 @@ ci/gen.sh --check                                                  # whether the
 ci/gen.sh --lock                                                   # regenerate the list of the jars of the generator and its dependencies (model/smithy-lock.json) (when the Maven artifacts or the repositories in model/smithy-build.json were changed; gen.sh fetches the jars in this list and checks their sha1, and does not let the Smithy CLI resolve dependencies through Maven)
 ```
 
-Start only a trial callboard locally. Only the DevOps Engineer member starts and stops the container of the running callboard ([Run](run.md)).
+Start only a trial callboard locally. Only the DevOps Engineer member starts and stops the container of the running callboard ([Startup and operations](run.md)).
 
 ### What the browser tests run against
 
@@ -51,7 +51,7 @@ The tests in `e2e/` start the released versions of the castlist, artifact-shelf,
 | `vendor/network3d/` | Where the 3D library of the Network screen is bundled with esbuild (a `package.json` with pinned versions and its lock, the entry point, and the bundling procedure). Not included in the image |
 | `e2e/` | The browser tests of the screens (Playwright) |
 | `ci/` | Code generation (`gen.sh`), and the scripts that check that the released image contains only what may go into it and that it runs |
-| `docs/` | This book (mdBook; Japanese). `docs/en/` is the English book (a translation of the Japanese book, with the same chapters; "Run" covers only the current settings and steps; where the two differ, the Japanese book is right). On Pages, the Japanese book is at `/callboard/` and the English book at `/callboard/en/`. Table width is set in `docs/tables.css` (the English book uses `docs/en/tables.css`, with the same content; tables may be wider than the text, up to the page width or 1000px, leaving room for the chapter arrows) |
+| `docs/` | This book (mdBook; Japanese). `docs/en/` is the English book (a translation of the Japanese book, with the same chapters; "Startup and operations" covers only the current settings and steps; where the two differ, the Japanese book is right). On Pages, the Japanese book is at `/callboard/` and the English book at `/callboard/en/`. Table width is set in `docs/tables.css` (the English book uses `docs/en/tables.css`, with the same content; tables may be wider than the text, up to the page width or 1000px, leaving room for the chapter arrows) |
 
 ## Definitions and generated code
 

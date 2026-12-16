@@ -4,7 +4,7 @@
 
 # Use
 
-- [Run](run.md)
+- [Startup and operations](run.md)
 - [Screens](ui.md)
 
 # Build

@@ -26,7 +26,7 @@ v5.7.1 を出した（image は `ghcr.io/uraitakahito/callboard:v5.7.1`）。版
 
 消した画面の前の道（セッションの一覧 `/actors/`・プロフィール `/actors/{id}`・タイムライン `/graph/timeline`）は、相関図へ送る。画面ごとの決まりは [画面](ui.md)。
 
-## 動かす
+## 起動と運用
 
 release の image を Apple Container（`container` CLI）で動かし、host の `127.0.0.1:8803` だけに出す。聞く先は環境変数で渡す。
 
@@ -37,7 +37,7 @@ release の image を Apple Container（`container` CLI）で動かし、host �
 | `CALLBOARD_PAGETRAY_URL` | pagetray | 必ず書く |
 | `CALLBOARD_FOUR_KEYS_URL` | four-keys | 任意 |
 
-起動する命令・ほかの設定・確かめ方は [動かす](run.md)。
+起動する命令・ほかの設定・確かめ方は [起動と運用](run.md)。
 
 ## セキュリティ
 
@@ -47,7 +47,7 @@ castlist・pagetray と同じセキュリティの決まりを、callboard の�
 - 画面の応答には Content-Security-Policy を付け、callboard 自身が配る script と style だけを許す（inline の script と style も断る。form は callboard 自身へだけ送れる）。画面の字は日本語と英語で出す（サーバーが日本語を書き、英語はブラウザーの i18next が差し替える。JavaScript を切っても、相関図のほかは日本語で読める）。外の library（字の i18next と、相関図の 3D を描く three.js・3d-force-graph などを束ねた network3d。MIT・ISC・BSD-3-Clause・Apache-2.0）も CDN から読まず、npm の物と同じか（i18next）・lock から束ね直した物と同じか（network3d）を CI で確かめて callboard が配る。
 - 1 つの問い合わせは 5 秒まで（過ぎれば 503）、本文は 2 MiB まで（超えれば 413）。
 - castlist と pagetray には、browser から来た header（`Origin`・`Cookie` など）を渡さない。`Host: 127.0.0.1` で聞く。言語だけは、`ja` か `en` に直して `Accept-Language` で伝える（[画面](ui.md) の「呼ぶ先に頼む言語」）。
-- container を起動する・止める・版を上げるのは、DevOps Engineer メンバーだけ（repo の設定の `infra.callboard` は `tpm`。[動かす](run.md)）。
+- container を起動する・止める・版を上げるのは、DevOps Engineer メンバーだけ（repo の設定の `infra.callboard` は `tpm`。[起動と運用](run.md)）。
 
 ## license
 

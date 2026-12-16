@@ -10,7 +10,7 @@ callboard is a server that brings together the screens of [castlist](https://git
 
 This English edition is a translation of the Japanese edition, which is the source of truth. If the two differ, go by the Japanese edition.
 
-- [Run](run.md): settings, how to start and stop callboard, and how to check it
+- [Startup and operations](run.md): settings, how to start and stop callboard, and how to check it
 - [Screens](ui.md): the rules of each screen and the language of the screen text
 - [Release](release.md): how a version is released and what goes into the image
 - [Development](development.md): tools, layout, definitions and generated code, tests
@@ -32,7 +32,7 @@ The current version and its image are on the first page of the [Japanese edition
 
 The old paths of removed screens (the session list `/actors/`, the profile `/actors/{id}` and the timeline `/graph/timeline`) redirect to the Network screen.
 
-## Run
+## Startup and operations
 
 Run the release image with Apple Container (the `container` CLI) and publish it only on `127.0.0.1:8803` of the host. Pass the upstream services as environment variables.
 
@@ -43,7 +43,7 @@ Run the release image with Apple Container (the `container` CLI) and publish it 
 | `CALLBOARD_PAGETRAY_URL` | pagetray | yes |
 | `CALLBOARD_FOUR_KEYS_URL` | four-keys | optional |
 
-The command, the other settings and how to check the result are in [Run](run.md).
+The command, the other settings and how to check the result are in [Startup and operations](run.md).
 
 ## Security
 
@@ -54,7 +54,7 @@ callboard has the same security rules at its entrance as castlist and pagetray.
 - The server writes the screens in Japanese, and i18next in the browser swaps in English. With JavaScript off, every screen except the Network graph can still be read in Japanese.
 - One request may take up to 5 seconds (503 after that), and a body may be up to 2 MiB (413 above that).
 - Headers that came from the browser (`Origin`, `Cookie` and others) are not passed to castlist and pagetray. callboard calls them with `Host: 127.0.0.1`. Only the language is passed on, normalized to `ja` or `en`, in `Accept-Language`.
-- In roster, only the DevOps Engineer member starts, stops or upgrades the container (see [Run](run.md)).
+- In roster, only the DevOps Engineer member starts, stops or upgrades the container (see [Startup and operations](run.md)).
 
 ## License
 

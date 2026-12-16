@@ -1,4 +1,4 @@
-# Run
+# Startup and operations
 
 Run the release image with Apple Container (the `container` CLI). Publish it only on `127.0.0.1` of the host (the environment that runs callboard); do not open it to the LAN or the internet.
 

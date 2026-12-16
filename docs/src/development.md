@@ -27,7 +27,7 @@ ci/gen.sh --check                                                  # 取った�
 ci/gen.sh --lock                                                   # 生成器とその依存の jar の一覧（model/smithy-lock.json）を作り直す（model/smithy-build.json の Maven の物か取り先を替えた時。gen.sh はこの一覧の jar を取って sha1 を見、Smithy の CLI に Maven で依存を解かせない）
 ```
 
-手元で起動するのは、試しの callboard だけにする。動いている callboard の container を起動する・止めるのは、DevOps Engineer メンバーだけ（[動かす](run.md)）。
+手元で起動するのは、試しの callboard だけにする。動いている callboard の container を起動する・止めるのは、DevOps Engineer メンバーだけ（[起動と運用](run.md)）。
 
 ### browser の試験の相手
 
@@ -51,7 +51,7 @@ ci/gen.sh --lock                                                   # 生成器�
 | `vendor/network3d/` | 相関図の 3D の library を esbuild で束ねる所（版を固めた `package.json` と lock・入口・束ねる手順）。image には入らない |
 | `e2e/` | 画面の browser の試験（Playwright） |
 | `ci/` | 生成（`gen.sh`）と、出す image に入ってよい物だけが入っているか・動くかを見る script |
-| `docs/` | この本（mdBook。日本語）。`docs/en/` は英語の本（日本語の本の訳。章は同じ。「動かす」は今の設定と手順だけを書く。食い違う時は日本語の本を正とする）。Pages では、日本語の本が `/callboard/`、英語の本が `/callboard/en/`。表の幅は `docs/tables.css`（英語の本は同じ中身の `docs/en/tables.css`。表は本文より広く、頁の幅の 1000px まで出る。章を送る矢印の所は空ける） |
+| `docs/` | この本（mdBook。日本語）。`docs/en/` は英語の本（日本語の本の訳。章は同じ。「起動と運用」は今の設定と手順だけを書く。食い違う時は日本語の本を正とする）。Pages では、日本語の本が `/callboard/`、英語の本が `/callboard/en/`。表の幅は `docs/tables.css`（英語の本は同じ中身の `docs/en/tables.css`。表は本文より広く、頁の幅の 1000px まで出る。章を送る矢印の所は空ける） |
 
 ## 定義と生成
 
