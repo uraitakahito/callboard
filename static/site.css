@@ -408,6 +408,30 @@ body.fill footer { padding: 4px 16px; border-top: 1px solid var(--line); }
 .tray .rows .top { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: 0.8rem; color: var(--muted); }
 .tray .rows .name { color: var(--accent); }
 .tray .rows .route { display: block; overflow-wrap: anywhere; font-weight: 700; }
+.tray .rows .route a:hover { color: var(--accent); text-decoration: underline; }
+.tray .tag { background: var(--chip); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tray .tag:hover { border-color: var(--accent); }
+.tray .toolbar form { display: flex; gap: 6px; flex: 1 1 12rem; min-width: 0; max-width: 32rem; }
+.tray input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+.tray button {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
 .tray .rows .who { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 0.75rem; color: var(--muted); }
 .tray .state { margin-left: auto; padding: 0 8px; border: 1px solid; border-radius: 999px; font-size: 0.72rem; white-space: nowrap; }
 .tray .state.waiting { color: var(--warn); }
@@ -434,27 +458,6 @@ body.fill footer { padding: 4px 16px; border-top: 1px solid var(--line); }
 /* ページの一覧（/pages/）だけの物: 3 つ目の列（本文の枠）・行の印（返事・判定）・見た物とレビューの link・送り手・
    Key の画面の file の枠と上げる枠。 */
 .pages .columns { grid-template-columns: 15rem 23rem minmax(0, 1fr); }
-.pages .toolbar form { display: flex; gap: 6px; flex: 1 1 12rem; min-width: 0; max-width: 32rem; }
-.pages input[type="search"] {
-  flex: 1;
-  min-width: 0;
-  padding: 4px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--fg);
-  font: inherit;
-}
-.pages button {
-  padding: 4px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--fg);
-  font: inherit;
-  cursor: pointer;
-  white-space: nowrap;
-}
 .pages button:disabled { opacity: 0.5; cursor: not-allowed; }
 .pages #waiting, .pages #review-waiting { color: var(--warn); font-weight: 700; border-color: var(--warn); }
 .pages #escalated { color: var(--bad); font-weight: 700; border-color: var(--bad); }
