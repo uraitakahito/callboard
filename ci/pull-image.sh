@@ -37,8 +37,8 @@ for ref in "${refs[@]}"; do
   wait=$first_wait
   until timeout "$try_seconds" docker pull --quiet "$ref" >"$log" 2>&1; do
     cat "$log" >&2
-    if grep -qiE 'manifest unknown|not found|pull access denied|repository does not exist|invalid reference' "$log"; then
-      echo "::error::$ref が registry に無い（名か digest の書き違い。やり直さない）"
+    if grep -qiE 'manifest unknown|not found|denied|repository does not exist|invalid reference' "$log"; then
+      echo "::error::$ref が registry に無いか、取る許しが無い（名か digest の書き違いなど。やり直さない）"
       exit 1
     fi
     if [ $((SECONDS + wait)) -ge "$total_seconds" ]; then

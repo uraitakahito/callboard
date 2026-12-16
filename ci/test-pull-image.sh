@@ -73,6 +73,7 @@ $eof" "$work/upstream.env"
 # 書き違いは、待っても直らないので、取り直さずに落ちる。
 expect "digest の物が無ければ、すぐ落ちる" 1 1 "::error::" "Error response from daemon: manifest unknown" "$work/upstream.env"
 expect "在らない image は、すぐ落ちる" 1 1 "::error::" "Error response from daemon: pull access denied for nope, repository does not exist or may require 'docker login'" "$work/Containerfile"
+expect "ghcr.io は、在らない image に denied とだけ返す" 1 1 "::error::" 'Error response from daemon: Get "https://ghcr.io/v2/example/b/manifests/sha256:0": denied' "$work/upstream.env"
 expect "1 つ目が在らなければ、2 つ目は取らない" 1 1 "::error::" "Error response from daemon: $a: not found" "$work/Containerfile" "$work/upstream.env"
 # 何も取らないまま通ると、後の docker build が取り直しの無い取りに戻る。
 expect "digest の付いた image の無い file は断る" 1 0 "NG: " ok "$work/Containerfile" "$work/none"
