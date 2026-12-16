@@ -166,7 +166,7 @@ jobs:
     # callboard の画面を、出した版の castlist・artifact-shelf・pagetray・four-keys を相手に、本物の browser（Chromium）で見る（e2e/ の Playwright の試験）。
     # 相手の castlist・artifact-shelf・pagetray・four-keys は、出した版の image（arm64）から取り出した binary なので、同じ種類の runner で流す。
     runs-on: ubuntu-24.04-arm
-    # ふだんは 5 分ほど（長くて 13 分あまり）。image の取り直し（ci/pull-image.sh。8 分まで）が入っても切れない長さにする。
+    # ふだんは 5〜7 分（長くて 13 分あまり）。image の取り直し（ci/pull-image.sh。8 分まで）が入っても切れない長さにする。
     timeout-minutes: 30
     permissions:
       contents: read
