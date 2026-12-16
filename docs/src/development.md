@@ -4,6 +4,10 @@
 
 Rust は `rustup` で入れる（Homebrew の `rust` は `rust-toolchain.toml` を読まない）。版は `rust-toolchain.toml` が決め、この repo の中で `cargo` を打つと、その版が入って使われる。
 
+Rust の版を上げる時は、`Containerfile` の build の段の image（`rust:<版>-alpine`）の tag と digest も一緒に替える。この image は、Docker Hub でなく ECR Public（`public.ecr.aws/docker/library/rust`。Docker の公式の image の写し）から取る。digest は `docker buildx imagetools inspect public.ecr.aws/docker/library/rust:<版>-alpine` の `Digest`。
+
+CI の job `advisories` の cargo-deny は、release の binary を版と checksum で固定して置く。上げる時は `.github/workflows/ci.yml` の `CARGO_DENY_VERSION` と `CARGO_DENY_SHA256` を一緒に替える（checksum は、[cargo-deny の release](https://github.com/EmbarkStudios/cargo-deny/releases) に付いている `…-x86_64-unknown-linux-musl.tar.gz.sha256` の値）。どちらも自動では上がらない（この repo は Dependabot を使っていない）。
+
 画面の browser の試験（`e2e/`）だけは Node を使う。版は `e2e/.node-version`、pnpm の版は `e2e/package.json` の `packageManager`、Playwright の版は `e2e/pnpm-lock.yaml` が決める（公開から 2 日たっていない版は入れない。`e2e/pnpm-workspace.yaml`）。初めに `cd e2e && pnpm install --frozen-lockfile && pnpm exec playwright install chromium`。設定は `e2e/playwright.config.ts`。Node と Playwright は image にも binary にも入らない。
 
 ```sh
@@ -35,7 +39,7 @@ ci/gen.sh --lock                                                   # 生成器�
 `e2e/` の試験は、出した版の castlist・artifact-shelf・pagetray・four-keys の server を一時の DB で起動し、それぞれの API で見本の記録を置いてから、callboard の画面を開く。pagetray の画面（古い画面）と中身を比べていた試験（新旧の比べ）は、pagetray が 2.0.0 で画面を外したので、1.0.0 で外した。
 
 - CI（job `e2e`）は、`ci/castlist-binary.sh`・`ci/artifact-shelf-binary.sh`・`ci/pagetray-binary.sh`・`ci/four-keys-binary.sh` が、出した版の image（`ci/upstream.env`）から binary を取り出す（arm64 の Linux の binary なので、同じ種類の runner で流す）。
-- CI の job `e2e`・`image` と release の workflow は、要る image（`Containerfile` の元の image と `ci/upstream.env`）を、`ci/pull-image.sh` で先に取る。registry（Docker Hub・ghcr.io）との通信が切れたら、8 分まで間を空けて取り直し、run に warning を残す。build と試験はやり直さない。release の `push` が、置いた image を digest で取り直して見る所も、同じ script を使う。
+- CI の job `e2e`・`image` と release の workflow は、要る image（`Containerfile` の元の image と `ci/upstream.env`）を、`ci/pull-image.sh` で先に取る。registry（ECR Public・ghcr.io）との通信が切れたら、8 分まで間を空けて取り直し、run に warning を残す。login が断られた時は、続けて取りに行くと断りが長引きうるので、取り直さずに落ちる。build と試験はやり直さない。release の `push` が、置いた image を digest で取り直して見る所も、同じ script を使う。
 - workflow のどの job にも、時間の上限（`timeout-minutes`）を付ける。付けないと、runner が固まった job は落ちず、GitHub の既定の 6 時間まで「動いている」と出続ける。値は、ふだんの長さに余裕を足して決める（image を取る job は、上の取り直しが入っても切れない長さにする）。step でなく job に付ける（step の上限は runner が数えるので、runner ごと固まると効かない）。
 - ほかの OS・CPU では、castlist の同じ版の tag を build した binary を、`CALLBOARD_E2E_CASTLIST` に渡す。castlist の repo を変えないように、tag を別の folder に取り出して build する: `git -C <castlist の repo> archive v5.1.1 | tar -x -C <空の folder>` の後、その folder で `cargo build --locked --bin castlist-server`（binary は `target/debug/castlist-server`）。版は `ci/upstream.env` の `CASTLIST_VERSION` に合わせる。
 - artifact-shelf と pagetray も同じ: 同じ版の tag を取り出して `cargo build --locked --bin artifact-shelf-server`・`cargo build --locked --bin pagetray-server` し、binary を `CALLBOARD_E2E_ARTIFACT_SHELF`・`CALLBOARD_E2E_PAGETRAY` に渡す（版は `ARTIFACT_SHELF_VERSION`・`PAGETRAY_VERSION`）。
@@ -92,7 +96,7 @@ callboard は自分の API の定義を持たない。castlist・artifact-shelf�
 | release の版 | tag と `Cargo.toml` の版・`CHANGELOG.md` の節の突き合わせを、通る形と落ちる形で打つ | `ci/test-check-release-version.sh`（CI の job `test`） |
 | latest の判定 | release の tag が、rc を除いていちばん新しい版か（image に `latest` も付けるか）を、新しい版・古い版・版の数の大きさ・rc・古い版の直し・誤った引数で打つ | `ci/test-is-newest-release.sh`（CI の job `test`） |
 | release の手順 | `ci/release.sh prepare` が、写した `Cargo.toml`・`Cargo.lock`・`CHANGELOG.md`・`docs/src/index.md` の決めた行だけを替えること（rc の版も）、要る版を書いていない節に注意を出すこと、版の形の誤り・今と同じ版・`## Unreleased` の節が無い・その版の節がもうある・概要の版の行が無い時に、file を替えずに落ちることと、`tag`・`check` の引数の誤りを打つ（網と gh に触る所は打たない） | `ci/test-release.sh`（CI の job `test`） |
-| image の取り | image を先に取る script を、偽の docker で打つ（途中で落ちる・答えずに止まる時は取り直し、在らない image・digest と、digest の違いはすぐ落ちる） | `ci/test-pull-image.sh`（CI の job `test`） |
+| image の取り | image を先に取る script を、偽の docker で打つ（途中で落ちる・答えずに止まる時は取り直し、在らない image・digest と、digest の違いと、login の断りはすぐ落ちる） | `ci/test-pull-image.sh`（CI の job `test`） |
 | image | 空の image の中で起動し、出した版の castlist・artifact-shelf・pagetray・four-keys の image に名で届き（入口の「つながっています」が 4 つ）、相関図と材料の道が本物の castlist を通して、Four Keys の頁が本物の four-keys を通して出て、断るべき物を断り、止める合図で終わる | `ci/smoke-image.sh <image>`（CI の job `image`） |
 
 ## 待たせない書き方
