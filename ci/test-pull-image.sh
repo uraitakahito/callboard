@@ -31,6 +31,7 @@ a=docker.io/library/rust:1-alpine@sha256:$(printf 'a%.0s' $(seq 1 64))
 b=ghcr.io/example/b@sha256:$(printf 'b%.0s' $(seq 1 64))
 printf '# FROM docker.io/library/old@sha256:%s\nFROM %s AS build\nRUN true\nFROM scratch\n' "$(printf 'c%.0s' $(seq 1 64))" "$a" >"$work/Containerfile"
 printf '# 注\nB_IMAGE=%s\nB_VERSION=1.0.0\n' "$b" >"$work/upstream.env"
+printf '%s\n' "$b" >"$work/pushed.txt"
 printf 'FROM scratch\n' >"$work/none"
 printf 'FROM docker.io/library/rust:1-alpine\n' >"$work/nodigest"
 
@@ -86,6 +87,19 @@ expect "digest の物が無ければ、すぐ落ちる" 1 1 "::error::" "Error r
 expect "在らない image は、すぐ落ちる" 1 1 "::error::" "Error response from daemon: pull access denied for nope, repository does not exist or may require 'docker login'" "$work/Containerfile"
 expect "ghcr.io は、在らない image に denied とだけ返す" 1 1 "::error::" 'Error response from daemon: Get "https://ghcr.io/v2/example/b/manifests/sha256:0": denied' "$work/upstream.env"
 expect "その CPU の image が無ければ、すぐ落ちる" 1 1 "::error::" "no matching manifest for linux/arm64/v8 in the manifest list entries" "$work/Containerfile"
+# release の push の段は、置いた image の名（tag の無い <image>@<digest>）だけを書いた file を渡す。
+expect "置いた image を見る時も、切れたら取り直す" 0 3 "::warning::" "$eof
+$eof" "$work/pushed.txt"
+if [ "$(sort -u "$work/calls.txt")" != "pull --quiet $b" ]; then
+  echo "NG: 取った image が、置いた物と違う" >&2
+  cat "$work/calls.txt" >&2
+  fail=1
+fi
+expect "置いた image が無ければ、すぐ落ちる" 1 1 "::error::" "Error response from daemon: manifest unknown" "$work/pushed.txt"
+expect "manifest が digest と違えば、すぐ落ちる" 1 1 "::error::" "manifest verification failed for digest sha256:0" "$work/pushed.txt"
+expect "層が digest と違えば、すぐ落ちる" 1 1 "::error::" "filesystem layer verification failed for digest sha256:0" "$work/pushed.txt"
+expect "設定が digest と違えば、すぐ落ちる" 1 1 "::error::" "image config verification failed for digest sha256:0" "$work/pushed.txt"
+expect "取った物が digest と違えば、すぐ落ちる（containerd の字）" 1 1 "::error::" "failed commit on ref \"layer-sha256:0\": unexpected commit digest sha256:1, expected sha256:0: failed precondition" "$work/pushed.txt"
 expect "1 つ目が在らなければ、2 つ目は取らない" 1 1 "::error::" "Error response from daemon: $a: not found" "$work/Containerfile" "$work/upstream.env"
 # 何も取らないまま通ると、後の docker build が取り直しの無い取りに戻る。
 expect "digest の付いた image の無い file は断る" 1 0 "NG: " ok "$work/Containerfile" "$work/none"

@@ -33,7 +33,7 @@ ci/gen.sh --lock                                                   # 生成器�
 `e2e/` の試験は、出した版の castlist・artifact-shelf・pagetray・four-keys の server を一時の DB で起こし、それぞれの API で見本の記録を置いてから、callboard の画面を開く。pagetray の画面（古い画面）と中身を比べていた試験（新旧の比べ）は、pagetray が 2.0.0 で画面を外したので、1.0.0 で外した。
 
 - CI（job `e2e`）は、`ci/castlist-binary.sh`・`ci/artifact-shelf-binary.sh`・`ci/pagetray-binary.sh`・`ci/four-keys-binary.sh` が、出した版の image（`ci/upstream.env`）から binary を取り出す（arm64 の Linux の binary なので、同じ種類の runner で流す）。
-- CI の job `e2e`・`image` と release の workflow は、要る image（`Containerfile` の元の image と `ci/upstream.env`）を、`ci/pull-image.sh` で先に取る。registry（Docker Hub・ghcr.io）との通信が切れたら、8 分まで間を空けて取り直し、run に warning を残す。build と試験はやり直さない。
+- CI の job `e2e`・`image` と release の workflow は、要る image（`Containerfile` の元の image と `ci/upstream.env`）を、`ci/pull-image.sh` で先に取る。registry（Docker Hub・ghcr.io）との通信が切れたら、8 分まで間を空けて取り直し、run に warning を残す。build と試験はやり直さない。release の `push` が、置いた image を digest で取り直して見る所も、同じ script を使う。
 - ほかの OS・CPU では、castlist の同じ版の tag を build した binary を、`CALLBOARD_E2E_CASTLIST` に渡す。castlist の repo を変えないように、tag を別の folder に取り出して build する: `git -C <castlist の repo> archive v5.1.1 | tar -x -C <空の folder>` の後、その folder で `cargo build --locked --bin castlist-server`（binary は `target/debug/castlist-server`）。版は `ci/upstream.env` の `CASTLIST_VERSION` に合わせる。
 - artifact-shelf と pagetray も同じ: 同じ版の tag を取り出して `cargo build --locked --bin artifact-shelf-server`・`cargo build --locked --bin pagetray-server` し、binary を `CALLBOARD_E2E_ARTIFACT_SHELF`・`CALLBOARD_E2E_PAGETRAY` に渡す（版は `ARTIFACT_SHELF_VERSION`・`PAGETRAY_VERSION`）。
 - four-keys も同じ: 同じ版の tag を取り出して `cargo build --locked --bin four-keys-server` し、binary を `CALLBOARD_E2E_FOUR_KEYS` に渡す（版は `FOUR_KEYS_VERSION`。3.2.0 から。t-9gxu）。
@@ -87,7 +87,7 @@ callboard は自分の API の定義を持たない。castlist・artifact-shelf�
 | 単体 | 外に触らない純な関数（メッセージの記録を往復と片道に分ける `src/ui/exchanges.rs` と、課題のやりとりの棒の位置・本文の中の link `src/ui/thread.rs` と、課題ごとのまとめ `src/ui/tasks.rs`。セッションごとの帯の決め方 `src/ui/presence.rs` と時刻の目盛り `src/ui/ticks.rs` は、前のタイムラインの並べる計算（castlist から試験ごと移した物。4.0.0 で消した）から、試験ごと移した。使用量のまとめる計算と model と役割ごとの行列 `src/ui/usage_summary.rs` と、セッションのパネルの図の座標の計算 `src/ui/usage_chart.rs` と、絞りのラベルの候補 `src/ui/usage_labels.rs`。Four Keys の頁の週の数の計算（窓・週の境・推し量りの差と負の差・障害率・中央・欠けた週・額の週・repo の表・取り込みの時刻）`src/ui/four_keys_summary.rs` と、週の棒の座標と数の字（長さの字の境） `src/ui/four_keys.rs`） | 各 file の `#[cfg(test)]` |
 | 字の見張り | 悪い例を当て（当たった file と行と NG の行まで）、空白を含む path（名指した file・folder・空白を含む folder に clone した repo の既定の見る所）でも当て、無い path と読めない file で落ちる | `ci/test-check-wording.sh`（CI の job `test`） |
 | release の版 | tag と `Cargo.toml` の版・`CHANGELOG.md` の節の突き合わせを、通る形と落ちる形で打つ | `ci/test-check-release-version.sh`（CI の job `test`） |
-| image の取り | image を先に取る script を、偽の docker で打つ（途中で落ちる・答えずに止まる時は取り直し、在らない image・digest はすぐ落ちる） | `ci/test-pull-image.sh`（CI の job `test`） |
+| image の取り | image を先に取る script を、偽の docker で打つ（途中で落ちる・答えずに止まる時は取り直し、在らない image・digest と、digest の違いはすぐ落ちる） | `ci/test-pull-image.sh`（CI の job `test`） |
 | image | 空の image の中で起き、出した版の castlist・artifact-shelf・pagetray・four-keys の image に名で届き（入口の「つながっています」が 4 つ）、相関図と材料の道が本物の castlist を通して、Four Keys の頁が本物の four-keys を通して出て、断るべき物を断り、止める合図で終わる | `ci/smoke-image.sh <image>`（CI の job `image`） |
 
 ## 待たせない書き方

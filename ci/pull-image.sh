@@ -7,7 +7,7 @@
 #   - 1 回の取りは PULL_IMAGE_TRY_SECONDS 秒で切る（止まったまま待たない。ふつうは 10 秒ほど）。
 #   - 待ちは PULL_IMAGE_WAIT 秒から倍ずつ、PULL_IMAGE_MAX_WAIT 秒まで延ばす。始めから PULL_IMAGE_TOTAL_SECONDS 秒たつまで取り直し、
 #     その終わりの 1 回も取れなければ落ちる（数分続く不調を越えられる長さ。回数で切ると、DNS の誤りはすぐ返るので、数十秒で尽きる）。
-#   - 在らない image・digest・CPU の違い（書き違い）は、待っても直らないので、やり直さずに落ちる。
+#   - 在らない image・digest・CPU の違い（書き違い）と、取った物が digest と違う時は、待っても直らないので、やり直さずに落ちる。
 # やり直したら warning を出す（通った回でも、起きたことが run の画面に残る）。
 # 使い方: ci/pull-image.sh <file>…（例: ci/pull-image.sh Containerfile ci/upstream.env）
 set -euo pipefail
@@ -41,8 +41,8 @@ for ref in "${refs[@]}"; do
     timeout -k 5 "$try_seconds" docker pull --quiet "$ref" >"$log" 2>&1 || code=$?
     [ "$code" -ne 0 ] || break
     cat "$log" >&2
-    if grep -qiE 'manifest unknown|no matching manifest|not found|denied|repository does not exist|invalid reference' "$log"; then
-      echo "::error::$ref が registry に無いか、取る許しが無い（名か digest の書き違いなど。やり直さない）"
+    if grep -qiE 'manifest unknown|no matching manifest|not found|denied|repository does not exist|invalid reference|(manifest|layer|config) verification failed|unexpected commit digest' "$log"; then
+      echo "::error::$ref が registry に無いか、取る許しが無いか、digest と違う（名か digest の書き違いなど。やり直さない）"
       exit 1
     fi
     why="誤りが返った"
