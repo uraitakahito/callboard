@@ -50,6 +50,7 @@
       "reset": "Remove filters",
       "fresh": "● New",
       "more": "Show more",
+      "rest": "Show {{n}} more",
       "freshAbove": "● {{count}} new (scroll up)"
     },
     "quickRange": {

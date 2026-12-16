@@ -91,6 +91,35 @@ test('新着の知らせ: 置かれると押さずに頭に入り、tab の題�
   expect(problems).toEqual([]);
 });
 
+// 候補が 10 件を超える組は、頭の 5 件だけを出して残りを畳む（t-rb62）。Key の候補は置き場の全部から出るので、ここで置く 12 の Key で必ず 10 件を超える。
+test('絞り込みの列: 候補の多い組は畳まれ、開いた畳みは、ページが置かれて差し替わった後も開いたまま', async ({ page, request }) => {
+  const problems = collectProblems(page);
+  for (let n = 1; n <= 12; n++) await placePage(request, 'pg-fold', `FOLD-${n}`, 'plan', html(`畳み ${n}`));
+  await openLive(page, '/pages/?project=pg-fold');
+  await expect(pageRows(page)).toHaveCount(12);
+  const rest = page.locator('#filters details.rest[data-group="filters.key"]');
+  const shown = page.locator('#filters h2:text-is("Key") + ul > li');
+  await expect(shown).toHaveCount(5);
+  await expect(rest.locator('summary')).toHaveText(/^ほか \d+ 件を表示$/);
+  expect(await rest.evaluate((d) => (d as HTMLDetailsElement).open)).toBe(false);
+  await expect(rest.locator('li').first()).toBeHidden();
+
+  await rest.locator('summary').click();
+  await expect(rest.locator('li').first()).toBeVisible();
+  // 新しいページが置かれると、列が差し替わる（project の数が増える）。開いた畳みは開いたまま。
+  await placePage(request, 'pg-fold', 'FOLD-13', 'plan', html('畳み 13'));
+  await expect(pageRows(page)).toHaveCount(13);
+  await expect(choice(page, 'project', 'pg-fold').locator('.n')).toHaveText('13');
+  expect(await rest.evaluate((d) => (d as HTMLDetailsElement).open)).toBe(true);
+  await expect(shown).toHaveCount(5);
+
+  // 畳む側の候補を選ぶと、出す側の終わり（6 行目）に印を付けて出る。
+  await rest.locator('li a').last().click();
+  await expect(shown).toHaveCount(6);
+  await expect(shown.last().locator('a')).toHaveClass(/on/);
+  expect(problems).toEqual([]);
+});
+
 // メッセージの一覧（messages.spec.ts）と同じ形。ページの一覧の操作の帯は、探す form・並び・待ちの釦が在って高い（AI-67）。
 test('新着の知らせ: 下へ送って見ている時は、頭に入った数を印に出し、押すと頭へ戻る（広い幅と狭い幅）', async ({ page, request }) => {
   const problems = collectProblems(page);
