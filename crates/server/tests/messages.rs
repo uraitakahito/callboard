@@ -178,7 +178,7 @@ async fn 行は_記録を_状態の字にして出す() {
         r#"<a class="task" href="/messages/tasks/A-1?project=p" title="この課題のやりとり（頼みから返事までの往復）を見る" data-i18n-attr="title:messages.toThread">A-1</a>"#,
         r#"<span class="name">answer</span>"#,
         r#"<span class="state delivered" data-i18n="messages.delivered">届いた</span>"#,
-        r#"<span class="route">t-1.swe.1 → pm.1</span>"#,
+        r#"<span class="route"><a href="/messages?from=t-1.swe.1" title="この送り手で絞る" data-i18n-attr="title:messages.bySender">t-1.swe.1</a> → <a href="/messages?to=pm.1" title="この受け手で絞る" data-i18n-attr="title:messages.byRecipient">pm.1</a></span>"#,
         // 日付をまたぐ（UTC の 15:00 は、次の日の 00:00）。
         r#"<span><span data-i18n="messages.delivered">届いた</span> <time datetime="2026-11-02T15:00:07.000Z" title="2026-11-02T15:00:07.000Z">11-03 00:00</time></span>"#,
         // 決めていない名は、書かれた字のまま。
@@ -281,7 +281,7 @@ async fn 本文は逃がして出し_長ければ頭だけを見せる() {
         "{line}"
     );
     assert!(
-        line.contains(r#"<span class="route">&#60;i&#62;from&#60;/i&#62; → tpm</span>"#),
+        line.contains(r#"<a href="/messages?from=%3Ci%3Efrom%3C%2Fi%3E" title="この送り手で絞る" data-i18n-attr="title:messages.bySender">&#60;i&#62;from&#60;/i&#62;</a> → <a href="/messages?to=tpm""#),
         "{line}"
     );
     // 長い本文: 頭は、改行を空白にした初めの 120 字と「…」。
@@ -307,7 +307,7 @@ async fn 本文は逃がして出し_長ければ頭だけを見せる() {
 
 // --- 引数と絞り込み ---
 
-/// 画面の引数（project・key・to・from・state・at）を、ListMessages と GetMessageFacets に渡す。1 頁は 200 件。
+/// 画面の引数（project・key・to・from・state・at）を、ListMessages と GetMessageFacets に渡す（探す字は下の試験）。1 頁は 200 件。
 /// 空の値と知らない状態は、条件が無いのと同じ。
 #[tokio::test]
 async fn 引数を_一覧と候補の問いに渡す() {
@@ -349,7 +349,7 @@ async fn 引数を_一覧と候補の問いに渡す() {
     assert_eq!(asked(&app, "/api/messages/facets"), pairs([]));
 }
 
-/// 絞り込みの列: 候補と件数は pagetray の答えのまま（置き場の全部）。押すと今の条件に重ね、選んである候補を押すと外す。
+/// 絞り込みの列（状態・project）: 候補と件数は pagetray の答えのまま（置き場の全部）。押すと今の条件に重ね、選んである候補を押すと外す。
 /// 「まだ届いていない n 件」は、操作の帯と tab の題に出す。
 #[tokio::test]
 async fn 絞り込みの列と_まだ届いていない数を出す() {
@@ -368,20 +368,21 @@ async fn 絞り込みの列と_まだ届いていない数を出す() {
         r#"<h2 data-i18n="filters.state">状態</h2>"#,
         r#"<a href="/messages?state=waiting"><span data-i18n="messages.state.waiting">まだ届いていない</span><span class="n">2</span></a>"#,
         r#"<a href="/messages?state=carried"><span data-i18n="messages.state.carried">ほかの道具で運んだ</span><span class="n">1</span></a>"#,
-        r#"<h2 data-i18n="filters.recipient">受け手</h2>"#,
-        r#"<a href="/messages?to=tpm"><span>tpm</span><span class="n">3</span></a>"#,
-        r#"<h2 data-i18n="filters.sender">送り手</h2>"#,
-        r#"<a href="/messages?from=pm.1"><span>pm.1</span><span class="n">2</span></a>"#,
-        // 値は % で包む。
-        r#"<a href="/messages?from=a%20b%3Fc%26d"><span>a b?c&#38;d</span><span class="n">1</span></a>"#,
-        r#"<h2 data-i18n="filters.key">Key</h2>"#,
-        r#"<a href="/messages?key=A-1"><span>A-1</span><span class="n">4</span></a>"#,
         r#"<h2 data-i18n="filters.project">project</h2>"#,
         r#"<a href="/messages?project=q"><span>q</span><span class="n">2</span></a>"#,
     ] {
         assert!(page.contains(choice), "{choice}: {page}");
     }
     assert!(!page.contains("絞り込みを外す"), "{page}");
+    // 受け手・送り手・Key の候補は並べない（pagetray が返しても）。札も、絞っていなければ出さない。
+    for gone in [
+        "filters.recipient",
+        "filters.sender",
+        "filters.key",
+        r#"class="btn tag""#,
+    ] {
+        assert!(!page.contains(gone), "{gone}: {page}");
+    }
     // 件数が 0 の状態（答えに無い状態）の候補は出さない。
     assert!(!page.contains("期限切れ"), "{page}");
 
@@ -393,7 +394,7 @@ async fn 絞り込みの列と_まだ届いていない数を出す() {
         "{page}"
     );
     assert!(
-        page.contains(r#"<a href="/messages?key=A-1&#38;state=waiting"><span>A-1</span>"#),
+        page.contains(r#"<a href="/messages?project=q&#38;state=waiting"><span>q</span>"#),
         "{page}"
     );
     assert!(
@@ -433,7 +434,85 @@ async fn 絞り込みの列と_まだ届いていない数を出す() {
         ),
         "{page}"
     );
-    assert!(!page.contains("<h2>Key</h2>"), "{page}");
+    assert!(!page.contains("filters.key"), "{page}");
+}
+
+/// 行の送り手・受け手の名は、その名で絞る link（今の条件に重ね、続きの印は外す。値は % で包む）。今の絞り（受け手・
+/// 送り手・Key・探す字）は操作の帯の札に出て、札を押すと、その絞りだけ外れる。
+#[tokio::test]
+async fn 行の名を押して絞り_札で外す() {
+    let mut odd = message("p", "m-2");
+    odd["from"] = json!("a b?c&d");
+    let list = json!({ "messages": [message("p", "m-1"), odd] });
+    let app = start(list.clone(), facets()).await;
+    let page = app.html("/messages?state=waiting&at=6d65").await;
+    common::check_i18n("messages.rs:names", &page);
+    assert!(
+        row(&page, "p/m-1").contains(r#"<span class="route"><a href="/messages?from=t-1.swe.1&#38;state=waiting" title="この送り手で絞る" data-i18n-attr="title:messages.bySender">t-1.swe.1</a> → <a href="/messages?to=tpm&#38;state=waiting" title="この受け手で絞る" data-i18n-attr="title:messages.byRecipient">tpm</a></span>"#),
+        "{page}"
+    );
+    assert!(
+        row(&page, "p/m-2").contains(r#"<a href="/messages?from=a%20b%3Fc%26d&#38;state=waiting" title="この送り手で絞る" data-i18n-attr="title:messages.bySender">a b?c&#38;d</a>"#),
+        "{page}"
+    );
+
+    let app = start(list, facets()).await;
+    let page = app
+        .html("/messages?to=tpm&from=pm.1&key=A-1&q=%E5%9B%B3&state=waiting")
+        .await;
+    common::check_i18n("messages.rs:tags", &page);
+    for tag in [
+        r#"<a class="btn tag" href="/messages?key=A-1&#38;from=pm.1&#38;state=waiting&#38;q=%E5%9B%B3" title="この絞りを外す" data-i18n-attr="title:messages.tagRemove"><span data-i18n="filters.recipient">受け手</span>: tpm <span aria-hidden="true">×</span></a>"#,
+        r#"<a class="btn tag" href="/messages?key=A-1&#38;to=tpm&#38;state=waiting&#38;q=%E5%9B%B3" title="この絞りを外す" data-i18n-attr="title:messages.tagRemove"><span data-i18n="filters.sender">送り手</span>: pm.1 <span aria-hidden="true">×</span></a>"#,
+        r#"<a class="btn tag" href="/messages?to=tpm&#38;from=pm.1&#38;state=waiting&#38;q=%E5%9B%B3" title="この絞りを外す" data-i18n-attr="title:messages.tagRemove"><span data-i18n="filters.key">Key</span>: A-1 <span aria-hidden="true">×</span></a>"#,
+        r#"<a class="btn tag" href="/messages?key=A-1&#38;to=tpm&#38;from=pm.1&#38;state=waiting" title="この絞りを外す" data-i18n-attr="title:messages.tagRemove"><span data-i18n="messages.search.tag">探す字</span>: 図 <span aria-hidden="true">×</span></a>"#,
+        r#"<a class="btn" href="/messages" data-i18n="common.tray.reset">絞り込みを外す</a>"#,
+    ] {
+        assert!(page.contains(tag), "{tag}: {page}");
+    }
+}
+
+/// 探す欄: 探す字（`q`）を ListMessages に渡す（前後の空白は落とす。空は渡さない）。欄は今の条件を運び、探す字と
+/// 続きの印は運ばない。探す字だけでも「絞り込みを外す」を出す。
+#[tokio::test]
+async fn 探す欄は_今の条件を運び_探す字を一覧の問いに渡す() {
+    let app = start(json!({ "messages": [] }), facets()).await;
+    let page = app
+        .html("/messages?project=p&to=a%20b&q=%20%E5%9B%B3%20&at=6d65")
+        .await;
+    assert_eq!(
+        asked(&app, "/api/messages"),
+        pairs([
+            ("maxResults", "200"),
+            ("nextToken", "6d65"),
+            ("project", "p"),
+            ("q", "図"),
+            ("to", "a b"),
+        ])
+    );
+    assert!(
+        page.contains(concat!(
+            r#"<form action="/messages" method="get">"#,
+            "\n",
+            r#"<input type="hidden" name="project" value="p">"#,
+            "\n",
+            r#"<input type="hidden" name="to" value="a b">"#,
+            "\n",
+            r#"<input type="search" name="q" value="図" placeholder="名と本文を探す" aria-label="名と本文を探す" data-i18n-attr="placeholder:messages.search.placeholder;aria-label:messages.search.placeholder">"#,
+            "\n",
+            r#"<button data-i18n="messages.search.submit">探す</button>"#,
+        )),
+        "{page}"
+    );
+
+    let app = start(json!({ "messages": [] }), facets()).await;
+    let page = app.html("/messages?q=%E5%9B%B3").await;
+    assert!(page.contains("絞り込みを外す"), "{page}");
+    let app = start(json!({ "messages": [] }), facets()).await;
+    let page = app.html("/messages?q=%20").await;
+    assert_eq!(asked(&app, "/api/messages"), pairs([("maxResults", "200")]));
+    assert!(page.contains(r#"name="q" value="""#), "{page}");
+    assert!(!page.contains("絞り込みを外す"), "{page}");
 }
 
 /// 続きがあれば（答えに nextToken）、同じ条件に続きの印を付けた link を出す。

@@ -3,10 +3,12 @@
 //!
 //! - pagetray は、ほかの道具（roster）が配ったメッセージの記録を見せるだけ。callboard は、その記録を pagetray の API
 //!   （ListMessages と GetMessageFacets）で読んで出す。状態は、pagetray の答えの字を、画面の字にして出す。
-//! - 絞り込みは link で動き、条件は URL に出る。引数は `project`・`key`・`to`・`from`・`state`・`at`（続きの印。ListMessages の
-//!   `nextToken`）。空は書かないのと同じ。知らない `state` と、知らない引数は無視する（pagetray の画面と同じ）。
+//! - 絞り込みは link と探す欄で動き、条件は URL に出る。引数は `project`・`key`・`to`・`from`・`state`・`q`（探す字）・`at`
+//!   （続きの印。ListMessages の `nextToken`）。空は書かないのと同じ。知らない `state` と、知らない引数は無視する（pagetray の画面と同じ）。
 //!   値の形は pagetray が確かめる（断られたら、pagetray の訳を書いた 400 の画面）。
-//! - 「まだ届いていない n 件」と絞り込みの候補は、絞りに関わらず置き場の全部（GetMessageFacets の答えのまま）。
+//! - 「まだ届いていない n 件」と絞り込みの候補（状態・project）は、絞りに関わらず置き場の全部（GetMessageFacets の
+//!   答えのまま）。受け手・送り手・Key の候補は並べない（名は数百あり、並べても選べないため。t-qxas）。受け手・送り手は
+//!   行の名を押して絞り、今の絞りは操作の帯の札に出す（札を押すと、その絞りだけ外す）。
 //! - 字はみな HTML として逃がす（本文も。HTML として出さない）。
 //! - script（`static/messages.js`）が無くても一覧は動く。script は、新着の知らせで一覧の列と絞り込みの列を差し替える。
 use std::sync::Arc;
@@ -70,19 +72,22 @@ struct View {
     from: Option<String>,
     /// 状態（[`STATES`] の字）。
     state: Option<String>,
+    /// 探す字（本文・送り手・受け手に含む物。前後の空白は落とす）。
+    q: Option<String>,
     /// 並びの続きの印（前の頁の答えの `nextToken`）。
     at: Option<String>,
 }
 
 impl View {
     /// 引数の名と、その値の置き場（URL に出す順）。
-    fn fields(&mut self) -> [(&'static str, &mut Option<String>); 6] {
+    fn fields(&mut self) -> [(&'static str, &mut Option<String>); 7] {
         [
             ("project", &mut self.project),
             ("key", &mut self.key),
             ("to", &mut self.to),
             ("from", &mut self.from),
             ("state", &mut self.state),
+            ("q", &mut self.q),
             ("at", &mut self.at),
         ]
     }
@@ -102,6 +107,7 @@ impl View {
             *field = Some(value).filter(|v| !v.trim().is_empty());
         }
         view.state = view.state.filter(|s| state_label(s).is_some());
+        view.q = view.q.map(|q| q.trim().to_owned());
         Ok(view)
     }
 
@@ -133,6 +139,9 @@ impl View {
     }
 }
 
+/// 条件 1 つの置き場を指す物（候補の組と札が、どの条件を変えるかを言う）。
+type Field = fn(&mut View) -> &mut Option<String>;
+
 /// 絞り込みの列の、候補 1 つ。
 struct Choice {
     label: Text,
@@ -147,6 +156,13 @@ struct FilterGroup {
     choices: Vec<Choice>,
 }
 
+/// 操作の帯の札 1 つ（今の絞り 1 つ）。押すと、その絞りだけ外す。
+struct Tag {
+    title: Text,
+    value: String,
+    href: String,
+}
+
 /// 一覧の列の、メッセージ 1 件分。
 struct Row {
     project: String,
@@ -158,6 +174,9 @@ struct Row {
     heading: String,
     from: String,
     to: String,
+    /// その送り手・受け手で絞った一覧の URL（今の条件に重ねる）。
+    from_href: String,
+    to_href: String,
     /// 本文（字のまま。template が逃がす）。
     text: String,
     /// 長い本文の頭（改行を空白にした、初めの [`HEAD_CHARS`] 字。切った時は後ろに「…」）。短い本文には無い。
@@ -199,6 +218,10 @@ struct MessagesPage<'a> {
     reload_href: String,
     reset_href: String,
     filtered: bool,
+    /// 探す欄に出す字と、探す欄が運ぶ今の条件（探す字と続きの印のほか）。
+    q: String,
+    hidden: Pairs,
+    tags: Vec<Tag>,
     filters: Vec<FilterGroup>,
     rows: Vec<Row>,
     more_href: Option<String>,
@@ -255,6 +278,7 @@ async fn page(
         to: view.to.clone(),
         from: view.from.clone(),
         state: view.state.clone(),
+        q: view.q.clone(),
         after: view.at.clone(),
         limit: PAGE_SIZE,
     };
@@ -275,27 +299,25 @@ async fn page(
         .find(|c| c.value == "waiting")
         .map_or(0, |c| c.count);
     // 候補の並び。押すと今の条件に重ね、選んである候補をもう 1 度押すと外す。`show` が、候補の字を決める（値そのものか、状態の字）。
-    let group = |title,
-                 counts: Vec<FacetCount>,
-                 field: fn(&mut View) -> &mut Option<String>,
-                 show: fn(&str) -> Text| FilterGroup {
-        title: Text::new(title),
-        choices: counts
-            .into_iter()
-            .map(|c| {
-                let mut probe = view.clone();
-                let active = field(&mut probe).as_deref() == Some(c.value.as_str());
-                let label = show(&c.value);
-                let next = (!active).then_some(c.value);
-                Choice {
-                    label,
-                    count: c.count,
-                    href: view.with(|v| *field(v) = next),
-                    active,
-                }
-            })
-            .collect(),
-    };
+    let group =
+        |title, counts: Vec<FacetCount>, field: Field, show: fn(&str) -> Text| FilterGroup {
+            title: Text::new(title),
+            choices: counts
+                .into_iter()
+                .map(|c| {
+                    let mut probe = view.clone();
+                    let active = field(&mut probe).as_deref() == Some(c.value.as_str());
+                    let label = show(&c.value);
+                    let next = (!active).then_some(c.value);
+                    Choice {
+                        label,
+                        count: c.count,
+                        href: view.with(|v| *field(v) = next),
+                        active,
+                    }
+                })
+                .collect(),
+        };
     Ok(MessagesPage {
         css: &CSS_HREF,
         nav: app.nav.at(Screen::Messages),
@@ -311,9 +333,17 @@ async fn page(
         waiting_active: view.state.as_deref() == Some("waiting"),
         reload_href: view.with(|_| {}),
         reset_href: View::default().href(),
-        filtered: [&view.project, &view.key, &view.to, &view.from, &view.state]
-            .iter()
-            .any(|v| v.is_some()),
+        filtered: view.with(|_| {}) != PATH,
+        q: view.q.clone().unwrap_or_default(),
+        hidden: {
+            let mut kept = view.clone();
+            (kept.q, kept.at) = (None, None);
+            kept.fields()
+                .into_iter()
+                .filter_map(|(name, value)| Some((name.to_owned(), value.clone()?)))
+                .collect()
+        },
+        tags: tags(&view),
         filters: vec![
             // 状態の候補は、値でなく画面の字で出す（並びは pagetray の答えの順: 決まった順で、件数が 0 の物は無い）。
             group(
@@ -323,31 +353,13 @@ async fn page(
                 |s| state_label(s).map_or_else(|| Text::plain(s), |(_, label)| label),
             ),
             group(
-                "filters.recipient",
-                facets.to,
-                |v| &mut v.to,
-                |s| Text::plain(s),
-            ),
-            group(
-                "filters.sender",
-                facets.from,
-                |v| &mut v.from,
-                |s| Text::plain(s),
-            ),
-            group(
-                "filters.key",
-                facets.keys,
-                |v| &mut v.key,
-                |s| Text::plain(s),
-            ),
-            group(
                 "filters.project",
                 facets.projects,
                 |v| &mut v.project,
                 |s| Text::plain(s),
             ),
         ],
-        rows: found.messages.into_iter().map(row).collect(),
+        rows: found.messages.into_iter().map(|m| row(m, &view)).collect(),
         more_href,
     })
 }
@@ -369,7 +381,28 @@ fn head(text: &str) -> Option<String> {
     })
 }
 
-fn row(m: Message) -> Row {
+/// 今の絞りの札（受け手・送り手・Key・探す字。絞っている物だけ）。
+fn tags(view: &View) -> Vec<Tag> {
+    let fields: [(&str, Field); 4] = [
+        ("filters.recipient", |v| &mut v.to),
+        ("filters.sender", |v| &mut v.from),
+        ("filters.key", |v| &mut v.key),
+        ("messages.search.tag", |v| &mut v.q),
+    ];
+    fields
+        .into_iter()
+        .filter_map(|(title, field)| {
+            let value = field(&mut view.clone()).clone()?;
+            Some(Tag {
+                title: Text::new(title),
+                value,
+                href: view.with(|v| *field(v) = None),
+            })
+        })
+        .collect()
+}
+
+fn row(m: Message, view: &View) -> Row {
     let (state, state_label) = state_label(&m.state).map_or(("", None), |(s, l)| (s, Some(l)));
     Row {
         head: head(&m.text),
@@ -393,6 +426,8 @@ fn row(m: Message) -> Row {
         id: m.id,
         key: m.key.unwrap_or_default(),
         heading: m.heading,
+        from_href: view.with(|v| v.from = Some(m.from.clone())),
+        to_href: view.with(|v| v.to = Some(m.to.clone())),
         from: m.from,
         to: m.to,
         text: m.text,
@@ -424,6 +459,14 @@ mod tests {
             "/messages?to=a%20b%3Fc%26d%23e%2Ff&state=waiting&at=6d65"
         );
         assert_eq!(view.with(|v| v.to = None), "/messages?state=waiting");
+        // 探す字は前後の空白を落とし、続きの印の前に出す。
+        let view = View::read(pairs([("q", " 相関図 "), ("at", "6d65"), ("to", "tpm")]))
+            .ok()
+            .unwrap();
+        assert_eq!(
+            view.href(),
+            "/messages?to=tpm&q=%E7%9B%B8%E9%96%A2%E5%9B%B3&at=6d65"
+        );
         assert_eq!(View::default().href(), "/messages");
     }
 
@@ -434,12 +477,39 @@ mod tests {
             ("state", "done"),
             ("nope", "1"),
             ("key", "K"),
+            ("q", " "),
         ]))
         .ok()
         .unwrap();
         assert_eq!(view.href(), "/messages?key=K");
         // 同じ名を 2 度書いた物は断る（空の値でも）。
         assert!(View::read(pairs([("to", "a"), ("to", "")])).is_err());
+    }
+
+    #[test]
+    fn 札は_絞っている物だけで_押すとその絞りだけ外す() {
+        assert!(tags(&View::default()).is_empty());
+        // 状態と project は左の列に出るので、札にしない。
+        let view = View::read(pairs([
+            ("to", "tpm"),
+            ("q", "図"),
+            ("state", "waiting"),
+            ("at", "6d65"),
+        ]))
+        .ok()
+        .unwrap();
+        let tags: Vec<(String, String)> =
+            tags(&view).into_iter().map(|t| (t.value, t.href)).collect();
+        assert_eq!(
+            tags,
+            [
+                (
+                    "tpm".to_owned(),
+                    "/messages?state=waiting&q=%E5%9B%B3".to_owned()
+                ),
+                ("図".to_owned(), "/messages?to=tpm&state=waiting".to_owned()),
+            ]
+        );
     }
 
     #[test]

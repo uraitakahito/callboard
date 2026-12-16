@@ -2,6 +2,10 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+- **メッセージの一覧の絞り込み**（t-qxas）: 絞り込みの列から、受け手・送り手・Key の候補の並びを外した（列は状態と project だけ）。前は、名が 100 行ずつ 3 組並び、ほとんどが課題の Key で、名の 8 割は 100 行の外で選べなかった。代わりに、行の「送り手 → 受け手」の名を押すと、その名で絞る。操作の帯に探す欄（引数 `q`。本文・送り手・受け手に含む字。pagetray の `ListMessages` の `q` に渡す。Key は探さない）と、今の絞りの札（「受け手: tpm ×」。押すと、その絞りだけ外す）を足した。引数 `to`・`from`・`key` は今までどおり（相関図の盤の link はそのまま働く）。道・設定・呼ぶ先の要る版は同じ。訳の鍵は `messages.search.*`・`messages.tagRemove`・`messages.bySender`・`messages.byRecipient` を足した。
+
 ## 5.5.0
 
 相関図に、額と effort を足す（t-ktwr）。前は、どのセッションがいつ多く使ったか・どの effort で動いているかを、図から読めなかった。道と設定は 5.4.1 と同じ。呼ぶ先の要る版も同じ（額は castlist の `ListUsage` で読む。castlist 2.1.0 から在り、セッションの一覧の額の列がもう使っている）。image を `ghcr.io/uraitakahito/callboard:v5.5.0` にして起こし直す。
