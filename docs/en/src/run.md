@@ -7,7 +7,7 @@ Run the release image with Apple Container (the `container` CLI). Publish it onl
 
 | Item | Value |
 |---|---|
-| image | `ghcr.io/uraitakahito/callboard:v<version>` (the release has the digest; arm64) |
+| image | `ghcr.io/uraitakahito/callboard:latest` (the newest release; each version also has `:v<version>`, and the release has the digest; arm64) |
 | container | `callboard` (`127.0.0.1:8803` → 8080 inside; memory is 200 MiB, the lower limit of Apple Container; 1 CPU) |
 | URL | `http://127.0.0.1:8803/` from a browser on the host (the Home screen) |
 | data | none (no database, no volume) |
@@ -38,8 +38,8 @@ Settings are passed as environment variables. They are read once at startup. If 
 ## Start
 
 ```sh
-container image pull ghcr.io/uraitakahito/callboard:v<version>
-container run -d --name callboard -p 127.0.0.1:8803:8080 -m 200M -c 1 -e CALLBOARD_CASTLIST_URL=http://castlist.box:8080 -e CALLBOARD_ARTIFACT_SHELF_URL=http://artifact-shelf.box:8080 -e CALLBOARD_PAGETRAY_URL=http://pagetray.box:8080 ghcr.io/uraitakahito/callboard:v<version>
+container image pull ghcr.io/uraitakahito/callboard:latest
+container run -d --name callboard -p 127.0.0.1:8803:8080 -m 200M -c 1 -e CALLBOARD_CASTLIST_URL=http://castlist.box:8080 -e CALLBOARD_ARTIFACT_SHELF_URL=http://artifact-shelf.box:8080 -e CALLBOARD_PAGETRAY_URL=http://pagetray.box:8080 ghcr.io/uraitakahito/callboard:latest
 ```
 
 - castlist is reached by its container name `castlist.box`, artifact-shelf by `artifact-shelf.box` and pagetray by `pagetray.box` (on the default network, the DNS of Apple Container answers names in the domain `box`; a name without the domain is not resolved).
@@ -55,7 +55,7 @@ container stop callboard
 container start callboard
 ```
 
-To upgrade, stop and delete the container, then run the `container run` line in "Start" with the new version. callboard holds no data, so there is nothing to copy or migrate. To roll back, do the same with the previous version.
+To upgrade, stop and delete the container, then run the two lines in "Start" (pull `latest` again with `container image pull`, then `container run`). `latest` stays at the version you pulled last, so if you skip the pull, the previous version starts. callboard holds no data, so there is nothing to copy or migrate. To roll back, replace `latest` in the two lines in "Start" with the previous version's `v<version>` and do the same (released versions are in CHANGELOG.md and the releases).
 
 ```sh
 container stop callboard

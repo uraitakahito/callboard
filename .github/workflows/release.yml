@@ -4,6 +4,7 @@ name: release
 # image は public になる。だから、確かめ（check）と置く（push）を別の job にし、
 #   - check: 書き込みの権限を持たない。tag と版・image の build・中身の一覧・設定・秘密の走査・動くかを見て、image を file にして渡す
 #   - push: check が通った時だけ動く。渡された file（確かめたその image）を、作り直さずに置き、release に digest と中身の一覧を書く
+#   - latest: push が通り、tag が rc を除いていちばん新しい版の時だけ、置いたその image（digest）に tag latest も付ける
 #   - docs: push が通った時だけ、docs の workflow（docs.yml）を呼び、本を GitHub Pages に出す
 # とする。確かめが 1 つでも落ちれば、push は動かず、何も外に出ない（本も、出ていない版を指す物は出さない）。image は手で出さない（docs/src/release.md の「release を出す」）。
 # callboard に CLI は無いので、release に付ける file も無い。
@@ -26,6 +27,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     outputs:
       sha256: ${{ steps.save.outputs.sha256 }}
+      latest: ${{ steps.newest.outputs.latest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,6 +36,10 @@ jobs:
         run: |
           ci/check-release-version.sh "$GITHUB_REF_NAME"
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "tag が main の上に無い" >&2; exit 1; }
+      # rc と、新しい版の後に出した古い版の直しには、latest を付けない（latest は、いつも出したいちばん新しい版を指す）。
+      - name: tag が、rc を除いていちばん新しい版か（latest を付けるか）
+        id: newest
+        run: echo "latest=$(ci/is-newest-release.sh "$GITHUB_REF_NAME")" >> "$GITHUB_OUTPUT"
       - name: 元の image と相手の image を先に取る（registry との通信が切れたら、取りだけをやり直す）
         run: ci/pull-image.sh Containerfile ci/upstream.env
       # 出どころの記録（provenance・SBOM）は付けない。付ける時は、中身を見てから。
@@ -72,6 +78,8 @@ jobs:
   push:
     needs: check
     runs-on: ubuntu-24.04-arm
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     permissions:
       contents: write # release を書く
       packages: write # image を置く
@@ -119,12 +127,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DIGEST: ${{ steps.push.outputs.digest }}
+          LATEST: ${{ needs.check.outputs.latest }}
         run: |
           {
             echo "image: \`$IMAGE:$GITHUB_REF_NAME\`"
             echo
             echo "digest: \`$DIGEST\`"
             echo
+            if [ "$LATEST" = true ]; then echo "この image には tag \`latest\` も付ける（job \`latest\`）。"; echo; fi
             case "$GITHUB_REF_NAME" in
               *-rc.*) echo "rc: 次の版の候補（pre-release）。"; echo ;;
             esac
@@ -137,6 +147,38 @@ jobs:
           prerelease=()
           case "$GITHUB_REF_NAME" in *-rc.*) prerelease=(--prerelease) ;; esac
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag "${prerelease[@]}"
+  latest:
+    # 版の tag を打たずに image を取れるように（docs の「動かす」の命令をそのまま写せるように）、いちばん新しい版の image に latest も付ける。
+    # 置くのは push が置いたその image（digest で取った物）で、作り直さない。job を分けるのは、ここだけが落ちた時に
+    # `gh run rerun <id> --failed` でこの job だけを流し直せるようにするため（push を流し直すと「同じ tag がもうある」で落ちる）。
+    needs: [check, push]
+    if: needs.check.outputs.latest == 'true'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      packages: write # tag latest を置く
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: ci
+          persist-credentials: false
+      - name: 置いた image を digest で取る（registry との通信が切れたら、取りだけをやり直す）
+        env:
+          DIGEST: ${{ needs.push.outputs.digest }}
+        run: |
+          test -n "$DIGEST"
+          echo "$IMAGE@$DIGEST" > "$RUNNER_TEMP/pushed.txt"
+          ci/pull-image.sh "$RUNNER_TEMP/pushed.txt"
+      - name: tag latest を置き、置いた物が同じ digest か
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DIGEST: ${{ needs.push.outputs.digest }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "$IMAGE@$DIGEST" "$IMAGE:latest"
+          docker push "$IMAGE:latest" | tee "$RUNNER_TEMP/latest.txt"
+          docker logout ghcr.io
+          got=$(grep -oE 'digest: sha256:[0-9a-f]{64}' "$RUNNER_TEMP/latest.txt" | cut -d' ' -f2)
+          test "$got" = "$DIGEST" || { echo "latest の digest（${got:-無い}）が、置いた版の digest（$DIGEST）と違う" >&2; exit 1; }
   docs:
     # 本（run.md の「動かす」の版）は、image を置き release を書けた時だけ出す。push が落ちれば呼ばない（t-kt48）。
     # 呼ばれる側の job deploy が pages・id-token を使うので、ここで渡す（呼ばれる側は、ここで渡した物より広くはなれない）。
