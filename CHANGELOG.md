@@ -4,12 +4,16 @@
 
 ## Unreleased
 
-相関図のカメラの釦を消す版（t-tqgp。Product Manager の言葉: 「相関図のこのボタンは不要です。削除してください。」）。道・設定・呼ぶ先の要る版は 5.5.0 と同じ。
+- **メッセージの一覧の絞り込み**（t-qxas）: 絞り込みの列から、受け手・送り手・Key の候補の並びを外した（列は状態と project だけ）。前は、名が 100 行ずつ 3 組並び、ほとんどが課題の Key で、名の 8 割は 100 行の外で選べなかった。代わりに、行の「送り手 → 受け手」の名を押すと、その名で絞る。操作の帯に探す欄（引数 `q`。本文・送り手・受け手に含む字。pagetray の `ListMessages` の `q` に渡す。Key は探さない）と、今の絞りの釦（「受け手: tpm ×」。押すと、その絞りだけ外す）を足した。引数 `to`・`from`・`key` は今までどおり（相関図のパネルの link はそのまま働く）。今選んでいる状態・project は、件数が 0 になっても列に残る（押すと外せる）。道・設定・呼ぶ先の要る版は同じ。訳の鍵は `messages.search.*`・`messages.tagRemove`・`messages.bySender`・`messages.byRecipient` を足した。
+
+## 5.5.1
+
+相関図のカメラの釦を消す版（t-tqgp。Product Manager の言葉: 「相関図のこのボタンは不要です。削除してください。」）。道・設定・呼ぶ先の要る版は 5.5.0 と同じ（image を `ghcr.io/uraitakahito/callboard:v5.5.1` にして起こし直す）。
 
 - **カメラの釦**: 図の上の「横から」「正面から」「動いている課題へ」（英語は「Side」「Front」「Go to running issues」）の 3 つを消した。カメラは今までどおり初めは横から見て、ドラッグで回し、ホイールで寄る。
 - 訳の鍵 `network.views.*` を消した。
 - **「盤」を「パネル」に**: 相関図の図の横に出す、選んだセッションと課題の中身の枠の呼び名を、「盤」から「パネル」にした（「セッションのパネル」「課題のパネル」。英語の画面と本は、前から panel）。画面の日本語の字は、図の説明の文と、「課題 `<Key>`（課題のパネルへ）」「課題のパネルの読みが時間内に終わりませんでした。頁を読み直してください。」「セッションのパネルを読めませんでした（訳）」を替えた（訳の鍵 `network.legend`・`profile.related.task`・`network.task.slow`・`network.js.panelFailed`。鍵は同じ）。本（日本語）と code の注も合わせた。道・訳の鍵・code の名（panel）は替えない。この file の前の版の節は「盤」のまま（出した版の記録）で、`ci/check-wording.sh` は、ほかの所の「盤」を止める。
-- **メッセージの一覧の絞り込み**（t-qxas）: 絞り込みの列から、受け手・送り手・Key の候補の並びを外した（列は状態と project だけ）。前は、名が 100 行ずつ 3 組並び、ほとんどが課題の Key で、名の 8 割は 100 行の外で選べなかった。代わりに、行の「送り手 → 受け手」の名を押すと、その名で絞る。操作の帯に探す欄（引数 `q`。本文・送り手・受け手に含む字。pagetray の `ListMessages` の `q` に渡す。Key は探さない）と、今の絞りの釦（「受け手: tpm ×」。押すと、その絞りだけ外す）を足した。引数 `to`・`from`・`key` は今までどおり（相関図のパネルの link はそのまま働く）。道・設定・呼ぶ先の要る版は同じ。訳の鍵は `messages.search.*`・`messages.tagRemove`・`messages.bySender`・`messages.byRecipient` を足した。
+- **client の作り直し**: castlist と four-keys の client を、castlist 5.1.1・four-keys 0.2.1 の定義で作り直した（t-3xtr）。足された操作（`GetUsageFrame`・`PutImageVersions`・`DismissGap`）は呼ばないので、要る版は変わらない。CI で試す相手の image も、この 2 つの版にした。
 
 ## 5.5.0
 
