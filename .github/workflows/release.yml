@@ -34,6 +34,8 @@ jobs:
         run: |
           ci/check-release-version.sh "$GITHUB_REF_NAME"
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "tag が main の上に無い" >&2; exit 1; }
+      - name: 元の image と相手の image を先に取る（registry との通信が切れたら、取りだけをやり直す）
+        run: ci/pull-image.sh Containerfile ci/upstream.env
       # 出どころの記録（provenance・SBOM）は付けない。付ける時は、中身を見てから。
       # label は、もう public な値の 3 つだけ（ci/check-image.sh が名を突き合わせる）。ARG・--build-arg・--secret は使わない。
       - name: image を作る

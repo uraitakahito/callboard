@@ -38,6 +38,8 @@ jobs:
       - run: ci/test-check-wording.sh
       # release の workflow が使う、tag と版の突き合わせ（ci/check-release-version.sh）の試験。
       - run: ci/test-check-release-version.sh
+      # image の取りのやり直し（ci/pull-image.sh）の試験。偽の docker で、途中で落ちる・止まる・在らない、を見る。
+      - run: ci/test-pull-image.sh
       # 取り込んだ外の JavaScript（static/vendor/）が、npm に出ている物と同じか（static/vendor/SOURCES.md）。
       - run: ci/check-vendor.sh
       # 見張りが、違いを本当に当てるか（当てなければ落とす）。どれも、落ちた訳（NG の行）まで見る。
@@ -159,7 +161,8 @@ jobs:
     # callboard の画面を、出した版の castlist・artifact-shelf・pagetray・four-keys を相手に、本物の browser（Chromium）で見る（e2e/ の Playwright の試験）。
     # 相手の castlist・artifact-shelf・pagetray・four-keys は、出した版の image（arm64）から取り出した binary なので、同じ種類の runner で流す。
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
+    # ふだんは 7 分ほど。image の取り直し（ci/pull-image.sh。8 分まで）が入っても切れない長さにする。
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -167,6 +170,8 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
       - name: 試験が起こす callboard を作る
         run: cargo build --locked --bin callboard-server
+      - name: 相手の image を先に取る（registry との通信が切れたら、取りだけをやり直す）
+        run: ci/pull-image.sh ci/upstream.env
       - name: 相手の castlist・artifact-shelf・pagetray・four-keys の binary を、出した版の image から取り出す
         run: |
           ci/castlist-binary.sh "$RUNNER_TEMP/castlist-server"
@@ -216,6 +221,8 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 元の image と相手の image を先に取る（registry との通信が切れたら、取りだけをやり直す）
+        run: ci/pull-image.sh Containerfile ci/upstream.env
       # 出どころの記録（provenance・SBOM）は付けない。付ける時は、中身を見てから。
       - run: docker build --provenance=false --sbom=false -t callboard:ci -f Containerfile .
       - name: gitleaks を入れる（版と checksum を固定）
