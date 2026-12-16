@@ -4,7 +4,7 @@
 //! 真ん中の軸のセッション・目盛り・線）は、callboard が castlist から組んで [`LANES_PATH`] で返す（browser は castlist に直には聞かない。
 //! CSP の `connect-src 'self'`）。期間は「稼働した期間」（既定は直近 24 時間）。
 //!
-//! 点を押すと、図の横に選んだセッションのパネル（[`super::session_panel`]。プロフィールと同じ中身）を出す（t-q7bu）。頁は `?session=<id>` で
+//! 点を押すと、図の横に選んだセッションのパネル（[`super::session_panel`]）を出す（t-q7bu）。頁は `?session=<id>` で
 //! パネルごと出し、script は断片の道（[`PANEL_ROUTE`]）からパネルだけを引いて差し替える。
 use std::collections::BTreeMap;
 use std::sync::Arc;
