@@ -27,13 +27,13 @@ esac
 FAKE
 chmod +x "$work/bin/docker"
 
-a=docker.io/library/rust:1-alpine@sha256:$(printf 'a%.0s' $(seq 1 64))
+a=public.ecr.aws/docker/library/rust:1-alpine@sha256:$(printf 'a%.0s' $(seq 1 64))
 b=ghcr.io/example/b@sha256:$(printf 'b%.0s' $(seq 1 64))
-printf '# FROM docker.io/library/old@sha256:%s\nFROM %s AS build\nRUN true\nFROM scratch\n' "$(printf 'c%.0s' $(seq 1 64))" "$a" >"$work/Containerfile"
+printf '# FROM public.ecr.aws/docker/library/old@sha256:%s\nFROM %s AS build\nRUN true\nFROM scratch\n' "$(printf 'c%.0s' $(seq 1 64))" "$a" >"$work/Containerfile"
 printf '# 注\nB_IMAGE=%s\nB_VERSION=1.0.0\n' "$b" >"$work/upstream.env"
 printf '%s\n' "$b" >"$work/pushed.txt"
 printf 'FROM scratch\n' >"$work/none"
-printf 'FROM docker.io/library/rust:1-alpine\n' >"$work/nodigest"
+printf 'FROM public.ecr.aws/docker/library/rust:1-alpine\n' >"$work/nodigest"
 
 # $1 は場合の名、$2 は期待する exit、$3 は期待する docker pull の回数、$4 は出力に在るべき字（空なら見ない）、
 # $5 は偽の docker の筋書き、残りは script の引数。
@@ -54,7 +54,7 @@ expect() {
   fi
 }
 
-dns='failed to do request: Get "https://registry-1.docker.io/v2/": dial tcp: lookup registry-1.docker.io on 127.0.0.53:53: server misbehaving'
+dns='failed to do request: Get "https://public.ecr.aws/v2/": dial tcp: lookup public.ecr.aws on 127.0.0.53:53: server misbehaving'
 eof='Error response from daemon: Get "https://ghcr.io/v2/": EOF'
 
 expect "2 つの file の image を 1 度ずつ取る" 0 2 "" ok "$work/Containerfile" "$work/upstream.env"
@@ -82,6 +82,10 @@ total=3 expect "長さを使い切るまで取り直し、それでも取れな�
 $eof
 $eof
 $eof" "$work/upstream.env"
+expect "取りすぎの断り（login とは別）は、待って取り直す" 0 2 "::warning::" "toomanyrequests: Rate exceeded" "$work/Containerfile"
+# login の断りは、待っても直らず、続けると断りが長引きうるので、取り直さずに落ちる。
+expect "login が断られたら、すぐ落ちる" 1 1 "login を断った" "unauthorized: incorrect username or password" "$work/Containerfile"
+expect "login の断りが続いて止められた時も、すぐ落ちる" 1 1 "login を断った" "toomanyrequests: too many failed login attempts for username or IP address" "$work/Containerfile"
 # 書き違いは、待っても直らないので、取り直さずに落ちる。
 expect "digest の物が無ければ、すぐ落ちる" 1 1 "::error::" "Error response from daemon: manifest unknown" "$work/upstream.env"
 expect "在らない image は、すぐ落ちる" 1 1 "::error::" "Error response from daemon: pull access denied for nope, repository does not exist or may require 'docker login'" "$work/Containerfile"
