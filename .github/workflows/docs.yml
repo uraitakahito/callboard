@@ -41,6 +41,7 @@ jobs:
       - name: 本を作る
         # 日本語の本（docs/）を先に作る（mdbook は出力の folder を空にしてから作る）。英語の本（docs/en/）は、その下の en/ に出す。
         run: |
+          cmp docs/tables.css docs/en/tables.css   # 2 冊の表の幅は同じ file の写し
           mdbook build docs
           mdbook build docs/en
           test -f docs/book/index.html

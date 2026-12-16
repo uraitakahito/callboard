@@ -10,6 +10,8 @@ src = "src"
 build-dir = "../book/en"
 
 [output.html]
+# Table width (tables may be wider than the text). Same content as the Japanese book's docs/tables.css.
+additional-css = ["tables.css"]
 git-repository-url = "https://github.com/uraitakahito/callboard"
 edit-url-template = "https://github.com/uraitakahito/callboard/edit/main/docs/en/{path}"
 site-url = "/callboard/en/"

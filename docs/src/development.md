@@ -47,7 +47,7 @@ ci/gen.sh --lock                                                   # 生成器�
 | `vendor/network3d/` | 相関図の 3D の library を esbuild で束ねる所（版を固めた `package.json` と lock・入口・束ねる手順）。image には入らない |
 | `e2e/` | 画面の browser の試験（Playwright） |
 | `ci/` | 生成（`gen.sh`）と、出す image に入ってよい物だけが入っているか・動くかを見る script |
-| `docs/` | この本（mdBook。日本語）。`docs/en/` は英語の本（日本語の本の訳。章は同じ。「動かす」は今の設定と手順だけを書く。食い違う時は日本語の本を正とする）。Pages では、日本語の本が `/callboard/`、英語の本が `/callboard/en/` |
+| `docs/` | この本（mdBook。日本語）。`docs/en/` は英語の本（日本語の本の訳。章は同じ。「動かす」は今の設定と手順だけを書く。食い違う時は日本語の本を正とする）。Pages では、日本語の本が `/callboard/`、英語の本が `/callboard/en/`。表の幅は `docs/tables.css`（英語の本は同じ中身の `docs/en/tables.css`。表は本文より広く、頁の幅の 1000px まで出る） |
 
 ## 定義と生成
 
