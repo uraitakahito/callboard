@@ -58,11 +58,6 @@
 </ul>
 </section>
 <p id="network-cost" class="legend" aria-live="polite" hidden></p>
-<div id="network-views" class="network-views" hidden>
-<button type="button" data-view="side" data-i18n="network.views.side">{{ "network.views.side"|t }}</button>
-<button type="button" data-view="front" data-i18n="network.views.front">{{ "network.views.front"|t }}</button>
-<button type="button" data-view="live" data-i18n="network.views.live">{{ "network.views.live"|t }}</button>
-</div>
 <div id="network-main" class="network-main{% if panel.is_some() %} with-panel{% endif %}">
 <div class="network-wrap">
 <div id="network" class="network" data-src="{{ data_src }}" role="img" aria-label="{{ "network.heading"|t }}" data-i18n-attr="aria-label:network.heading"></div>

@@ -1,19 +1,57 @@
 # callboard
 
-castlist（セッションの台帳）・artifact-shelf（ページの置き場）・pagetray（メッセージの記録）・four-keys（開発の 4 つの数。任意）の画面をまとめるサーバー。
+[English](en/index.html)
+
+[castlist](https://github.com/uraitakahito/castlist)（セッションの台帳）・[artifact-shelf](https://github.com/uraitakahito/artifact-shelf)（ページの置き場）・[pagetray](https://github.com/uraitakahito/pagetray)（メッセージの記録）・[four-keys](https://github.com/uraitakahito/four-keys)（開発の 4 つの数。任意）の画面をまとめるサーバー。
 
 - 画面は callboard が持ち、castlist・artifact-shelf（ページの置き場）・pagetray（メッセージの記録）・four-keys（開発の 4 つの数）は API を通して使う。API の形は、それぞれの repo の Smithy の定義で決まり、callboard はその定義から作った client で呼ぶ。
 - data は持たない（DB も volume も無い）。止めても、起こし直しても、失う物は無い。
 - 画面は、サーバーが HTML を組んで返す。
 
-v5.5.0 を出した（image は `ghcr.io/uraitakahito/callboard:v5.5.0`。相関図で、セッションごとの管の太さで 1 時間ごとの額を、セッションの形の上の小さな点の数で effort を表し、課題の名と重ねた説明と図の上に額を出す（t-ktwr。前は、どのセッションがいつ多く使ったか・どの effort で動いているかを図から読めなかった）。5.4.1 で、課題 1 つのメッセージの画面の呼び名を「課題の筋」から「課題のやりとり」に、相関図の課題の盤の見出しを「課題の期間」にし、相関図の説明の文から奥行きの文を消した（t-hars）。5.4.0 で、相関図で課題の名を押すと、図の横に課題の盤（筋の始めと終わり・メッセージの数・筋のセッション）を出し、セッションの盤から課題とメッセージへ移れるようにした（t-fg7q。前は課題のやりとりの画面へ移った）。5.3.0 で、相関図で、セッションの色と形を役割で分け（TPM 黄の立方体・Staff Engineer 橙の三角錐など）、遠くの点も形が読めるよう大きく描く（t-ss4n。前は色が最新の model）。5.2.0 で、頭の帯で、今開いている画面の項目を、地を強調の色にした塊で示す（t-u84a。画面の写しでどの画面かがわかるように）。5.1.1 で、呼ぶ先の castlist・artifact-shelf・pagetray の client を、前の名を消した castlist 5.0.0 と、artifact-shelf 2.0.1・pagetray 4.0.1 の定義で作り直した（t-2gjz。castlist は 5.0.0 から、artifact-shelf は 2.0.1 から、pagetray は 4.0.1 から。画面は 5.1.0 と同じ）。5.1.0 で、画面と docs の Claude Code の session 1 つの呼び名を「アクター」から「セッション」（英語の画面は Session）に、課題を受け持つ者の呼び名を「担当」から「メンバー」に替え、前の道と引数（`/graph/network/actor/{id}`・`actor`）は今の名へ 308 で送る。呼ぶ先の castlist・artifact-shelf・pagetray を、新しいセッションの名で呼ぶ（t-2gjz。castlist は 4.1.0 から、artifact-shelf は 1.1.0 から、pagetray は 3.1.0 から）。5.0.0 で、セッションの一覧 `/actors/` とプロフィール `/actors/{id}` の頁を消し、前の道は相関図の表と盤へ 308 で送る（t-q7bu。外の URL は転送で開き続ける）。4.2.0 で、相関図の横に選んだセッションの盤（プロフィールと同じ中身）を、図の下に同じ絞りのセッションの表を出し、頁を離れずに読めるようにした（t-q7bu。表と盤は script と WebGL が無くても読める）。4.1.1 で、画面と docs の Claude Code の session 1 つの呼び名を、hexascope・castlist と同じ「アクター」にそろえ（英語の画面は actor。t-pmaz）、呼ぶ先の castlist の client を 3.0.0 の定義で作り直して、使用量の欄の前の名を読む道を外した（t-m4kv。使用量は castlist 2.5.0 から）。4.1.0 で、castlist の client を 2.5.0 の定義で作り直し、使用量の欄の新しい名（`apiRequestCount`・`peakTotalInputTokens`）を読むようにした（t-m4kv。画面の字は同じ）。4.0.2 で、使用量の画面・セッションの一覧・プロフィールの subagent と agent type の名を、Claude Code の名に揃えた（subagent・agent type・main。t-6j58。日本語でも訳さない）。4.0.1 で、使用量の画面・セッションの一覧・プロフィールの、1 つの API リクエストで送ったトークンの数の名を、Anthropic の呼び名の「total input tokens」（いちばん大きい物は「最大の total input tokens」）に、「回」を「API リクエスト」に揃えた（t-by27。日本語でも訳さない）。4.0.0 で、タイムラインの画面を消し、相関図の筋の上にセッションごとの帯（稼働した間。停止と再入で切れる）を足した（AI-47。前の道 `/graph/timeline` は相関図へ送る）。Four Keys の頁の直し（初めの週のリードタイム・長さの字）とトレイの画面の狭い幅の直し（3.2.1）。開発の 4 つの数（four-keys）を出す Four Keys の頁 `/four-keys/` と、入口の four-keys の節を足した（t-9gxu。聞く先 `CALLBOARD_FOUR_KEYS_URL` は任意）。相関図の「動いている課題へ」の寄る先を直した（AI-47）。相関図を「期間の筋」の時のトンネル（3D）にした（AI-47。奥行きが時刻・課題ごとの筋・動いている所が光る。WebGL で描く）。トークンの数を日本語の画面でも「121k」の形で出す（t-rhtq）。画面と設定で、ページの置き場を artifact-shelf の名で呼ぶ版（AI-63。設定 `CALLBOARD_PAGETRAY_LINK_URL` は `CALLBOARD_ARTIFACT_SHELF_LINK_URL` に名を替え、前の名が在れば起きない）。ページと file は artifact-shelf に、メッセージの記録は pagetray に、いつも分けて聞く（設定 `CALLBOARD_ARTIFACT_SHELF_URL` が要る。AI-59）。画面は日本語と英語で出す（1.1.0 から）。castlist と pagetray の画面は、1.0.0 でみな移し終えた。変えたことは repo の `CHANGELOG.md`）。今あるのは、入口（`/`。castlist・artifact-shelf・pagetray（3.2.0 から four-keys も。聞く先は任意）が生きているかと版、それぞれの画面への link）と、castlist から移した相関図（`/graph/network`。セッションの一覧 `/actors/` とプロフィール `/actors/{id}` は 5.0.0 で消し、相関図の下のセッションの表と、図の横のセッションの盤に移した。タイムライン `/graph/timeline` は 4.0.0 で消し、セッションごとの帯を相関図に移した。前の道は、どれも相関図へ送る）と、pagetray から移した 2 つの画面（メッセージの一覧 `/messages`・ページの一覧 `/pages/`）と、メッセージの記録を課題ごとに見る 2 つの画面（課題の一覧 `/messages/tasks`・課題のやりとり `/messages/tasks/{key}`）と、callboard で初めて作った使用量の画面（`/usage/`）と、開発の 4 つの数を出す Four Keys の頁（`/four-keys/`。3.2.0 から。four-keys の聞く先が要る）。castlist は 5.0.0 から、artifact-shelf は 2.0.1 から、pagetray は 4.0.1 からが要る（5.1.1 から。前の名を消した castlist 5.0.0 の定義で作った client で呼ぶ。t-2gjz）。
+<!-- release の時は、下の行の版と image の tag だけを替える。版ごとに変えたことは CHANGELOG.md に書き、ここには足さない。 -->
+v5.5.0 を出した（image は `ghcr.io/uraitakahito/callboard:v5.5.0`）。版ごとに変えたことは repo の [CHANGELOG.md](https://github.com/uraitakahito/callboard/blob/main/CHANGELOG.md)。
 
-## 守り
+## 画面
 
-castlist・pagetray と同じ守りを、callboard の入口に持つ。
+| 道 | 画面 | 読む先 |
+|---|---|---|
+| `/` | 入口。呼ぶ先が生きているかと版、それぞれの画面への link | みな |
+| `/graph/network` | 相関図。メンバーたちの起動の関わりを 3D で表示する。図の下にセッションの表、図の横にセッションのパネルと課題のパネル | castlist（課題のパネルのメッセージの数は pagetray） |
+| `/usage/` | 使用量。セッションが使ったトークンの数と額の表 | castlist |
+| `/messages` | メッセージの一覧 | pagetray |
+| `/messages/tasks` | 課題の一覧。メッセージの記録を課題ごとにまとめる | pagetray |
+| `/messages/tasks/{key}` | 課題のやりとり。課題 1 つのメッセージを、頼みから返事までの往復で並べる | pagetray |
+| `/pages/` | ページの一覧 | artifact-shelf |
+| `/four-keys/` | Four Keys。開発の 4 つの数（デプロイの頻度・変更のリードタイム・変更障害率・復元時間） | four-keys と castlist |
+
+消した画面の前の道（セッションの一覧 `/actors/`・プロフィール `/actors/{id}`・タイムライン `/graph/timeline`）は、相関図へ送る。画面ごとの決まりは [画面](ui.md)。
+
+## 動かす
+
+release の image を Apple Container（`container` CLI）で動かし、host の `127.0.0.1:8803` だけに出す。聞く先は環境変数で渡す。
+
+| 環境変数 | 聞く先 | 要るか |
+|---|---|---|
+| `CALLBOARD_CASTLIST_URL` | castlist | 必ず書く |
+| `CALLBOARD_ARTIFACT_SHELF_URL` | artifact-shelf | 必ず書く |
+| `CALLBOARD_PAGETRAY_URL` | pagetray | 必ず書く |
+| `CALLBOARD_FOUR_KEYS_URL` | four-keys | 任意 |
+
+起こす命令・ほかの設定・確かめ方は [動かす](run.md)。
+
+## セキュリティ
+
+castlist・pagetray と同じセキュリティの決まりを、callboard の入口に持つ。
 
 - host（callboard を動かす環境）の外からは届かない（`127.0.0.1` だけに出す）。`Host` が `127.0.0.1`・`localhost` でない要求と、`Origin` の付いた書く要求は 403（browser で開いたほかのページからの読み書きを断る物）。
 - 画面の応答には Content-Security-Policy を付け、callboard 自身が配る script と style だけを許す（inline の script と style も断る。form は callboard 自身へだけ送れる）。画面の字は日本語と英語で出す（サーバーが日本語を書き、英語はブラウザーの i18next が差し替える。JavaScript を切っても、相関図のほかは日本語で読める）。外の library（字の i18next と、相関図の 3D を描く three.js・3d-force-graph などを束ねた network3d。MIT・ISC・BSD-3-Clause・Apache-2.0）も CDN から読まず、npm の物と同じか（i18next）・lock から束ね直した物と同じか（network3d）を CI で確かめて callboard が配る。
 - 1 つの問い合わせは 5 秒まで（過ぎれば 503）、本文は 2 MiB まで（超えれば 413）。
 - castlist と pagetray には、browser から来た header（`Origin`・`Cookie` など）を渡さない。`Host: 127.0.0.1` で聞く。言語だけは、`ja` か `en` に直して `Accept-Language` で伝える（[画面](ui.md) の「呼ぶ先に頼む言語」）。
 - container を起こす・止める・版を上げるのは、DevOps Engineer メンバーだけ（repo の設定の `infra.callboard` は `tpm`。[動かす](run.md)）。
+
+## license
+
+MIT（[LICENSE](https://github.com/uraitakahito/callboard/blob/main/LICENSE)）。取り込んだ物の許しは次のとおり。
+
+- i18next（画面の字の多言語化）: MIT（[static/vendor/i18next-LICENSE](https://github.com/uraitakahito/callboard/blob/main/static/vendor/i18next-LICENSE)。出どころは [static/vendor/SOURCES.md](https://github.com/uraitakahito/callboard/blob/main/static/vendor/SOURCES.md)）
+- network3d（相関図の 3D の library を束ねた物）: MIT・ISC・BSD-3-Clause・Apache-2.0 の package から成る（[static/vendor/network3d-LICENSES.txt](https://github.com/uraitakahito/callboard/blob/main/static/vendor/network3d-LICENSES.txt)。束ねる元は [vendor/network3d/](https://github.com/uraitakahito/callboard/tree/main/vendor/network3d)）

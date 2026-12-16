@@ -11,7 +11,7 @@ Apple Container（`container` CLI）で、release の image を動かす。host�
 | container | `callboard`（`127.0.0.1:8803` → 中の 8080。メモリは Apple Container の下限の 200 MiB、CPU は 1） |
 | URL | host の browser から `http://127.0.0.1:8803/`（入口） |
 | data | 無い（DB も volume も持たない） |
-| 記録 | `container logs callboard`（stdout だけ。起きた時の行・止める合図・呼ぶ先に聞けなかった時の行・守りが断った要求の行。問い合わせごとの行は出さない） |
+| 記録 | `container logs callboard`（stdout だけ。起きた時の行・止める合図・呼ぶ先に聞けなかった時の行・セキュリティの層が断った要求の行。問い合わせごとの行は出さない） |
 
 ## 設定
 
@@ -49,8 +49,8 @@ container run -d --name callboard -p 127.0.0.1:8803:8080 -m 200M -c 1 -e CALLBOA
 - four-keys の 4 つの数も出す所（four-keys の container `four-keys.box` が動いている所）では、上の行の image の前に `-e CALLBOARD_FOUR_KEYS_URL=http://four-keys.box:8080` を足す。上の行は four-keys を起こさない所（roster の `roster setup` が起こす環境）と同じにしておくので、足すのはこの 1 つだけ（書かなければ、入口の four-keys の節と Four Keys の頁（`/four-keys/`）に「設定がありません」と出るだけで、ほかは同じ）。**four-keys は 0.1.1 から**（Four Keys の頁が、`GetMetrics`・`ListChanges`・`ListIncidents`・`ListGaps`・`ListRepos`・`GetSyncState` を使う）。
 - pagetray の container の名が、domain の付かない `pagetray`（pagetray 1.1.x までの docs の名）のままだと、**名では届かない**（Apple Container の DNS は、domain（`box`）の付いた名だけを答える。0.1.0 を起こした時に確かめた: `Name does not resolve`）。届かない間、入口の画面は pagetray を「届きません」と出し、メッセージの一覧は 503 の画面になる（callboard は起き、castlist の画面はみな使える）。pagetray の container を `pagetray.box` の名で作り直す（pagetray の docs の「動かす」）。
 - **castlist は 5.0.0 から、artifact-shelf は 2.0.1 から、pagetray は 4.0.1 から**（5.1.1 から。t-2gjz）: 前の名（「アクター」）を消した castlist 5.0.0 と、その定義を写し直した artifact-shelf 2.0.1・pagetray 4.0.1 の定義で作った client で呼び、この 3 つの版で試した。callboard が呼ぶ操作と欄の形は 5.1.0 と同じなので、castlist 4.1.x・artifact-shelf 1.1.0〜2.0.0・pagetray 3.1.0〜4.0.0 でも動く見込みだが、試していないので支えない。それより古い版に向けた時は、下の 5.1.0 の行と同じになる。
-- 5.1.0 の callboard は、**castlist は 4.1.0 から**（t-2gjz）: castlist 4.1.0 で足したセッションの名の操作（`ListSessions`・`GetSession`・`GetSessionLineage`）と欄（`sessionId`・`sessions`）を使う。4.1.0 より古い castlist に向けると、相関図・セッションの表と盤は「castlist に聞けません（404 が返りました）」に、使用量は「castlist に聞けません（答えを読めません）」になる。
-- 5.0.0 までの callboard は、**castlist は 1.1.0 から**（相関図と、その下のセッションの表が、1.1.0 で足した欄と操作を使う）。古い castlist に向けると、相関図は「相関図を表示できません: 503 castlist に聞けません（404 が返りました）」になり、相関図のセッションの表と盤の「時刻ずれ」の印と、状態の横の出来事の名が出ない。castlist 2.0.0（画面を外した版。API は 1.1.0 と同じ）でも、そのまま動く。**使用量（`/usage/` の画面と、相関図のセッションの表と盤の額と最大の total input tokens）は、castlist 2.5.0 から**（`ListUsage` の新しい名 `apiRequestCount`・`peakTotalInputTokens` を読む。t-m4kv。4.1.0 までは 2.1.0 から）。2.1.0 より古い castlist に向けると、使用量の画面だけが「castlist に聞けません（404 が返りました）」になり、2.1.0〜2.4.0 に向けると、リクエスト数と最大の total input tokens が 0 で出る。
+- 5.1.0 の callboard は、**castlist は 4.1.0 から**（t-2gjz）: castlist 4.1.0 で足したセッションの名の操作（`ListSessions`・`GetSession`・`GetSessionLineage`）と欄（`sessionId`・`sessions`）を使う。4.1.0 より古い castlist に向けると、相関図・セッションの表とパネルは「castlist に聞けません（404 が返りました）」に、使用量は「castlist に聞けません（答えを読めません）」になる。
+- 5.0.0 までの callboard は、**castlist は 1.1.0 から**（相関図と、その下のセッションの表が、1.1.0 で足した欄と操作を使う）。古い castlist に向けると、相関図は「相関図を表示できません: 503 castlist に聞けません（404 が返りました）」になり、相関図のセッションの表とパネルの「時刻ずれ」の印と、状態の横の出来事の名が出ない。castlist 2.0.0（画面を外した版。API は 1.1.0 と同じ）でも、そのまま動く。**使用量（`/usage/` の画面と、相関図のセッションの表とパネルの額と最大の total input tokens）は、castlist 2.5.0 から**（`ListUsage` の新しい名 `apiRequestCount`・`peakTotalInputTokens` を読む。t-m4kv。4.1.0 までは 2.1.0 から）。2.1.0 より古い castlist に向けると、使用量の画面だけが「castlist に聞けません（404 が返りました）」になり、2.1.0〜2.4.0 に向けると、リクエスト数と最大の total input tokens が 0 で出る。
 - 5.1.0 の callboard は、**artifact-shelf は 1.1.0 から、pagetray は 3.1.0 から**（t-2gjz）: ページの一覧の送り手を、artifact-shelf 1.1.0 で足した名（答えの `sender.session`・絞りの `session`）で読む。1.1.0 より古い artifact-shelf に向けると、送り手はみな「未確認」と出て、送り手の絞りが効かない（古い artifact-shelf は `session` の絞りを知らない）。pagetray は 3.1.0 の定義で作った client で呼ぶ（callboard が呼ぶメッセージの操作の形は 3.0.0 と同じ）。
 - 5.0.0 までの callboard は、**artifact-shelf は 1.0.0 から、pagetray は 3.0.0 から**（2.0.0 から、それぞれの版の定義で作った client で呼ぶ）。pagetray 2.x（ページと file も持つ版）を `CALLBOARD_PAGETRAY_URL` に書いても、メッセージの画面は動く（メッセージの操作の形は 3.0.0 と同じ）が、ページの一覧は artifact-shelf にだけ聞く。
 

@@ -1,7 +1,7 @@
-//! 相関図の課題の盤（t-fg7q）: 課題の名（筋の手前の端）を押した時に図の横に出す、その課題の期間の中の動きとメッセージの数。
+//! 相関図の課題のパネル（t-fg7q）: 課題の名（筋の手前の端）を押した時に図の横に出す、その課題の期間の中の動きとメッセージの数。
 //!
 //! - 筋は、相関図の材料と同じ読み（[`super::network::read_sessions`]。castlist の `ListSessions` を稼働の窓で）と同じ決まり
-//!   （[`network_lanes::build`]）で組み、Key を [`network_lanes::fold`] でそろえて探す（`?task=ai-47` と `?task=AI-47` は同じ盤）。
+//!   （[`network_lanes::build`]）で組み、Key を [`network_lanes::fold`] でそろえて探す（`?task=ai-47` と `?task=AI-47` は同じパネル）。
 //!   見せる Key は、図の課題の名と同じく build が選んだ字（ラベルから取った字を先に使う）。人と帯のための `GetTimeline` は読まない。
 //! - メッセージの数は、課題のやりとりの画面（[`super::thread`]）と同じ読み（`<Key>` と `<Key>.*` の記録を、みなの project で）と同じ往復の決め方
 //!   （[`exchanges::build`]）で数える（2 つの画面の数が食い違わない）。
@@ -21,7 +21,7 @@ use super::thread;
 use super::time::{Time, time};
 use crate::App;
 
-/// 課題の盤の中身（名の見出しと閉じる link は、読む側の枠 `network_panel.html` が出す）。
+/// 課題のパネルの中身（名の見出しと閉じる link は、読む側の枠 `network_panel.html` が出す）。
 #[derive(Template)]
 #[template(path = "task_panel.html")]
 pub struct TaskPanel {
@@ -36,7 +36,7 @@ pub struct TaskPanel {
     /// メッセージの数（`Ok(None)` は記録が 1 通も無い、`Err` は pagetray に聞けない訳）。
     messages: Result<Option<Summary>, Text>,
     pub as_of: Time,
-    /// セッションの名の link の行き先（相関図の、そのセッションの盤）。
+    /// セッションの名の link の行き先（相関図の、そのセッションのパネル）。
     hrefs: Hrefs,
 }
 
@@ -53,7 +53,7 @@ struct Member {
     id: String,
     name: String,
     role: Text,
-    /// 盤の状態の字（`macros.html` の presence）に要る欄。
+    /// パネルの状態の字（`macros.html` の presence）に要る欄。
     present: bool,
     inferred: bool,
     presence: Option<(Text, String)>,
@@ -69,8 +69,8 @@ struct Summary {
     partial: bool,
 }
 
-/// 課題の盤を引く。期間（`from`・`to`）と図の label は、相関図と同じ物を渡す。`hrefs` は盤の中のセッションへの link が持ち回す今の絞り。
-/// 形の違う Key は無い課題、castlist に聞けなければ訳（pagetray に聞けないだけなら盤は出す）。
+/// 課題のパネルを引く。期間（`from`・`to`）と図の label は、相関図と同じ物を渡す。`hrefs` はパネルの中のセッションへの link が持ち回す今の絞り。
+/// 形の違う Key は無い課題、castlist に聞けなければ訳（pagetray に聞けないだけならパネルは出す）。
 pub async fn load(
     app: &App,
     key: &str,
@@ -99,7 +99,7 @@ pub async fn load(
         now_ms,
         as_of,
         truncated,
-        // 盤は、筋のセッションと期間だけを使う（額は載せない）。
+        // パネルは、筋のセッションと期間だけを使う（額は載せない）。
         &network_lanes::Spend::default(),
     );
     let lane = find_lane(&built, key);
@@ -114,7 +114,7 @@ pub async fn load(
     };
     let messages = match messages {
         Ok((found, partial)) => Ok(summary(app, &found, partial)),
-        // pagetray に聞けない・断られた: 訳を添えて、メッセージの欄だけに書く（盤は 200 で出す）。
+        // pagetray に聞けない・断られた: 訳を添えて、メッセージの欄だけに書く（パネルは 200 で出す）。
         Err(params::PageError(_, why)) => {
             Err(Text::new("network.task.messages.unreadable").with_text("why", &why))
         }

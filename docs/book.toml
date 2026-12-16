@@ -1,4 +1,5 @@
-# callboard の本（mdBook）。作るのは `mdbook build docs`（CI の docs.yml も同じ）。
+# callboard の本（mdBook。日本語）。作るのは `mdbook build docs`（CI の docs.yml も同じ）。
+# 英語の本は docs/en/（`mdbook build docs/en`。この本の出力の下の en/ に出るので、この本の後に作る）。
 [book]
 title = "callboard"
 description = "castlist と pagetray の画面をまとめるサーバー"

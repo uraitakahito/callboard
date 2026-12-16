@@ -4,8 +4,8 @@
 //! 真ん中の軸のセッション・目盛り・線）は、callboard が castlist から組んで [`LANES_PATH`] で返す（browser は castlist に直には聞かない。
 //! CSP の `connect-src 'self'`）。期間は「稼働した期間」（既定は直近 24 時間）。
 //!
-//! 点を押すと、図の横に選んだセッションの盤（[`super::session_panel`]。プロフィールと同じ中身）を出す（t-q7bu）。頁は `?session=<id>` で
-//! 盤ごと出し、script は断片の道（[`PANEL_ROUTE`]）から盤だけを引いて差し替える。
+//! 点を押すと、図の横に選んだセッションのパネル（[`super::session_panel`]。プロフィールと同じ中身）を出す（t-q7bu）。頁は `?session=<id>` で
+//! パネルごと出し、script は断片の道（[`PANEL_ROUTE`]）からパネルだけを引いて差し替える。
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -36,7 +36,7 @@ use crate::App;
 use crate::errors::reply;
 use crate::upstream::castlist::{Cut, SessionEvent, SessionSearch};
 
-/// 下の表を待つ長さ。表は図の脇なので短く待ち、過ぎたら表の所に訳を書く（頁は出す）。盤を先に待った時は、盤と合わせて
+/// 下の表を待つ長さ。表は図の脇なので短く待ち、過ぎたら表の所に訳を書く（頁は出す）。パネルを先に待った時は、パネルと合わせて
 /// [`crate::upstream::TIMEOUT`] の内に収める（callboard 自身の時間切れ [`crate::REQUEST_TIMEOUT`] より先に頁を返す）。
 const TABLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 
@@ -63,7 +63,7 @@ struct NetworkPage<'a> {
     graph_hidden: Pairs,
     /// label を重ねたか（図は初めの 1 つで絞る、の注を出す）。
     stacked: bool,
-    /// 選んだセッションの盤。
+    /// 選んだセッションのパネル。
     panel: Option<NetworkPanel>,
     /// 図の下のセッションの表（3D を描けない browser にも読める。同じラベルと同じ「稼働した期間」で絞る）と、その絞りの form。
     table: SessionTable,
@@ -75,24 +75,24 @@ struct NetworkPage<'a> {
     table_clear: String,
 }
 
-/// 相関図の盤（[`NetworkPage`] の横と、断片の道の答え）。選んだセッションの `panel`・選んだ課題の `task`・出せない訳の `message` の
+/// 相関図のパネル（[`NetworkPage`] の横と、断片の道の答え）。選んだセッションの `panel`・選んだ課題の `task`・出せない訳の `message` の
 /// どれか 1 つを出す。
 #[derive(Template)]
 #[template(path = "network_panel.html")]
 struct NetworkPanel {
-    /// 選んだ物の引数の名（`session` か `task`）。枠の `data-` 属性の名にもなり、script はそれで盤の種類を読む。
+    /// 選んだ物の引数の名（`session` か `task`）。枠の `data-` 属性の名にもなり、script はそれでパネルの種類を読む。
     kind: &'static str,
     /// セッションの id か、課題の Key（URL の字のまま）。
     id: String,
-    /// 閉じる link（今の絞りのままの、盤の無い相関図）。
+    /// 閉じる link（今の絞りのままの、パネルの無い相関図）。
     close: String,
     panel: Option<SessionPanel>,
     task: Option<TaskPanel>,
-    /// 盤を出せない訳（無いセッション・無い課題・castlist に聞けない・引数の誤り）。
+    /// パネルを出せない訳（無いセッション・無い課題・castlist に聞けない・引数の誤り）。
     message: Option<Text>,
 }
 
-/// 盤で選んだ物（盤は 1 つなので、セッションか課題のどちらか）。
+/// パネルで選んだ物（パネルは 1 つなので、セッションか課題のどちらか）。
 #[derive(Clone)]
 enum Pick {
     Session(String),
@@ -109,7 +109,7 @@ impl Pick {
     }
 }
 
-/// 引いた盤の答えの status と中身か訳（盤が在れば 200、無い物は 404、聞けなければ 503）。
+/// 引いたパネルの答えの status と中身か訳（パネルが在れば 200、無い物は 404、聞けなければ 503）。
 fn outcome<T>(loaded: Loaded<T>, not_found: &'static str) -> (StatusCode, Option<T>, Option<Text>) {
     match loaded {
         Loaded::Found(panel) => (StatusCode::OK, Some(*panel), None),
@@ -134,7 +134,7 @@ impl NetworkPanel {
         }
     }
 
-    /// 引いたセッションの盤から組む。答えの status も返す（[`outcome`]）。
+    /// 引いたセッションのパネルから組む。答えの status も返す（[`outcome`]）。
     fn session(id: &str, pairs: &Pairs, loaded: Loaded) -> (StatusCode, Self) {
         let mut frame = Self::frame("session", id, pairs);
         let (status, panel, message) = outcome(loaded, "profile.notFound");
@@ -143,7 +143,7 @@ impl NetworkPanel {
         (status, frame)
     }
 
-    /// 引いた課題の盤から組む。答えの status も返す（[`outcome`]）。
+    /// 引いた課題のパネルから組む。答えの status も返す（[`outcome`]）。
     fn task(key: &str, pairs: &Pairs, loaded: Loaded<TaskPanel>) -> (StatusCode, Self) {
         let mut frame = Self::frame("task", key, pairs);
         let (status, task, message) = outcome(loaded, "network.panel.taskNotFound");
@@ -154,8 +154,8 @@ impl NetworkPanel {
 }
 
 /// `GET /graph/network?label=…&from=…&to=…&session=…`: 相関図（空の値は付けなかったのと同じ）。
-/// ここでは引数を確かめ（誤りは 400 の画面）、同じ絞りの材料の道の URL を `data-src` に置く。`session` があれば、そのセッションの盤を
-/// castlist から引いて図の横に出す（無いセッション・castlist に聞けない時は、盤にその訳を書く。頁は 200）。期間を書かずに `session` を
+/// ここでは引数を確かめ（誤りは 400 の画面）、同じ絞りの材料の道の URL を `data-src` に置く。`session` があれば、そのセッションのパネルを
+/// castlist から引いて図の横に出す（無いセッション・castlist に聞けない時は、パネルにその訳を書く。頁は 200）。期間を書かずに `session` を
 /// 名指した時は、期間をそのセッションから決める（[`session_panel::window`]）。
 pub async fn network(
     State(app): State<Arc<App>>,
@@ -226,12 +226,12 @@ async fn network_page(
     let started = tokio::time::Instant::now();
     let (mut pairs, p) = graph_pairs(q, &page_params(), &["label"])?;
     let session = p.one("session").map(str::to_owned);
-    // 盤は 1 つ。セッションと課題を両方書いた URL は、セッションの盤を出し、課題は持ち回さない。
+    // パネルは 1 つ。セッションと課題を両方書いた URL は、セッションのパネルを出し、課題は持ち回さない。
     let task = p
         .one("task")
         .filter(|_| session.is_none())
         .map(str::to_owned);
-    // 選んだセッション・課題は盤のための引数で、絞りでない（材料の道・すぐ選ぶ期間の元の引数には付けず、持ち回す時に足す）。
+    // 選んだセッション・課題はパネルのための引数で、絞りでない（材料の道・すぐ選ぶ期間の元の引数には付けず、持ち回す時に足す）。
     pairs.retain(|(n, _)| n != "session" && n != "task");
     // 表の引数を、先に確かめる（誤りは 400 の画面。castlist に聞かない）。期間は、図の期間を後で入れる。
     let mut table_pairs = pairs.clone();
@@ -247,7 +247,7 @@ async fn network_page(
         None => None,
     };
     // 期間を書かずにセッションを名指した時（前のプロフィールの頁 /actors/<id> から送られて来た時）は、期間をそのセッションから決め、
-    // 明示して付ける（図・form・閉じる link が同じ窓になる）。盤が無ければ、ふだんの既定（直近 24 時間）。
+    // 明示して付ける（図・form・閉じる link が同じ窓になる）。パネルが無ければ、ふだんの既定（直近 24 時間）。
     if p.one("from").is_none()
         && p.one("to").is_none()
         && let Some(Loaded::Found(panel)) = &mut loaded
@@ -258,8 +258,8 @@ async fn network_page(
         panel.hrefs = Hrefs(pairs.clone());
     }
     let names = PERIOD.map(|(name, _)| name);
-    // 期間や絞りを替えても盤は残す（絞りの form の hidden と、すぐ選ぶ期間の link が session・task を持ち回す）。無いセッション・形の違う
-    // Key は持ち回さない（絞りを替えるたびに「見つからない」の盤が出続けないように。castlist に聞けなかった時は、次に読めるかもしれないので
+    // 期間や絞りを替えてもパネルは残す（絞りの form の hidden と、すぐ選ぶ期間の link が session・task を持ち回す）。無いセッション・形の違う
+    // Key は持ち回さない（絞りを替えるたびに「見つからない」のパネルが出続けないように。castlist に聞けなかった時は、次に読めるかもしれないので
     // 持ち回す）。
     let kept = match (&loaded, &session, &task) {
         (Some(Loaded::NotFound), _, _) => None,
@@ -309,8 +309,8 @@ async fn network_page(
     let mut effective = fixed.clone();
     session_table::defaults(&mut effective);
     effective.extend(kept.iter().map(Pick::pair));
-    // 表も盤も、待つのは上流の待ちの上限（upstream::TIMEOUT）の内（表はさらに TABLE_TIMEOUT まで）。castlist に聞けない・時間内に
-    // 答えが無くても、頁は出す（表・盤の所に訳を書く。図の材料は別の道）。
+    // 表もパネルも、待つのは上流の待ちの上限（upstream::TIMEOUT）の内（表はさらに TABLE_TIMEOUT まで）。castlist に聞けない・時間内に
+    // 答えが無くても、頁は出す（表・パネルの所に訳を書く。図の材料は別の道）。
     let budget = || crate::upstream::TIMEOUT.saturating_sub(started.elapsed());
     let wait = TABLE_TIMEOUT.min(budget());
     let hrefs = Hrefs(fixed);
@@ -329,8 +329,8 @@ async fn network_page(
             Err(_) => SessionTable::failed(Text::new("network.table.slow")),
         }
     };
-    // 課題の盤は、図と同じ期間と label で引く（期間を書かなければ、既定の直近 24 時間のまま。筋から期間を決めない）。表の窓を
-    // 決めないので、表と並べて読む（セッションの盤は表の窓を決めることがあるので、上で先に読む）。盤の中のセッションへの link は、
+    // 課題のパネルは、図と同じ期間と label で引く（期間を書かなければ、既定の直近 24 時間のまま。筋から期間を決めない）。表の窓を
+    // 決めないので、表と並べて読む（セッションのパネルは表の窓を決めることがあるので、上で先に読む）。パネルの中のセッションへの link は、
     // 効いている期間を明示して持つ（script の無い時も、押した先の図が同じ窓になる）。
     let label = graph_label(&pairs);
     let task_load = async {
@@ -389,7 +389,7 @@ async fn network_page(
     })
 }
 
-/// 盤のセッションから決めた期間の端の字（秒に丸める。始めは切り下げ、終わりは切り上げて、窓を狭めない）。
+/// パネルのセッションから決めた期間の端の字（秒に丸める。始めは切り下げ、終わりは切り上げて、窓を狭めない）。
 fn iso_floor(t: OffsetDateTime) -> String {
     t.truncate_to_second()
         .to_offset(OFFSET)
@@ -407,10 +407,10 @@ fn iso_ceil(t: OffsetDateTime) -> String {
     s.to_offset(OFFSET).format(&Rfc3339).unwrap_or_default()
 }
 
-/// 相関図の盤だけを返す道（network.js が点を押した時に引く）。
+/// 相関図のパネルだけを返す道（network.js が点を押した時に引く）。
 pub const PANEL_ROUTE: &str = "/graph/network/session/{id}";
 
-/// 前の盤の道（5.0.0 まで。t-2gjz で [`PANEL_ROUTE`] に替えた）。[`old_panel`] が今の道へ送る。308 は browser が覚えるので、
+/// 前のパネルの道（5.0.0 まで。t-2gjz で [`PANEL_ROUTE`] に替えた）。[`old_panel`] が今の道へ送る。308 は browser が覚えるので、
 /// この道の名は別の物に使い直さない。
 pub const OLD_PANEL_ROUTE: &str = "/graph/network/actor/{id}";
 
@@ -418,8 +418,8 @@ pub const OLD_PANEL_ROUTE: &str = "/graph/network/actor/{id}";
 /// （`/pages/`）は、この名で来たら `session` に替えた URL へ 308 で送る。
 pub const OLD_SESSION_PARAM: &str = "actor";
 
-/// `GET /graph/network/actor/{id}`（前の盤の道）: 今の盤の道（`/graph/network/session/{id}`）へ 308 で送る。引数は並びを保って
-/// 運び、前の名 `actor` は `session` に替える（両方あれば `session` を取る）。読めない引数は落とす（送り先の盤が残りを確かめる）。
+/// `GET /graph/network/actor/{id}`（前のパネルの道）: 今のパネルの道（`/graph/network/session/{id}`）へ 308 で送る。引数は並びを保って
+/// 運び、前の名 `actor` は `session` に替える（両方あれば `session` を取る）。読めない引数は落とす（送り先のパネルが残りを確かめる）。
 pub async fn old_panel(
     Path(id): Path<String>,
     q: Result<Query<Pairs>, QueryRejection>,
@@ -436,8 +436,8 @@ pub async fn old_panel(
     axum::response::Redirect::permanent(&to).into_response()
 }
 
-/// `GET /graph/network/session/{id}?label=…&from=…&to=…`: 選んだセッションの盤（HTML の断片 `<aside id="session-panel">`）。引数は、
-/// 盤の中の link（ほかのセッション・閉じる）が持ち回す今の図の絞り。盤が在れば 200、無いセッションは 404、castlist に聞けなければ
+/// `GET /graph/network/session/{id}?label=…&from=…&to=…`: 選んだセッションのパネル（HTML の断片 `<aside id="session-panel">`）。引数は、
+/// パネルの中の link（ほかのセッション・閉じる）が持ち回す今の図の絞り。パネルが在れば 200、無いセッションは 404、castlist に聞けなければ
 /// 503、引数の誤りは 400 で、どれも同じ形の断片に訳を書いて返す（script は status を見ずに差し替える）。
 pub async fn panel(
     State(app): State<Arc<App>>,
@@ -458,12 +458,12 @@ pub async fn panel(
     render(status, &panel)
 }
 
-/// 相関図の課題の盤だけを返す道（network.js が課題の名を押した時に引く。t-fg7q）。
+/// 相関図の課題のパネルだけを返す道（network.js が課題の名を押した時に引く。t-fg7q）。
 pub const TASK_PANEL_ROUTE: &str = "/graph/network/task/{key}";
 
-/// `GET /graph/network/task/{key}?label=…&from=…&to=…`: 選んだ課題の盤（HTML の断片。枠はセッションの盤と同じ `<aside id="session-panel">`）。
-/// 引数は今の図の絞りで、盤の筋もその期間と label で組む（期間を書かなければ直近 24 時間）。盤が在れば 200、形の違う Key は 404、
-/// castlist に聞けなければ 503、引数の誤りは 400 で、どれも同じ形の断片に訳を書いて返す（pagetray に聞けないだけなら、盤は 200 で出す）。
+/// `GET /graph/network/task/{key}?label=…&from=…&to=…`: 選んだ課題のパネル（HTML の断片。枠はセッションのパネルと同じ `<aside id="session-panel">`）。
+/// 引数は今の図の絞りで、パネルの筋もその期間と label で組む（期間を書かなければ直近 24 時間）。パネルが在れば 200、形の違う Key は 404、
+/// castlist に聞けなければ 503、引数の誤りは 400 で、どれも同じ形の断片に訳を書いて返す（pagetray に聞けないだけなら、パネルは 200 で出す）。
 pub async fn task_panel(
     State(app): State<Arc<App>>,
     Path(key): Path<String>,
@@ -492,7 +492,7 @@ pub async fn task_panel(
     render(status, &panel)
 }
 
-/// 課題の盤の断片の道の引数（頁と同じ名を受け、選んだ物の `session`・`task` は落とす）と、期間。
+/// 課題のパネルの断片の道の引数（頁と同じ名を受け、選んだ物の `session`・`task` は落とす）と、期間。
 fn task_window(
     q: Result<Query<Pairs>, QueryRejection>,
 ) -> Result<(Pairs, (OffsetDateTime, OffsetDateTime)), PageError> {
@@ -580,7 +580,7 @@ pub async fn old_list(q: Result<Query<Pairs>, QueryRejection>) -> Response {
 }
 
 /// `GET /actors/{id}`（前のプロフィール）: そのセッションを選んだ相関図（`/graph/network?session=<id>`）へ 308 で送る。期間は付けない
-/// （盤がそのセッションの期間を決める。[`session_panel::window`]）。形の違う id も送る（相関図の盤が「見つからない」と書く）。
+/// （パネルがそのセッションの期間を決める。[`session_panel::window`]）。形の違う id も送る（相関図のパネルが「見つからない」と書く）。
 pub async fn old_profile(Path(id): Path<String>) -> Response {
     let to = format!(
         "/graph/network?{}",
@@ -836,7 +836,7 @@ async fn lanes_drawn(
 }
 
 /// 期間に稼働したセッション（castlist の `ListSessions` を稼働の窓で、最初の登場の順に [`LANES_MAX_PAGES`] 頁まで）。返すのは、セッション
-/// （出来事は持たない）・castlist の時点（ミリ秒）・読み切れなかったか。相関図の材料と課題の盤（[`super::task_panel`]）が同じ読みを使う。
+/// （出来事は持たない）・castlist の時点（ミリ秒）・読み切れなかったか。相関図の材料と課題のパネル（[`super::task_panel`]）が同じ読みを使う。
 pub(super) async fn read_sessions(
     app: &App,
     label: Option<&str>,
