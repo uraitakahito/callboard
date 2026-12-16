@@ -4,12 +4,25 @@
    （scroll bar を出さない browser では、字が切れて見えた）。
    表の枠を、頁の幅（.content）まで、ただし 1000px までに広げ、本文の真ん中に置く。本文の幅は変えない。
    中身の短い表は今のまま（表は中身の幅で真ん中に出る）。頁の幅が狭く、それでも収まらない表は、既定のとおり枠の中で横に scroll する。
+   広い画面では、頁の左右に章を送る矢印（.nav-chapters。幅 90px で、上から下まで押せる）が出るので、その分（--table-side）を空け、
+   表の端が矢印の下に入らないようにする（入ると、表の端を押すと章が替わる）。矢印の出ない幅（mdBook の chrome.css と同じ境）では空けない。
    container query の単位（cqi）を読めない browser では、下の幅と余白の指定が効かず、既定のままになる。 */
 .content {
     container-type: inline-size;
 }
 .content main .table-wrapper {
-    --table-width: max(100%, min(100cqi - 2 * var(--page-padding), 1000px));
+    --table-side: 95px;
+    --table-width: max(100%, min(100cqi - 2 * var(--table-side), 1000px));
     width: var(--table-width);
     margin-inline: calc((100% - var(--table-width)) / 2);
+}
+@media only screen and (max-width: 1080px) {
+    .content main .table-wrapper {
+        --table-side: var(--page-padding);
+    }
+}
+@media only screen and (max-width: 1380px) {
+    #mdbook-sidebar-toggle-anchor:checked ~ .page-wrapper .content main .table-wrapper {
+        --table-side: var(--page-padding);
+    }
 }
