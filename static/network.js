@@ -7,6 +7,8 @@
 //   少しずつ外へずらし、4 段を超えたら内へ折り返して畳む（セッションの多い筋が壁にならないように）。帯に重ねると、名と初めと終わりの時刻。
 // - 帯の太さは、その 1 時間に使った額（callboard が返す spend。t-ktwr）。額の在る時の境で帯を切り、額の無い間は細いまま。点の上の灰の
 //   小さな点の数は effort。帯を持たない軸のセッションは、期間の額の分だけ点を大きくする。課題の額は、名の札の上の回る金貨（AI-83）と、重ねた時の説明で出す。
+// - CI（GitHub Actions の run の試み。callboard が actions-stopwatch から組む ci の欄）は、課題の筋の内側に細い線で添える（CI_* と ciBands）。
+//   課題に結べない物は、筒の下の外の段に並べる。
 // - 描くのは、束ねた 3D の library（static/vendor/network3d.min.js。window.CallboardNetwork3D）。WebGL が無ければ描かず、文を出す。
 // - 点・帯・線の色は役割で、site.css の色（--r-tpm など）を読む。点の形も役割で分ける（色で分けにくい組も形で分かれる。t-ss4n）。
 //   地はいつも暗い（光が映えるように）ので、役割の色は明るい画面と暗い画面で同じ。遠くの点は形だけを大きく描く（名の札は大きくしない）。
@@ -25,6 +27,8 @@
   const effortSelect = document.getElementById('f-effort');
   const main = document.getElementById('network-main');
   const costLine = document.getElementById('network-cost');
+  const ciLine = document.getElementById('network-ci');
+  const ciCheck = document.getElementById('f-ci');
   if (!container || !status) return;
 
   const lib = window.CallboardNetwork3D;
@@ -47,6 +51,20 @@
   const SELECTED = '#ffffff';
   /** 角の線の色（光を当てない絵でも、面の向きの境が見えて形が分かる）。 */
   const EDGE = '#02030a';
+  /** CI の帯の色: 実行・runner 待ち・走っている・落ちた印（凡例の色は site.css の .ci-*）。 */
+  const CI_RUN = '#7c93ad';
+  const CI_WAIT = '#f4f1de';
+  const CI_LIVE = '#8fe0b0';
+  const CI_FAILED = '#ff4fa3';
+  /** CI の帯の段: 筋から内へ CI_IN、重なる試みは CI_STEP ずつずらす（CI_RAILS 段まで）。課題に結べない物は、軸の下 CI_BELOW から。 */
+  const CI_IN = 56;
+  const CI_STEP = 9;
+  const CI_RAILS = 4;
+  const CI_BELOW = RADIUS + 100;
+  /** 破線の 1 節の長さと、その内の描く割合。短い物も見えるように、線は CI_SHORT より短くしない。 */
+  const CI_DASH = 9;
+  const CI_INK = 0.6;
+  const CI_SHORT = 2;
   /** 遠くの点の形を大きくする: カメラとの道のりが NEAR を越えたら、道のり ÷ NEAR 倍（GROW 倍まで）。 */
   const NEAR = 700;
   const GROW = 2.5;
@@ -320,6 +338,30 @@
     costLine.hidden = text === '';
   }
 
+  /** 図の上の、CI の記録の行: どこまで取れているか（repo ごとに違えば、最も古い時刻。重ねると repo ごと）。asOf と同じ日なら時刻だけ。 */
+  function sayCi(ci, asOf) {
+    if (!ciLine || !ci) return;
+    const clock = (ms) => tickLabel(ms, 1, asOf);
+    const repos = ci.repos ?? [];
+    const until = () => {
+      if (repos.length === 0) return T('network.js.ciNoRepos');
+      if (ci.until === null) return T('network.js.ciPartial');
+      const at = { until: clock(ci.until), count: repos.length };
+      if (ci.state === 'stopped') return T('network.js.ciStopped', at);
+      return ci.resumes ? T('network.js.ciResumes', { ...at, resumes: clock(ci.resumes) }) : T('network.js.ciUntil', at);
+    };
+    let text = ci.state === 'unset' ? T('network.js.ciUnset') : ci.note ? T(ci.note.code, ci.note.values) : until();
+    if (ci.since) text += T('network.js.ciSince', { since: clock(ci.since) });
+    const failing = repos.filter((r) => r.failures > 0).map((r) => r.name);
+    if (failing.length > 0) text += T('network.js.ciFailing', { repos: failing.join(', ') });
+    if (ci.truncated) text += T('network.js.ciTruncated');
+    ciLine.textContent = text;
+    ciLine.title = repos
+      .map((r) => (r.until === null ? T('network.js.ciRepoNone', { repo: r.name }) : T('network.js.ciRepo', { repo: r.name, until: clock(r.until) })))
+      .join('\n');
+    ciLine.hidden = false;
+  }
+
   /** 日本時間の字（2026-11-23 09:00:00）。 */
   function local(ms) {
     return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(ms));
@@ -377,6 +419,27 @@
   /** 課題の名に重ねた時の説明（名。期間の額が在れば足す）。 */
   function describeLane(lane) {
     return lane.cost > 0 ? [lane.key, T('network.js.cost', { cost: money(lane.cost) })] : [lane.key];
+  }
+
+  /** CI の帯に重ねた時の説明（repo と workflow・題・始まりと終わり・結果・runner 待ち・図に無い課題の Key）。 */
+  function describeCi(attempt) {
+    const file = attempt.workflow.split('/').pop().replace(/\.ya?ml$/, '');
+    const name = `${attempt.repo} · ${file}`;
+    const lines = [attempt.attempt > 1 ? T('network.js.ciRerun', { name, n: attempt.attempt }) : name];
+    if (attempt.title || attempt.branch) lines.push(attempt.title || attempt.branch);
+    const start = local(attempt.start);
+    if (attempt.live) lines.push(T('network.js.ciLive', { start }));
+    else if (attempt.end !== null) lines.push(T('network.js.span', { start, end: local(attempt.end) }));
+    else lines.push(T('network.js.ciSeen', { start, end: local(Math.max(...[...attempt.running, ...attempt.waiting].map((s) => s.end))) }));
+    const known = { success: 'ciSuccess', failure: 'ciFailure', cancelled: 'ciCancelled' }[attempt.conclusion];
+    if (attempt.hitTimeLimit) lines.push(T('network.js.ciTimeLimit'));
+    else if (known) lines.push(T(`network.js.${known}`));
+    // ほかの結果（startup_failure など）は、GitHub の語のまま出す。
+    else if (attempt.conclusion) lines.push(attempt.conclusion);
+    const waited = attempt.waiting.reduce((sum, s) => sum + s.end - s.start, 0);
+    if (waited > 0) lines.push(T('network.js.ciWaited', { minutes: Math.round(waited / 60_000) }));
+    if (!attempt.lane) lines.push(attempt.key ? T('network.js.ciOtherTask', { key: attempt.key }) : T('network.js.ciNoTask'));
+    return lines;
   }
 
   function fillSelect(select, values) {
@@ -454,6 +517,113 @@
     );
     const links = answer.edges.map((e) => ({ id: e.id, type: e.type, source: e.from, target: e.to }));
     return { lanes, nodes, tags, links, z };
+  }
+
+  /** CI の試みを段に置く（筋ごと。課題に結べない物は null の組）。始まりの順に、空いている段へ。みな塞がっていれば、最も早く空く段に重ねる。 */
+  function placeCi(attempts, drawn) {
+    const lanes = new Map(drawn.lanes.map((l) => [l.key, l]));
+    const groups = new Map();
+    for (const attempt of attempts) {
+      const spans = [...attempt.running, ...attempt.waiting];
+      if (attempt.failedAt !== null) spans.push({ start: attempt.failedAt, end: attempt.failedAt });
+      const z0 = drawn.z(Math.min(...spans.map((s) => s.start)));
+      const z1 = Math.max(drawn.z(Math.max(...spans.map((s) => s.end))), z0 + CI_SHORT);
+      const lane = lanes.get(attempt.lane);
+      const key = lane ? lane.key : null;
+      if (!groups.has(key)) groups.set(key, { ends: [], items: [] });
+      const { ends, items } = groups.get(key);
+      let rail = ends.findIndex((end) => end <= z0);
+      if (rail < 0) rail = ends.length < CI_RAILS ? ends.length : ends.indexOf(Math.min(...ends));
+      ends[rail] = Math.max(z1, ends[rail] ?? z1);
+      const r = RADIUS - CI_IN - CI_STEP * rail;
+      const [x, y] = lane ? [r * Math.cos(lane.angle), r * Math.sin(lane.angle)] : [0, -CI_BELOW - CI_STEP * rail];
+      items.push({ attempt, rail, x, y, z0, z1 });
+    }
+    return groups;
+  }
+
+  /**
+   * CI の帯を scene に置く。試みは 1 日に数百になるので、筋ごとに、同じ見た目の線を 1 つの InstancedMesh にまとめる
+   * （線 1 本ごとに mesh を作らない）。重ねた時に見つける物は、線より太い、描かない筒（試み 1 つに 1 本）。
+   */
+  function ciBands(ci, drawn, scene) {
+    const { THREE, SpriteText } = lib;
+    const rod = new THREE.CylinderGeometry(1, 1, 1, 8).rotateX(Math.PI / 2);
+    const rods = (list, material) => {
+      const mesh = new THREE.InstancedMesh(rod, material, list.length);
+      const matrix = new THREE.Matrix4();
+      list.forEach(({ x, y, z0, z1, radius }, i) => {
+        const length = Math.max(CI_SHORT, z1 - z0);
+        mesh.setMatrixAt(i, matrix.makeScale(radius, radius, length).setPosition(x, y, z0 + length / 2));
+      });
+      return mesh;
+    };
+    const line = (color, radius, opacity) => ({ radius, material: new THREE.MeshBasicMaterial({ color, transparent: true, opacity }) });
+    const looks = {
+      run: line(new THREE.Color(CI_RUN).multiplyScalar(0.8), 1.5, 0.85),
+      live: line(CI_LIVE, 1.2, 0.9),
+      waited: line(CI_WAIT, 1.8, 0.75),
+      waiting: line(CI_WAIT, 1.8, 0.95),
+    };
+    const text = (value, size, color) => {
+      const sprite = new SpriteText(value, size, color);
+      sprite.fontWeight = '700';
+      return sprite;
+    };
+    /** 同じ印を何度も置く（絵は 1 度だけ作る）。 */
+    const stamp = (from, x, y, z) => {
+      const sprite = new THREE.Sprite(from.material);
+      sprite.scale.copy(from.scale);
+      sprite.position.set(x, y, z);
+      return sprite;
+    };
+    const failed = text('×', 13, CI_FAILED);
+    const going = text('▸', 12, CI_LIVE);
+    const dashes = (z0, z1) => {
+      const n = Math.max(1, Math.round((z1 - z0) / CI_DASH));
+      const step = (z1 - z0) / n;
+      return Array.from({ length: n }, (_, i) => ({ z0: z0 + i * step, z1: z0 + (i + CI_INK) * step }));
+    };
+
+    const groups = [];
+    const placed = [];
+    for (const [lane, { items }] of placeCi(ci?.attempts ?? [], drawn)) {
+      const group = new THREE.Group();
+      const lines = { run: [], live: [], waited: [], waiting: [] };
+      for (const item of items) {
+        const { attempt, x, y, z1 } = item;
+        const add = (look, z) => lines[look].push({ x, y, ...z, radius: looks[look].radius });
+        const at = (s) => ({ z0: drawn.z(s.start), z1: drawn.z(s.end) });
+        for (const s of attempt.running) add(attempt.live ? 'live' : 'run', at(s));
+        for (const s of attempt.waiting) for (const dash of dashes(at(s).z0, at(s).z1)) add(attempt.live ? 'waiting' : 'waited', dash);
+        if (attempt.live) group.add(stamp(going, x, y, z1 + 4));
+        if (attempt.failedAt !== null) group.add(stamp(failed, x, y, drawn.z(attempt.failedAt)));
+        placed.push({ ...item, group });
+      }
+      for (const [look, list] of Object.entries(lines)) if (list.length > 0) group.add(rods(list, looks[look].material));
+      if (lane === null) {
+        const label = text(T('network.js.ciNoTask'), 16, TICK_TEXT);
+        label.position.set(0, -CI_BELOW - 62, Math.min(...items.map((i) => i.z0)));
+        group.add(label);
+      }
+      scene.add(group);
+      // 重ねて見つける筒。× の端も拾えるように、両端へ少し延ばす。scene には足さない（描かない）。
+      const hits = rods(items.map(({ x, y, z0, z1 }) => ({ x, y, z0: z0 - 2, z1: z1 + 4, radius: CI_STEP / 2 })), looks.run.material);
+      groups.push({ lane, group, items, hits });
+    }
+    return {
+      placed,
+      meshes: () => groups.reduce((sum, g) => sum + g.group.children.filter((c) => c.isInstancedMesh).length, 0),
+      show: (visible) => {
+        for (const { lane, group } of groups) group.visible = visible(lane);
+      },
+      hit: (raycaster) => {
+        const shown = groups.filter((g) => g.group.visible);
+        const found = raycaster.intersectObjects(shown.map((g) => g.hits), false)[0];
+        if (!found) return null;
+        return { distance: found.distance, attempt: shown.find((g) => g.hits === found.object).items[found.instanceId].attempt };
+      },
+    };
   }
 
   function render(answer) {
@@ -720,6 +890,7 @@
         bands.push(band);
       }
     }
+    const ci = ciBands(answer.ci, drawn, scene);
     /** 帯の真ん中（奥行きの間の中ほど）。 */
     const middle = (band) => ({ x: band.session.fx, y: band.session.fy, z: (drawn.z(band.span.start) + drawn.z(band.span.end)) / 2 });
     const tickLabels = [];
@@ -743,6 +914,7 @@
     const lanesOf = (ids) => new Set(sessions.filter((a) => ids.has(a.id) && a.lane).map((a) => a.lane)).size;
     const at = local(answer.asOf);
     sayCost(answer.cost);
+    sayCi(answer.ci, answer.asOf);
     const update = () => {
       const shown = new Set(sessions.filter((a) => !hidden.has(a.id)).map((a) => a.id));
       const edges = drawn.links.filter((l) => shown.has(l.source.id ?? l.source) && shown.has(l.target.id ?? l.target)).length;
@@ -768,10 +940,15 @@
       const lanes = shownLanes();
       for (const [key, tube] of tubes) tube.visible = lanes.has(key);
       for (const part of parts) part.visible = !hidden.has(part.userData.session.id);
+      // 課題に結べない CI は、セッションの絞りでは隠さない。
+      ci.show((lane) => Boolean(ciCheck?.checked) && (lane === null || lanes.has(lane)));
       update();
     };
     modelSelect.addEventListener('change', apply);
     effortSelect.addEventListener('change', apply);
+    ciCheck?.addEventListener('change', apply);
+    // browser は、読み直しの時に押した印を戻すことがある。
+    if (ciCheck && !ciCheck.checked) apply();
 
     // 押した点: セッションはそのパネルを、筋の名の札は課題のパネルを、図の横に出す（t-fg7q。課題のやりとりの画面へは、パネルの中の link で行く）。
     drawnWindow = answer.window;
@@ -793,17 +970,22 @@
       tip.hidden = false;
       place();
     };
+    /** (x, y) の下の、いちばん手前の物: セッションの帯（part）か CI の試み（attempt）。 */
     const bandAt = (x, y) => {
       const ndc = new THREE.Vector2((x / width()) * 2 - 1, -(y / height()) * 2 + 1);
       raycaster.setFromCamera(ndc, graph.camera());
       const hit = raycaster.intersectObjects(parts.filter((b) => b.visible), false)[0];
-      return hit ? hit.object : null;
+      const run = ci.hit(raycaster);
+      if (run && (!hit || run.distance < hit.distance)) return { attempt: run.attempt };
+      return { part: hit?.object };
     };
     /** 今の pointer の下の帯を見て、説明と pointing を替える（点に重ねている間は、library に任せる）。 */
     const hoverBand = () => {
-      overBand = bandAt(pointer.x, pointer.y);
+      const under = bandAt(pointer.x, pointer.y);
+      overBand = under.part ?? null;
       container.classList.toggle('pointing', Boolean(overBand));
       if (overBand) show(describeSpan(overBand.userData.session, overBand.userData.span, overBand.userData.piece));
+      else if (under.attempt) show(describeCi(under.attempt));
       else tip.hidden = true;
     };
     container.addEventListener('pointermove', (e) => {
@@ -894,6 +1076,16 @@
         const band = bands.filter((b) => b.session.id === id)[i];
         return band ? describeSpan(band.session, band.span) : null;
       },
+      /** CI の帯（試みごとの筋・段・説明の行・見えているか・画面の位置）と、置いた mesh の数。 */
+      ci: () => ci.placed.map((p) => ({
+        run: p.attempt.run,
+        lane: p.attempt.lane,
+        rail: p.rail,
+        lines: describeCi(p.attempt),
+        visible: p.group.visible,
+        screen: graph.graph2ScreenCoords(p.x, p.y, (p.z0 + p.z1) / 2),
+      })),
+      ciMeshes: () => ci.meshes(),
       /** 帯を額の在る時の境で切った管（セッションの id・初めと終わり・その 1 時間の額・半径・不透明の度合い・重ねた時の説明の行）。 */
       bandParts: () =>
         parts.map((p) => ({

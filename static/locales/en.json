@@ -252,7 +252,8 @@
       "after": "."
     },
     "controls": {
-      "legend": "Choose nodes to show"
+      "legend": "Choose nodes to show",
+      "ci": "Show CI"
     },
     "legend": "Each thin line around the edge is an issue lane: it runs from the first time a session of that issue entered to the last time one stopped, with the issue name at its near end. The thin tubes along a lane are each session's running spans; a span breaks when the session stops and enters again. The center axis holds humans and the sessions that span issues (TPM, Auditor, DevOps Engineer). Each node is a session; its color and shape show its role (see the marks below; distant nodes are drawn larger). Click a node or a thin tube to show that session's panel, or an issue name to show that issue's panel (that issue's sessions and message counts), beside the view; hover over a node to see its role, model · effort and state, or over a thin tube to see when it ran. Drag to rotate; scroll to zoom.",
     "keys": {
@@ -274,7 +275,11 @@
       "band": "Thin tube: a session's running span (colored by role; faint if the stop was inferred)",
       "spend": "Tube width: cost in that hour (capped at $20 per hour)",
       "coin": "Coin above an issue name: the issue's cost in this period (more cost, a bigger coin and more stars; hover over the name for the amount)",
-      "effort": "Small dots above a node: effort (low 1 to max 5; none when not recorded)"
+      "effort": "Small dots above a node: effort (low 1 to max 5; none when not recorded)",
+      "ciRun": "Thin gray line: a CI (GitHub Actions) run. One line per attempt, inside the issue lane (runs tied to no issue are below the cylinder)",
+      "ciWait": "White dashes: waited more than 3 minutes for a runner (a solid line while another job was running)",
+      "ciLive": "Thin pale green line with ▸: CI in progress",
+      "ciFailed": "CI that ended in failure (including runs cut off by a time limit; other cancellations are not marked)"
     },
     "roles": {
       "tpm": "TPM",
@@ -331,7 +336,28 @@
       "panelFailed": "Could not load the session panel ({{why}})",
       "cost": "Cost {{cost}} (this period)",
       "hourCost": "This hour: {{cost}}",
-      "costWindow": "Cost period: {{from}} to {{to}} (aligned to UTC hour boundaries). Total {{total}}"
+      "costWindow": "Cost period: {{from}} to {{to}} (aligned to UTC hour boundaries). Total {{total}}",
+      "ciUntil": "CI record: up to {{until}} ({{count}} repos)",
+      "ciResumes": "CI record: up to {{until}}. Resumes at {{resumes}}",
+      "ciStopped": "CI record: stopped at {{until}}",
+      "ciPartial": "CI record: some repos have not been read yet",
+      "ciNoRepos": "CI record: no repos to measure",
+      "ciUnset": "CI record: not configured",
+      "ciSince": ". The record starts at {{since}}",
+      "ciFailing": ". Repos that cannot be read: {{repos}}",
+      "ciTruncated": ". There are many runs; only some are drawn",
+      "ciRepo": "{{repo}}: up to {{until}}",
+      "ciRepoNone": "{{repo}}: not read yet",
+      "ciRerun": "{{name}} (attempt {{n}})",
+      "ciLive": "from {{start}} (in progress)",
+      "ciSeen": "from {{start}} (still going at {{end}})",
+      "ciSuccess": "Passed",
+      "ciFailure": "Failed",
+      "ciTimeLimit": "Cut off by a time limit",
+      "ciCancelled": "Cancelled",
+      "ciWaited": "Waited {{minutes}} min for a runner",
+      "ciOtherTask": "Issue {{key}} (not in this view)",
+      "ciNoTask": "CI tied to no issue"
     },
     "errors": {
       "notAfter": "Make \"Active period (to)\" later than \"Active period (from)\".",

@@ -182,14 +182,18 @@ Claude Code のセッションが使ったトークンの数と額を、全体�
 | 線の色 | 起動した（`launched`）線は、起こした側のセッションの役割の色。動いているセッションへの線は太く（1.6、ほかは 0.8）、粒子が流れる |
 | 緑の輪と光 | 動いている（窓が今まで届いていて、今稼働中の）セッションと筋。名を浮かべる。光は three.js の UnrealBloomPass |
 | 紫の線 | 引き継いだ（`continued`。/clear の交代・fork の分身） |
+| CI の帯 | GitHub Actions の run の試み 1 回が 1 本（ACTSW-1。材料の `ci.attempts`）。課題の筋の内側 56 に細い線で添え、時間の重なる試みは 9 ずつ内へずらす（4 段まで。埋まっていれば、早く空く段に重ねる）。灰の実線は実行、白い破線は runner を 3 分を越えて待った間（ほかの job が動いていた間は実線）、薄緑の線と ▸ は走っている試み、× は落ちて終わった試み（時間の上限で切れた物を含む。ほかの取り消しには付けない） |
+| 課題に結べない CI | 筒の下の外に、「課題に結べない CI」の字と並べる。入るのは 3 つ: 定期の run と手で起こした run／branch の名（と merge の commit の題）から課題の Key を読めない run／Key は読めても、その課題が図に出ていない run（重ねると Key が出る） |
 
 - 地はいつも暗い（光が映えるように。明るい画面でも）。
 - 凡例は、役割ごとの印（形を真横から見た小さな SVG。色は `site.css` の `--r-*` を class で塗る。CSP は替えない）と名を並べる。
-  - 役割の印の後に、管の太さ（「管の太さ: その 1 時間に使った額（1 時間 $20 で上限）」）と effort の点（「点の上の小さな点: effort（low 1 〜 max 5。記録なしは点なし）」）の 2 行を出す。間に、課題の金貨の 1 行。
+  - 役割の印の後に、管の太さ（「管の太さ: その 1 時間に使った額（1 時間 $20 で上限）」）と effort の点（「点の上の小さな点: effort（low 1 〜 max 5。記録なしは点なし）」）の 2 行を出す。間に、課題の金貨の 1 行。終わりに、CI の 4 行（実行・runner 待ち・走っている・落ちた）。
+- 凡例の下（`#network-ci`）に、CI の記録がどこまで届いているかを書く（「CI の記録: 23:58 まで（6 repo）」。重ねると repo ごとの時刻）。収集が待っていれば再開の時刻、止まっていれば止まった時刻、設定が無い・読めない・まだ 1 度も取れていない repo が在る時は、その旨を書く。記録の始まりが窓の始めより後の時・読めない repo が在る時・試みが多くて一部だけ描いた時は、後ろに足す。CI を読めなくても、図のほかの物は変わらない。
 - 図の上（`#network-cost`）に、額を聞いた期間と計を書く（「額の期間: … から …（UTC の時の境に揃えています）。計 $619.8」。時刻は日本時間）。額を出せない時は、その訳を書く（下の材料の道の `cost.note`）。額の字は、$1 以上は小数 1 桁、$1 に満たなければ 2 桁。
 - カメラは、初めは横から見る。ドラッグで回し、ホイールで寄れる。セッションは動かせない（並べは callboard が決める）。
 - セッションを押すと、図の横にそのセッションのパネルを表示する（下の「セッションのパネル」）。セッションにマウスを重ねると、名前・種類・役割（人は無し）・model · effort・状態と、額の在るセッションは期間の額（「額 $47.2（この期間）」）を表示する。帯にマウスを重ねると、名前と、帯の初めと終わりの時刻（日本時間・秒まで。稼働中の帯は「（稼働中）」、過去の窓で窓の終わりの後も稼働している帯は「（… の後も稼働）」、推しで終わった帯は「停止（推し）」も。額の在る 1 時間の管には「この 1 時間 $11.0」も）を表示し、押すとそのセッションのパネルを表示する（帯は library の点でないので、script が光線を当てて見る）。
-- 「表示する点を選ぶ」の model（短い名）と effort は、ページの中だけで、合わないセッションと、そのセッションに付く線と帯を隠す（聞き直さない）。
+- 「表示する点を選ぶ」の model（短い名）と effort は、ページの中だけで、合わないセッションと、そのセッションに付く線と帯を隠す（聞き直さない）。筋のセッションがみな隠れたら、その筋の CI の帯も隠す（課題に結べない CI には効かない）。「CI を出す」（はじめは入）を外すと、CI の帯をみな隠す。
+- CI の帯にマウスを重ねると、repo と workflow の名（2 回目からは「（3 回目）」も）・題・初めと終わりの時刻・結果・runner を待った分を表示する。押しても何も起きない。
 - 絵の下に、課題とセッションと線の数と、castlist が答えた時刻（日本時間）を書く。筋に乗らないセッションがあれば、その数を足す。期間に稼働したセッションがなければ、そう書く。材料を引けなければ「相関図を表示できません: 503 castlist に聞けません（…）」と書く。
 - 束ねた library の力学の engine は既定の `d3` のまま（`ngraph` は `new Function` を使い、CSP が断る）。並べは計算で決めるので、力学は回さない。
 
@@ -313,16 +317,16 @@ castlist の `ListUsage` を、セッションの 2 つの問いと一緒に、3
 - 額（t-ktwr）: 期間を UTC の時の境に広げ（使用量の画面・セッションの表の額の列と同じ揃え方）、castlist の `ListUsage` を 1 度読んで、セッションごと・1 時間ごとの額（100 万分の 1 ドル。main と subagent の計）を出す。`label` があれば同じラベルで絞る。セッションの `cost` は期間の額、`spend` は額の在る 1 時間ごとの `{"start","end","cost"}`（時の順）。筋の `cost` は、その筋のセッションの額の和。頭の `cost` は `{"window":{"from","to"}|null,"total","note"}` で、`total` は答えに載ったセッションの額の和（筋に乗らないセッション・絞りの外のセッションの額は入らない）。
   - 額を出せない時も、図の材料は返す（200）。額は 0・`spend` は空で、`cost.note`（`{"code","message","values"}`）に訳を載せる: 揃えた期間が 31 日を越える（`network.costNote.tooLong`。使用量を読まず、`window` は null）・時間内に読めない（`network.costNote.slow`。1 頁目が時間切れの時は、`unreadable` の訳の中に時間切れと出る）・記録が多すぎる（`network.costNote.tooMany`）・castlist が読めない（`network.costNote.unreadable`）。script は、管をどれも元の太さで描き、図の上に訳を書く。
   - 手元の記録での測り（2026-12-12）: 30 日の期間で 656 セッション・額の行 1,718・答え 499 KB・0.38 秒。
-- 目盛り（`ticks`。日本時間の切りのよい時刻）の間（`step`）は、期間の長さで替える: 2 時間まで 15 分・2 日まで 3 時間・14 日まで 1 日・それより長ければ 7 日。
-- 時刻はみな UNIX の時からのミリ秒。答えの形: `{"asOf","now","window":{"from","to"},"step","ticks":[…],"lanes":[{"key","start","end","live","cost","sessions":[id…]}],"sessions":[{"id","name","kind","role","lane","axis","model","effort","present","live","inferred","start","end","cost","spend":[{"start","end","cost"}…],"spans":[{"start","end","open","inferred"}…]}],"edges":[{"id","type","from","to"}],"ci":{…},"unplaced","truncated"}`。
-- 引数の誤りは 400 `ValidationException`、castlist に聞けなければ 503 `Unavailable`（どちらも `code`・`values` の付いた誤りの JSON）。
-
 - CI（`ci`。ACTSW-1）: actions-stopwatch（GitHub Actions の run の待ちと実行の記録。聞く先は任意）の `GetCollectorState`・`ListRepos`・`ListRunTimelines` を、castlist の問いと並べて、図と同じ窓で読む（計算は純な関数 `crates/server/src/ui/network_ci.rs`）。待つのは合わせて 1 秒まで。どの時も図のほかの材料は変わらず 200 で、様子は `state` に出る。
   - `state`: `unset`（聞く先の設定が無い。聞かない）・`unreadable`（応えない・1 秒で読めない。`note`（`{"code","message","values"}`。`network.ciNote.unreadable`）に訳）・`running`・`waiting`（収集が上限などで待っている。`resumes` に再開の時刻）・`stopped`（収集が止まっている。`stateSince` から。知らない語もこれにする）。
   - `until` は記録が届いている時刻（repo ごとに違えば最も古い。1 度も一覧を取れていない repo が在れば null）、`since` は記録の始まり（窓の始めより後の時だけ）、`repos` は repo ごとの `{"name","until","since","failures"}`。
   - `attempts` は run の試み 1 回ごとの `{"repo","run","attempt","workflow","event","branch","title","key","lane","status","conclusion","hitTimeLimit","url","start","end","live","failedAt","running":[{"start","end"}…],"waiting":[{"start","end"}…]}`。`running` は job が 1 つでも動いていた間、`waiting` は、どの job も動かずに runner を 3 分を越えて待った間。`failedAt` は、落ちて終わった時刻（時間の上限で切れた物を含む。ほかの取り消しは含まない）。終わっていない試みは、動いていたと分かる時刻（actions-stopwatch の `seenAt`）までで切る（収集が止まっている間に延びないように）。`live` は、窓が今まで届き、収集が止まっていない時の、終わっていない試みのうち、`seenAt` が 10 分前より後の物だけ true（認証が通らない間や、その repo だけ読めない間の古い試みを、走っていると見せない）。job の中身をまだ読めていない試みは、状態（`status`）が `queued`・`requested` なら全体を `waiting`、動いているか終わっていれば全体を `running` にし、承認や並びの待ち（`waiting`・`pending`）は描かない。
   - `key` は branch の名（`<key>/<段>`）から、読めなければ、push の run だけ commit の題（`Merge pull request #N from <owner>/<key>/<段>`）から読んだ課題の Key。定期の run（`schedule`）と手で起こした run（`workflow_dispatch`）は読まずに null。図の筋と大小を分けずに合えば、その筋の Key を `lane` に入れる。合わなければ null（「課題に結べない CI」）。
   - 試みは 1000 ずつ 10 頁まで。越えたら `ci.truncated` が真。
+- 目盛り（`ticks`。日本時間の切りのよい時刻）の間（`step`）は、期間の長さで替える: 2 時間まで 15 分・2 日まで 3 時間・14 日まで 1 日・それより長ければ 7 日。
+- 時刻はみな UNIX の時からのミリ秒。答えの形: `{"asOf","now","window":{"from","to"},"step","ticks":[…],"lanes":[{"key","start","end","live","cost","sessions":[id…]}],"sessions":[{"id","name","kind","role","lane","axis","model","effort","present","live","inferred","start","end","cost","spend":[{"start","end","cost"}…],"spans":[{"start","end","open","inferred"}…]}],"edges":[{"id","type","from","to"}],"ci":{…},"unplaced","truncated"}`。
+- 引数の誤りは 400 `ValidationException`、castlist に聞けなければ 503 `Unavailable`（どちらも `code`・`values` の付いた誤りの JSON）。
+
 ### 取り込んだ外の JavaScript
 
 - [i18next](https://www.i18next.com/) 27.2.9（MIT）。画面の字を言語ごとに差し替える（AI-50）。npm の tarball の `package/dist/umd/i18next.min.js` を、そのまま `static/vendor/i18next-27.2.9.min.js` に置く。license の写しは `static/vendor/i18next-LICENSE`。

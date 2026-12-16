@@ -6,6 +6,7 @@
 
 相関図に、GitHub Actions の CI の待ちと実行を帯で添える版（ACTSW-1）。記録は actions-stopwatch から読む。要る版: castlist・artifact-shelf・pagetray・four-keys は 5.7.1 と同じ。actions-stopwatch は任意で、使うなら 0.1.0 から。
 
+- **CI の帯**: 相関図の課題の筋の内側に、run の試み 1 回を細い線 1 本で出す（灰の実線 = 実行、白い破線 = runner を 3 分を越えて待った間、薄緑 = 走っている、× = 落ちて終わった。時間の上限で切れた物を含む）。課題に結べない物は、筒の下の外に並べる。「CI を出す」で消せる。凡例の下に、記録がどこまで届いているか（止まっている・設定なし・読めないも）を 1 行で書く。
 - **CI の記録**: `GET /api/network/lanes` の答えに `ci` の欄を足した。期間に動いた workflow の回ごとに、runner を待った間・job が動いた間・落ちた時刻と、branch の名から読んだ課題の Key を返す。actions-stopwatch を 1 秒まで待ち、応えない時は訳だけを返す（図のほかの材料は今までどおり返る）。
 - **設定**: `CALLBOARD_ACTIONS_STOPWATCH_URL` を足した。書かなければ actions-stopwatch には聞かず、`ci` は「設定なし」を返す。起動した時の行の終わりに `actions-stopwatch=…` が出る。
 

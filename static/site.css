@@ -357,7 +357,15 @@ ul.plain { margin: 2px 0 0; padding-left: 1.2em; }
 .network-legend .effort-key { display: inline-flex; flex: none; gap: 2px; align-items: center; }
 .network-legend .effort-key i { width: 5px; height: 5px; border-radius: 50%; background: #9aa7ba; }
 .network-legend .coin-key { flex: none; width: 14px; height: 14px; border-radius: 50%; background: #ffcf3a; box-shadow: inset 0 0 0 1px #b8860b; color: #7a5200; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; }
-#network-cost[hidden] { display: none; }
+/* CI の帯の印。色は static/network.js の CI_* と同じ（図の地はいつも暗いので、印にも暗い地を敷く）。 */
+.network-legend .key.ci-run,
+.network-legend .key.ci-wait,
+.network-legend .key.ci-live { border-top: 3px solid #7c93ad; box-shadow: 0 0 0 3px #020308; }
+.network-legend .key.ci-wait { border-top: 3px dashed #f4f1de; background: #020308; }
+.network-legend .key.ci-live { border-top-color: #8fe0b0; }
+.network-legend .ci-failed-key { flex: none; width: 14px; height: 14px; border-radius: 3px; background: #020308; color: #ff4fa3; font-size: 14px; font-weight: 700; line-height: 13px; text-align: center; }
+#network-cost[hidden],
+#network-ci[hidden] { display: none; }
 .noscript { margin: 0 0 12px; }
 
 /* pagetray から移した 2 つの画面（メッセージの一覧 /messages・ページの一覧 /pages/）の、共通の作り（.tray）:

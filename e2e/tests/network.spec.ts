@@ -1009,3 +1009,177 @@ test.describe('WebGL の無い browser', () => {
     await expect(page.locator('#session-panel #session-panel-name')).toContainText('se.2');
   });
 });
+
+// CI の帯（ACTSW-1）。材料の ci の欄は、callboard の答えの上に置き換える（何を返すかは crates/server/tests/network_ci.rs と
+// src/ui/network_ci.rs の試験が見る。ここは、その材料をどう描くかだけを見る）。
+test.describe('CI の帯', () => {
+  type Placed = { run: string; lane: string | null; rail: number; lines: string[]; visible: boolean; screen: { x: number; y: number } };
+  const MINUTE = 60_000;
+  const placed = (page: Page): Promise<Placed[]> => page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.ci());
+  /** 期間の終わりから `from` 分前に始まり `to` 分前に終わった、通った試み。 */
+  const attempt = (now: number, run: string, lane: string | null, from: number, to: number, more: Record<string, unknown> = {}) => ({
+    repo: 'octo/hello',
+    run,
+    attempt: 1,
+    workflow: '.github/workflows/ci.yml',
+    event: 'pull_request',
+    branch: lane ? `${lane}/impl` : 'main',
+    title: null,
+    key: lane,
+    lane,
+    status: 'completed',
+    conclusion: 'success',
+    hitTimeLimit: false,
+    url: 'https://github.com/octo/hello/actions/runs/1',
+    start: now - from * MINUTE,
+    end: now - to * MINUTE,
+    live: false,
+    failedAt: null,
+    running: [{ start: now - from * MINUTE, end: now - to * MINUTE }],
+    waiting: [],
+    ...more,
+  });
+  const record = (now: number, attempts: unknown[], more: Record<string, unknown> = {}) => ({
+    state: 'running',
+    stateSince: now - 600 * MINUTE,
+    until: now - MINUTE,
+    since: null,
+    resumes: null,
+    repos: [
+      { name: 'octo/hello', until: now - MINUTE, since: null, failures: 0 },
+      { name: 'octo/world', until: now, since: null, failures: 0 },
+    ],
+    attempts,
+    truncated: false,
+    ...more,
+  });
+  async function withCi(page: Page, make: (now: number) => unknown): Promise<void> {
+    await page.route('**/api/network/lanes*', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      await route.fulfill({ response, json: { ...body, ci: make(body.window.to) } });
+    });
+  }
+  /** 図の端の行と同じ書き方の時刻（答えの時点と同じ日なら時刻だけ）。 */
+  const clock = (ms: number, asOf: number) => {
+    const [day, time] = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo', dateStyle: 'short', timeStyle: 'short' }).format(new Date(ms)).split(' ');
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo', dateStyle: 'short' }).format(new Date(asOf));
+    return day === today ? time : `${day.slice(5)} ${time}`;
+  };
+  const asOf = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.answer.asOf);
+
+  test('課題の筋に添え、結べない物は別の段に置く。重なる試みは段をずらし、重ねると説明を出す', async ({ page }) => {
+    await withCi(page, (now) =>
+      record(now, [
+        attempt(now, '1', 't-23zs', 300, 240),
+        attempt(now, '2', 't-23zs', 280, 200, { attempt: 2, conclusion: 'cancelled', hitTimeLimit: true, failedAt: now - 200 * MINUTE }),
+        attempt(now, '3', 't-23zs', 180, 170),
+        attempt(now, '4', null, 400, 100, { title: '毎晩の確かめ', conclusion: 'failure', failedAt: now - 100 * MINUTE }),
+        attempt(now, '5', null, 60, 0, {
+          key: 't-none',
+          status: 'in_progress',
+          conclusion: null,
+          end: null,
+          live: true,
+          running: [{ start: now - 20 * MINUTE, end: now }],
+          waiting: [{ start: now - 60 * MINUTE, end: now - 20 * MINUTE }],
+        }),
+      ]),
+    );
+    await open(page);
+    const ci = await placed(page);
+    expect(ci.map((c) => [c.run, c.lane, c.rail])).toEqual([
+      ['1', 't-23zs', 0],
+      ['2', 't-23zs', 1],
+      ['3', 't-23zs', 0],
+      ['4', null, 0],
+      ['5', null, 0],
+    ]);
+    const lines = new Map(ci.map((c) => [c.run, c.lines]));
+    expect(lines.get('1')).toEqual(['octo/hello · ci', 't-23zs/impl', expect.stringMatching(/ から .* まで$/), '通った']);
+    expect(lines.get('2')![0]).toBe('octo/hello · ci（2 回目）');
+    expect(lines.get('2')!.at(-1)).toBe('時間の上限で切れた');
+    expect(lines.get('4')).toEqual(['octo/hello · ci', '毎晩の確かめ', expect.stringMatching(/ まで$/), '落ちた', '課題に結べない CI']);
+    expect(lines.get('5')!.slice(2)).toEqual([expect.stringMatching(/から（走っています）$/), 'runner 待ち 40 分', '課題 t-none（この図には出ていません）']);
+    // 重ねる（課題に結べない段は、ほかの物と重ならない）。
+    await page.locator('#network').scrollIntoViewIfNeeded();
+    const box = (await page.locator('#network').boundingBox())!;
+    const at = ci.find((c) => c.run === '4')!.screen;
+    await page.mouse.move(box.x + at.x - 3, box.y + at.y);
+    await page.mouse.move(box.x + at.x, box.y + at.y);
+    await expect(page.locator('#network-tip')).toContainText('毎晩の確かめ');
+    // 押しても、パネルは出ない（CI の帯に、押した時の手は無い）。
+    await page.mouse.click(box.x + at.x, box.y + at.y);
+    await expect(page.locator('#session-panel')).toHaveCount(0);
+  });
+
+  test('「CI を出す」で隠せ、筋が絞りで消えればその CI も消える（課題に結べない CI は残る）', async ({ page }) => {
+    await withCi(page, (now) => record(now, [attempt(now, '1', 't-23zs', 300, 240), attempt(now, '2', 't-99', 300, 240), attempt(now, '3', null, 300, 240)]));
+    await open(page);
+    const shown = async () => (await placed(page)).filter((c) => c.visible).map((c) => c.run);
+    await expect(page.getByLabel('CI を出す')).toBeChecked();
+    expect(await shown()).toEqual(['1', '2', '3']);
+    // haiku-5 は t-99 の other.1 だけ。
+    await page.selectOption('#f-model', 'haiku-5');
+    expect(await shown()).toEqual(['2', '3']);
+    await page.getByLabel('CI を出す').uncheck();
+    expect(await shown()).toEqual([]);
+    await page.selectOption('#f-model', '');
+    expect(await shown()).toEqual([]);
+    await page.getByLabel('CI を出す').check();
+    expect(await shown()).toEqual(['1', '2', '3']);
+  });
+
+  test('図の端の行に、どこまで取れているかを、収集の様子ごとに書く（英語も）', async ({ page }) => {
+    const line = page.locator('#network-ci');
+    let ci: (now: number) => unknown = () => ({ state: 'unset', attempts: [] });
+    await withCi(page, (now) => ci(now));
+    const says = async (make: typeof ci, text: (at: (minutes: number) => string) => string) => {
+      ci = make;
+      let now = 0;
+      ci = (to) => ((now = to), make(to));
+      await open(page);
+      const when = await asOf(page);
+      await expect(line).toHaveText(text((minutes) => clock(now - minutes * MINUTE, when)));
+    };
+    await says(() => ({ state: 'unset', attempts: [] }), () => 'CI の記録: 設定がありません');
+    expect(await placed(page)).toEqual([]);
+    await says(
+      () => ({ state: 'unreadable', note: { code: 'network.ciNote.unreadable', values: { why: '応えない' } }, attempts: [] }),
+      () => 'CI の記録を読めません（応えない）。CI の帯は出していません。',
+    );
+    await says((now) => record(now, []), (at) => `CI の記録: ${at(1)} まで（2 repo）`);
+    expect((await line.getAttribute('title'))!.split('\n')).toHaveLength(2);
+    await says(
+      (now) => record(now, [], { state: 'waiting', resumes: now + 5 * MINUTE }),
+      (at) => `CI の記録: ${at(1)} まで。${at(-5)} に再開`,
+    );
+    await says((now) => record(now, [], { state: 'stopped', until: now - 90 * MINUTE }), (at) => `CI の記録: ${at(90)} で止まっています`);
+    await says((now) => record(now, [], { since: now - 60 * MINUTE }), (at) => `CI の記録: ${at(1)} まで（2 repo）。記録は ${at(60)} からです`);
+    await says(
+      (now) => record(now, [], { until: null, repos: [{ name: 'octo/hello', until: null, since: null, failures: 3 }] }),
+      () => 'CI の記録: まだ 1 度も取れていない repo があります。読めていない repo: octo/hello',
+    );
+    await page.context().addCookies([{ name: 'callboard-lang', value: 'en', url: test.info().project.use.baseURL! }]);
+    await says((now) => record(now, []), (at) => `CI record: up to ${at(1)} (2 repos)`);
+    await expect(page.getByLabel('Show CI')).toBeChecked();
+    await expect(page.locator('#legend li:has(.ci-failed-key) [data-i18n]')).toContainText('cut off by a time limit');
+  });
+
+  test('CI が 1 日に 1500 回在っても、置く mesh は筋の数と種類で決まり、重なりは 4 段までに収まる', async ({ page }) => {
+    await withCi(page, (now) =>
+      record(
+        now,
+        Array.from({ length: 1500 }, (_, i) => {
+          const from = 1430 - (i * 1400) / 1500;
+          return attempt(now, String(i), [null, 't-23zs', 't-99'][i % 3], from, from - 12);
+        }),
+      ),
+    );
+    await open(page);
+    const ci = await placed(page);
+    expect(ci).toHaveLength(1500);
+    expect(Math.max(...ci.map((c) => c.rail))).toBeLessThan(4);
+    expect(await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.ciMeshes())).toBe(3);
+  });
+});
