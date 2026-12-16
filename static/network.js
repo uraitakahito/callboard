@@ -111,7 +111,7 @@
 
   // --- 課題の額の金貨（AI-83。課題の名の札の上で回る。式は試験からも呼ぶ） ---
 
-  /** 金貨の径と星の数: 期間でいちばん額の大きい課題（most）との比の根で決める。額が無ければ null（金貨を出さない）。 */
+  /** 金貨の径と星の数: 図に出ている課題のうち、いちばん大きい額（most）との比の根で決める。額が無ければ null（金貨を出さない）。 */
   const COIN = 4;
   const COIN_GROW = 16;
   const STARS = 8;
@@ -536,45 +536,55 @@
       pen.arc(32, 32, 6, 0, Math.PI * 2);
       pen.fill();
     });
-    /** 光る絵の札（足し合わせで描く）。pointer には当てない（広がるので、隣の点や帯に重ねるのを横取りしないように）。 */
-    const shine = (map, opacity) => {
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, opacity, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
-      sprite.raycast = () => {};
+    /** 金貨の札 1 枚。既定では pointer に当てない（光と星は広がるので、隣の点や帯に重ねるのを横取りしないように）。 */
+    const coinSprite = (material, hit = false) => {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, ...material }));
+      if (!hit) sprite.raycast = () => {};
       return sprite;
+    };
+    const shine = (map, opacity) => coinSprite({ map, opacity, blending: THREE.AdditiveBlending });
+    /** 札を大きさ（width × height）にし、置き場から画面の向きに (x, y) だけずらす（どちらから見ても同じ並びになるように）。 */
+    const pin = (sprite, width, height, x, y) => {
+      sprite.scale.set(width, height, 1);
+      sprite.center.set(0.5 - x / width, 0.5 - y / height);
+      // 描いている途中（onBeforeRender）に替えるので、自分で行列に移す（移さないと、大きさだけが 1 こま遅れる）。
+      sprite.updateMatrixWorld();
     };
     const mostCost = Math.max(...drawn.lanes.map((l) => l.cost ?? 0));
 
-    /** 課題の額の金貨（まわりの光と星も）。phase は課題ごとにずらす角（みながそろって回らないように）。額が無ければ null。 */
-    function coinObject(cost, phase) {
+    /** 課題の額の金貨（まわりの光と星も）。above は名の真ん中から金貨の下の端まで、phase は課題ごとにずらす角（みながそろって回らないように）。額が無ければ null。 */
+    function coinObject(cost, above, phase) {
       const look = coinLook(cost, mostCost);
       if (!look) return null;
       const { size } = look;
+      const middle = above + size / 2;
       const group = new THREE.Group();
       const glow = shine(coinGlow, 0.45);
-      glow.scale.set(size * 2.4, size * 2.4, 1);
-      const coin = new THREE.Sprite(new THREE.SpriteMaterial({ map: coinFace, color: new THREE.Color().setScalar(COIN_SHADE), transparent: true, depthWrite: false }));
+      pin(glow, size * 2.4, size * 2.4, 0, middle);
+      const coin = coinSprite({ map: coinFace, color: new THREE.Color().setScalar(COIN_SHADE) });
+      // 回る金貨の代わりに pointer に当てる、回らない見えない札（横を向いた時も、重ねた説明が消えず、押せるように）。
+      const target = coinSprite({ opacity: 0 }, true);
+      pin(target, size, size, 0, middle);
       const stars = Array.from({ length: look.stars }, () => shine(starFace, 1));
       /** 時刻（秒）の絵にする。動きを減らす設定なら、金貨は正面のまま、星は半分の大きさのまま。 */
       const pose = (seconds) => {
         const still = calm.matches;
         const turn = still ? 1 : Math.max(COIN_EDGE, Math.abs(Math.cos(seconds * COIN_SPIN + phase)));
-        coin.scale.set(size * turn, size, 1);
+        pin(coin, size * turn, size, 0, middle);
         stars.forEach((star, i) => {
           const lit = still ? 0.5 : Math.max(0, Math.sin(seconds * STAR_PULSE + i * 2.1 + phase));
           const width = (3 + size * 0.35) * lit;
           star.visible = width > 0.01;
           if (!star.visible) return;
-          star.scale.set(width, width, 1);
-          // どちらから見ても金貨を囲むように、置き場でなく札の中心（画面の向き。大きさに対する割合）でずらす。
           const angle = (i / stars.length) * Math.PI * 2 + 0.4;
-          star.center.set(0.5 - (Math.cos(angle) * size * 0.85) / width, 0.5 - (Math.sin(angle) * size * 0.85) / width);
+          pin(star, width, width, Math.cos(angle) * size * 0.85, middle + Math.sin(angle) * size * 0.85);
         });
       };
       pose(performance.now() / 1000);
       // 図を描く輪に乗せる（tab が隠れている間は動かない）。
       coin.onBeforeRender = () => pose(performance.now() / 1000);
-      group.add(glow, coin, ...stars);
-      group.userData.coin = { ...look, coin, starSprites: stars };
+      group.add(glow, coin, ...stars, target);
+      group.userData.coin = { ...look, middle, coin, starSprites: stars };
       return group;
     }
 
@@ -585,11 +595,8 @@
       text.padding = 1;
       text.fontWeight = n.live ? '700' : '400';
       group.add(text);
-      const coin = coinObject(n.cost, drawn.tags.indexOf(n) * 2.4);
-      if (coin) {
-        coin.position.y = text.scale.y / 2 + 2 + coin.userData.coin.size / 2;
-        group.add(coin);
-      }
+      const coin = coinObject(n.cost, text.scale.y / 2 + 2, drawn.tags.indexOf(n) * 2.4);
+      if (coin) group.add(coin);
       return group;
     }
 
@@ -913,6 +920,17 @@
         if (!found) return null;
         const { size, stars, coin, starSprites } = found;
         return { size, stars, width: coin.scale.x, glints: starSprites.map((s) => (s.visible ? s.scale.x : 0)) };
+      },
+      /** 課題の金貨の、容れ物の中の画面の位置と半径。金貨が無ければ null。 */
+      coinScreen: (key) => {
+        const object = tagOf(key);
+        const found = object?.children.find((c) => c.userData.coin)?.userData.coin;
+        if (!found) return null;
+        const [right, up] = [0, 1].map((i) => new THREE.Vector3().setFromMatrixColumn(graph.camera().matrixWorld, i));
+        const at = object.getWorldPosition(new THREE.Vector3()).addScaledVector(up, found.middle);
+        const { x, y } = graph.graph2ScreenCoords(at.x, at.y, at.z);
+        at.addScaledVector(right, found.size / 2);
+        return { x, y, radius: graph.graph2ScreenCoords(at.x, at.y, at.z).x - x };
       },
       /** 課題の名に重ねた時の説明の行。 */
       describeLane: (key) => {

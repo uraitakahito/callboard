@@ -723,10 +723,12 @@ test('額を使った 1 時間の管は太く薄く描き、額の無い管は�
   expect((await describe(se2.id)).join('\n')).not.toContain('$');
 });
 
-test('課題の金貨は回って星がまたたき、動きを減らす設定では止まる。名に重ねると額が出る', async ({ page }) => {
+test('課題の金貨は回って星がまたたき、動きを減らす設定では止まる', async ({ page }) => {
   const coin = () => page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.coin('t-23zs'));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await open(page);
+  // 札は、図を描き終えた知らせの少し後に作られる。
+  await expect.poll(coin).not.toBeNull();
   const first = await coin();
   await expect.poll(async () => (await coin()).width).not.toBe(first.width);
   await expect.poll(async () => (await coin()).glints).not.toEqual(first.glints);
@@ -736,13 +738,47 @@ test('課題の金貨は回って星がまたたき、動きを減らす設定�
   await expect.poll(coin).toEqual(still);
   await page.waitForTimeout(500);
   expect(await coin()).toEqual(still);
-  // 名に重ねる（library の知らせを呼ぶ）と、名と期間の額の 2 行。
+});
+
+test('課題の名と金貨に重ねると期間の額が出る。横を向いた金貨でも消えず、まわりの光では出ない', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page);
+  const net = <T>(get: string) => page.evaluate((g) => (window as unknown as { callboardNetwork: any }).callboardNetwork[g]('t-23zs'), get) as Promise<T>;
+  await expect.poll(() => net('coin')).not.toBeNull();
+  // 金貨が大きく写り、ほかの点や帯と重ならないように、課題の名へ正面から寄る。
   await page.evaluate(() => {
-    const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
-    net.graph.onNodeHover()(net.graph.graphData().nodes.find((n: any) => n.id === 'lane:t-23zs'));
+    const { graph } = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+    const n = graph.graphData().nodes.find((x: any) => x.id === 'lane:t-23zs');
+    const { x, y, z } = n.__threeObj.position;
+    graph.cameraPosition({ x, y, z: z + 150 }, { x, y, z }, 0);
   });
-  await expect(page.locator('#network-tip')).toBeVisible();
-  await expect(page.locator('#network-tip > div')).toHaveText(['t-23zs', '額 $1.8（この期間）']);
+  await page.waitForTimeout(300);
+  await page.locator('#network').scrollIntoViewIfNeeded();
+  const box = (await page.locator('#network').boundingBox())!;
+  const at = await net<{ x: number; y: number; radius: number }>('coinScreen');
+  expect(at.radius).toBeGreaterThan(10);
+  const tip = page.locator('#network-tip');
+  /** 金貨の真ん中から、半径の何倍か右・上へ pointer を置く。 */
+  const point = async (right: number, up: number) => {
+    const [x, y] = [box.x + at.x + at.radius * right, box.y + at.y - at.radius * up];
+    await page.mouse.move(x - 2, y - 2);
+    await page.mouse.move(x, y);
+  };
+  // 縁寄りに置いたまま、金貨が横を向く間（半回りは約 2 秒）も、説明は消えない。
+  await point(0.8, 0);
+  await expect(tip).toBeVisible();
+  await expect(tip.locator('> div')).toHaveText(['t-23zs', '額 $1.8（この期間）']);
+  for (let i = 0; i < 25; i++) {
+    expect(await tip.isVisible()).toBe(true);
+    await page.waitForTimeout(100);
+  }
+  // 光だけの所（光の半径は、金貨の 2.4 倍）では出ない。
+  await point(0, 1.8);
+  await expect(tip).toBeHidden();
+  // 名。
+  const name = await page.evaluate(() => (window as unknown as { callboardNetwork: any }).callboardNetwork.screen('lane:t-23zs'));
+  await page.mouse.move(box.x + name.x, box.y + name.y);
+  await expect(tip).toBeVisible();
 });
 
 test('図の上に額の期間と計を書き、凡例に管の太さと金貨と effort の点の行を出す（日本語と英語）。31 日を越える期間は、額を出さない訳を書く', async ({ page }) => {
