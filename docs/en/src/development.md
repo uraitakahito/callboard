@@ -49,7 +49,7 @@ The tests in `e2e/` start the released versions of the castlist, artifact-shelf,
 | `vendor/network3d/` | Where the 3D library of the Network screen is bundled with esbuild (a `package.json` with pinned versions and its lock, the entry point, and the bundling procedure). Not included in the image |
 | `e2e/` | The browser tests of the screens (Playwright) |
 | `ci/` | Code generation (`gen.sh`), and the scripts that check that the released image contains only what may go into it and that it runs |
-| `docs/` | This book (mdBook; Japanese). `docs/en/` is the English book (a translation of the Japanese book, with the same chapters; "Run" covers only the current settings and steps; where the two differ, the Japanese book is right). On Pages, the Japanese book is at `/callboard/` and the English book at `/callboard/en/` |
+| `docs/` | This book (mdBook; Japanese). `docs/en/` is the English book (a translation of the Japanese book, with the same chapters; "Run" covers only the current settings and steps; where the two differ, the Japanese book is right). On Pages, the Japanese book is at `/callboard/` and the English book at `/callboard/en/`. Table width is set in `docs/tables.css` (the English book uses `docs/en/tables.css`, with the same content; tables may be wider than the text, up to the page width or 1000px) |
 
 ## Definitions and generated code
 

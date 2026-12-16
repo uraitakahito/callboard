@@ -1,0 +1,15 @@
+/* 本の表の幅（日本語の本と英語の本で同じ中身。docs/tables.css と docs/en/tables.css。CI の docs.yml が同じかを見る）。
+   mdBook の既定では、表は本文の幅（750px）の中に出て、収まらない表は枠（.table-wrapper）の中で横に scroll する。
+   「動かす」の設定の表のように、長い環境変数の名や URL が並ぶ表は、本文の幅に列が収まらず、右の列が scroll の外に隠れていた
+   （scroll bar を出さない browser では、字が切れて見えた）。
+   表の枠を、頁の幅（.content）まで、ただし 1000px までに広げ、本文の真ん中に置く。本文の幅は変えない。
+   中身の短い表は今のまま（表は中身の幅で真ん中に出る）。頁の幅が狭く、それでも収まらない表は、既定のとおり枠の中で横に scroll する。
+   container query の単位（cqi）を読めない browser では、下の幅と余白の指定が効かず、既定のままになる。 */
+.content {
+    container-type: inline-size;
+}
+.content main .table-wrapper {
+    --table-width: max(100%, min(100cqi - 2 * var(--page-padding), 1000px));
+    width: var(--table-width);
+    margin-inline: calc((100% - var(--table-width)) / 2);
+}

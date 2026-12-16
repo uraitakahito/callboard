@@ -10,6 +10,8 @@ src = "src"
 build-dir = "book"
 
 [output.html]
+# 表の幅（本文より広く出してよい）。英語の本も同じ中身の file を読む（docs/en/tables.css）。
+additional-css = ["tables.css"]
 git-repository-url = "https://github.com/uraitakahito/callboard"
 edit-url-template = "https://github.com/uraitakahito/callboard/edit/main/docs/{path}"
 site-url = "/callboard/"
