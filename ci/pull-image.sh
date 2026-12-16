@@ -41,7 +41,7 @@ for ref in "${refs[@]}"; do
     timeout -k 5 "$try_seconds" docker pull --quiet "$ref" >"$log" 2>&1 || code=$?
     [ "$code" -ne 0 ] || break
     cat "$log" >&2
-    if grep -qiE 'manifest unknown|no matching manifest|not found|denied|repository does not exist|invalid reference|(manifest|layer) verification failed|unexpected commit digest' "$log"; then
+    if grep -qiE 'manifest unknown|no matching manifest|not found|denied|repository does not exist|invalid reference|(manifest|layer|config) verification failed|unexpected commit digest' "$log"; then
       echo "::error::$ref が registry に無いか、取る許しが無いか、digest と違う（名か digest の書き違いなど。やり直さない）"
       exit 1
     fi

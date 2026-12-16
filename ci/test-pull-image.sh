@@ -98,6 +98,7 @@ fi
 expect "置いた image が無ければ、すぐ落ちる" 1 1 "::error::" "Error response from daemon: manifest unknown" "$work/pushed.txt"
 expect "manifest が digest と違えば、すぐ落ちる" 1 1 "::error::" "manifest verification failed for digest sha256:0" "$work/pushed.txt"
 expect "層が digest と違えば、すぐ落ちる" 1 1 "::error::" "filesystem layer verification failed for digest sha256:0" "$work/pushed.txt"
+expect "設定が digest と違えば、すぐ落ちる" 1 1 "::error::" "image config verification failed for digest sha256:0" "$work/pushed.txt"
 expect "取った物が digest と違えば、すぐ落ちる（containerd の字）" 1 1 "::error::" "failed commit on ref \"layer-sha256:0\": unexpected commit digest sha256:1, expected sha256:0: failed precondition" "$work/pushed.txt"
 expect "1 つ目が在らなければ、2 つ目は取らない" 1 1 "::error::" "Error response from daemon: $a: not found" "$work/Containerfile" "$work/upstream.env"
 # 何も取らないまま通ると、後の docker build が取り直しの無い取りに戻る。
