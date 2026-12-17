@@ -327,7 +327,7 @@ async fn 相関図も利用者の字を_html_で逃がす() {
 }
 
 #[tokio::test]
-async fn 相関図は_見出しと行き来と説明と凡例を決めた字で書き_カメラの釦は無い() {
+async fn 相関図は_見出しと行き来と凡例を決めた字で書き_説明の段落とカメラの釦は無い() {
     let app = start().await;
     let body = app.html("/graph/network").await;
     for word in [
@@ -337,8 +337,6 @@ async fn 相関図は_見出しと行き来と説明と凡例を決めた字で�
         "期間（今の条件のまま、期間だけを替えます）",
         "<button type=\"submit\" data-i18n=\"filters.submit\">絞り込む</button>",
         "<legend data-i18n=\"network.controls.legend\">表示する点を選ぶ</legend>",
-        // 説明の文は図の線から始める（奥行きの文は、見れば分かるので消した。t-hars）。
-        "<p data-i18n=\"network.legend\">周りに並ぶ細い線は課題の筋で",
         "<svg class=\"role-key r-tpm\" viewBox=\"0 0 14 14\" aria-hidden=\"true\">",
         "<span data-i18n=\"network.keys.role.tpm\">立方体: TPM</span>",
         "三角錐: Staff Engineer",
@@ -353,12 +351,14 @@ async fn 相関図は_見出しと行き来と説明と凡例を決めた字で�
     ] {
         assert!(body.contains(word), "{word}: {body}");
     }
-    // 凡例は役割の印で、model の色の丸（5.2.0 まで）は出さない。説明の文に奥行きの文（5.4.0 まで）は無い。
+    // 凡例は役割の印で、model の色の丸（5.2.0 まで）は出さない。
     for gone in [
         "node-key m-opus",
         "network.keys.otherModel",
         "色は最新の model",
-        "奥行きは時刻",
+        // 図の読み方の段落は 5.9.0 まで。読み方は docs の「画面」にある（t-42cy）。
+        "data-i18n=\"network.legend\"",
+        "周りに並ぶ細い線",
         // カメラの釦（横から・正面から・動いている課題へ）は 5.5.0 まで。消した（t-tqgp）。
         "network-views",
         "data-view=",
