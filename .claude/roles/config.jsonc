@@ -33,6 +33,10 @@
         "run": ["ci/test-check-release-version.sh"],
       },
       {
+        "name": "check-image-absent",
+        "run": ["ci/test-check-image-absent.sh"],
+      },
+      {
         "name": "release-script",
         "run": ["ci/test-release.sh"],
       },

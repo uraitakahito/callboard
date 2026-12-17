@@ -41,6 +41,8 @@ jobs:
       - run: ci/test-check-wording.sh
       # release の workflow が使う、tag と版の突き合わせ（ci/check-release-version.sh）の試験。
       - run: ci/test-check-release-version.sh
+      # release の workflow が image を置く前に使う、同じ tag が無いかの確かめ（ci/check-image-absent.sh）の試験。
+      - run: ci/test-check-image-absent.sh
       # release の workflow が、image に latest も付けるかを決める（ci/is-newest-release.sh）試験。
       - run: ci/test-is-newest-release.sh
       # release を出す手順（ci/release.sh）の試験。prepare が決めた行だけを替えるか・落ちる時に file を替えないか・引数の誤り。

@@ -40,7 +40,9 @@
 #        （ci/check-release-version.sh）・tag が main の上にあるか・image の中身の一覧・設定・秘密の走査（ci/check-image.sh。
 #        docs の「release を出す」の「image に入る物」）・動くか（ci/smoke-image.sh）を見る。1 つでも落ちれば、push は動かず、image は出ない。
 #      - push（packages: write と、release を書くための contents: write）: 確かめたその image を、作り直さずに
-#        ghcr.io/uraitakahito/callboard:v<版> に置き、release に digest と中身の一覧を書く。同じ tag がもう ghcr.io にあれば置かない。
+#        ghcr.io/uraitakahito/callboard:v<版> に置き、release に digest と中身の一覧を書く。
+#        置くのは、同じ tag が ghcr.io に無いと確かに分かった時だけ（ci/check-image-absent.sh）。もうあれば止め、あるか無いかを聞けない時も、
+#        3 度聞いてから何も置かずに止める。
 #      - latest: tag が rc を除いていちばん新しい版の時だけ（ci/is-newest-release.sh）、置いたその image（同じ digest）に tag latest も
 #        付ける（docs の「起動と運用」の命令は latest を取る）。rc と、新しい版の後に出した古い版の直しは、latest を動かさない。
 #      - docs: push が通った時だけ、docs の workflow（.github/workflows/docs.yml）を呼び、tag の commit の本を
@@ -62,12 +64,14 @@
 #
 # ■ 落ちた時（check が、落ち方に合わせて命令を出す。流し直しは人が打つ）
 # - check が落ちた: image も本も出ていない。gh run view <id> --log-failed で訳を見て直し、次の版で出す（出した tag は打ち直さない）。
+# - push が、同じ tag の image が「在るか無いかを決められない」で落ちた: まだ何も置いていない。ghcr.io が戻ってから、
+#   gh run rerun <release の run の id> --failed で落ちた job から流し直す。
 # - image を ghcr.io に置けたのに本が出なかった（docs だけが落ちた・push が image を置いた後の段（digest で取り直す・release を書く）で落ちた）:
 #   - 落ちたのが docs だけなら、gh run rerun <release の run の id> --failed で、落ちた job だけを流し直す（通った push は流し直されず、
 #     どの run で本を出したかが run に残る）。
 #   - 落ちたのが latest だけの時も、gh run rerun <id> --failed で流し直す（latest だけが落ちても、本は出ている。流し直すまで、
 #     latest は前の版を指す）。
-#   - push が落ちた時は、run を流し直さない（push は「同じ tag がもうある」で必ず落ちる）。本は gh workflow run docs.yml --ref v<版> で
+#   - image を置いた後に push が落ちた時は、run を流し直さない（push は「同じ tag がもうある」で必ず落ちる）。本は gh workflow run docs.yml --ref v<版> で
 #     tag の本を出す（日が経って run を流し直せない時も、これ）。release を書けていなければ、書くのは別の手（Product Manager に知らせる）。
 #   - GitHub Pages の環境は、main と tag v* からの公開を許している。--ref main で出すと、tag の後に main へ入った文も出る。
 #

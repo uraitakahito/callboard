@@ -19,6 +19,7 @@ cargo test --locked --workspace                                    # 定義の�
 ci/check-wording.sh                                                # 公開する字と画面の字が、決めた字か
 ci/test-check-wording.sh                                           # 上の見張りが、悪い例を当てるか（空白を含む path も）
 ci/test-check-release-version.sh                                   # release の tag と版の突き合わせの試験
+ci/test-check-image-absent.sh                                      # 同じ tag の image が無いかの確かめの試験（偽の docker で打つ）
 ci/test-is-newest-release.sh                                       # release の tag が rc を除いていちばん新しい版か（image に latest も付けるか）の試験
 ci/test-release.sh                                                 # release を出す手順（ci/release.sh）の試験
 ci/test-pull-image.sh                                              # CI の image の取りのやり直しの試験（偽の docker で打つ）
@@ -94,6 +95,7 @@ callboard は自分の API の定義を持たない。castlist・artifact-shelf�
 | 単体 | 外に触らない純な関数（メッセージの記録を往復と片道に分ける `src/ui/exchanges.rs` と、課題のやりとりの棒の位置・本文の中の link `src/ui/thread.rs` と、課題ごとのまとめ `src/ui/tasks.rs`。セッションごとの帯の決め方 `src/ui/presence.rs` と時刻の目盛り `src/ui/ticks.rs` は、前のタイムラインの並べる計算（castlist から試験ごと移した物。4.0.0 で消した）から、試験ごと移した。CI の帯の決め方（課題の Key の読み方・待ちと実行の間・落ちの時刻） `src/ui/network_ci.rs`。使用量のまとめる計算と model と役割ごとの行列 `src/ui/usage_summary.rs` と、セッションのパネルの図の座標の計算 `src/ui/usage_chart.rs` と、絞りのラベルの候補 `src/ui/usage_labels.rs`。Four Keys の頁の週の数の計算（窓・週の境・推し量りの差と負の差・障害率・中央・欠けた週・額の週・repo の表・取り込みの時刻）`src/ui/four_keys_summary.rs` と、週の棒の座標と数の字（長さの字の境） `src/ui/four_keys.rs`） | 各 file の `#[cfg(test)]` |
 | 字の見張り | 悪い例を当て（当たった file と行と NG の行まで）、空白を含む path（名指した file・folder・空白を含む folder に clone した repo の既定の見る所）でも当て、無い path と読めない file で落ちる | `ci/test-check-wording.sh`（CI の job `test`） |
 | release の版 | tag と `Cargo.toml` の版・`CHANGELOG.md` の節の突き合わせを、通る形と落ちる形で打つ | `ci/test-check-release-version.sh`（CI の job `test`） |
+| 同じ tag の image が無いかの確かめ | release が image を置く前に使う `ci/check-image-absent.sh` を、偽の docker で打つ（無いと確かに分かった時だけ通り、もうある時と、あるか無いかを聞けない時は落ちる） | `ci/test-check-image-absent.sh`（CI の job `test`） |
 | latest の判定 | release の tag が、rc を除いていちばん新しい版か（image に `latest` も付けるか）を、新しい版・古い版・版の数の大きさ・rc・古い版の直し・誤った引数で打つ | `ci/test-is-newest-release.sh`（CI の job `test`） |
 | release の手順 | `ci/release.sh prepare` が、写した `Cargo.toml`・`Cargo.lock`・`CHANGELOG.md`・`docs/src/index.md` の決めた行だけを替えること（rc の版も）、要る版を書いていない節に注意を出すこと、版の形の誤り・今と同じ版・`## Unreleased` の節が無い・その版の節がもうある・概要の版の行が無い時に、file を替えずに落ちることと、`tag`・`check` の引数の誤りを打つ（網と gh に触る所は打たない） | `ci/test-release.sh`（CI の job `test`） |
 | image の取り | image を先に取る script を、偽の docker で打つ（途中で落ちる・答えずに止まる時は取り直し、在らない image・digest と、digest の違いと、login の断りはすぐ落ちる） | `ci/test-pull-image.sh`（CI の job `test`） |
