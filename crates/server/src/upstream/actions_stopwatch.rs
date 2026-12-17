@@ -124,6 +124,8 @@ impl ActionsStopwatch {
     ///
     /// 答えは古い順なので、期間を [`SLICE_SECS`] ごとに分けて新しい方から読み、数か時間の上限で止めた時は新しい方を残す
     /// （CI の待ちに気づくための図なので、欠けてよいのは古い方）。読み終えていない分は、間が抜けるので捨てる。
+    /// 1 つでも読み終えた後（試みが無い日でも）は、その先が聞けなくても、読み終えた分を返す。
+    /// いちばん新しい 1 日だけで数の上限を越えた時だけは、その日の古い方が残る。
     async fn timelines(
         &self,
         from: DateTime,
@@ -132,16 +134,13 @@ impl ActionsStopwatch {
     ) -> Result<(Vec<RunTimeline>, bool), Text> {
         let mut timelines = Vec::new();
         let mut seen = HashSet::new();
+        let mut any_read = false;
         for (start, end) in slices(from, to) {
             let room = self.max_attempts.saturating_sub(timelines.len());
-            let slice = self.slice(start, end, room);
-            let (slice, whole) = if timelines.is_empty() {
-                self.in_time(deadline, slice).await?
-            } else {
-                match tokio::time::timeout_at(deadline, slice).await {
-                    Ok(slice) => slice?,
-                    Err(_) => return Ok((timelines, true)),
-                }
+            let (slice, whole) = match self.in_time(deadline, self.slice(start, end, room)).await {
+                Ok(slice) => slice,
+                Err(_) if any_read => return Ok((timelines, true)),
+                Err(why) => return Err(why),
             };
             if !whole && !timelines.is_empty() {
                 return Ok((timelines, true));
@@ -155,6 +154,7 @@ impl ActionsStopwatch {
             if !whole {
                 return Ok((timelines, true));
             }
+            any_read = true;
         }
         Ok((timelines, false))
     }
@@ -207,7 +207,8 @@ fn slices(from: DateTime, to: DateTime) -> impl Iterator<Item = (DateTime, DateT
 #[cfg(test)]
 mod tests {
     use axum::extract::RawQuery;
-    use axum::http::header::CONTENT_TYPE;
+    use axum::http::{StatusCode, header::CONTENT_TYPE};
+    use axum::response::IntoResponse;
     use axum::{Router, routing::get};
     use serde_json::{Value, json};
 
@@ -215,9 +216,18 @@ mod tests {
 
     const DAY: i64 = SLICE_SECS;
 
+    /// 古い日を聞かれた時の、偽の server の応え方。
+    #[derive(Clone, Copy)]
+    enum Old {
+        /// 応えない。
+        Silent,
+        /// 500 を返す。
+        Broken,
+    }
+
     /// 始まりと終わり（日）が `runs` の試みを、聞かれた期間に掛かる物だけ、古い順に 2 つずつの頁で返す。
-    /// 期間の始めが `slow` 日より前なら、応えない。
-    async fn fake(runs: &'static [(f64, f64)], slow: i64) -> ActionsStopwatch {
+    /// 期間の始めが `until` 日より前なら、`old` のとおりにする。
+    async fn fake(runs: &'static [(f64, f64)], until: i64, old: Old) -> ActionsStopwatch {
         let answer = move |RawQuery(q): RawQuery| async move {
             let q = q.unwrap_or_default();
             let of = |name: &str| {
@@ -230,8 +240,11 @@ mod tests {
                 at.unwrap().secs() as f64 / DAY as f64
             };
             let (from, to) = (day("from"), day("to"));
-            if from < slow as f64 {
-                std::future::pending::<()>().await;
+            if from < until as f64 {
+                match old {
+                    Old::Silent => std::future::pending::<()>().await,
+                    Old::Broken => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+                }
             }
             let hits: Vec<Value> = (1..)
                 .zip(runs)
@@ -251,7 +264,7 @@ mod tests {
             if hits.len() > skip + 2 {
                 body["nextToken"] = json!((skip + 2).to_string());
             }
-            ([(CONTENT_TYPE, "application/json")], body.to_string())
+            ([(CONTENT_TYPE, "application/json")], body.to_string()).into_response()
         };
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let api = format!("http://{}", listener.local_addr().unwrap());
@@ -292,19 +305,35 @@ mod tests {
     #[tokio::test]
     async fn 境をまたぐ試みも_1_度だけ入れて_みな読む() {
         let all = (vec![1, 2, 3, 4, 5, 6, 7], false);
-        assert_eq!(read(&fake(RUNS, 0).await).await, all);
+        assert_eq!(read(&fake(RUNS, 0, Old::Silent).await).await, all);
     }
 
     #[tokio::test]
     async fn 数の上限で止めたら_新しい日を残し_読み終えていない日は捨てる() {
-        let mut stopwatch = fake(RUNS, 0).await;
+        let mut stopwatch = fake(RUNS, 0, Old::Silent).await;
         stopwatch.max_attempts = 6;
         assert_eq!(read(&stopwatch).await, (vec![4, 5, 6, 7], true));
     }
 
     #[tokio::test]
-    async fn 時間の上限で止めたら_読めた新しい日を残す() {
-        let stopwatch = fake(RUNS, 1).await;
-        assert_eq!(read(&stopwatch).await, (vec![4, 5, 6, 7], true));
+    async fn 古い日が聞けなければ_読めた新しい日を残す() {
+        for old in [Old::Silent, Old::Broken] {
+            let stopwatch = fake(RUNS, 1, old).await;
+            assert_eq!(read(&stopwatch).await, (vec![4, 5, 6, 7], true));
+        }
+    }
+
+    #[tokio::test]
+    async fn 読めた新しい日に試みが無くても_読めたとみなす() {
+        let stopwatch = fake(&RUNS[..3], 1, Old::Silent).await;
+        assert_eq!(read(&stopwatch).await, (vec![], true));
+    }
+
+    #[tokio::test]
+    async fn いちばん新しい日が聞けなければ_訳を返す() {
+        let stopwatch = fake(RUNS, 3, Old::Broken).await;
+        let (from, to) = (DateTime::from_secs(0), DateTime::from_secs(3 * DAY));
+        let deadline = Instant::now() + DRAW_TIMEOUT;
+        assert!(stopwatch.timelines(from, to, deadline).await.is_err());
     }
 }

@@ -99,7 +99,7 @@ pub struct Record {
     pub resumes: Option<i64>,
     pub repos: Vec<Repo>,
     pub attempts: Vec<Attempt>,
-    /// 試みを、数か時間の上限で止めたか（新しい方だけが入っている）。
+    /// 試みを、途中で止めたか（数か時間の上限・古い日が聞けない。新しい方だけが入っている）。
     pub truncated: bool,
 }
 
