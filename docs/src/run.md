@@ -26,12 +26,12 @@ Apple Container（`container` CLI）で、release の image を動かす。host�
 | `CALLBOARD_FOUR_KEYS_URL` | four-keys（開発の 4 つの数）に聞く先。入口の four-keys の節と、Four Keys の頁（`/four-keys/`。[画面](ui.md)）が読む。**任意**（ほかの聞く先と違い、書かなくても起動する） | 無い（入口の four-keys の節と Four Keys の頁は「設定がありません」。聞かない） |
 | `CALLBOARD_ACTIONS_STOPWATCH_URL` | actions-stopwatch（GitHub Actions の run の待ちと実行の記録）に聞く先。相関図（`/graph/network`。[画面](ui.md)）の材料に、CI の記録を添える。**任意**（書かなくても起動する）。1 秒の内に読めなければ、CI だけを出さずに図を返す | 無い（CI の記録は無し。聞かない） |
 | `CALLBOARD_ARTIFACT_SHELF_LINK_URL` | browser が、ページの本文と file を開く URL の頭（ページの一覧の、本文の枠と file の link。その画面の CSP にも入る）。指すのは artifact-shelf の口 | `http://127.0.0.1:8801` |
-| `CALLBOARD_HEXASCOPE_LINK_URL` | 頭の帯の「ほかの画面」で、browser が hexascope を開く URL の頭 | `http://127.0.0.1:8804` |
+| `CALLBOARD_HEPTASCOPE_LINK_URL` | 頭の帯の「ほかの画面」で、browser が heptascope を開く URL の頭。6.0.0 で `CALLBOARD_HEXASCOPE_LINK_URL` から名を替えた。**前の名が書いてあれば起動しない**（新しい名で書く。空なら、無いのと同じ） | `http://127.0.0.1:8804` |
 | `CALLBOARD_AUTHZDESK_LINK_URL` | 頭の帯の「ほかの画面」で、browser が authzdesk を開く URL の頭。authzdesk の `AUTHZDESK_PUBLIC_URL` と同じ字にする（`localhost` と `127.0.0.1` を取り違えると、サインインの cookie の host が戻り先と食い違い、サインインが通らない） | `http://127.0.0.1:8805` |
 | `CALLBOARD_EXCHANGES_SINCE` | メッセージを送る側（roster）が、返事の先（`replyTo`）を付け始めた時刻（RFC 3339。`2026-11-28T08:00:00Z` の形）。課題の一覧と課題のやりとり（[画面](ui.md)）が、それより前に送った頼みを、返事が無くても待ちにしない。値は、送る側が、どの返事にも `replyTo` を付けるようになった時刻（roster なら、#295・#297・#298 のうち最後の #298 を、動かしている checkout に入れた時刻。早すぎる時刻にすると、その間の問いが返事待ちに見える） | 無い（どの頼みも数える） |
 
 - 聞く先と link の頭は、どれも `http://<host>:<port>` の形だけを受ける（path・`https://` は受けない）。
-- hexascope と authzdesk は、callboard が聞かない（頭の帯から移るだけ）ので、link の頭だけを持つ。既定があるので、書かなくても帯にいつも出る。
+- heptascope と authzdesk は、callboard が聞かない（頭の帯から移るだけ）ので、link の頭だけを持つ。既定があるので、書かなくても帯にいつも出る。
 - **聞く先と link の頭は別**。callboard は container の中から聞くので、聞く先は同じ network の container の名で書く（container の中の `127.0.0.1` は container 自身で、host の port には届かない）。link は人が host の browser で開くので、`127.0.0.1` の port で書く。
 - **artifact-shelf と pagetray の聞き分け**: ページと file の問い（ListPages・GetPageFacets・ListReviews・ListFiles・GetFileRules・CreateFile）は artifact-shelf に、メッセージの記録の問い（ListMessages・GetMessageFacets）は pagetray に聞く（それぞれの定義から作った client で。[開発](development.md)の「定義と生成」）。新着の知らせの中継（`/api/events`）は、両方の `GET /api/events` につなぎ、知らせ 1 つ（空の行で終わる所まで）ずつ混ぜて流す。どちらかにつなげなければ 503（画面の script は少し待ってつなぎ直す）、どちらかが流れを閉じれば中継も閉じる（browser が両方につなぎ直す）。空の行が来ないまま 1 MiB を超えて bytes が来た流れも、誤りで閉じる（browser がつなぎ直す）。入口の画面は、artifact-shelf（ページの一覧）と pagetray（メッセージ）を別の節にして、それぞれが生きているかと版を出す。
 - castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch へは、つなぐ先に関わらず `Host: 127.0.0.1` で送る（どれも、`Host` が `127.0.0.1`・`localhost` でない要求を断る）。

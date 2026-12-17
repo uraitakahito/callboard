@@ -41,7 +41,7 @@ test('Four Keys の頁は、four-keys の数を読んで、週の棒と repo の
   await expect(row.locator('td.num').first()).toContainText('2');
   // 今の状態: 開いた障害は無い。
   await expect(page.locator('#now dd').first()).toHaveText('0');
-  await expect(page.locator('a', { hasText: 'hexascope で課題ごとに調べる' })).toHaveAttribute('target', '_blank');
+  await expect(page.locator('a', { hasText: 'heptascope で課題ごとに調べる' })).toHaveAttribute('target', '_blank');
   expect(await page.locator('body script').count()).toBe(0);
   // 記した物だけ（four-keys の recordedOnly=true）でも、同じ 2。
   await page.locator('a', { hasText: '記した物だけを出す' }).click();

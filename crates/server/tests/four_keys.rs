@@ -162,9 +162,9 @@ async fn four_keys_の頁は_週の棒と_repo_の表と_今の状態を出す()
     assert!(now.contains("<code>v3.0.1</code>"), "{now}");
     assert!(now.contains(">2026-12-04 05:35:02</time>"), "{now}");
     assert!(now.contains("(pagetray)"), "{now}");
-    // hexascope への link（新しい tab）。
+    // heptascope への link（新しい tab）。
     assert!(
-        body.contains(r#"<a href="http://127.0.0.1:8804/" target="_blank" rel="noopener" data-i18n="fourKeys.toHexascope">hexascope で課題ごとに調べる</a>"#),
+        body.contains(r#"<a href="http://127.0.0.1:8804/" target="_blank" rel="noopener" data-i18n="fourKeys.toHeptascope">heptascope で課題ごとに調べる</a>"#),
         "{body}"
     );
     common::check_i18n("four-keys", &body);
@@ -351,8 +351,8 @@ async fn four_keys_が止まっていても_頁は_200_で_four_keys_の所に�
         assert!(section(&body, id).contains(why), "{id}: {body}");
     }
     assert!(!body.contains(&down), "{body}");
-    // hexascope への link は出す。
-    assert!(body.contains("hexascope で課題ごとに調べる"), "{body}");
+    // heptascope への link は出す。
+    assert!(body.contains("heptascope で課題ごとに調べる"), "{body}");
     common::check_i18n("four-keys 止まった", &body);
 }
 

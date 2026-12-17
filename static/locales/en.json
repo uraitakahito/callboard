@@ -9,7 +9,7 @@
     "messages": "Messages",
     "apps": {
       "label": "Other screens",
-      "hexascope": "hexascope (opens in a new tab)",
+      "heptascope": "heptascope (opens in a new tab)",
       "authzdesk": "authzdesk (opens in a new tab)"
     }
   },
@@ -724,7 +724,7 @@
       "before": "Set ",
       "after": " (where to ask four-keys) to show the four metrics here."
     },
-    "toHexascope": "Explore by issue in hexascope"
+    "toHeptascope": "Explore by issue in heptascope"
   },
   "upstream": {
     "slow": "no answer in time",

@@ -9,7 +9,7 @@
     "messages": "メッセージ",
     "apps": {
       "label": "ほかの画面",
-      "hexascope": "hexascope（新しいタブで開く）",
+      "heptascope": "heptascope（新しいタブで開く）",
       "authzdesk": "authzdesk（新しいタブで開く）"
     }
   },
@@ -721,7 +721,7 @@
       "before": "four-keys に聞く先（",
       "after": "）を書くと、ここに 4 つの数を出します。"
     },
-    "toHexascope": "hexascope で課題ごとに調べる"
+    "toHeptascope": "heptascope で課題ごとに調べる"
   },
   "upstream": {
     "slow": "時間内に答えがありません",
