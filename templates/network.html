@@ -33,6 +33,7 @@
 <div class="fields">
 <label>model <select id="f-model"><option value="" data-i18n="filters.all">{{ "filters.all"|t }}</option></select></label>
 <label>effort <select id="f-effort"><option value="" data-i18n="filters.all">{{ "filters.all"|t }}</option></select></label>
+<label><input type="checkbox" id="f-ci" checked> <span data-i18n="network.controls.ci">{{ "network.controls.ci"|t }}</span></label>
 </div>
 </fieldset>
 </div>
@@ -56,9 +57,14 @@
 <li><span class="key band spend"></span><span data-i18n="network.keys.spend">{{ "network.keys.spend"|t }}</span></li>
 <li><span class="coin-key" aria-hidden="true">$</span><span data-i18n="network.keys.coin">{{ "network.keys.coin"|t }}</span></li>
 <li><span class="effort-key" aria-hidden="true"><i></i><i></i><i></i></span><span data-i18n="network.keys.effort">{{ "network.keys.effort"|t }}</span></li>
+<li><span class="key ci-run"></span><span data-i18n="network.keys.ciRun">{{ "network.keys.ciRun"|t }}</span></li>
+<li><span class="key ci-wait"></span><span data-i18n="network.keys.ciWait">{{ "network.keys.ciWait"|t }}</span></li>
+<li><span class="key ci-live"></span><span data-i18n="network.keys.ciLive">{{ "network.keys.ciLive"|t }}</span></li>
+<li><span class="ci-failed-key" aria-hidden="true">×</span><span data-i18n="network.keys.ciFailed">{{ "network.keys.ciFailed"|t }}</span></li>
 </ul>
 </section>
 <p id="network-cost" class="legend" aria-live="polite" hidden></p>
+<p id="network-ci" class="legend" aria-live="polite" hidden></p>
 <div id="network-main" class="network-main{% if panel.is_some() %} with-panel{% endif %}">
 <div class="network-wrap">
 <div id="network" class="network" data-src="{{ data_src }}" role="img" aria-label="{{ "network.heading"|t }}" data-i18n-attr="aria-label:network.heading"></div>
