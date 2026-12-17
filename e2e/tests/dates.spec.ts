@@ -3,12 +3,15 @@
 // 画面の時刻は日本時間（playwright.config.ts の timezoneId も Asia/Tokyo）。
 import { expect, test, type Page } from '@playwright/test';
 
-/** 相関図が引いた材料（図と同じ絞り）の、セッションの名。 */
+/** ラベル `tpm.key:t-23zs` で絞った図のセッション。人の pm.1 はラベルを持たないが、tpm.1 を起こした線の端として材料に入る。 */
+const MATCHED = ['pm.1', 'se.1', 'se.2', 'tpm.1'];
+
+/** 相関図が引いた材料（図と同じ絞り）の、セッションの名（字の順）。 */
 async function names(page: Page): Promise<string[]> {
   const src = await page.locator('#network').getAttribute('data-src');
   const answer = await page.request.get(src!);
   expect(answer.status(), src!).toBe(200);
-  return (await answer.json()).sessions.map((s: { name: string }) => s.name);
+  return (await answer.json()).sessions.map((s: { name: string }) => s.name).sort();
 }
 
 /** 相関図を開き、描き終わる（見本の出る期間は ready、出ない期間は empty）まで待つ。途中で次の頁へ移らないため。 */
@@ -35,7 +38,7 @@ test('期間の欄は日時の欄で、入れた日本時間で図を絞り、�
   const to = graph.locator('input[name="to"]');
   await expect(from).toHaveAttribute('type', 'datetime-local');
   await expect(to).toHaveAttribute('type', 'datetime-local');
-  expect(await names(page)).toHaveLength(3);
+  expect(await names(page)).toEqual(MATCHED);
 
   // 昔の期間: 条件に合うセッションはない。browser は日本時間の字を送り、欄にはその値が戻る。
   await to.fill('2000-01-01T09:00');
@@ -67,7 +70,7 @@ test('RFC 3339 の期間の link は、日本時間の欄の値で出し、そ�
 test('期間をすぐ選ぶ link は、ほかの条件のまま期間だけを替えて絞る', async ({ page }) => {
   const problems = watch(page);
   await open(page, '/graph/network?label=tpm.key:t-23zs');
-  expect(await names(page)).toHaveLength(3);
+  expect(await names(page)).toEqual(MATCHED);
 
   // 見本は今の記録なので、昨日には稼働していない。
   await page.getByRole('link', { name: '昨日', exact: true }).click();
@@ -77,10 +80,10 @@ test('期間をすぐ選ぶ link は、ほかの条件のまま期間だけを�
   // 図の欄には、その期間の日本時間の 0 時。
   await expect(page.locator('form[action="/graph/network"] input[name="from"]')).toHaveValue(/T00:00$/);
 
-  // 直近 1 時間なら、同じラベルの 3 つ。
+  // 直近 1 時間なら、初めと同じセッション。
   await page.getByRole('link', { name: '直近 1 時間', exact: true }).click();
   await expect(page).toHaveURL(/label=tpm\.key:t-23zs/);
   await expect(page.locator('#network')).toHaveAttribute('data-state', 'ready');
-  expect((await names(page)).sort()).toEqual(['se.1', 'se.2', 'tpm.1']);
+  expect(await names(page)).toEqual(MATCHED);
   expect(problems).toEqual([]);
 });
