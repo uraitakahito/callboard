@@ -343,6 +343,9 @@
       "tooMany": "Too many records to show cost (all tubes are drawn at the same width). Narrow the period.",
       "unreadable": "Cannot read cost ({{why}}). All tubes are drawn at the same width."
     },
+    "ciNote": {
+      "unreadable": "Cannot read the CI record ({{why}}). CI bands are not shown."
+    },
     "firstLabel": "With several labels, the graph is filtered by the first label only (the table below uses all of them).",
     "table": {
       "heading": "Session table",

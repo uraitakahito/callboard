@@ -3,6 +3,28 @@
 version = 4
 
 [[package]]
+name = "actions_stopwatch_client"
+version = "0.0.0"
+dependencies = [
+ "aws-smithy-async",
+ "aws-smithy-http",
+ "aws-smithy-http-client",
+ "aws-smithy-json",
+ "aws-smithy-protocol-test",
+ "aws-smithy-runtime",
+ "aws-smithy-runtime-api",
+ "aws-smithy-schema",
+ "aws-smithy-types",
+ "bytes",
+ "fastrand",
+ "http 1.5.0",
+ "pretty_assertions",
+ "tokio",
+ "tracing",
+ "tracing-test",
+]
+
+[[package]]
 name = "aho-corasick"
 version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -418,6 +440,7 @@ dependencies = [
 name = "callboard"
 version = "5.7.1"
 dependencies = [
+ "actions_stopwatch_client",
  "artifact_shelf_client",
  "askama",
  "aws-smithy-http-client",

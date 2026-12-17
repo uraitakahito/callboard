@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# castlist・artifact-shelf・pagetray・four-keys の定義（Smithy）から、呼ぶ側の crate（crates/castlist-client/・crates/artifact-shelf-client/・
-# crates/pagetray-client/・crates/four-keys-client/）を作り直す。
-# callboard は自分の定義を持たない（画面のサーバーで、API は castlist・artifact-shelf・pagetray・four-keys の物を呼ぶだけ）。
+# castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch の定義（Smithy）から、呼ぶ側の crate（crates/castlist-client/・
+# crates/artifact-shelf-client/・crates/pagetray-client/・crates/four-keys-client/・crates/actions-stopwatch-client/）を作り直す。
+# callboard は自分の定義を持たない（画面のサーバーで、API は castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch の物を呼ぶだけ）。
 # 生成した物は repo に入れ、手で直さない。
-#   ci/gen.sh           定義（model/castlist/・model/artifact-shelf/・model/pagetray/・model/four-keys/）を下の tag から取り直し、4 つの crate を作り直して置き換える
+#   ci/gen.sh           定義（model/ の下の、呼ぶ先ごとの folder）を下の tag から取り直し、5 つの crate を作り直して置き換える
 #   ci/gen.sh --check   取った定義が下の digest と合うか、作り直した物と入れてある物が同じかを見る（CI が流す）。違えば exit 1。
-#                       castlist・artifact-shelf・pagetray・four-keys には取りに行かない（入れてある物を digest で見る）
+#                       呼ぶ先の repo には取りに行かない（入れてある物を digest で見る）
 #   ci/gen.sh --lock    生成器とその依存の jar の一覧（model/smithy-lock.json。smithy lock が書く）を作り直す。
 #                       model/smithy-build.json の Maven の依存か取り先（.maven.repositories）を変えたら流し、一緒に commit する
 #                       （Smithy の CLI が、取り先の並びの順に聞く）
@@ -15,7 +15,7 @@
 # 生成器とその依存の jar は、model/smithy-lock.json の一覧（版と sha1）のとおりに取って確かめ、Smithy の CLI に classpath で渡す
 # （下の 4。Smithy の CLI には Maven で依存を解かせない）。
 # 作るのは repo の中（model/build。git は無視）。字の並びは rust-toolchain.toml の版の rustfmt で整える（下の 5）。
-# 作り方は pagetray の ci/gen.sh と同じ（違うのは、定義がみな外から取った物で、作るのが呼ぶ側の crate 4 つなこと。
+# 作り方は pagetray の ci/gen.sh と同じ（違うのは、定義がみな外から取った物で、作るのが呼ぶ側の crate 5 つなこと。
 # 自分の定義が無いので、壊す変わりを見る --diff は無い）。
 # macOS の bash（3.2）でも動く書き方にする。
 set -euo pipefail
@@ -35,7 +35,7 @@ sha_for() {
   esac
 }
 # 取る定義を固める所。ここだけに書く。上げる時は tag と digest を一緒に替え、ci/gen.sh を流して、取った定義と
-# 4 つの crate を作り直し、同じ commit に入れる。
+# 5 つの crate を作り直し、同じ commit に入れる。
 # artifact-shelf と pagetray の定義は ai.common（castlist の common.smithy）を使う。その版が固めている castlist の版と、
 # 下の castlist の版の common.smithy の形が合わない時は、smithy build が落ちる（その時は、castlist と 2 つの版を揃えて上げる）。
 # doc の字だけの違いなら落ちない（artifact-shelf 2.0.1・pagetray 4.0.1 は castlist v5.0.0 を固めるが、v5.1.1 の common.smithy は doc の字だけが違う。t-3xtr）。
@@ -48,11 +48,14 @@ ARTIFACT_SHELF_TAG=v2.0.1
 PAGETRAY_TAG=v4.0.1
 # four-keys の定義は ai.common を使わない（castlist の版と揃える要は無い）。t-9gxu で足した。
 FOURKEYS_TAG=v0.2.1
+# actions-stopwatch の定義も ai.common を使わない。ACTSW-1 で足した。
+ACTIONS_STOPWATCH_TAG=v0.1.0
 PINS="castlist:common.smithy:376053f4fa78dbe6d7657217759f803d8cac07222bbeaec70ca563704f4d6bc0
 castlist:castlist.smithy:566916703c227931054e8118dabc8d15f529372d734cc28e9b0b403157b8c03e
 castlist:sessions.smithy:6e4f5716817879ab93e51c1964d06f49c1437eac7ac81c97d0ec34066b058777
 artifact-shelf:artifact-shelf.smithy:2cc63ecd370c4c0a6902271c8a9be7e3dfed1924cec1cf4882f8f21e7b411c74
-pagetray:pagetray.smithy:ab3f72fd556e487c4ef90205b3cb3a69a92715c31cd71b264c4536ac8733cd1d"
+pagetray:pagetray.smithy:ab3f72fd556e487c4ef90205b3cb3a69a92715c31cd71b264c4536ac8733cd1d
+actions-stopwatch:actions-stopwatch.smithy:890107500eb4affdda3afd553cbe0a234e704b88cb011e37b244396cbae2d1b1"
 # four-keys の行は、名の「keys」で gitleaks が digest を鍵と見違えるので、行の終わりに断りを書けるよう別に足す（t-9gxu）。
 PINS="$PINS
 four-keys:four-keys.smithy:4de73e403582c7ca24d9a6bdeea57d1c731cb1f4d25eefa884656f0662cb38d5" # gitleaks:allow
@@ -63,6 +66,7 @@ raw_for() {
     artifact-shelf) echo "https://raw.githubusercontent.com/uraitakahito/artifact-shelf/$ARTIFACT_SHELF_TAG/model/model" ;;
     pagetray) echo "https://raw.githubusercontent.com/uraitakahito/pagetray/$PAGETRAY_TAG/model/model" ;;
     four-keys) echo "https://raw.githubusercontent.com/uraitakahito/four-keys/$FOURKEYS_TAG/model/model" ;;
+    actions-stopwatch) echo "https://raw.githubusercontent.com/uraitakahito/actions-stopwatch/$ACTIONS_STOPWATCH_TAG/model/model" ;;
     *) return 1 ;;
   esac
 }
@@ -72,6 +76,7 @@ tag_for() {
     artifact-shelf) echo "$ARTIFACT_SHELF_TAG" ;;
     pagetray) echo "$PAGETRAY_TAG" ;;
     four-keys) echo "$FOURKEYS_TAG" ;;
+    actions-stopwatch) echo "$ACTIONS_STOPWATCH_TAG" ;;
     *) return 1 ;;
   esac
 }
@@ -87,7 +92,7 @@ JAR_MAX_TIME=120
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 # 作る crate: 生成器の plugin の名（同じ plugin を 2 度使う物は、smithy-build.json の `<plugin>::<名>` の名）と、置き場。
-crates="rust-client-codegen:crates/castlist-client artifact-shelf-client:crates/artifact-shelf-client pagetray-client:crates/pagetray-client four-keys-client:crates/four-keys-client"
+crates="rust-client-codegen:crates/castlist-client artifact-shelf-client:crates/artifact-shelf-client pagetray-client:crates/pagetray-client four-keys-client:crates/four-keys-client actions-stopwatch-client:crates/actions-stopwatch-client"
 check=false
 lock_mode=false
 case "${1:-}" in
@@ -141,7 +146,7 @@ sha1() { if command -v sha1sum >/dev/null; then sha1sum "$1" | cut -d' ' -f1; el
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# 1. 取った定義（model/castlist/・model/artifact-shelf/・model/pagetray/・model/four-keys/）。--check は入れてある物を digest で見るだけ。ほかは tag から取り直してから見る。
+# 1. 取った定義（model/ の下の、呼ぶ先ごとの folder）。--check は入れてある物を digest で見るだけ。ほかは tag から取り直してから見る。
 if ! $check && ! $lock_mode; then
   for pin in $PINS; do
     dir=${pin%%:*}
@@ -171,7 +176,7 @@ for pin in $PINS; do
   [ "$got" = "$want" ] || ng "model/$dir/$f が $dir の $(tag_for "$dir") の物と違う（${got}。$want のはず）"
 done
 # 固めた file のほかの物が、定義の folder に無いか（あれば、digest を見ないまま生成に入る）。
-for dir in castlist artifact-shelf pagetray four-keys; do
+for dir in castlist artifact-shelf pagetray four-keys actions-stopwatch; do
   for path in "$root/model/$dir"/*; do
     f=$(basename "$path")
     echo "$PINS" | grep -qx "$dir:$f:[0-9a-f]*" || ng "model/$dir/ に、取った定義のほかの file がある: $f"
@@ -375,7 +380,7 @@ for pair in $crates; do
   lib="$made/src/lib.rs"
   [ -f "$lib" ] || ng "$plugin の lib.rs が無い"
   { echo '#![allow(clippy::all)]'; cat "$lib"; } >"$lib.new" && mv "$lib.new" "$lib"
-  # 呼ぶ側の crate は、既定で https の client（rustls と aws-lc）を引く。callboard が castlist・artifact-shelf・pagetray・four-keys を呼ぶのは、
+  # 呼ぶ側の crate は、既定で https の client（rustls と aws-lc）を引く。callboard が castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch を呼ぶのは、
   # 同じ host の中の http:// だけなので、既定の features から外し、その 2 つの features（rustls・default-https-client）も消す
   # （TLS の crate を build せず、license の見張りにも入れない）。features を残すと、workspace の member の features は
   # みな Cargo.lock の解決に入るので、build しない古い rustls（0.21。features の rustls が引く）の名が Cargo.lock に載り、

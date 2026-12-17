@@ -24,6 +24,7 @@ Settings are passed as environment variables. They are read once at startup. If 
 | `CALLBOARD_PAGETRAY_URL` | Where to call pagetray (the message log) | none (required) |
 | `CALLBOARD_ARTIFACT_SHELF_URL` | Where to call artifact-shelf (pages and files). **It must be a different server from `CALLBOARD_PAGETRAY_URL`**: callboard does not start when the two values are the same | none (required) |
 | `CALLBOARD_FOUR_KEYS_URL` | Where to call four-keys (four development metrics). Read by the four-keys section of the Home screen and by the Four Keys screen (`/four-keys/`). **Optional**: callboard starts without it | none (those two places show that it is not configured, and four-keys is not called) |
+| `CALLBOARD_ACTIONS_STOPWATCH_URL` | Where to call actions-stopwatch (a record of how long GitHub Actions runs waited and ran). Adds the CI record to the data of the Network screen (`/graph/network`). **Optional**: callboard starts without it. If it cannot be read within 1 second, the graph is returned without CI | none (no CI record; callboard does not call it) |
 | `CALLBOARD_ARTIFACT_SHELF_LINK_URL` | The URL prefix the browser uses to open page bodies and files (links on the Page store screen; it also goes into that screen's CSP). It points at artifact-shelf | `http://127.0.0.1:8801` |
 | `CALLBOARD_HEXASCOPE_LINK_URL` | The URL prefix the browser uses to open hexascope from "Other screens" in the header | `http://127.0.0.1:8804` |
 | `CALLBOARD_AUTHZDESK_LINK_URL` | The URL prefix the browser uses to open authzdesk from "Other screens" in the header. Use the same text as authzdesk's `AUTHZDESK_PUBLIC_URL` (mixing `localhost` and `127.0.0.1` breaks its sign-in) | `http://127.0.0.1:8805` |
@@ -32,8 +33,8 @@ Settings are passed as environment variables. They are read once at startup. If 
 - Upstream URLs and link prefixes accept only the form `http://<host>:<port>` (no path, no `https://`).
 - **An upstream URL and a link prefix are different things.** callboard calls upstream services from inside its container, so write an upstream URL with the container name on the same network (`127.0.0.1` inside a container is the container itself and does not reach a port on the host). A link is opened by a person in a browser on the host, so write it with a port on `127.0.0.1`.
 - callboard does not call hexascope or authzdesk (the header only links to them), so they have link prefixes only.
-- callboard sends `Host: 127.0.0.1` to castlist, artifact-shelf, pagetray and four-keys whatever address it connects to (each of them refuses a request whose `Host` is not `127.0.0.1` or `localhost`).
-- The startup line (the top of `container logs callboard`) shows the upstream URLs as `castlist=… pagetray=… artifact-shelf=… four-keys=…` (`four-keys=-` when it is not set).
+- callboard sends `Host: 127.0.0.1` to castlist, artifact-shelf, pagetray, four-keys and actions-stopwatch whatever address it connects to (each of them refuses a request whose `Host` is not `127.0.0.1` or `localhost`).
+- The startup line (the top of `container logs callboard`) shows the upstream URLs as `castlist=… pagetray=… artifact-shelf=… four-keys=… actions-stopwatch=…` (`four-keys=-` and `actions-stopwatch=-` when they are not set).
 
 ## Start
 
@@ -44,6 +45,7 @@ container run -d --name callboard -p 127.0.0.1:8803:8080 -m 200M -c 1 -e CALLBOA
 
 - castlist is reached by its container name `castlist.box`, artifact-shelf by `artifact-shelf.box` and pagetray by `pagetray.box` (on the default network, the DNS of Apple Container answers names in the domain `box`; a name without the domain is not resolved).
 - Where the four-keys container (`four-keys.box`) is running and you want its metrics, add `-e CALLBOARD_FOUR_KEYS_URL=http://four-keys.box:8080` before the image.
+- Where the actions-stopwatch container (`actions-stopwatch.box`) is running and you want its CI record, add `-e CALLBOARD_ACTIONS_STOPWATCH_URL=http://actions-stopwatch.box:8809` before the image.
 
 > [!WARNING]
 > Always write `127.0.0.1:` in `-p`. `-p 8803:8080` opens the port to the LAN.
@@ -71,4 +73,4 @@ container delete callboard
 3. `lsof -nP -iTCP:8803 -sTCP:LISTEN` shows only `127.0.0.1:8803` (a line that starts with `*:` means the port is open to the LAN).
 4. Open `http://127.0.0.1:8803/` in a browser. On the Home screen, castlist, artifact-shelf and pagetray all show "Connected" and a version. The four-keys section shows "Connected" and a version when `CALLBOARD_FOUR_KEYS_URL` is set, and "Not configured" when it is not. When four-keys is set, also open `http://127.0.0.1:8803/four-keys/` and see the weekly bars and the repo table with no error about a failed call. When a service shows "Unreachable", read the reason beside it, then the line about the failed upstream call in `container logs callboard` (`upstream=` which service, `api=` the URL called, `error=` the detailed reason; this tells a name that does not resolve from a wrong port).
 5. When a screen returns 403, read the `refused` line in `container logs callboard` (`reason="host"` means `Host` is not `127.0.0.1` or `localhost`; `reason="origin"` means a writing request that carries `Origin`).
-6. The top line of `container logs callboard` ends with `callboard <version> listen=0.0.0.0:8080 castlist=<URL> pagetray=<URL> artifact-shelf=<URL> four-keys=<URL or ->`.
+6. The top line of `container logs callboard` ends with `callboard <version> listen=0.0.0.0:8080 castlist=<URL> pagetray=<URL> artifact-shelf=<URL> four-keys=<URL or -> actions-stopwatch=<URL or ->`.

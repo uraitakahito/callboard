@@ -236,6 +236,7 @@ pub fn settings_split(castlist: &str, pagetray: &str, shelf: &str) -> Settings {
             link: ARTIFACT_SHELF_LINK.to_owned(),
         },
         four_keys: None,
+        actions_stopwatch: None,
         apps: Apps::default(),
         exchanges_since: None,
     }

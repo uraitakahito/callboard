@@ -27,6 +27,7 @@ use axum::routing::get;
 pub use tokio_util::sync::CancellationToken as Closing;
 
 use crate::config::Settings;
+use crate::upstream::actions_stopwatch::ActionsStopwatch;
 use crate::upstream::artifact_shelf::ArtifactShelf;
 use crate::upstream::castlist::Castlist;
 use crate::upstream::events::Feed;
@@ -80,6 +81,8 @@ struct App {
     shelf: ArtifactShelf,
     /// 4 つの数を聞く先（任意。設定 `CALLBOARD_FOUR_KEYS_URL`）。
     four_keys: Option<FourKeys>,
+    /// CI の記録を聞く先（任意。設定 `CALLBOARD_ACTIONS_STOPWATCH_URL`）。
+    actions_stopwatch: Option<ActionsStopwatch>,
     nav: ui::Nav,
     /// ページの一覧の答えに付ける Content-Security-Policy（[`CSP`] に、pagetray の link の頭を足した物）。
     pages_csp: axum::http::HeaderValue,
@@ -122,6 +125,10 @@ pub fn app_with(settings: &Settings, config: Config) -> Router {
         pagetray,
         shelf,
         four_keys: settings.four_keys.as_deref().map(FourKeys::new),
+        actions_stopwatch: settings
+            .actions_stopwatch
+            .as_deref()
+            .map(ActionsStopwatch::new),
         nav,
         pages_csp,
         events_wait: config.events_wait,
