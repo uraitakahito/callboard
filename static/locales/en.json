@@ -36,7 +36,6 @@
       "limit": "200k"
     },
     "asOf": "Shown at:",
-    "toNetwork": "Network",
     "noRecord": "No record",
     "apiRequestCount": "API requests",
     "window": {

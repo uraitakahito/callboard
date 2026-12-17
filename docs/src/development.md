@@ -97,7 +97,7 @@ callboard は自分の API の定義を持たない。castlist・artifact-shelf�
 | release の版 | tag と `Cargo.toml` の版・`CHANGELOG.md` の節の突き合わせを、通る形と落ちる形で打つ | `ci/test-check-release-version.sh`（CI の job `test`） |
 | 同じ tag の image が無いかの確かめ | release が image を置く前に使う `ci/check-image-absent.sh` を、偽の docker で打つ（無いと確かに分かった時だけ通り、もうある時と、あるか無いかを聞けない時は落ちる） | `ci/test-check-image-absent.sh`（CI の job `test`） |
 | latest の判定 | release の tag が、rc を除いていちばん新しい版か（image に `latest` も付けるか）を、新しい版・古い版・版の数の大きさ・rc・古い版の直し・誤った引数で打つ | `ci/test-is-newest-release.sh`（CI の job `test`） |
-| release の手順 | `ci/release.sh prepare` が、写した `Cargo.toml`・`Cargo.lock`・`CHANGELOG.md`・`docs/src/index.md` の決めた行だけを替えること（rc の版も）、要る版を書いていない節に注意を出すこと、版の形の誤り・今と同じ版・`## Unreleased` の節が無い・その版の節がもうある・概要の版の行が無い時に、file を替えずに落ちることと、`tag`・`check` の引数の誤りを打つ（網と gh に触る所は打たない） | `ci/test-release.sh`（CI の job `test`） |
+| release の手順 | `ci/release.sh prepare` が、写した `Cargo.toml`・`Cargo.lock`・`CHANGELOG.md`・`docs/src/index.md` の決めた行だけを替えること（rc の版も）、要る版を書いていない節に注意を出すこと、版の形の誤り・今と同じ版・`## Unreleased` の節が無い・その版の節がもうある・概要の版の行が無い時に、file を替えずに落ちることと、`tag`・`check` の引数の誤りと、`check` が ghcr.io の答え（在る・無い・聞けない）を読み分けることを、偽の gh と curl で打つ（網と本物の gh には触らない） | `ci/test-release.sh`（CI の job `test`） |
 | image の取り | image を先に取る script を、偽の docker で打つ（途中で落ちる・答えずに止まる時は取り直し、在らない image・digest と、digest の違いと、login の断りはすぐ落ちる） | `ci/test-pull-image.sh`（CI の job `test`） |
 | image | 空の image の中で起動し、出した版の castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch の image に名で届き（入口の「つながっています」が 4 つ。actions-stopwatch は入口に出ないので、材料の `ci` で見る）、相関図と材料の道が本物の castlist を通して、Four Keys の頁が本物の four-keys を通して出て、断るべき物を断り、止める合図で終わる | `ci/smoke-image.sh <image>`（CI の job `image`） |
 

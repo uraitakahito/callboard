@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ci/release.sh の試験。一時の folder に repo の Cargo.toml・Cargo.lock・docs/src/index.md と、`## Unreleased` の節を見本の節に
-# 替えた CHANGELOG.md を写し、prepare を通る形と落ちる形で打つ。tag と check は、引数の誤りだけを見る（網と gh が要る所は打たない）。
+# 替えた CHANGELOG.md を写し、prepare を通る形と落ちる形で打つ。tag は引数の誤りだけを見る。check は、引数の誤りと、偽の gh と curl で、
+# ghcr.io の答え（在る・無い・聞けない）を読み分けるかを見る（網と本物の gh には触らない）。
 # 期待と違えば、その場合を出して exit 1。CI の job `test` が流す。
 # 使い方: ci/test-release.sh
 set -euo pipefail
@@ -114,6 +115,57 @@ repo "$work/f"
 expect "tag の版に v が付いている" 1 "$work/f" tag "v$new"
 expect "tag --no-push の版の形が違う" 1 "$work/f" tag --no-push 999.0
 expect "check の版の形が違う" 1 "$work/f" check "$new-rc1"
+
+# check: job push が落ちた release で、ghcr.io の答えを読み分ける。gh と curl は偽物で、curl は FAKE_CODE の状態を返す
+# （000 は網の落ち、token は token を取れない時、nodigest は 200 なのに digest が無い時）。状態の行は、-w を渡された時だけ出す。
+mkdir "$work/bin"
+cat >"$work/bin/gh" <<'EOF'
+#!/bin/sh
+case "$2" in
+  */jobs\?*) printf 'check\tsuccess\npush\tfailure\n' ;;
+  */runs\?*) echo 1 ;;
+  */runs/1) echo completed ;;
+  *) echo "偽の gh が知らない引数: $*" >&2; exit 1 ;;
+esac
+EOF
+cat >"$work/bin/curl" <<'EOF'
+#!/bin/sh
+status=0
+for url in "$@"; do [ "$url" != -w ] || status=1; done
+code=$FAKE_CODE
+[ "$code" != nodigest ] || code=200
+case "$url" in
+  */token\?*)
+    [ "$FAKE_CODE" != token ] || exit 22
+    echo '{"token":"t"}'
+    ;;
+  */manifests/*)
+    if [ "$code" != 000 ]; then printf 'HTTP/2 %s\r\n' "$code"; fi
+    [ "$FAKE_CODE" != 200 ] || printf 'docker-content-digest: sha256:abc\r\n'
+    printf '\r\n'
+    [ "$status" = 0 ] || printf 'code: %s\n' "$code"
+    [ "$code" != 000 ] || exit 6
+    ;;
+  *) echo "偽の curl が知らない引数: $*" >&2; exit 1 ;;
+esac
+EOF
+chmod +x "$work/bin/gh" "$work/bin/curl"
+# $1 は curl の答え、$2 は出るべき字。「置く前に落ちた」「置いた後で落ちた」は、$2 の時だけ出る。
+expect_registry() {
+  local word
+  FAKE_CODE=$1 PATH="$work/bin:$PATH" expect "check: ghcr.io の答えが $1" 1 "$work/f" check "$new"
+  assert "check: 答えが $1 なら「$2」と出す" grep -F "$2" "$work/out.txt"
+  for word in 置く前に落ちた 置いた後で落ちた; do
+    [ "$word" = "$2" ] || assert "check: 答えが $1 なら「${word}」と出さない" sh -c "! grep -F '$word' '$work/out.txt'"
+  done
+}
+expect_registry 200 置いた後で落ちた
+expect_registry 404 置く前に落ちた
+for code in 429 503 000; do
+  expect_registry "$code" "digest を聞けない（状態 ${code}）"
+done
+expect_registry nodigest "digest を聞けない（状態 200）"
+expect_registry token "token を取れない"
 
 # 命令が無い・知らない命令は、使い方を出して exit 1。
 for args in "" "publish $new"; do
