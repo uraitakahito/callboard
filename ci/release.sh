@@ -7,7 +7,7 @@
 #   ci/release.sh check <版>            release の run を待ち、image・latest・release の中身の一覧・本が出たかを見る
 # <版> には v を付けない（例: 5.8.0・5.8.0-rc.1）。tag は v<版>。
 # 要る物: git・gh（tag と check。gh auth login を済ませておく）・curl。macOS の bash（3.2）でも動く書き方にする。
-# 試験は ci/test-release.sh（prepare と、引数の誤り。CI の job test）。
+# 試験は ci/test-release.sh（prepare と、引数の誤りと、check が ghcr.io の答えを読み分けるか。CI の job test）。
 #
 # ■ 出すのは release の workflow だけ
 # image は public で、だれでも取って中を見られる。出すのは release の workflow（.github/workflows/release.yml）だけで、
@@ -211,14 +211,24 @@ tag() {
   fi
 }
 
-# ghcr.io の image の tag の digest を出す（認証の要らない pull の token で、manifest の頭だけを読む）。無ければ空。
+# ghcr.io の image の tag の digest を出す（認証の要らない pull の token で、manifest の頭だけを読む）。
+# 空を出すのは、無い（404）と答えた時だけ。ほかの答え（429・5xx・網の落ち）を「無い」と読むと、check の案内を誤るので、止める。
 registry_digest() {
-  local ref=$1 token
-  token=$(curl -fsS "https://ghcr.io/token?scope=repository:$IMAGE_PATH:pull" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
-  [ -n "$token" ] || ng "ghcr.io の token を取れない"
-  curl -sS -I -H "Authorization: Bearer $token" \
+  local ref=$1 token head code digest
+  local again="image が出ているかは分からない。ghcr.io が戻ってから ci/release.sh check を打ち直す"
+  token=$(curl -fsS "https://ghcr.io/token?scope=repository:$IMAGE_PATH:pull" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p') || true
+  [ -n "$token" ] || ng "ghcr.io の token を取れない。$again"
+  # 終わりの行に状態の code を足す（網が落ちたら 000）。
+  head=$(curl -sS -I -w 'code: %{http_code}\n' -H "Authorization: Bearer $token" \
     -H 'Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.oci.image.index.v1+json' \
-    "https://ghcr.io/v2/$IMAGE_PATH/manifests/$ref" | tr -d '\r' | sed -n 's/^[Dd]ocker-[Cc]ontent-[Dd]igest: *//p'
+    "https://ghcr.io/v2/$IMAGE_PATH/manifests/$ref" | tr -d '\r') || true
+  code=$(sed -n 's/^code: //p' <<<"$head")
+  [ "$code" != 404 ] || return 0
+  digest=$(sed -n 's/^[Dd]ocker-[Cc]ontent-[Dd]igest: *//p' <<<"$head")
+  if [ "$code" != 200 ] || [ -z "$digest" ]; then
+    ng "ghcr.io に tag $ref の digest を聞けない（状態 ${code:-無し}）。$again"
+  fi
+  echo "$digest"
 }
 
 # 3. release の run を待ち、出た物を見る。
