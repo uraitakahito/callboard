@@ -35,7 +35,6 @@
     "chart": {
       "limit": "200k"
     },
-    "next": "Next page",
     "asOf": "Shown at:",
     "toNetwork": "Network",
     "noRecord": "No record",
@@ -100,37 +99,16 @@
     "workspace": "Workspace"
   },
   "list": {
-    "filters": {
-      "skewed": "With clock skew"
-    },
-    "empty": "No sessions match the filters.",
     "col": {
-      "name": "Name",
       "kind": "Kind",
       "state": "State",
-      "keyRole": "Issue key · role",
       "firstEntered": "First entered",
       "lastExited": "Last exited",
       "cost": "Cost",
       "context": "Max total input tokens"
     },
     "costs": {
-      "before": "Cost is each session's cost over the counted window (aligned to the hour, from ",
-      "middle": " to ",
-      "after": "): the main agent plus subagents, an estimate of usage at API prices, not an amount paid. Max total input tokens counts the main agent's API requests only."
-    },
-    "errors": {
-      "brokenAfter": "Cannot read after (pass the previous answer's next as is)",
-      "atWithoutBinding": "Give at together with binding (to search by active period, use from and to)",
-      "foreignAfter": "Cannot read after (it is not a next from the sessions search)",
-      "afterOrder": "Pass as after the next of an answer with the same sort and order",
-      "limit": "limit must be a number from 1 to {{max}}"
-    },
-    "costNote": {
-      "tooLong": "The table period is longer than {{days}} days, so cost and max total input tokens are not shown (counts are read {{days}} days at a time).",
-      "slow": "Cost and max total input tokens could not be read in time. The table is shown as is.",
-      "tooMany": "Too many records to show cost and max total input tokens. Narrow the period.",
-      "unreadable": "Cannot read cost and max total input tokens ({{why}}). The table is shown as is."
+      "middle": " to "
     }
   },
   "messages": {
@@ -242,15 +220,7 @@
     "quickRange": {
       "day": "Last 24 hours"
     },
-    "noscript": {
-      "before": "This screen is drawn in 3D with JavaScript and WebGL. With JavaScript turned off, use the ",
-      "link": "session table below",
-      "after": " (it does not use JavaScript)."
-    },
-    "nowebgl": {
-      "before": "This browser cannot draw the 3D view (WebGL is not available). Use the ",
-      "after": "."
-    },
+    "needs": "The network needs WebGL and JavaScript.",
     "controls": {
       "legend": "Choose nodes to show",
       "ci": "Show CI"
@@ -374,12 +344,6 @@
     },
     "ciNote": {
       "unreadable": "Cannot read the CI record ({{why}}). CI bands are not shown."
-    },
-    "firstLabel": "With several labels, the graph is filtered by the first label only (the table below uses all of them).",
-    "table": {
-      "heading": "Session table",
-      "legend": "Filter the table",
-      "slow": "castlist did not answer in time, so the table is not shown. Reload the page."
     }
   },
   "pages": {
@@ -805,16 +769,10 @@
     "unreadable": "Cannot read the query arguments: {{detail}}",
     "unknown": "Unknown argument: {{name}} (allowed: {{known}})",
     "once": "Give {{name}} only once",
-    "time": "{{name}} must be an RFC 3339 time (e.g. 2026-11-22T13:00:00+09:00)",
-    "flag": "{{name}} must be true or false",
     "onlyTrue": "{{name}} accepts only true (leave it out to not filter)",
-    "name": "{{name}} must be up to 64 lowercase letters, digits, - or .",
-    "value": "{{name}} must be non-empty and up to 256 characters",
-    "choice": "{{name}} must be one of {{choices}}",
     "pair": "{{name}} must have the form \"{{shape}}\" ({{value}})",
     "shape": {
-      "label": "key:value",
-      "binding": "kind:value"
+      "label": "key:value"
     },
     "period": "Cannot read the date and time in \"{{label}}\". Pick it in the date field or enter it as 2026-11-22T13:00."
   },

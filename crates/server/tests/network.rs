@@ -58,7 +58,7 @@ fn href<'a>(body: &'a str, prefix: &str) -> &'a str {
 }
 
 #[tokio::test]
-async fn 相関図は_callboard_が配る_script_と_css_だけを_v_の付いた_href_で読み_inline_の_script_と_style_が無く_castlist_には表だけを聞く()
+async fn 相関図は_callboard_が配る_script_と_css_だけを_v_の付いた_href_で読み_inline_の_script_と_style_が無く_castlist_に聞かない()
  {
     let app = start().await;
     let (status, headers, body) = app.send(get("/graph/network")).await;
@@ -103,20 +103,8 @@ async fn 相関図は_callboard_が配る_script_と_css_だけを_v_の付い�
     assert!(!body.contains("\"/static/vendor/network3d.css\""));
     // 材料は、callboard の材料の道から引く。
     assert_eq!(data_src(&body), "/api/network/lanes");
-    // 画面を組む時に castlist に聞くのは、図の下の表（ListSessions と、その額の ListUsage）だけ（図の材料は script が後で引く）。
-    let asked: Vec<String> = app
-        .castlist
-        .seen()
-        .into_iter()
-        .map(|s| s.uri.split('?').next().unwrap_or_default().to_owned())
-        .collect();
-    assert!(
-        asked
-            .iter()
-            .all(|p| p == "/api/sessions" || p == "/api/usage")
-            && asked.iter().filter(|p| *p == "/api/sessions").count() == 1,
-        "{asked:?}"
-    );
+    // 画面を組む時は castlist に聞かない（図の材料は script が後で引く）。
+    assert!(app.castlist.seen().is_empty(), "{:?}", app.castlist.seen());
 }
 
 #[tokio::test]
@@ -163,7 +151,7 @@ async fn 相関図の_v_の_href_は_束ねた_library_と_css_と_network_js_�
 }
 
 #[tokio::test]
-async fn 相関図は前の一覧の頁を指さず_3d_を描けない_browser_に_下のセッションの表を勧める() {
+async fn 相関図は前の一覧の頁を指さず_3d_を描けない_browser_に_要る物だけを書く() {
     let app = start().await;
     let body = app
         .html("/graph/network?label=tpm.key:t-23zs&from=2026-11-22T13:00&to=2026-11-22T15:00")
@@ -173,22 +161,21 @@ async fn 相関図は前の一覧の頁を指さず_3d_を描けない_browser_�
     // タイムライン（AI-47 で消した）への link は無い。
     assert!(!body.contains("/graph/timeline"), "{body}");
     assert!(!body.contains("toTimeline"), "{body}");
-    let at = body.find("<noscript>").expect("noscript");
-    let noscript = &body[at..at + body[at..].find("</noscript>").unwrap()];
-    assert!(
-        noscript.contains("この画面は JavaScript と WebGL で 3D に描きます"),
-        "{noscript}"
-    );
-    // 同じラベルと、同じ「稼働した期間」で絞った、図の下のセッションの表（同じ頁の中。script が無くても読める）。
-    assert_eq!(link_to(noscript, "下のセッションの表"), "#sessions");
-    assert!(body.contains("<section id=\"sessions\">"), "{body}");
-    // WebGL が無い時の文（script が出す。初めは隠してある）にも、同じ link。
-    let at = body
-        .find("<p id=\"network-nowebgl\" class=\"note\" hidden>")
-        .expect("nowebgl");
-    let nowebgl = &body[at..at + body[at..].find("</p>").unwrap()];
-    assert!(nowebgl.contains("WebGL が使えません"), "{nowebgl}");
-    assert_eq!(link_to(nowebgl, "下のセッションの表"), "#sessions");
+    // 3D を描けない browser（script を切った時・WebGL の無い時。後の物は script が出すので、初めは隠してある）には、要る物だけを書く。
+    let needs = "相関図を表示するには、WebGL と JavaScript が必要です。";
+    for note in [
+        format!(
+            "<noscript><p class=\"noscript note\" data-i18n=\"network.needs\">{needs}</p></noscript>"
+        ),
+        format!(
+            "<p id=\"network-nowebgl\" class=\"note\" hidden data-i18n=\"network.needs\">{needs}</p>"
+        ),
+    ] {
+        assert!(body.contains(&note), "{note}: {body}");
+    }
+    // 図の下に在ったセッションの表（5.8.1 まで）と、そこへの link は無い。
+    assert!(!body.contains("<table"), "{body}");
+    assert!(!body.contains("#sessions"), "{body}");
     let body = app.html("/graph/network").await;
     // 絞り込みの form は、callboard の相関図へ送る。
     assert!(
@@ -281,13 +268,7 @@ async fn 相関図の引数の誤りは_引数の名を書いた_400_の画面�
     for (uri, word) in [
         (
             "/graph/network?nope=1",
-            "知らない引数: nope（使えるのは label・from・to・session・task・binding・at・kind・model・effort・active・launched_by・skewed・sort・order・limit・after）",
-        ),
-        // 表の絞りの誤りも、同じ 400 の画面（castlist に聞かない）。
-        ("/graph/network?limit=0", "limit"),
-        (
-            "/graph/network?label=a:b&label=c:d&label=nocolon",
-            "label は「鍵:値」の形（nocolon）",
+            "知らない引数: nope（使えるのは label・from・to・session・task）",
         ),
         (
             "/graph/network?label=nocolon",
@@ -532,18 +513,59 @@ async fn 前のプロフィールの道は_相関図のパネルへ_308_で送�
 }
 
 #[tokio::test]
-async fn 前の一覧の道は_相関図の表へ_308_で送り_期間の名を替えて表の引数を運ぶ() {
+async fn 消した表の引数の付いた相関図の_url_は_今の引数だけの_url_へ_308_で送る() {
+    use common::castlist::SE1;
+    let app = start().await;
+    for (from, to) in [
+        // 表の絞り・並べ・頁の引数は落とし、図の絞りと選んだセッション・課題は運ぶ。
+        (
+            "/graph/network?label=a:b&binding=x:y&at=2026-11-22T13:00&kind=ai&model=m&effort=e&active=true\
+             &launched_by=z&skewed=true&sort=entered&order=asc&limit=2&after=c&from=2026-11-22T13:00&task=AI-47"
+                .to_owned(),
+            "/graph/network?label=a:b&from=2026-11-22T13:00&task=AI-47".to_owned(),
+        ),
+        ("/graph/network?kind=ai".to_owned(), "/graph/network".to_owned()),
+        // 空の欄ごと送った表の form の URL も同じ。
+        (
+            "/graph/network?kind=&label=a:b".to_owned(),
+            "/graph/network?label=a:b".to_owned(),
+        ),
+        // 2 つ目からの label は表だけに効いた（図は初めの 1 つだけで絞っていた）。
+        (
+            "/graph/network?label=a:b&label=c:d".to_owned(),
+            "/graph/network?label=a:b".to_owned(),
+        ),
+        // 前の名 actor と一緒でも、1 度で送る。
+        (
+            format!("/graph/network?kind=ai&actor={SE1}&label=a:b"),
+            format!("/graph/network?session={SE1}&label=a:b"),
+        ),
+    ] {
+        let (status, headers, _) = app.send(get(&from)).await;
+        assert_eq!(status, StatusCode::PERMANENT_REDIRECT, "{from}");
+        assert_eq!(
+            headers.get(header::LOCATION).unwrap().to_str().unwrap(),
+            to,
+            "{from}"
+        );
+    }
+    assert!(app.castlist.seen().is_empty());
+    // 空の label の重なりは、付けなかったのと同じ（送らない）。
+    app.html("/graph/network?label=a:b&label=").await;
+}
+
+#[tokio::test]
+async fn 前の一覧の道は_相関図へ_308_で送り_期間の名を替えて_初めの_label_と期間だけを運ぶ() {
     let app = start().await;
     for from in ["/actors/", "/actors"] {
         let query = "label=tpm.key:t-23zs&label=role:swe&active_from=2026-11-22T13:00\
                      &active_to=2026-11-22T15:00&kind=ai&sort=name&order=asc&after=x&nope=1&at=";
         let (status, headers, _) = app.send(get(&format!("{from}?{query}"))).await;
         assert_eq!(status, StatusCode::PERMANENT_REDIRECT, "{from}");
-        // 知らない引数（nope）と空の値（at）は落とす。
+        // 消した表の引数（kind・sort・order・after）と 2 つ目の label・知らない引数（nope）・空の値（at）は落とす。
         assert_eq!(
             headers.get(header::LOCATION).unwrap(),
-            "/graph/network?label=tpm.key:t-23zs&label=role:swe&from=2026-11-22T13:00\
-             &to=2026-11-22T15:00&kind=ai&sort=name&order=asc&after=x#sessions",
+            "/graph/network?label=tpm.key:t-23zs&from=2026-11-22T13:00&to=2026-11-22T15:00",
             "{from}"
         );
     }
@@ -551,7 +573,7 @@ async fn 前の一覧の道は_相関図の表へ_308_で送り_期間の名を�
     let (_, headers, _) = app.send(get("/actors/?active_to=2026-11-22T15:00")).await;
     assert_eq!(
         headers.get(header::LOCATION).unwrap(),
-        "/graph/network?to=2026-11-22T15:00#sessions"
+        "/graph/network?to=2026-11-22T15:00"
     );
 }
 
@@ -566,10 +588,9 @@ async fn 前の一覧の道は_期間が無ければ_前の既定の直近_7_日
     assert_eq!(status, StatusCode::PERMANENT_REDIRECT);
     let location = headers.get(header::LOCATION).unwrap().to_str().unwrap();
     let rest = location
-        .strip_prefix("/graph/network?label=a:b&kind=ai&from=")
+        .strip_prefix("/graph/network?label=a:b&from=")
         .unwrap_or_else(|| panic!("{location}"));
-    let (from, rest) = rest.split_once("&to=").expect(location);
-    let to = rest.strip_suffix("#sessions").expect(location);
+    let (from, to) = rest.split_once("&to=").expect(location);
     let at = |s: &str| OffsetDateTime::parse(&s.replace("%2B", "+"), &Rfc3339).unwrap();
     let (from, to) = (at(from), at(to));
     // 終わりは今（秒に切り上げ。日本の時刻）、始めはその 7 日前。
@@ -1212,7 +1233,7 @@ async fn 名の決まりだけの筋は小文字の_key_で見出し_記録は�
     );
 }
 
-/// 課題のパネルの頁を開き、頁が REQUEST_TIMEOUT の内に 200 で、表がパネルを待たずに出たのを見て、パネルを返す。
+/// 課題のパネルの頁を開き、頁が REQUEST_TIMEOUT の内に 200 で出たのを見て、パネルを返す。
 async fn task_page_in_time(app: &App) -> String {
     let started = std::time::Instant::now();
     let (status, _, body) = app
@@ -1224,17 +1245,11 @@ async fn task_page_in_time(app: &App) -> String {
         started.elapsed()
     );
     assert_eq!(status, StatusCode::OK, "{body}");
-    // 表はパネルと並べて読むので、パネルを待たずに出る。
-    let table = &body[body
-        .find("<section id=\"sessions\"")
-        .unwrap_or_else(|| panic!("{body}"))..];
-    assert!(!table.contains("network.table.slow"), "{table}");
-    assert!(table.contains("<table"), "{table}");
     aside(&body).to_owned()
 }
 
 #[tokio::test]
-async fn pagetray_が答えなくても_頁と表は待たずに出し_パネルのメッセージの節に訳を書く() {
+async fn pagetray_が答えなくても_頁は待たずに出し_パネルのメッセージの節に訳を書く() {
     let app = start_task(common::pagetray_messages_slow(
         task_messages(),
         &["AI-47"],
@@ -1243,7 +1258,7 @@ async fn pagetray_が答えなくても_頁と表は待たずに出し_パネル
     .await;
     let panel = task_page_in_time(&app).await;
     // パネルの上限と上流の口の待ちは同じ長さ（upstream::TIMEOUT）なので、先に切れた方の訳になる: パネルごとの「時間内に終わらない」か、
-    // メッセージの節だけの「時間内に答えがありません」（筋は出す）。どちらでも、頁と表は出ている。
+    // メッセージの節だけの「時間内に答えがありません」（筋は出す）。どちらでも、頁は出ている。
     assert!(
         panel.contains("data-i18n=\"network.task.slow\"")
             || (panel.contains("upstream.slow") && panel.contains(">ai-47-swe.1</a>")),
@@ -1252,9 +1267,8 @@ async fn pagetray_が答えなくても_頁と表は待たずに出し_パネル
 }
 
 #[tokio::test]
-async fn 期間のセッションの頁が続いて課題のパネルが読み終わらなくても_頁と表は出し_パネルに訳を書く()
- {
-    // 1 頁は 1 秒で返る（表の待ち 2 秒の内。負荷の高い時も余りを残す）が、次の頁の印がいつも付くので、パネルは 10 頁を順に読み、上流の待ちの上限を越える。
+async fn 期間のセッションの頁が続いて課題のパネルが読み終わらなくても_頁は出し_パネルに訳を書く() {
+    // 1 頁は 1 秒で返るが、次の頁の印がいつも付くので、パネルは 10 頁を順に読み、上流の待ちの上限を越える。
     let app = App::start_with(
         common::castlist::with_sessions_more_slow(
             common::castlist_routes(),

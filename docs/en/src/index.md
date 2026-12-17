@@ -22,7 +22,7 @@ The current version and its image are on the first page of the [Japanese edition
 | Path | Screen | Reads from |
 |---|---|---|
 | `/` | Home. Whether each upstream service is alive and its version, with links to each screen | all |
-| `/graph/network` | Network. Shows how members launched one another, in 3D. A session table below the graph, and a session panel and an issue panel beside it | castlist (the message count in the issue panel comes from pagetray) |
+| `/graph/network` | Network. Shows how members launched one another, in 3D. A session panel and an issue panel beside the graph | castlist (the message count in the issue panel comes from pagetray) |
 | `/usage/` | Usage. Tables of the token counts and estimated cost of sessions | castlist |
 | `/messages` | Message log | pagetray |
 | `/messages/tasks` | Messages by task. Groups the message log by issue | pagetray |

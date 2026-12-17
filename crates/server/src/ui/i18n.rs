@@ -553,7 +553,7 @@ mod tests {
             })
         );
         // 値の無い入れ子は values を書かない。入れ子の中の入れ子も、鍵と値のまま。
-        let deep = Text::new("list.costNote.unreadable").with_text(
+        let deep = Text::new("network.costNote.unreadable").with_text(
             "why",
             &Text::new("errors.unreachable")
                 .with("service", "castlist")
@@ -561,7 +561,7 @@ mod tests {
         );
         assert_eq!(
             deep.to_string(),
-            "額と最大の total input tokens を読めません（castlist に聞けません（つながりません））。表は、そのまま出しています。"
+            "額を読めません（castlist に聞けません（つながりません））。管はどれも同じ太さで描いています。"
         );
         assert_eq!(
             deep.values()["why"]["values"]["why"],
@@ -577,13 +577,16 @@ mod tests {
 
     #[test]
     fn 名の並びは_join_の値で配り_日本語は中黒で組む() {
-        let text = Text::new("params.choice")
-            .with("name", "kind")
-            .with_list("choices", &["ai", "human"]);
-        assert_eq!(text.to_string(), "kind は ai・human のどれか");
+        let text = Text::new("params.unknown")
+            .with("name", "nope")
+            .with_list("known", &["from", "to"]);
         assert_eq!(
-            text.values()["choices"],
-            serde_json::json!({"$join": ["ai", "human"], "sep": "common.listSep"})
+            text.to_string(),
+            "知らない引数: nope（使えるのは from・to）"
+        );
+        assert_eq!(
+            text.values()["known"],
+            serde_json::json!({"$join": ["from", "to"], "sep": "common.listSep"})
         );
     }
 

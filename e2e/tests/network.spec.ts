@@ -430,9 +430,8 @@ test('セッションを押すと、図の横にそのセッションのパネ�
   expect(url.searchParams.get('from')).toBeTruthy();
   expect(url.searchParams.get('to')).toBeTruthy();
   expect(await page.evaluate(() => (window as unknown as { callboardNetwork: { selected: () => string | null } }).callboardNetwork.selected())).toBe(se2.id);
-  // 図と下の表の絞りの form も、選んだセッションを持ち回す。
-  await expect(page.locator('form.filters input[name="session"]')).toHaveCount(2);
-  for (const field of await page.locator('form.filters input[name="session"]').all()) await expect(field).toHaveValue(se2.id);
+  // 図の絞りの form も、選んだセッションを持ち回す。
+  await expect(page.locator('form.filters input[name="session"]')).toHaveValue(se2.id);
   // すぐ選ぶ期間の link も持ち回す。
   expect(new Set(await quickSessions(page))).toEqual(new Set([se2.id]));
   // 選んでいる点をもう 1 度押しても、履歴を積まない（パネルが出て図の幅が替わったのを、図が受けてから押す）。
@@ -455,7 +454,6 @@ test('セッションを押すと、図の横にそのセッションのパネ�
   await expect(page.locator('#network-main')).not.toHaveClass(/with-panel/);
   await expect(page.locator('form.filters input[name="session"]')).toHaveCount(0);
   expect(new Set(await quickSessions(page))).toEqual(new Set([null]));
-  await expect(page.locator('#sessions form a[href]')).not.toHaveAttribute('href', /session=/);
   // 進むと、また開く。
   await page.goForward();
   await expect(panel).toHaveAttribute('data-session', se2.id);
@@ -493,19 +491,6 @@ test('パネルの中の、ほかのセッションへの link は、頁を読�
   expect(await page.evaluate(() => (window as unknown as { __same?: boolean }).__same)).toBe(true);
   // 選び替えた後のすぐ選ぶ期間の link は、新しいセッションを持ち回す。
   expect(new Set(await quickSessions(page))).toEqual(new Set([id]));
-});
-
-test('下のセッションの表の名を押すと、頁を読み直さずに図の横にそのセッションのパネルを出し、図の所へ戻る', async ({ page }) => {
-  const se2 = byName(await lanes(page), 'se.2');
-  await open(page);
-  await page.evaluate(() => ((window as unknown as { __same: boolean }).__same = true));
-  const name = page.locator('#sessions table.sessions a.name', { hasText: 'se.2' });
-  await name.scrollIntoViewIfNeeded();
-  await name.click();
-  await expect(page.locator('#session-panel')).toHaveAttribute('data-session', se2.id);
-  expect(new URL(page.url()).searchParams.get('session')).toBe(se2.id);
-  expect(await page.evaluate(() => (window as unknown as { __same?: boolean }).__same)).toBe(true);
-  await expect(page.locator('#network')).toBeInViewport();
 });
 
 test('課題の名を押すと、図の横に課題のパネルを出し、パネルの link でセッションのパネルと課題のやりとりの画面へ行ける。戻ると前のパネル、閉じるとパネルが消える', async ({ page, request }) => {
@@ -913,9 +898,9 @@ test('材料は callboard の道から引き、browser は castlist に直には
   expect(asked.filter((u) => u.includes('/api/'))).toEqual([`${origin}/api/network/lanes?label=tpm.key:t-99`]);
 });
 
-test('相関図から、頭の link と下の表で行き来できる。前のセッションの頁への link は無い。前のタイムラインの道は相関図へ送る', async ({ page }) => {
+test('相関図から、頭の link で行き来できる。前のセッションの頁への link は無い。前のタイムラインの道は相関図へ送る', async ({ page }) => {
   await open(page);
-  // 頭の link: castlist の画面は、みな callboard の中。セッションの一覧とプロフィールは、下の表とパネルにした（t-q7bu）ので、頭にも
+  // 頭の link: castlist の画面は、みな callboard の中。セッションの一覧とプロフィールは、無くした（プロフィールはパネルにした。t-q7bu・t-5r6d）ので、頭にも
   // 見出しにも、前の頁への link は無い。
   const nav = page.locator('header nav');
   await expect(nav.getByRole('link', { name: '相関図' })).toHaveAttribute('href', '/graph/network');
@@ -924,10 +909,6 @@ test('相関図から、頭の link と下の表で行き来できる。前の�
   await expect(page.locator('a[href^="/actors"]')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'タイムラインへ' })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'タイムライン' })).toHaveCount(0);
-  const name = page.locator('#sessions table.sessions').getByRole('link', { name: 'se.2' });
-  await name.scrollIntoViewIfNeeded();
-  await name.click();
-  await expect(page.locator('#session-panel-name')).toHaveText('se.2');
   await page.getByRole('link', { name: 'callboard', exact: true }).click();
   await expect(page).toHaveURL('/');
   await expect(page.locator('#castlist')).toContainText('つながっています');
@@ -958,19 +939,17 @@ test('見張りは、CSP の違反を本当に当てる', async ({ page }) => {
 test.describe('JavaScript を切った browser', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('下のセッションの表を使うよう書き、図の絞りの欄は出さない', async ({ page }) => {
+  test('要る物（WebGL と JavaScript）だけを書き、図の絞りの欄は出さない', async ({ page }) => {
     await page.goto('/graph/network?label=tpm.key:t-23zs&from=2026-11-22T13:00&to=2026-11-22T15:00');
     const note = page.locator('.noscript');
     await expect(note).toBeVisible();
-    await expect(note).toContainText('JavaScript と WebGL');
-    await expect(note.locator('a[href="#sessions"]')).toBeVisible();
-    await expect(page.locator('#sessions')).toBeVisible();
+    await expect(note).toHaveText('相関図を表示するには、WebGL と JavaScript が必要です。');
     await expect(page.locator('#network-controls')).toBeHidden();
   });
 });
 
 test.describe('WebGL の無い browser', () => {
-  test('3D を描かず、WebGL が使えないことと、下のセッションの表への link を書く。表の名からパネルを読める', async ({ page }) => {
+  test('3D を描かず、要る物（WebGL と JavaScript）だけを書く', async ({ page }) => {
     // WebGL の無い browser に見せる（canvas が WebGL の文脈を返さない。launch の旗は describe の中で替えられないので、page の前に替える）。
     await page.addInitScript(() => {
       const original = HTMLCanvasElement.prototype.getContext;
@@ -981,15 +960,9 @@ test.describe('WebGL の無い browser', () => {
     await open(page, '/graph/network?label=tpm.key:t-23zs', 'nowebgl');
     const note = page.locator('#network-nowebgl');
     await expect(note).toBeVisible();
-    await expect(note).toContainText('WebGL が使えません');
-    await expect(note.locator('a[href="#sessions"]')).toBeVisible();
+    await expect(note).toHaveText('相関図を表示するには、WebGL と JavaScript が必要です。');
     await expect(page.locator('#network')).toBeHidden();
     await expect(page.locator('#network-controls')).toBeHidden();
-    // 表とパネルは WebGL に依らない。
-    const name = page.locator('#sessions table.sessions a.name', { hasText: 'se.2' });
-    await expect(name).toBeVisible();
-    await name.click();
-    await expect(page.locator('#session-panel #session-panel-name')).toContainText('se.2');
   });
 
   test('?task= で開くと、図を描かずに課題のパネルを出し、パネルの link でセッションのパネルを読める', async ({ page }) => {

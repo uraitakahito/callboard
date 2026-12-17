@@ -10,7 +10,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use super::i18n::Text;
-use super::time::{OFFSET, stamp};
+use super::time::OFFSET;
 use crate::upstream::Failure;
 
 /// 画面の誤り（状態と、画面に書く訳）。
@@ -94,28 +94,6 @@ impl Params {
             .map(|(_, v)| v.as_str())
     }
 
-    /// 時刻（RFC 3339）を、castlist の API に渡す字（UTC・ミリ秒まで）にする。
-    pub fn time(&self, name: &str) -> Result<Option<String>, PageError> {
-        self.one(name)
-            .map(|v| {
-                OffsetDateTime::parse(v, &Rfc3339)
-                    .map(stamp)
-                    .map_err(|_| bad_request(Text::new("params.time").with("name", name)))
-            })
-            .transpose()
-    }
-}
-
-impl Params {
-    pub fn flag(&self, name: &str) -> Result<Option<bool>, PageError> {
-        match self.one(name) {
-            None => Ok(None),
-            Some("true") => Ok(Some(true)),
-            Some("false") => Ok(Some(false)),
-            Some(_) => Err(bad_request(Text::new("params.flag").with("name", name))),
-        }
-    }
-
     /// `true` だけを受ける絞り（付けなければ絞らない）。
     pub fn only_true(&self, name: &str) -> Result<bool, PageError> {
         match self.one(name) {
@@ -124,66 +102,16 @@ impl Params {
             Some(_) => Err(bad_request(Text::new("params.onlyTrue").with("name", name))),
         }
     }
-
-    /// 名の形の値（model・effort など）。
-    pub fn name(&self, name: &str) -> Result<Option<String>, PageError> {
-        self.one(name)
-            .map(|v| {
-                if is_name(v) {
-                    Ok(v.to_owned())
-                } else {
-                    Err(bad_request(Text::new("params.name").with("name", name)))
-                }
-            })
-            .transpose()
-    }
-
-    /// 空でない 256 字までの値（id など）。
-    pub fn value(&self, name: &str) -> Result<Option<String>, PageError> {
-        self.one(name)
-            .map(|v| {
-                if is_value(v) {
-                    Ok(v.to_owned())
-                } else {
-                    Err(bad_request(Text::new("params.value").with("name", name)))
-                }
-            })
-            .transpose()
-    }
-
-    /// 決まった物のどれか。
-    pub fn choice(
-        &self,
-        name: &str,
-        choices: &[&'static str],
-    ) -> Result<Option<&'static str>, PageError> {
-        self.one(name)
-            .map(|v| {
-                choices.iter().find(|c| **c == v).copied().ok_or_else(|| {
-                    bad_request(
-                        Text::new("params.choice")
-                            .with("name", name)
-                            .with_list("choices", choices),
-                    )
-                })
-            })
-            .transpose()
-    }
 }
 
-/// `鍵:値` の形の字（誤りの訳に書く）。
-pub const LABEL_SHAPE: &str = "params.shape.label";
-/// `種類:値` の形の字。
-pub const BINDING_SHAPE: &str = "params.shape.binding";
-
-/// `鍵:値` を初めの `:` で分けられるか。`shape` は形の字の鍵（[`LABEL_SHAPE`]・[`BINDING_SHAPE`]）。
-pub fn pair(name: &str, v: &str, shape: &'static str) -> Result<(), PageError> {
+/// ラベルの絞りの値を、`鍵:値` の形として初めの `:` で分けられるか。
+pub fn label(v: &str) -> Result<(), PageError> {
     match v.split_once(':') {
         Some((key, value)) if is_name(key) && is_value(value) => Ok(()),
         _ => Err(bad_request(
             Text::new("params.pair")
-                .with("name", name)
-                .with_text("shape", &Text::new(shape))
+                .with("name", "label")
+                .with_text("shape", &Text::new("params.shape.label"))
                 .with("value", v),
         )),
     }
@@ -275,7 +203,7 @@ fn quick_ranges(now: OffsetDateTime) -> [(Text, String, String); 4] {
 }
 
 /// 期間をすぐ選ぶ link を 1 つ: 今から `span` 前から今まで（[`quick_links`] の「直近 1 時間」と同じく、今の秒を切り上げる）。
-/// 今の引数のまま、期間（`names`）だけを替え、次のページの `after` は落とす。
+/// 今の引数のまま、期間（`names`）だけを替える。
 pub fn recent_link(
     path: &str,
     pairs: &Pairs,
@@ -293,7 +221,7 @@ pub fn recent_link(
     let iso = |t: OffsetDateTime| t.format(&Rfc3339).unwrap_or_default();
     let mut link: Pairs = pairs
         .iter()
-        .filter(|(n, _)| n != "after" && !names.contains(&n.as_str()))
+        .filter(|(n, _)| !names.contains(&n.as_str()))
         .cloned()
         .collect();
     link.push((names[0].to_owned(), iso(now - span)));
@@ -301,16 +229,14 @@ pub fn recent_link(
     (name, format!("{path}?{}", query(&link)))
 }
 
-/// 期間をすぐ選ぶ link（名と URL）。今の引数のまま、期間（`names`）だけを替え、次のページの `after` は落とす。
+/// 期間をすぐ選ぶ link（名と URL）。今の引数のまま、期間（`names`）だけを替える。
 pub fn quick_links(
     path: &str,
     pairs: &Pairs,
     names: [&str; 2],
     now: OffsetDateTime,
 ) -> Vec<(Text, String)> {
-    let kept = pairs
-        .iter()
-        .filter(|(n, _)| n != "after" && !names.contains(&n.as_str()));
+    let kept = pairs.iter().filter(|(n, _)| !names.contains(&n.as_str()));
     quick_ranges(now)
         .into_iter()
         .map(|(name, from, to)| {

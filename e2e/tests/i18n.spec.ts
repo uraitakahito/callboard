@@ -9,7 +9,7 @@ const navTexts = (page: Page) => page.locator('header.bar nav.screens a').allTex
 const JA_NAV = ['相関図', '使用量', 'Four Keys', 'ページ', 'メッセージ'];
 const EN_NAV = ['Network', 'Usage', 'Four Keys', 'Pages', 'Messages'];
 
-/** 鍵を見る画面: 5 つの画面と、相関図のパネル（seed のセッション se.1。前のプロフィールの中身）。セッションの表は相関図の頁の中。 */
+/** 鍵を見る画面: 5 つの画面と、相関図のパネル（seed のセッション se.1。前のプロフィールの中身）。 */
 async function screens(request: APIRequestContext): Promise<string[]> {
   const response = await request.get(`${CASTLIST}/api/graph`);
   expect(response.ok()).toBeTruthy();
@@ -304,8 +304,8 @@ const t = (page: Page, key: string, values?: unknown) =>
 /** サーバーが配る形の値: 入れ子の字（$t）・入れ子の中の入れ子・名の並び（$join）・トークンの数・数で言い分ける字。 */
 const NESTED = {
   retry: ['errors.unreachableRetry', { service: 'castlist', why: { $t: 'upstream.returned', values: { status: 404 } } }],
-  deep: ['list.costNote.unreadable', { why: { $t: 'errors.unreachable', values: { service: 'pagetray', why: { $t: 'upstream.unreachable' } } } }],
-  join: ['params.choice', { name: 'kind', choices: { $join: ['ai', 'human'], sep: 'common.listSep' } }],
+  deep: ['network.costNote.unreadable', { why: { $t: 'errors.unreachable', values: { service: 'pagetray', why: { $t: 'upstream.unreachable' } } } }],
+  join: ['params.unknown', { name: 'nope', known: { $join: ['from', 'to'], sep: 'common.listSep' } }],
   range: ['usage.filters.choice', { name: { $t: 'common.tokens', values: { k: '25' } }, count: 1 }],
 } as const;
 
@@ -313,14 +313,14 @@ test('入れ子の字・名の並び・トークンの数は、callboardT が選
   const want = {
     en: {
       retry: 'Cannot reach castlist (returned 404). Wait a moment and reload.',
-      deep: 'Cannot read cost and max total input tokens (Cannot reach pagetray (cannot connect)). The table is shown as is.',
-      join: 'kind must be one of ai, human',
+      deep: 'Cannot read cost (Cannot reach pagetray (cannot connect)). All tubes are drawn at the same width.',
+      join: 'Unknown argument: nope (allowed: from, to)',
       range: '25k (1 session)',
     },
     ja: {
       retry: 'castlist に聞けません（404 が返りました）。少し待ってから開き直してください。',
-      deep: '額と最大の total input tokens を読めません（pagetray に聞けません（つながりません））。表は、そのまま出しています。',
-      join: 'kind は ai・human のどれか',
+      deep: '額を読めません（pagetray に聞けません（つながりません））。管はどれも同じ太さで描いています。',
+      join: '知らない引数: nope（使えるのは from・to）',
       range: '25k（1 セッション）',
     },
   };

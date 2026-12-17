@@ -447,7 +447,7 @@ async fn パネルは_inline_の_script_と_style_が無く_断片は頁の枠�
 #[tokio::test]
 async fn castlist_には_host_127_0_0_1_で_3_つを聞き_browser_の_header_を渡さない() {
     let app = start().await;
-    // 相関図の頁は下の表にも castlist の一覧を聞くので、パネルだけを引く断片の道で数える。
+    // パネルだけを引く断片の道で数える。
     let request = Request::get(fragment(SE1))
         .header(header::HOST, "localhost:8803")
         .header(header::COOKIE, "a=b")
@@ -898,4 +898,36 @@ async fn 課題も名簿の_key_も無いセッションのパネルは_課題�
     let app = start_with(se1_session(), lineage_labels(json!({}))).await;
     let body = app.html(&fragment(SE1)).await;
     assert!(!body.contains("<section id=\"related\">"), "{body}");
+}
+
+#[tokio::test]
+async fn castlist_が答えなくても_セッションを選んだ頁は時間切れの前に出し_パネルに訳を書く() {
+    // つながるが答えない castlist（パネルの 3 つの問い）。
+    async fn hang() -> axum::response::Response {
+        tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+        common::json(StatusCode::OK, "{}")
+    }
+    let app = App::start_with(
+        common::castlist_routes()
+            .route("/api/sessions/{id}", route_get(hang))
+            .route("/api/sessions/{id}/lineage", route_get(hang))
+            .route("/api/usage", route_get(hang)),
+        common::pagetray_routes(),
+        callboard::Config::default(),
+    )
+    .await;
+    let started = std::time::Instant::now();
+    let (status, _, body) = app
+        .send(get(&format!("/graph/network?session={SE1}")))
+        .await;
+    assert!(
+        started.elapsed() < callboard::REQUEST_TIMEOUT,
+        "{:?}",
+        started.elapsed()
+    );
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let panel = &body[body
+        .find("id=\"session-panel\"")
+        .unwrap_or_else(|| panic!("{body}"))..];
+    assert!(panel.contains("castlist"), "{panel}");
 }

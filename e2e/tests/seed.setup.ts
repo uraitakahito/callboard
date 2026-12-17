@@ -11,7 +11,7 @@
 // se.1 には要約（compacted。180k → 30k）の出来事を 1 つ置く（パネルの使用量の図の縦の印。usage.spec.ts）。印の時刻は castlist が
 // 受けた時刻で、図の横は数の行の在る時だけなので、数の行の時は、この出来事を castlist が受けた時刻から決める（手元の時計の
 // 今で別々に決めると、間に UTC の時が替わった回だけ、印が図の外に出る。AI-67）。
-// 行の数の計（全体・役割・課題・相関図の表・パネルの数）は、行列を足す前と同じにしてある。
+// 行の数の計（全体・役割・課題・パネルの数）は、行列を足す前と同じにしてある。
 import { expect, test as setup, type APIRequestContext } from '@playwright/test';
 import { CASTLIST } from './helpers';
 
