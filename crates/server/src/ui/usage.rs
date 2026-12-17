@@ -1,5 +1,5 @@
 //! 使用量（`GET /usage/`）: セッションごとのトークンの数と額を、全体・model と役割ごと・役割ごと・課題ごとの表で出す。
-//! 一覧の額の列とセッションの頁の節「使用量」（total input tokens の段々の線の図。座標は [`super::usage_chart`]）も、ここの決め方（期間・数の字）を使う。
+//! 相関図の額とセッションのパネルの節「使用量」（total input tokens の段々の線の図。座標は [`super::usage_chart`]）も、ここの決め方（期間・数の字）を使う。
 //!
 //! castlist の API の `ListUsage`（castlist 2.1.0 から。セッション 1 人の、同じ種類の API リクエストのまとめの行。区間は UTC の時の内で、長さは送り手が
 //! 決める: roster は UTC の 10 分の枠ごと。roster の PR #302 より前の行は 1 時間の枠ごと）を、
@@ -75,7 +75,7 @@ pub(super) enum Misfit {
 }
 
 /// castlist に送る期間（時の境に揃えた始めと終わり）。終わりが無ければ今まで、始めが無ければ、揃えた終わりの
-/// [`DEFAULT_DAYS`] 日前から（どちらも無ければ、直近 [`DEFAULT_DAYS`] 日）。一覧の額の列も、この決め方で一覧の期間を揃える。
+/// [`DEFAULT_DAYS`] 日前から（どちらも無ければ、直近 [`DEFAULT_DAYS`] 日）。相関図の額も、この決め方で図の期間を揃える。
 pub(super) fn align(
     from: Option<OffsetDateTime>,
     to: Option<OffsetDateTime>,

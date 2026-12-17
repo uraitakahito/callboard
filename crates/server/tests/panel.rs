@@ -899,3 +899,35 @@ async fn 課題も名簿の_key_も無いセッションのパネルは_課題�
     let body = app.html(&fragment(SE1)).await;
     assert!(!body.contains("<section id=\"related\">"), "{body}");
 }
+
+#[tokio::test]
+async fn castlist_が答えなくても_セッションを選んだ頁は時間切れの前に出し_パネルに訳を書く() {
+    // つながるが答えない castlist（パネルの 3 つの問い）。
+    async fn hang() -> axum::response::Response {
+        tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+        common::json(StatusCode::OK, "{}")
+    }
+    let app = App::start_with(
+        common::castlist_routes()
+            .route("/api/sessions/{id}", route_get(hang))
+            .route("/api/sessions/{id}/lineage", route_get(hang))
+            .route("/api/usage", route_get(hang)),
+        common::pagetray_routes(),
+        callboard::Config::default(),
+    )
+    .await;
+    let started = std::time::Instant::now();
+    let (status, _, body) = app
+        .send(get(&format!("/graph/network?session={SE1}")))
+        .await;
+    assert!(
+        started.elapsed() < callboard::REQUEST_TIMEOUT,
+        "{:?}",
+        started.elapsed()
+    );
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let panel = &body[body
+        .find("id=\"session-panel\"")
+        .unwrap_or_else(|| panic!("{body}"))..];
+    assert!(panel.contains("castlist"), "{panel}");
+}
