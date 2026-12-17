@@ -2,14 +2,17 @@
 //! 添えるか・どの間を実線と破線で描くか・図の端の 1 行の材料を出す。描くのと字にするのは browser の script（`static/network.js`）。
 //!
 //! - 時刻は UNIX の時からのミリ秒。
-//! - 課題の Key は、branch の名（`<Key の小文字>/<段>`。roster の決まり）から読む。main への push は、merge の commit の 1 行目
+//! - 課題の Key は、branch の名（`<Key の小文字>/<段>`。roster の決まり）から読む。push の run は、merge の commit の 1 行目
 //!   （`Merge pull request #12 from <owner>/<branch>`）の branch から読む。定期の run と手で起こした run は、どの課題の
-//!   物でもないので読まない（題には、その時の main の頭の merge が載る）。読めない試みと、Key の筋がこの図に無い試みは、
+//!   物でもないので読まない。push でない run の題には、その時の main の頭の merge が載るので、題は読まない。読めない試みと、Key の筋がこの図に無い試みは、
 //!   `lane` を空で返す（課題に結べない CI。Key が読めていれば `key` に残す）。
 //! - 実行の間は、どれかの job が動いていた間。runner 待ちは、どの job も動かずに待った間のうち、[`LONG_WAIT`] より長い物だけ
 //!   （ほかの job が動いていた間は、実行として描く）。長さは、窓で切る前の物で判じる。
 //! - 終わっていない試みと区間は、その試みを最後に見た時刻（`seen`）で切る。「今」まで伸ばさない（収集が止まっている間に終わったかもしれない）。
-//! - job の中身がまだ無い試みは、試みの状態から 1 本の間にする（終わった物と動いている物は実行、`queued` などは runner 待ち）。
+//!   「今走っている」（`live`）と言うのも、最後に見てから [`FRESH`] までの試みだけ（認証が通らない間や、その repo だけ読めない間は、
+//!   収集が止まっていなくても `seen` が進まない）。
+//! - job の中身がまだ無い試みは、試みの状態から 1 本の間にする（終わった物と動いている物は実行、`queued`・`requested` は runner 待ち。
+//!   承認や並びを待つ `waiting`・`pending` は、runner の待ちではないので描かない）。
 //! - 落ちた印（`failed`）は、落ちて終わった試みと、時間の上限で切れた job が在る試みに付ける。ほかの取り消しには付けない。
 //! - 描く物が何も無い試み（窓に掛からない・短い待ちだけ・job がみな飛ばされた）は返さない。
 //! - 端の 1 行の時刻は、repo ごとに違えば最も古い物（みなの repo がそこまでは読めている）。記録の始まりは、最も新しい物
@@ -20,6 +23,9 @@ use serde_json::{Value, json};
 
 /// これより長い runner 待ちだけを描く（3 分）。
 const LONG_WAIT: i64 = 3 * 60_000;
+
+/// 最後に見てからこれまでの試みを、今も走っているとみなす（10 分。actions-stopwatch が一覧を取る間は、既定で 2 分）。
+const FRESH: i64 = 10 * 60_000;
 
 /// merge の commit の 1 行目の頭（GitHub が作る字）。
 const MERGE: &str = "Merge pull request #";
@@ -128,6 +134,9 @@ fn key_of(attempt: &Attempt) -> Option<&str> {
         return None;
     }
     let merged = || {
+        if attempt.event != "push" {
+            return None;
+        }
         let (_, from) = attempt
             .title
             .as_deref()?
@@ -197,8 +206,10 @@ fn spans(attempt: &Attempt, window: Span) -> (Vec<Span>, Vec<Span>) {
         (&attempt.running, &attempt.waiting)
     } else if attempt.ended.is_some() || attempt.status == "in_progress" {
         (&whole, &[])
-    } else {
+    } else if matches!(attempt.status.as_str(), "queued" | "requested") {
         (&[], &whole)
+    } else {
+        (&[], &[])
     };
     let running = merged(running, attempt.seen);
     let mut waiting = without(&merged(waiting, attempt.seen), &running);
@@ -216,11 +227,12 @@ fn failed(attempt: &Attempt) -> bool {
             ))
 }
 
-/// 試み 1 つの答え。描く物が無ければ無し。`going` は、終わっていない試みを「今走っている」と言えるか。
+/// 試み 1 つの答え。描く物が無ければ無し。`live_from` は、終わっていない試みを「今走っている」と言える、最後に見た
+/// 時刻の始め（言えない窓・様子なら無し）。
 fn drawn(
     attempt: &Attempt,
     window: Span,
-    going: bool,
+    live_from: Option<i64>,
     lanes: &HashMap<String, &str>,
 ) -> Option<Value> {
     let (running, waiting) = spans(attempt, window);
@@ -254,7 +266,7 @@ fn drawn(
         "url": attempt.url,
         "start": attempt.started,
         "end": attempt.ended,
-        "live": going && attempt.ended.is_none(),
+        "live": attempt.ended.is_none() && live_from.is_some_and(|from| attempt.seen >= from),
         "failedAt": failed_at,
         "running": list(running),
         "waiting": list(waiting),
@@ -279,8 +291,8 @@ pub fn build<'a>(
         .into_iter()
         .map(|key| (key.to_ascii_lowercase(), key))
         .collect();
-    // 「今走っている」と言えるのは、窓が今まで届いていて、収集が止まっていない時だけ。
-    let going = window.1 >= now && record.state != State::Stopped;
+    // 「今走っている」と言えるのは、窓が今まで届いていて、収集が止まっておらず、近ごろ見た試みだけ。
+    let live_from = (window.1 >= now && record.state != State::Stopped).then_some(now - FRESH);
     let mut attempts: Vec<&Attempt> = record.attempts.iter().collect();
     attempts.sort_by(|a, b| {
         (a.started, &a.repo, a.run, a.number).cmp(&(b.started, &b.repo, b.run, b.number))
@@ -315,7 +327,7 @@ pub fn build<'a>(
             .collect::<Vec<_>>(),
         "attempts": attempts
             .into_iter()
-            .filter_map(|a| drawn(a, window, going, &lanes))
+            .filter_map(|a| drawn(a, window, live_from, &lanes))
             .collect::<Vec<_>>(),
         "truncated": record.truncated,
     })
@@ -409,8 +421,9 @@ mod tests {
     }
 
     #[test]
-    fn main_の試みは_merge_の_commit_の_1_行目から_key_を読む() {
+    fn push_の試みは_merge_の_commit_の_1_行目から_key_を読む() {
         let on_main = |title: &str| Attempt {
+            event: "push".to_owned(),
             branch: Some("main".to_owned()),
             title: Some(title.to_owned()),
             ..attempt()
@@ -425,6 +438,12 @@ mod tests {
         ] {
             assert_eq!(one(on_main(title))["key"], Value::Null, "{title}");
         }
+        // push でない run の題は、その時の main の頭の物で、その run の課題ではない。
+        let other = one(Attempt {
+            event: "workflow_run".to_owned(),
+            ..on_main("Merge pull request #467 from owner/t-x7k2/rewait")
+        });
+        assert_eq!(other["key"], Value::Null);
     }
 
     #[test]
@@ -499,13 +518,39 @@ mod tests {
             status: "in_progress".to_owned(),
             conclusion: None,
             ended: None,
-            seen: m(30),
+            seen: m(55),
             running: vec![(m(10), None)],
             ..attempt()
         });
         assert_eq!(live["live"], true);
         assert_eq!(live["end"], Value::Null);
-        assert_eq!(live["running"], json!([span(10, 30)]));
+        assert_eq!(live["running"], json!([span(10, 55)]));
+    }
+
+    #[test]
+    fn 収集が動いていても_しばらく見ていない試みは_走っているとしない() {
+        let seen = |seen: i64, state: State| {
+            let open = Attempt {
+                status: "in_progress".to_owned(),
+                conclusion: None,
+                ended: None,
+                seen,
+                running: vec![(m(10), None)],
+                ..attempt()
+            };
+            answer(Record {
+                state,
+                ..record(vec![open])
+            })["attempts"][0]
+                .take()
+        };
+        // 今は 61 分。境は 10 分前。
+        for state in [State::Running, State::Waiting] {
+            assert_eq!(seen(m(51), state)["live"], true, "{state:?}");
+            let old = seen(m(51) - 1, state);
+            assert_eq!(old["live"], false, "{state:?}");
+            assert_eq!(old["end"], Value::Null);
+        }
     }
 
     #[test]
@@ -514,7 +559,7 @@ mod tests {
             status: "in_progress".to_owned(),
             conclusion: None,
             ended: None,
-            seen: m(30),
+            seen: m(55),
             running: vec![(m(10), None)],
             ..attempt()
         };
@@ -532,7 +577,7 @@ mod tests {
         });
         assert_eq!(stopped["attempts"][0]["live"], false);
         assert_eq!(stopped["attempts"][0]["end"], Value::Null);
-        assert_eq!(stopped["attempts"][0]["running"], json!([span(10, 30)]));
+        assert_eq!(stopped["attempts"][0]["running"], json!([span(10, 55)]));
     }
 
     #[test]
@@ -552,6 +597,15 @@ mod tests {
         let queued = one(bare("queued", None));
         assert_eq!(queued["running"], json!([]));
         assert_eq!(queued["waiting"], json!([span(10, 30)]));
+        assert_eq!(
+            one(bare("requested", None))["waiting"],
+            json!([span(10, 30)])
+        );
+        // 承認や並びの待ちは、runner の待ちではない。
+        for other in ["waiting", "pending"] {
+            let held = answer(record(vec![bare(other, None)]));
+            assert_eq!(held["attempts"], json!([]), "{other}");
+        }
         let ended = one(bare("completed", Some(m(20))));
         assert_eq!(ended["running"], json!([span(10, 20)]));
         // 待ち始めて 3 分までは、描く物が無い。

@@ -738,9 +738,11 @@ async fn lanes_ci(app: &App, from: OffsetDateTime, to: OffsetDateTime) -> Ci {
         state,
         state_since: at(&reading.state.since),
         resumes: at(&reading.state.resumes_at),
+        // 記録の始まりが無いのは、測っていない repo（1 度だけ取って残した物）。一覧を取らないので、どこまで届いているかが無い。
         repos: reading
             .repos
             .iter()
+            .filter(|repo| repo.recorded_since.is_some())
             .map(|repo| {
                 let listing = reading.state.repos.iter().find(|l| l.name == repo.name);
                 network_ci::Repo {
