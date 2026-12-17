@@ -9,7 +9,7 @@
 - 画面は、サーバーが HTML を組んで返す。
 
 <!-- release の時は、ci/release.sh prepare が下の行の版と image の tag だけを替える。版ごとに変えたことは CHANGELOG.md に書き、ここには足さない。 -->
-v5.8.1 を出した（image は `ghcr.io/uraitakahito/callboard:v5.8.1`）。版ごとに変えたことは repo の [CHANGELOG.md](https://github.com/uraitakahito/callboard/blob/main/CHANGELOG.md)。
+v5.9.0 を出した（image は `ghcr.io/uraitakahito/callboard:v5.9.0`）。版ごとに変えたことは repo の [CHANGELOG.md](https://github.com/uraitakahito/callboard/blob/main/CHANGELOG.md)。
 
 ## 画面
 
