@@ -117,7 +117,7 @@ expect "tag --no-push の版の形が違う" 1 "$work/f" tag --no-push 999.0
 expect "check の版の形が違う" 1 "$work/f" check "$new-rc1"
 
 # check: job push が落ちた release で、ghcr.io の答えを読み分ける。gh と curl は偽物で、curl は FAKE_CODE の状態を返す
-# （000 は網の落ち、token は token を取れない時）。
+# （000 は網の落ち、token は token を取れない時、nodigest は 200 なのに digest が無い時）。状態の行は、-w を渡された時だけ出す。
 mkdir "$work/bin"
 cat >"$work/bin/gh" <<'EOF'
 #!/bin/sh
@@ -130,20 +130,21 @@ esac
 EOF
 cat >"$work/bin/curl" <<'EOF'
 #!/bin/sh
-for url in "$@"; do :; done
+status=0
+for url in "$@"; do [ "$url" != -w ] || status=1; done
+code=$FAKE_CODE
+[ "$code" != nodigest ] || code=200
 case "$url" in
   */token\?*)
     [ "$FAKE_CODE" != token ] || exit 22
     echo '{"token":"t"}'
     ;;
   */manifests/*)
-    if [ "$FAKE_CODE" = 000 ]; then
-      echo 'code: 000'
-      exit 6
-    fi
-    printf 'HTTP/2 %s\r\n' "$FAKE_CODE"
+    if [ "$code" != 000 ]; then printf 'HTTP/2 %s\r\n' "$code"; fi
     [ "$FAKE_CODE" != 200 ] || printf 'docker-content-digest: sha256:abc\r\n'
-    printf '\r\ncode: %s\n' "$FAKE_CODE"
+    printf '\r\n'
+    [ "$status" = 0 ] || printf 'code: %s\n' "$code"
+    [ "$code" != 000 ] || exit 6
     ;;
   *) echo "偽の curl が知らない引数: $*" >&2; exit 1 ;;
 esac
@@ -163,6 +164,7 @@ expect_registry 404 置く前に落ちた
 for code in 429 503 000; do
   expect_registry "$code" "digest を聞けない（状態 ${code}）"
 done
+expect_registry nodigest "digest を聞けない（状態 200）"
 expect_registry token "token を取れない"
 
 # 命令が無い・知らない命令は、使い方を出して exit 1。

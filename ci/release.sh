@@ -215,7 +215,7 @@ tag() {
 # 空を出すのは、無い（404）と答えた時だけ。ほかの答え（429・5xx・網の落ち）を「無い」と読むと、check の案内を誤るので、止める。
 registry_digest() {
   local ref=$1 token head code digest
-  local again="image が出ているかは分からない。ghcr.io が戻ってから ci/release.sh check を打ち直す"
+  local again="tag $ref の今の様子は分からない。ghcr.io が戻ってから ci/release.sh check を打ち直す"
   token=$(curl -fsS "https://ghcr.io/token?scope=repository:$IMAGE_PATH:pull" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p') || true
   [ -n "$token" ] || ng "ghcr.io の token を取れない。$again"
   # 終わりの行に状態の code を足す（網が落ちたら 000）。
@@ -226,7 +226,7 @@ registry_digest() {
   [ "$code" != 404 ] || return 0
   digest=$(sed -n 's/^[Dd]ocker-[Cc]ontent-[Dd]igest: *//p' <<<"$head")
   if [ "$code" != 200 ] || [ -z "$digest" ]; then
-    ng "ghcr.io に tag $ref の digest を聞けない（状態 ${code:-無し}）。$again"
+    ng "ghcr.io に digest を聞けない（状態 ${code:-無し}）。$again"
   fi
   echo "$digest"
 }
