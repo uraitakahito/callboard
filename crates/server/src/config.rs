@@ -9,7 +9,7 @@
 //! | `CALLBOARD_FOUR_KEYS_URL` | four-keys に聞く先（4 つの数。入口の four-keys の節と Four Keys の頁） | 無い（任意。無ければ入口の four-keys の節と Four Keys の頁は「設定がありません」で、聞かない） |
 //! | `CALLBOARD_ACTIONS_STOPWATCH_URL` | actions-stopwatch に聞く先（GitHub Actions の待ちと実行の時間。相関図の CI の帯） | 無い（任意。無ければ相関図は CI の帯を出さず、聞かない） |
 //! | `CALLBOARD_ARTIFACT_SHELF_LINK_URL` | browser がページの本文と file を開く URL の頭（artifact-shelf の口） | `http://127.0.0.1:8801` |
-//! | `CALLBOARD_HEXASCOPE_LINK_URL` | 頭の帯の link で、browser が hexascope を開く URL の頭 | `http://127.0.0.1:8804` |
+//! | `CALLBOARD_HEPTASCOPE_LINK_URL` | 頭の帯の link で、browser が heptascope を開く URL の頭 | `http://127.0.0.1:8804` |
 //! | `CALLBOARD_AUTHZDESK_LINK_URL` | 頭の帯の link で、browser が authzdesk を開く URL の頭 | `http://127.0.0.1:8805` |
 //! | `CALLBOARD_EXCHANGES_SINCE` | メッセージを送る側が、返事の先（`replyTo`）を付け始めた時刻（RFC 3339） | 無い |
 //!
@@ -18,8 +18,9 @@
 //! castlist の link の頭（`CALLBOARD_CASTLIST_LINK_URL`。0.1.0 にあった）は、castlist の画面をみな callboard に移したので無くした
 //! （書いてあっても読まない）。
 //!
-//! hexascope と authzdesk は、callboard が聞かない画面（頭の帯から移るだけ）なので、link の頭だけを持つ。既定があるので、
-//! 書かなくても帯にいつも出る。
+//! heptascope と authzdesk は、callboard が聞かない画面（頭の帯から移るだけ）なので、link の頭だけを持つ。既定があるので、
+//! 書かなくても帯にいつも出る。heptascope の link の頭は、6.0.0 で `CALLBOARD_HEXASCOPE_LINK_URL` から名を替えた（画面の改名に
+//! 合わせた）。前の名が書いてあれば、下の artifact-shelf の link の頭と同じ訳で、起きない。
 //!
 //! ページと file（ページの一覧・file の枠・上げる form・その新着の知らせ）は artifact-shelf に、メッセージの記録は
 //! pagetray（3.0.0 から、メッセージの記録だけを持つ）に聞く（AI-59）。どちらも要る（2.0.0 から。1.12.0 までの「無ければ
@@ -39,10 +40,21 @@
 pub const DEFAULT_LISTEN: &str = "0.0.0.0:8080";
 /// link の頭の既定。artifact-shelf（ページの本文と file）を、host の browser から開く所。
 pub const DEFAULT_ARTIFACT_SHELF_LINK: &str = "http://127.0.0.1:8801";
-/// 3.0.0 で名を替えた、前の link の頭の名（書いてあれば起きない）。
-pub const OLD_ARTIFACT_SHELF_LINK: &str = "CALLBOARD_PAGETRAY_LINK_URL";
-/// link の頭の既定。hexascope を、host の browser から開く所。
-pub const DEFAULT_HEXASCOPE_LINK: &str = "http://127.0.0.1:8804";
+/// 名を替えた、前の link の頭の名（前の名・今の名・替えた版）。前の名が書いてあれば起きない。
+pub const OLD_LINKS: [(&str, &str, &str); 2] = [
+    (
+        "CALLBOARD_PAGETRAY_LINK_URL",
+        "CALLBOARD_ARTIFACT_SHELF_LINK_URL",
+        "3.0.0",
+    ),
+    (
+        "CALLBOARD_HEXASCOPE_LINK_URL",
+        "CALLBOARD_HEPTASCOPE_LINK_URL",
+        "6.0.0",
+    ),
+];
+/// link の頭の既定。heptascope を、host の browser から開く所。
+pub const DEFAULT_HEPTASCOPE_LINK: &str = "http://127.0.0.1:8804";
 /// link の頭の既定。authzdesk を、host の browser から開く所（authzdesk の `AUTHZDESK_PUBLIC_URL` と同じ字。`localhost` に
 /// すると、サインインの cookie の host が戻り先と食い違う）。
 pub const DEFAULT_AUTHZDESK_LINK: &str = "http://127.0.0.1:8805";
@@ -50,14 +62,14 @@ pub const DEFAULT_AUTHZDESK_LINK: &str = "http://127.0.0.1:8805";
 /// 頭の帯から移る、callboard の外の画面の URL の頭（`http://<host>:<port>`。後ろの `/` は無い）。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Apps {
-    pub hexascope: String,
+    pub heptascope: String,
     pub authzdesk: String,
 }
 
 impl Default for Apps {
     fn default() -> Self {
         Self {
-            hexascope: DEFAULT_HEXASCOPE_LINK.to_owned(),
+            heptascope: DEFAULT_HEPTASCOPE_LINK.to_owned(),
             authzdesk: DEFAULT_AUTHZDESK_LINK.to_owned(),
         }
     }
@@ -101,9 +113,9 @@ impl Settings {
     /// 名から値を引く関数で読む（試験は環境変数を使わずに呼ぶ）。空の値は、無いのと同じ。
     pub fn read(get: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let get = |name: &str| get(name).filter(|v| !v.is_empty());
-        if get(OLD_ARTIFACT_SHELF_LINK).is_some() {
+        if let Some((old, new, version)) = OLD_LINKS.iter().find(|(old, ..)| get(old).is_some()) {
             return Err(format!(
-                "{OLD_ARTIFACT_SHELF_LINK} は 3.0.0 で CALLBOARD_ARTIFACT_SHELF_LINK_URL に名を替えた（前の名は読まない。新しい名で書く）"
+                "{old} は {version} で {new} に名を替えた（前の名は読まない。新しい名で書く）"
             ));
         }
         let api = |name: &str| -> Result<String, String> {
@@ -161,7 +173,7 @@ impl Settings {
                 })
                 .transpose()?,
             apps: Apps {
-                hexascope: link_or("HEXASCOPE", DEFAULT_HEXASCOPE_LINK)?,
+                heptascope: link_or("HEPTASCOPE", DEFAULT_HEPTASCOPE_LINK)?,
                 authzdesk: link_or("AUTHZDESK", DEFAULT_AUTHZDESK_LINK)?,
             },
         })
@@ -223,7 +235,7 @@ mod tests {
             settings.artifact_shelf.api,
             "http://artifact-shelf.box:8080"
         );
-        assert_eq!(settings.apps.hexascope, "http://127.0.0.1:8804");
+        assert_eq!(settings.apps.heptascope, "http://127.0.0.1:8804");
         assert_eq!(settings.apps.authzdesk, "http://127.0.0.1:8805");
         assert_eq!(settings.apps, Apps::default());
     }
@@ -238,12 +250,12 @@ mod tests {
             "CALLBOARD_ARTIFACT_SHELF_LINK_URL",
             "http://localhost:18801",
         ));
-        pairs.push(("CALLBOARD_HEXASCOPE_LINK_URL", "http://127.0.0.1:18834/"));
+        pairs.push(("CALLBOARD_HEPTASCOPE_LINK_URL", "http://127.0.0.1:18834/"));
         pairs.push(("CALLBOARD_AUTHZDESK_LINK_URL", ""));
         let settings = read(&pairs).unwrap();
         assert_eq!(settings.listen, "127.0.0.1:18813");
         assert_eq!(settings.artifact_shelf.link, "http://localhost:18801");
-        assert_eq!(settings.apps.hexascope, "http://127.0.0.1:18834");
+        assert_eq!(settings.apps.heptascope, "http://127.0.0.1:18834");
         assert_eq!(settings.apps.authzdesk, "http://127.0.0.1:8805");
     }
 
@@ -280,20 +292,35 @@ mod tests {
 
     #[test]
     fn 前の_link_の頭の名が書いてあれば起きない() {
-        // 3.0.0 で名を替えた。既定と同じ値でも断る（書いた人に、名が替わったことを知らせる）。空は、無いのと同じ。
-        for value in ["http://127.0.0.1:8801", "http://localhost:18801"] {
-            let mut pairs = BOTH.to_vec();
-            pairs.push(("CALLBOARD_PAGETRAY_LINK_URL", value));
-            let error = read(&pairs).unwrap_err();
-            assert!(
-                error.contains("CALLBOARD_PAGETRAY_LINK_URL")
-                    && error.contains("CALLBOARD_ARTIFACT_SHELF_LINK_URL"),
-                "{error}"
-            );
+        // 3.0.0・6.0.0 で名を替えた。既定と同じ値でも断る（書いた人に、名が替わったことを知らせる）。
+        // 新しい名と並べて書いても断る。空は、無いのと同じ。
+        for (old, new, values) in [
+            (
+                "CALLBOARD_PAGETRAY_LINK_URL",
+                "CALLBOARD_ARTIFACT_SHELF_LINK_URL",
+                ["http://127.0.0.1:8801", "http://localhost:18801"],
+            ),
+            (
+                "CALLBOARD_HEXASCOPE_LINK_URL",
+                "CALLBOARD_HEPTASCOPE_LINK_URL",
+                ["http://127.0.0.1:8804", "http://localhost:18834"],
+            ),
+        ] {
+            for value in values {
+                for with_new in [false, true] {
+                    let mut pairs = BOTH.to_vec();
+                    pairs.push((old, value));
+                    if with_new {
+                        pairs.push((new, value));
+                    }
+                    let error = read(&pairs).unwrap_err();
+                    assert!(error.contains(old) && error.contains(new), "{error}");
+                }
+            }
+            let mut empty = BOTH.to_vec();
+            empty.push((old, ""));
+            assert!(read(&empty).is_ok(), "{old}");
         }
-        let mut empty = BOTH.to_vec();
-        empty.push(("CALLBOARD_PAGETRAY_LINK_URL", ""));
-        assert!(read(&empty).is_ok());
     }
 
     #[test]
@@ -337,7 +364,7 @@ mod tests {
                 "http://127.0.0.1:8801/x",
             ),
             ("CALLBOARD_ARTIFACT_SHELF_LINK_URL", "http://:8801"),
-            ("CALLBOARD_HEXASCOPE_LINK_URL", "https://127.0.0.1:8804"),
+            ("CALLBOARD_HEPTASCOPE_LINK_URL", "https://127.0.0.1:8804"),
             ("CALLBOARD_AUTHZDESK_LINK_URL", "http://127.0.0.1:8805/area"),
         ] {
             let mut pairs: Vec<_> = BOTH.iter().filter(|(n, _)| *n != name).copied().collect();

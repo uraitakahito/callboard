@@ -225,7 +225,7 @@ pub struct Nav {
     pages: String,
     messages: String,
     /// callboard の外の画面（頭の帯の右の「ほかの画面」。新しい tab で開く）。どれも入口（`<頭>/`）を指す。
-    hexascope: String,
+    heptascope: String,
     authzdesk: String,
 }
 
@@ -242,7 +242,7 @@ impl Nav {
             pages: pages::PATH.to_owned(),
             // メッセージの一覧は callboard に移した。
             messages: messages::PATH.to_owned(),
-            hexascope: format!("{}/", apps.hexascope),
+            heptascope: format!("{}/", apps.heptascope),
             // authzdesk は入口を指す（深い link は、サインインで入口に落ちて行き先を失う）。
             authzdesk: format!("{}/", apps.authzdesk),
         }

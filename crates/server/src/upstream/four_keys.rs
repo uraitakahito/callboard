@@ -1,5 +1,5 @@
 //! four-keys（開発の 4 つの数: デプロイの頻度・変更のリードタイム・変更障害率・復元時間）を呼ぶ所（決まりは [`super`]）。
-//! 聞く先は任意（`CALLBOARD_FOUR_KEYS_URL`）。four-keys は画面を持たず、callboard と hexascope が API を読んで描く（t-9gxu）。
+//! 聞く先は任意（`CALLBOARD_FOUR_KEYS_URL`）。four-keys は画面を持たず、callboard と heptascope が API を読んで描く（t-9gxu）。
 use four_keys_client::Client;
 use four_keys_client::config::retry::RetryConfig;
 use four_keys_client::config::timeout::TimeoutConfig;

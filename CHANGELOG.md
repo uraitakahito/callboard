@@ -2,6 +2,14 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## 6.0.0
+
+頭の帯の「ほかの画面」の hexascope を、改名した heptascope にする版。設定の名を替えたので、版の頭を上げる。呼ぶ先（castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch）の要る版は 5.9.1 と同じ。動かし方は、`CALLBOARD_HEXASCOPE_LINK_URL` を書いていなければ同じ（image を替えるだけ）。
+
+- **設定の名を替えた**: `CALLBOARD_HEXASCOPE_LINK_URL` → `CALLBOARD_HEPTASCOPE_LINK_URL`（browser が heptascope を開く URL の頭。既定は同じ `http://127.0.0.1:8804`）。**前の名が書いてあれば起きない**（新しい名と並べて書いても。3.0.0 の `CALLBOARD_PAGETRAY_LINK_URL` と同じ訳で、既定に黙って戻ると、書いた値が効いていないことに気づけないため）。空の値は、無いのと同じ。
+- **画面の字**: 頭の帯の link の名と読み上げの名（「heptascope（新しいタブで開く）」）、Four Keys の頁の下の link（「heptascope で課題ごとに調べる」）を替えた。訳の鍵も `nav.apps.heptascope`・`fourKeys.toHeptascope` に替えた。指す所（既定の `http://127.0.0.1:8804/`）は同じ。
+- **docs**: [起動と運用](docs/src/run.md) と [画面](docs/src/ui.md)（日本語と英語）の名と設定を替えた。
+
 ## 5.9.1
 
 相関図の説明の段落を消す版（t-42cy）。図・凡例・パネル・CI の帯・設定・呼ぶ先の要る版は 5.9.0 と同じ。

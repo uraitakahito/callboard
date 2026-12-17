@@ -26,13 +26,13 @@ Settings are passed as environment variables. They are read once at startup. If 
 | `CALLBOARD_FOUR_KEYS_URL` | Where to call four-keys (four development metrics). Read by the four-keys section of the Home screen and by the Four Keys screen (`/four-keys/`). **Optional**: callboard starts without it | none (those two places show that it is not configured, and four-keys is not called) |
 | `CALLBOARD_ACTIONS_STOPWATCH_URL` | Where to call actions-stopwatch (a record of how long GitHub Actions runs waited and ran). Adds the CI record to the data of the Network screen (`/graph/network`). **Optional**: callboard starts without it. If it cannot be read within 1 second, the graph is returned without CI | none (no CI record; callboard does not call it) |
 | `CALLBOARD_ARTIFACT_SHELF_LINK_URL` | The URL prefix the browser uses to open page bodies and files (links on the Page store screen; it also goes into that screen's CSP). It points at artifact-shelf | `http://127.0.0.1:8801` |
-| `CALLBOARD_HEXASCOPE_LINK_URL` | The URL prefix the browser uses to open hexascope from "Other screens" in the header | `http://127.0.0.1:8804` |
+| `CALLBOARD_HEPTASCOPE_LINK_URL` | The URL prefix the browser uses to open heptascope from "Other screens" in the header. Renamed from `CALLBOARD_HEXASCOPE_LINK_URL` in 6.0.0. **callboard does not start when the old name is set** (use the new name; an empty value counts as unset) | `http://127.0.0.1:8804` |
 | `CALLBOARD_AUTHZDESK_LINK_URL` | The URL prefix the browser uses to open authzdesk from "Other screens" in the header. Use the same text as authzdesk's `AUTHZDESK_PUBLIC_URL` (mixing `localhost` and `127.0.0.1` breaks its sign-in) | `http://127.0.0.1:8805` |
 | `CALLBOARD_EXCHANGES_SINCE` | The time (RFC 3339, like `2026-11-28T08:00:00Z`) from which the message sender (roster) attaches the reply target (`replyTo`). The task screens do not count a request sent before it as waiting for a reply | none (every request is counted) |
 
 - Upstream URLs and link prefixes accept only the form `http://<host>:<port>` (no path, no `https://`).
 - **An upstream URL and a link prefix are different things.** callboard calls upstream services from inside its container, so write an upstream URL with the container name on the same network (`127.0.0.1` inside a container is the container itself and does not reach a port on the host). A link is opened by a person in a browser on the host, so write it with a port on `127.0.0.1`.
-- callboard does not call hexascope or authzdesk (the header only links to them), so they have link prefixes only.
+- callboard does not call heptascope or authzdesk (the header only links to them), so they have link prefixes only.
 - callboard sends `Host: 127.0.0.1` to castlist, artifact-shelf, pagetray, four-keys and actions-stopwatch whatever address it connects to (each of them refuses a request whose `Host` is not `127.0.0.1` or `localhost`).
 - The startup line (the top of `container logs callboard`) shows the upstream URLs as `castlist=… pagetray=… artifact-shelf=… four-keys=… actions-stopwatch=…` (`four-keys=-` and `actions-stopwatch=-` when they are not set).
 
