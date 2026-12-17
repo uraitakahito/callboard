@@ -91,7 +91,7 @@ jobs:
       contents: write # release を書く
       packages: write # image を置く
     steps:
-      # 下の「置いた物を digest で取り直せるか」が使う ci/pull-image.sh のため。image を置く前に取る（ここで落ちても、何も出ていない）。
+      # 下の「ghcr.io に置く」が使う ci/check-image-absent.sh と、「置いた物を digest で取り直せるか」が使う ci/pull-image.sh のため。image を置く前に取る（ここで落ちても、何も出ていない）。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: ci
@@ -106,16 +106,13 @@ jobs:
         run: |
           echo "$WANT  out/image.tar.gz" | sha256sum -c -
           gunzip -c out/image.tar.gz | docker load
-      - name: ghcr.io に置く（同じ tag がもうあれば置かない）
+      - name: ghcr.io に置く（同じ tag が無いと分かった時だけ）
         id: push
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          if docker manifest inspect "$IMAGE:$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            echo "$IMAGE:$GITHUB_REF_NAME は、もうある。同じ tag を置き直さない（版を上げて出し直す）" >&2
-            exit 1
-          fi
+          ci/check-image-absent.sh "$IMAGE:$GITHUB_REF_NAME"
           docker tag callboard:release "$IMAGE:$GITHUB_REF_NAME"
           docker push "$IMAGE:$GITHUB_REF_NAME"
           digest=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE:$GITHUB_REF_NAME" | grep -m1 "^$IMAGE@" | cut -d@ -f2)
