@@ -183,7 +183,8 @@ tag() {
 
   # main の file が、出す版に合うか（release の workflow の check と同じ突き合わせを、tag を打つ前に手元でする）。
   work=$(mktemp -d)
-  trap 'rm -rf "$work"' EXIT
+  # shellcheck disable=SC2064 # work は local で、EXIT の時にはもう無い。今の値を書き込む。
+  trap "rm -rf '$work'" EXIT
   git -C "$root" show "$commit:Cargo.toml" >"$work/Cargo.toml"
   git -C "$root" show "$commit:CHANGELOG.md" >"$work/CHANGELOG.md"
   "$here/check-release-version.sh" "$tag" "$work" >/dev/null ||
