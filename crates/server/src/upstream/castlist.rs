@@ -22,17 +22,8 @@ const NAME: &str = "castlist";
 pub struct SessionSearch {
     /// `鍵:値`。重ねれば、どれも持つセッション。
     pub labels: Vec<String>,
-    /// `種類:値`。
-    pub binding: Option<String>,
-    pub at: Option<aws_smithy_types::DateTime>,
     pub active_from: Option<aws_smithy_types::DateTime>,
     pub active_to: Option<aws_smithy_types::DateTime>,
-    pub kind: Option<String>,
-    pub model: Option<String>,
-    pub effort: Option<String>,
-    pub active: Option<bool>,
-    pub launched_by: Option<String>,
-    pub skewed: bool,
     pub sort: String,
     pub order: String,
     pub limit: Option<i32>,
@@ -193,16 +184,8 @@ impl Castlist {
         self.client
             .list_sessions()
             .set_label((!search.labels.is_empty()).then(|| search.labels.clone()))
-            .set_binding(search.binding.clone())
-            .set_at(search.at)
             .set_active_from(search.active_from)
             .set_active_to(search.active_to)
-            .set_kind(search.kind.clone())
-            .set_model(search.model.clone())
-            .set_effort(search.effort.clone())
-            .set_active(search.active)
-            .set_launched_by(search.launched_by.clone())
-            .set_skewed(search.skewed.then_some(true))
             .sort(&search.sort)
             .order(&search.order)
             .set_max_results(search.limit)

@@ -3,9 +3,12 @@
 // 画面の時刻は日本時間（playwright.config.ts の timezoneId も Asia/Tokyo）。
 import { expect, test, type Page } from '@playwright/test';
 
-/** 相関図の下の表に出たセッションの名（出た順）。 */
+/** 相関図が引いた材料（図と同じ絞り）の、セッションの名。 */
 async function names(page: Page): Promise<string[]> {
-  return page.locator('#sessions table.sessions tbody a.name').allTextContents();
+  const src = await page.locator('#network').getAttribute('data-src');
+  const answer = await page.request.get(src!);
+  expect(answer.status(), src!).toBe(200);
+  return (await answer.json()).sessions.map((s: { name: string }) => s.name);
 }
 
 /** 相関図を開き、描き終わる（見本の出る期間は ready、出ない期間は empty）まで待つ。途中で次の頁へ移らないため。 */
@@ -24,10 +27,9 @@ function watch(page: Page): string[] {
   return problems;
 }
 
-test('期間の欄は日時の欄で、入れた日本時間で図と表を絞り、送った後も同じ値を出す', async ({ page }) => {
+test('期間の欄は日時の欄で、入れた日本時間で図を絞り、送った後も同じ値を出す', async ({ page }) => {
   const problems = watch(page);
   await open(page, '/graph/network?label=tpm.key:t-23zs');
-  // 図の絞りの form（下の表の form も、同じ期間を hidden の欄で持つ）。
   const graph = page.locator('form[action="/graph/network"]');
   const from = graph.locator('input[name="from"]');
   const to = graph.locator('input[name="to"]');
@@ -40,7 +42,6 @@ test('期間の欄は日時の欄で、入れた日本時間で図と表を絞�
   await graph.getByRole('button', { name: '絞り込む' }).click();
   await expect(page).toHaveURL(/to=2000-01-01T09%3A00/);
   await expect(page.locator('#network')).toHaveAttribute('data-state', 'empty');
-  await expect(page.locator('#sessions').getByText('条件に合うセッションはありません。')).toBeVisible();
   await expect(to).toHaveValue('2000-01-01T09:00');
   await expect(graph.locator('input[name="label"]')).toHaveValue('tpm.key:t-23zs');
   expect(problems).toEqual([]);
@@ -48,7 +49,6 @@ test('期間の欄は日時の欄で、入れた日本時間で図と表を絞�
 
 test('RFC 3339 の期間の link は、日本時間の欄の値で出し、そのまま送り直せる', async ({ page }) => {
   await page.goto('/graph/network?from=2000-01-01T00:00:00Z&to=2030-01-01T00:00:07.120%2B09:00');
-  // 図の絞りの form（下の表の form も、同じ期間を hidden の欄で持つ）。
   const graph = page.locator('form[action="/graph/network"]');
   const from = graph.locator('input[name="from"]');
   const to = graph.locator('input[name="to"]');
@@ -74,7 +74,6 @@ test('期間をすぐ選ぶ link は、ほかの条件のまま期間だけを�
   await expect(page).toHaveURL(/label=tpm\.key:t-23zs/);
   await expect(page).toHaveURL(/from=\d{4}-\d\d-\d\dT00:00:00%2B09:00&to=\d{4}-\d\d-\d\dT00:00:00%2B09:00/);
   await expect(page.locator('#network')).toHaveAttribute('data-state', 'empty');
-  await expect(page.locator('#sessions').getByText('条件に合うセッションはありません。')).toBeVisible();
   // 図の欄には、その期間の日本時間の 0 時。
   await expect(page.locator('form[action="/graph/network"] input[name="from"]')).toHaveValue(/T00:00$/);
 

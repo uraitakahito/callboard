@@ -35,7 +35,6 @@
     "chart": {
       "limit": "200k"
     },
-    "next": "次のページ",
     "asOf": "表示した時刻:",
     "toNetwork": "相関図へ",
     "noRecord": "記録なし",
@@ -100,37 +99,16 @@
     "workspace": "workspace"
   },
   "list": {
-    "filters": {
-      "skewed": "時刻ずれあり"
-    },
-    "empty": "条件に合うセッションはありません。",
     "col": {
-      "name": "名前",
       "kind": "種類",
       "state": "状態",
-      "keyRole": "課題の Key・役割",
       "firstEntered": "最初の登場",
       "lastExited": "最後の退場",
       "cost": "額",
       "context": "最大の total input tokens"
     },
     "costs": {
-      "before": "額は、額を数えた期間（時の境に揃えた ",
-      "middle": " から ",
-      "after": " まで）の、セッションの額（main と subagent の計。使った量を API の値段に直した目安で、払う額ではありません）。最大の total input tokens は、main の API リクエストだけで出します。"
-    },
-    "errors": {
-      "brokenAfter": "after が読めない（前の答えの next を、そのまま渡す）",
-      "atWithoutBinding": "at は binding と一緒に付ける（稼働した期間で探すなら from・to）",
-      "foreignAfter": "after が読めない（sessions の検索の next ではない）",
-      "afterOrder": "after は、同じ sort と order の答えの next を渡す",
-      "limit": "limit は 1 から {{max}} までの数"
-    },
-    "costNote": {
-      "tooLong": "表の期間が {{days}} 日を越えるので、額と最大の total input tokens は出しません（数は {{days}} 日ずつ読みます）。",
-      "slow": "額と最大の total input tokens を、時間内に読めませんでした。表は、そのまま出しています。",
-      "tooMany": "記録が多すぎて、額と最大の total input tokens を出せません。期間を狭めてください。",
-      "unreadable": "額と最大の total input tokens を読めません（{{why}}）。表は、そのまま出しています。"
+      "middle": " から "
     }
   },
   "messages": {
@@ -242,15 +220,7 @@
     "quickRange": {
       "day": "直近 24 時間"
     },
-    "noscript": {
-      "before": "この画面は JavaScript と WebGL で 3D に描きます。JavaScript を切っている時は、同じ期間に稼働した",
-      "link": "下のセッションの表",
-      "after": "をお使いください（JavaScript を使いません）。"
-    },
-    "nowebgl": {
-      "before": "この browser では 3D の図を描けません（WebGL が使えません）。同じ期間に稼働した",
-      "after": "をお使いください。"
-    },
+    "needs": "相関図を表示するには、WebGL と JavaScript が必要です。",
     "controls": {
       "legend": "表示する点を選ぶ",
       "ci": "CI を出す"
@@ -374,12 +344,6 @@
     },
     "ciNote": {
       "unreadable": "CI の記録を読めません（{{why}}）。CI の帯は出していません。"
-    },
-    "firstLabel": "ラベルを重ねた時、図は初めのラベルだけで絞ります（下の表は、みなのラベルで絞ります）。",
-    "table": {
-      "heading": "セッションの表",
-      "legend": "表の絞り",
-      "slow": "castlist の答えが時間内に無かったので、表を出していません。頁を読み直してください。"
     }
   },
   "pages": {
@@ -802,16 +766,10 @@
     "unreadable": "問い合わせの引数が読めない: {{detail}}",
     "unknown": "知らない引数: {{name}}（使えるのは {{known}}）",
     "once": "{{name}} は 1 つだけ付ける",
-    "time": "{{name}} は RFC 3339 の時刻（例 2026-11-22T13:00:00+09:00）",
-    "flag": "{{name}} は true か false",
     "onlyTrue": "{{name}} は true だけ（絞らないなら付けない）",
-    "name": "{{name}} は英小文字・数字・- . で 64 字まで",
-    "value": "{{name}} は空でない 256 字まで",
-    "choice": "{{name}} は {{choices}} のどれか",
     "pair": "{{name}} は「{{shape}}」の形（{{value}}）",
     "shape": {
-      "label": "鍵:値",
-      "binding": "種類:値"
+      "label": "鍵:値"
     },
     "period": "「{{label}}」の日時を読めません。日時の欄で選ぶか、2026-11-22T13:00 の形で入れてください。"
   },

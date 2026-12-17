@@ -20,7 +20,6 @@ mod pages;
 mod params;
 mod presence;
 mod session_panel;
-mod session_table;
 mod task_panel;
 mod tasks;
 mod thread;
@@ -233,7 +232,7 @@ pub struct Nav {
 impl Nav {
     pub fn new(apps: &crate::config::Apps) -> Self {
         Self {
-            // 相関図は callboard に移した。セッションの一覧とプロフィールは、相関図の下の表とパネルにした（t-q7bu。前の道は相関図へ送る）。
+            // 相関図は callboard に移した。前のセッションの一覧とプロフィールの道は、相関図へ送る（t-q7bu）。
             network: "/graph/network".to_owned(),
             // 使用量（トークンの数と額。castlist 2.1.0 の ListUsage から）。
             usage: usage::PATH.to_owned(),

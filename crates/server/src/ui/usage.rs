@@ -21,7 +21,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use super::i18n::{Text, filters};
-use super::params::{self, LABEL_SHAPE, PageError, Pairs, Params, bad_request};
+use super::params::{self, PageError, Pairs, Params, bad_request};
 use super::ticks;
 use super::time::{OFFSET, Time, local, stamp, time};
 use super::usage_chart::{self as chart, Axis};
@@ -136,7 +136,7 @@ fn candidates((from, to): (OffsetDateTime, OffsetDateTime)) -> SessionSearch {
 /// 絞りの候補を作るセッションの数の上限（castlist の 1 頁の上限）。越えた分の、古く登場したセッションのラベルは候補に出ない（log に 1 行）。
 const CANDIDATE_LIMIT: i32 = 1000;
 
-/// 絞りの候補を待つ長さ。候補は飾りで、使用量の数は ListUsage だけで決まるので、一覧の額の列と同じく短く切る。
+/// 絞りの候補を待つ長さ。候補は飾りで、使用量の数は ListUsage だけで決まるので、短く切る。
 const CANDIDATE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// 揃えた期間の、castlist への条件。
@@ -158,7 +158,7 @@ pub(super) fn cut(answer: &UsageAnswer) -> bool {
     answer.truncated.is_some()
 }
 
-/// 数を読めなかった訳（一覧の列とセッションの頁の節に、頁を落とさずに書く）。
+/// 数を読めなかった訳（相関図の額の注とセッションのパネルの節に、頁を落とさずに書く）。
 pub(super) fn unreadable(failure: Failure) -> Text {
     match failure {
         Failure::Rejected(message) => Text::new("errors.rejected")
@@ -170,34 +170,21 @@ pub(super) fn unreadable(failure: Failure) -> Text {
     }
 }
 
-/// 窓の使用量の行か、出せない訳（一覧の額の列と、相関図の帯の太さが、同じ読み方をする）。
+/// 窓の使用量の行か、出せない訳（相関図の帯の太さと額）。
 pub(super) enum Read {
     Rows(Vec<summary::Row>),
-    /// 待つ長さの内に読めなかった。
-    Slow,
     /// 途中で止まった（行が多すぎた・時間内に読み切れなかった）。そこまでの行は使わない（額が欠ける）。
     Cut(Cut),
     Unreadable(Text),
 }
 
-/// 揃えた期間（[`align`]）の使用量の行を読む（ListUsage を 1 度。頁はみな引く）。`wait` は待つ長さ（無ければ、castlist の口の
-/// 期限のまま）。
+/// 揃えた期間（[`align`]）の使用量の行を読む（ListUsage を 1 度。頁はみな引く）。待つ長さは、castlist の口の期限のまま。
 pub(super) async fn read(
     app: &App,
     window: (OffsetDateTime, OffsetDateTime),
     labels: Vec<String>,
-    wait: Option<std::time::Duration>,
 ) -> Read {
-    let search = search(window, labels, None);
-    let asked = app.castlist.usage(&search);
-    let found = match wait {
-        Some(wait) => match tokio::time::timeout(wait, asked).await {
-            Ok(found) => found,
-            Err(_) => return Read::Slow,
-        },
-        None => asked.await,
-    };
-    match found {
+    match app.castlist.usage(&search(window, labels, None)).await {
         Ok(answer) => match answer.truncated {
             Some(cut) => Read::Cut(cut),
             None => Read::Rows(rows_of(answer.rows)),
@@ -909,7 +896,7 @@ async fn usage_page(
     let p = Params::new(pairs.clone(), USAGE_PARAMS, &["label"])?;
     let labels = p
         .all("label")
-        .map(|v| params::pair("label", v, LABEL_SHAPE).map(|()| v.to_owned()))
+        .map(|v| params::label(v).map(|()| v.to_owned()))
         .collect::<Result<Vec<_>, _>>()?;
     // 期間の欄の値は、上で RFC 3339 にそろえてある。
     let at = |name: &str| {

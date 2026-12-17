@@ -280,30 +280,6 @@ pub fn summarize(rows: &[Row], sessions: &[Session]) -> Summary {
     }
 }
 
-/// セッション 1 つの数。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct SessionCost {
-    /// 額（main と subagent の計）。
-    pub cost: i64,
-    /// main の API リクエストの、最大の total input tokens（main の API リクエストが無ければ 0）。
-    pub peak_total_input_tokens: i64,
-}
-
-/// セッションごとの、額（main と subagent の計）と最大の total input tokens（main の API リクエストだけ）。
-pub fn by_session(rows: &[Row]) -> BTreeMap<String, SessionCost> {
-    let mut out: BTreeMap<String, SessionCost> = BTreeMap::new();
-    for row in rows {
-        let session = out.entry(row.session_id.clone()).or_default();
-        session.cost = session.cost.saturating_add(row.cost);
-        if !row.helper() {
-            session.peak_total_input_tokens = session
-                .peak_total_input_tokens
-                .max(row.peak_total_input_tokens);
-        }
-    }
-    out
-}
-
 /// 時（`to_at` を時の初めに切り下げた時刻。秒）ごとの、main の API リクエストの最大の total input tokens（時の順）。main の API リクエストの無い時は入れない。
 pub fn context_by_hour(rows: &[Row]) -> Vec<(i64, i64)> {
     let mut hours: BTreeMap<i64, i64> = BTreeMap::new();
@@ -733,34 +709,6 @@ mod tests {
             to_at,
             ..row
         }
-    }
-
-    #[test]
-    fn セッションごとの数は_額が_main_と_subagent_の計_最大の_total_input_tokens_は_main_だけ() {
-        let rows = [
-            main("a", 120_000, &[(4, 2, 10)]),
-            main("a", 230_000, &[(9, 1, 20)]),
-            helper("a", 900_000, &[(36, 1, 5)]),
-            helper("b", 30_000, &[(1, 4, 7)]),
-        ];
-        let sessions = by_session(&rows);
-        assert_eq!(sessions.len(), 2);
-        assert_eq!(
-            sessions["a"],
-            SessionCost {
-                cost: 35,
-                peak_total_input_tokens: 230_000
-            }
-        );
-        // subagent のリクエストだけのセッションは、最大の total input tokens が無い（0）。
-        assert_eq!(
-            sessions["b"],
-            SessionCost {
-                cost: 7,
-                peak_total_input_tokens: 0
-            }
-        );
-        assert!(by_session(&[]).is_empty());
     }
 
     #[test]

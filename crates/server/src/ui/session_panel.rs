@@ -43,15 +43,15 @@ pub(crate) const EVENT_NAMES: [(&str, &str); 10] = [
 ];
 
 /// 出来事の種類の、画面に出す名。知らない種類は id のまま（鍵は付けない）。
-pub fn event_name(kind: &str) -> Text {
+fn event_name(kind: &str) -> Text {
     EVENT_NAMES
         .iter()
         .find(|(id, _)| *id == kind)
         .map_or_else(|| Text::plain(kind), |(_, key)| Text::new(key))
 }
 
-/// パネルと表の中の、セッションへの link の行き先: そのセッションを選んだ相関図（`/graph/network?<引数>&session=<id>`）。引数は、session を
-/// 除いた今の頁の絞りをみな（図の label・from・to と、表の絞り・並べ・頁の引数）。
+/// パネルの中の、セッションへの link の行き先: そのセッションを選んだ相関図（`/graph/network?<引数>&session=<id>`）。引数は、session を
+/// 除いた今の頁の絞り（label・from・to）。
 pub struct Hrefs(pub Pairs);
 
 impl Hrefs {
@@ -301,9 +301,10 @@ fn usage_section(
     let truncated = usage::cut(&answer);
     let rows = usage::rows_of(answer.rows);
     let total = summary::summarize(&rows, &[]).total;
-    let peak_total_input_tokens = summary::by_session(&rows)
-        .values()
-        .map(|s| s.peak_total_input_tokens)
+    let peak_total_input_tokens = rows
+        .iter()
+        .filter(|row| !row.helper())
+        .map(|row| row.peak_total_input_tokens)
         .max()
         .unwrap_or(0);
     let (from, to) = (window.0.unix_timestamp(), window.1.unix_timestamp());

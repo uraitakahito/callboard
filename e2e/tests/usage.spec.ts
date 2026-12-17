@@ -54,7 +54,7 @@ test('使用量は、見本の数の行を、全体・役割ごと・課題ご�
   expect(problems).toEqual([]);
 });
 
-test('使用量の画面に図と幅の欄は無く（script も使わない）、相関図の表の額の列と、パネルの使用量の節を出す', async ({ page }) => {
+test('使用量の画面に図と幅の欄は無く（script も使わない）、相関図のパネルに使用量の節を出す', async ({ page, request }) => {
   const problems = collectProblems(page);
   // 使用量の画面の「total input tokens の段ごとの額」と「日ごとの額」の図と、幅の欄は外した（t-kd82）。
   await page.goto('/usage/');
@@ -64,19 +64,13 @@ test('使用量の画面に図と幅の欄は無く（script も使わない）�
   await expect(page.locator('select[name="step"]')).toHaveCount(0);
   expect(await page.locator('body script').count()).toBe(0);
 
-  // 相関図の下の表の行の、額と最大の total input tokens。数の無いセッションは「—」。表の既定の期間（直近 24 時間）は、見本の数の行
-  // （seed.setup.ts が置いた時の行）を含む。
-  await page.goto('/graph/network?label=tpm.key:t-23zs');
-  await expect(page.locator('#network')).toHaveAttribute('data-state', 'ready');
-  const table = page.locator('#sessions table.sessions');
-  const row = (name: string) => table.locator('tbody tr').filter({ has: page.locator('a.name', { hasText: new RegExp(`^${name.replace('.', '\\.')}$`) }) });
-  await expect(row('se.1').locator('td.num')).toHaveText(['$1.75', '230k']);
-  await expect(row('se.2').locator('td.num')).toHaveText(['—', '—']);
-
-  // パネルの使用量の節（表の名を押すと、図の横にパネルを出す）。要約の出来事（要約の前と後のトークン付き）は seed.setup.ts が置く。印の時刻は
+  // 相関図のパネルの使用量の節。要約の出来事（要約の前と後のトークン付き）は seed.setup.ts が置く。印の時刻は
   // castlist が受けた時刻で、図の横は数の行の在る時だけなので、試験の中で置くと、seed との間に UTC の時が替わった回だけ印が図の外に
   // 出る（AI-67）。
-  await row('se.1').locator('a.name').click();
+  const lanes = await (await request.get('/api/network/lanes?label=tpm.key:t-23zs')).json();
+  const se1 = lanes.sessions.find((s: { name: string }) => s.name === 'se.1');
+  await page.goto(`/graph/network?label=tpm.key:t-23zs&session=${se1.id}`);
+  await expect(page.locator('#network')).toHaveAttribute('data-state', 'ready');
   const panel = page.locator('#session-panel');
   await expect(panel.locator('#session-panel-name')).toHaveText('se.1');
   const usage = panel.locator('#usage');

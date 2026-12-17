@@ -447,7 +447,7 @@ async fn パネルは_inline_の_script_と_style_が無く_断片は頁の枠�
 #[tokio::test]
 async fn castlist_には_host_127_0_0_1_で_3_つを聞き_browser_の_header_を渡さない() {
     let app = start().await;
-    // 相関図の頁は下の表にも castlist の一覧を聞くので、パネルだけを引く断片の道で数える。
+    // パネルだけを引く断片の道で数える。
     let request = Request::get(fragment(SE1))
         .header(header::HOST, "localhost:8803")
         .header(header::COOKIE, "a=b")

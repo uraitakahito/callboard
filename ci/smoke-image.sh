@@ -158,9 +158,9 @@ fi
 scripts_are "$tmp/network.html" 相関図 '<script src="/static/vendor/network3d.min.js">' '<script src="/static/network.js">'
 grep -qE '<link rel="stylesheet" href="/static/vendor/network3d\.css\?v=[0-9a-f]+">' "$tmp/network.html"
 grep -qF 'data-src="/api/network/lanes"' "$tmp/network.html"
-# 図の下のセッションの表（t-q7bu）: 本物の castlist（空の台帳）に聞いた答えを出す。表の引数の誤りは 400。
-grep -qF '条件に合うセッションはありません' "$tmp/network.html"
+# 知らない引数は 400。図の下に在ったセッションの表（t-5r6d で消した）の引数は、落として 308 で送る。
 test "$(code "$url/graph/network?nope=1")" = 400
+test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$url/graph/network?label=tpm.key:x&kind=ai&limit=2")" = "308 $url/graph/network?label=tpm.key:x"
 # 相関図の script・字の差し替えの script と、取り込んだ i18next: JavaScript の型で、static/ の物と同じ字。
 for path in static/network.js static/i18n.js static/vendor/i18next-27.2.9.min.js; do
   curl -fsS -D "$tmp/js-head.txt" -o "$tmp/got.js" "$url/$path"
@@ -222,8 +222,8 @@ test "$(curl -s -D "$tmp/lanes-head.txt" -o "$tmp/lanes.json" -w '%{http_code}' 
 tr -d '\r' <"$tmp/lanes-head.txt" | grep -qix 'x-amzn-errortype: ValidationException'
 jq -e '.code == "params.pair"' "$tmp/lanes.json" >/dev/null
 test "$(code "$url/api/castlist/graph")" = 404
-# 前のセッションの一覧とプロフィール（t-q7bu の 5.0.0 で消した）は、相関図の表とパネルへ 308 で送る。
-test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$url/actors/?label=tpm.key:x&active_from=2026-11-22T13:00&active_to=2026-11-22T15:00&nope=1")" = "308 $url/graph/network?label=tpm.key:x&from=2026-11-22T13:00&to=2026-11-22T15:00#sessions"
+# 前のセッションの一覧とプロフィール（t-q7bu の 5.0.0 で消した）は、相関図とそのパネルへ 308 で送る。
+test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$url/actors/?label=tpm.key:x&active_from=2026-11-22T13:00&active_to=2026-11-22T15:00&nope=1")" = "308 $url/graph/network?label=tpm.key:x&from=2026-11-22T13:00&to=2026-11-22T15:00"
 test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$url/actors/019a0000-0000-7000-8000-0000000000ff")" = "308 $url/graph/network?session=019a0000-0000-7000-8000-0000000000ff"
 # 前のタイムライン（AI-47 で消した）は、相関図へ 308 で送る。
 test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$url/graph/timeline?label=tpm.key:x")" = "308 $url/graph/network?label=tpm.key:x"

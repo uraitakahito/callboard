@@ -169,7 +169,7 @@
   let drawnWindow = null;
   let repaint = () => {};
 
-  /** 今の頁の絞り（図の label と期間・下の表の絞り。選んだセッション・課題は除く）。期間は描いた図の物を明示する（既定の 24 時間でも、
+  /** 今の頁の絞り（label と期間。選んだセッション・課題は除く）。期間は描いた図の物を明示する（既定の 24 時間でも、
    * 読み直して同じ窓になるように）。描く前は、図の材料の道（data-src。server がセッションから決めた窓も、ここにだけ在る）の物を写す。 */
   function viewQuery() {
     const src = new URL(container.dataset.src || '', window.location.origin).searchParams;
@@ -187,10 +187,9 @@
     return query;
   }
 
-  /** 選んだ物を持ち回す: 図と表の絞りの form の hidden の欄と、すぐ選ぶ期間・表の次の頁・表の絞りを消す link（null なら外す。
-   * server が頁を組む時と同じ）。 */
+  /** 選んだ物を持ち回す: 図の絞りの form の hidden の欄と、すぐ選ぶ期間の link（null なら外す。server が頁を組む時と同じ）。 */
   function keep(pick) {
-    for (const link of document.querySelectorAll('p.quick a[href], #sessions a[rel="next"], #sessions form a[href]')) {
+    for (const link of document.querySelectorAll('p.quick a[href]')) {
       const url = new URL(link.href);
       if (url.pathname !== '/graph/network') continue;
       url.searchParams.delete('session');
@@ -297,16 +296,6 @@
       e.preventDefault();
       select(pick, true);
     }
-  });
-  // 下の表の名: 頁を読み直さずに、図の横にそのセッションのパネルを出し、図の所へ戻る（script が無ければ、ふつうに開いて同じパネルになる）。
-  document.getElementById('sessions')?.addEventListener('click', (e) => {
-    const link = e.target.closest?.('a.name[href]');
-    if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const id = new URL(link.href).searchParams.get('session');
-    if (!id) return;
-    e.preventDefault();
-    select({ kind: 'session', value: id }, true);
-    main?.scrollIntoView({ block: 'start' });
   });
   window.addEventListener('popstate', () => {
     select(pickOf(new URL(window.location.href)), false);

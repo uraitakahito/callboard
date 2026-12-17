@@ -23,7 +23,6 @@ use super::network_lanes::{self, Line, Session, Spend};
 use super::params::{self, GraphForm, PageError, Pairs, bad_request};
 use super::presence::{self, Presence};
 use super::session_panel::{self, Hrefs, Loaded, SessionPanel};
-use super::session_table::{self, SessionTable, TableForm};
 use super::task_panel::{self, TaskPanel};
 use super::thread;
 use super::time::OFFSET;
@@ -37,10 +36,6 @@ use crate::App;
 use crate::errors::reply;
 use crate::upstream::actions_stopwatch::Span;
 use crate::upstream::castlist::{Cut, SessionEvent, SessionSearch};
-
-/// 下の表を待つ長さ。表は図の脇なので短く待ち、過ぎたら表の所に訳を書く（頁は出す）。パネルを先に待った時は、パネルと合わせて
-/// [`crate::upstream::TIMEOUT`] の内に収める（callboard 自身の時間切れ [`crate::REQUEST_TIMEOUT`] より先に頁を返す）。
-const TABLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// 相関図の期間の欄（稼働した期間）の名と、見出しの字の鍵（読めない値の 400 の画面に書く）。
 const PERIOD: [(&str, &str); 2] = [
@@ -61,20 +56,10 @@ struct NetworkPage<'a> {
     quick: Vec<(Text, String)>,
     /// network.js が材料を引く URL（同じ絞りの [`LANES_PATH`]）。
     data_src: String,
-    /// 図の絞りの form が hidden で持ち回す物: 重ねた 2 つ目からの label・表の絞り・選んだセッション（無いセッションは持ち回さない）。
+    /// 図の絞りの form が hidden で持ち回す物: 選んだセッションか課題（無いセッションは持ち回さない）。
     graph_hidden: Pairs,
-    /// label を重ねたか（図は初めの 1 つで絞る、の注を出す）。
-    stacked: bool,
     /// 選んだセッションのパネル。
     panel: Option<NetworkPanel>,
-    /// 図の下のセッションの表（3D を描けない browser にも読める。同じラベルと同じ「稼働した期間」で絞る）と、その絞りの form。
-    table: SessionTable,
-    table_form: TableForm,
-    /// 表の form が、欄の前に hidden で持つ図のラベル（初めの label。図の form の欄と対で、表の form では書き替えさせない。
-    /// 欄より前に置き、送り直した後も初めの label のままにする）。
-    table_graph_label: Option<String>,
-    /// 表の絞りを消す link（図の絞りと選んだセッションは残す）。
-    table_clear: String,
 }
 
 /// 相関図のパネル（[`NetworkPage`] の横と、断片の道の答え）。選んだセッションの `panel`・選んだ課題の `task`・出せない訳の `message` の
@@ -164,8 +149,7 @@ pub async fn network(
     q: Result<Query<Pairs>, QueryRejection>,
 ) -> Response {
     if let Ok(Query(pairs)) = &q
-        && let Some(to) =
-            params::renamed_link("/graph/network", pairs, OLD_SESSION_PARAM, "session")
+        && let Some(to) = current_link(pairs)
     {
         return axum::response::Redirect::permanent(&to).into_response();
     }
@@ -175,49 +159,58 @@ pub async fn network(
     }
 }
 
-/// 相関図の頁の引数の名: 図の絞り（材料の道の引数 [`LANES_PARAMS`]）・選んだセッション（`session`）か課題（`task`）・表の絞り
-/// （[`session_table::PARAMS`]。`label` は両方に在る）。`label` だけ重ねて書け、重ねは表だけに効く（図は初めの 1 つで絞る）。
-fn page_params() -> Vec<&'static str> {
-    let mut names: Vec<&str> = LANES_PARAMS.to_vec();
-    names.push("session");
-    names.push("task");
-    for name in session_table::PARAMS {
-        if !names.contains(name) {
-            names.push(name);
-        }
-    }
-    names
+/// 相関図の頁の引数の名: 図の絞り（材料の道の引数 [`LANES_PARAMS`]）と、選んだセッション（`session`）か課題（`task`）。どれも 1 つだけ。
+const PAGE_PARAMS: &[&str] = &["label", "from", "to", "session", "task"];
+
+/// 図の下に在ったセッションの表の、絞り・並べ・頁の引数の名（5.8.1 まで。t-5r6d で表ごと消した）。
+const OLD_TABLE_PARAMS: &[&str] = &[
+    "binding",
+    "at",
+    "kind",
+    "model",
+    "effort",
+    "active",
+    "launched_by",
+    "skewed",
+    "sort",
+    "order",
+    "limit",
+    "after",
+];
+
+/// 前の引数で来た URL を、今の引数だけの URL に替える（前の引数が無ければ `None`）。前の名 `actor` は `session` に替え、消した表の
+/// 引数（[`OLD_TABLE_PARAMS`]）と、表だけに効いた 2 つ目からの `label` は落とす（前の link が、誤りの画面でなく相関図で開くように）。
+fn current_link(pairs: &Pairs) -> Option<String> {
+    let mut labeled = false;
+    let kept: Pairs = pairs
+        .iter()
+        .filter(|(n, v)| {
+            !OLD_TABLE_PARAMS.contains(&n.as_str())
+                && (n != "label" || v.is_empty() || !std::mem::replace(&mut labeled, true))
+        })
+        .cloned()
+        .collect();
+    params::renamed_link("/graph/network", &kept, OLD_SESSION_PARAM, "session").or_else(|| {
+        (kept.len() < pairs.len()).then(|| match params::query(&kept) {
+            q if q.is_empty() => "/graph/network".to_owned(),
+            q => format!("/graph/network?{q}"),
+        })
+    })
 }
 
-/// 相関図の絞り（label・from・to と、頁では表の絞り）を読んで確かめる（`names` に無い名・2 つ書いた名は 400。`label` は
-/// `repeatable` に在れば重ねて書ける）。空の値は付けなかったのと同じ。
+/// 相関図の絞りを読んで確かめる（`names` に無い名・2 つ書いた名は 400）。空の値は付けなかったのと同じ。
 fn graph_pairs(
     q: Result<Query<Pairs>, QueryRejection>,
     names: &[&str],
-    repeatable: &[&str],
 ) -> Result<(Pairs, params::Params), PageError> {
     let mut pairs = params::pairs(q)?;
     pairs.retain(|(_, v)| !v.is_empty());
     params::period_named(&mut pairs, PERIOD)?;
-    let p = params::Params::new(pairs.clone(), names, repeatable)?;
-    for label in p.all("label") {
-        params::pair("label", label, params::LABEL_SHAPE)?;
+    let p = params::Params::new(pairs.clone(), names, &[])?;
+    if let Some(label) = p.one("label") {
+        params::label(label)?;
     }
     Ok((pairs, p))
-}
-
-/// 図の絞り（初めの `label`・`from`・`to`。並びは元のまま）。材料の道と、図の form の欄に渡す。
-fn graph_only(pairs: &Pairs) -> Pairs {
-    let mut first = true;
-    pairs
-        .iter()
-        .filter(|(n, _)| match n.as_str() {
-            "label" => std::mem::replace(&mut first, false),
-            "from" | "to" => true,
-            _ => false,
-        })
-        .cloned()
-        .collect()
 }
 
 async fn network_page(
@@ -225,8 +218,7 @@ async fn network_page(
     q: Result<Query<Pairs>, QueryRejection>,
 ) -> Result<NetworkPage<'_>, PageError> {
     let nav = app.nav.at(Screen::Network);
-    let started = tokio::time::Instant::now();
-    let (mut pairs, p) = graph_pairs(q, &page_params(), &["label"])?;
+    let (mut pairs, p) = graph_pairs(q, PAGE_PARAMS)?;
     let session = p.one("session").map(str::to_owned);
     // パネルは 1 つ。セッションと課題を両方書いた URL は、セッションのパネルを出し、課題は持ち回さない。
     let task = p
@@ -235,14 +227,6 @@ async fn network_page(
         .map(str::to_owned);
     // 選んだセッション・課題はパネルのための引数で、絞りでない（材料の道・すぐ選ぶ期間の元の引数には付けず、持ち回す時に足す）。
     pairs.retain(|(n, _)| n != "session" && n != "task");
-    // 表の引数を、先に確かめる（誤りは 400 の画面。castlist に聞かない）。期間は、図の期間を後で入れる。
-    let mut table_pairs = pairs.clone();
-    session_table::defaults(&mut table_pairs);
-    let mut search = session_table::search(&params::Params::new(
-        table_pairs.clone(),
-        &page_params(),
-        &["label"],
-    )?)?;
     let now = OffsetDateTime::now_utc();
     let mut loaded = match &session {
         Some(id) => Some(session_panel::load(app, id, Hrefs(pairs.clone())).await),
@@ -269,8 +253,7 @@ async fn network_page(
         (_, None, Some(key)) if thread::is_task_key(key) => Some(Pick::Task(key.clone())),
         _ => None,
     };
-    // すぐ選ぶ期間: 相関図だけ、頭に「直近 24 時間」（既定の期間）を足す（ほかの 4 つは一覧・使用量と同じ）。表の絞りも残し、次の頁の
-    // after は落とす。
+    // すぐ選ぶ期間: 相関図だけ、頭に「直近 24 時間」（既定の期間）を足す（ほかの 4 つは使用量と同じ）。
     let mut linked = pairs.clone();
     linked.extend(kept.iter().map(Pick::pair));
     let mut quick = vec![params::recent_link(
@@ -282,12 +265,6 @@ async fn network_page(
         time::Duration::milliseconds(network_lanes::DEFAULT_SPAN_MS),
     )];
     quick.extend(params::quick_links("/graph/network", &linked, names, now));
-    let with = |pairs: &[(String, String)]| match params::query(pairs) {
-        q if q.is_empty() => q,
-        q => format!("?{q}"),
-    };
-    // 表も図と同じ「稼働した期間」で絞る。効いている期間（書かなければ既定の 24 時間）を、表の中の link（名・次の頁）に明示して
-    // 付ける（押した後も、同じ窓の図と表になる）。
     let at = |name: &str| {
         pairs
             .iter()
@@ -295,98 +272,43 @@ async fn network_page(
             .and_then(|(_, v)| OffsetDateTime::parse(v, &Rfc3339).ok())
     };
     let (from, to) = lanes_window(at("from"), at("to"), now)?;
-    let api = |t: OffsetDateTime| {
-        aws_smithy_types::DateTime::from_secs_and_nanos(t.unix_timestamp(), t.nanosecond())
-    };
-    search.active_from = Some(api(from));
-    search.active_to = Some(api(to));
-    let iso = |t: OffsetDateTime| t.format(&Rfc3339).unwrap_or_default();
-    let mut fixed: Pairs = pairs
-        .iter()
-        .filter(|(n, _)| n != "from" && n != "to")
-        .cloned()
-        .collect();
-    fixed.push(("from".to_owned(), iso(from)));
-    fixed.push(("to".to_owned(), iso(to)));
-    let mut effective = fixed.clone();
-    session_table::defaults(&mut effective);
-    effective.extend(kept.iter().map(Pick::pair));
-    // 表もパネルも、待つのは上流の待ちの上限（upstream::TIMEOUT）の内（表はさらに TABLE_TIMEOUT まで）。castlist に聞けない・時間内に
-    // 答えが無くても、頁は出す（表・パネルの所に訳を書く。図の材料は別の道）。
-    let budget = || crate::upstream::TIMEOUT.saturating_sub(started.elapsed());
-    let wait = TABLE_TIMEOUT.min(budget());
-    let hrefs = Hrefs(fixed);
-    let load = session_table::load(
-        app,
-        &search,
-        &effective,
-        |q| format!("/graph/network?{q}#sessions"),
-        &hrefs,
-        now,
-    );
-    let table = async {
-        match tokio::time::timeout(wait, load).await {
-            Ok(Ok(table)) => table,
-            Ok(Err(e)) => SessionTable::failed(params::failed("castlist", e).1),
-            Err(_) => SessionTable::failed(Text::new("network.table.slow")),
+    let panel = match (&session, loaded, &task) {
+        (Some(id), Some(loaded), _) => Some(NetworkPanel::session(id, &pairs, loaded).1),
+        // 課題のパネルは、図と同じ期間と label で引く（期間を書かなければ、既定の直近 24 時間のまま。筋から期間を決めない）。パネルの
+        // 中のセッションへの link は、効いている期間を明示して持つ（script の無い時も、押した先の図が同じ窓になる）。castlist に
+        // 聞けない・上流の待ちの上限（upstream::TIMEOUT）の内に答えが無くても、頁は出す（パネルの所に訳を書く。図の材料は別の道）。
+        (_, _, Some(key)) => {
+            let iso = |t: OffsetDateTime| t.format(&Rfc3339).unwrap_or_default();
+            let mut fixed: Pairs = pairs
+                .iter()
+                .filter(|(n, _)| n != "from" && n != "to")
+                .cloned()
+                .collect();
+            fixed.push(("from".to_owned(), iso(from)));
+            fixed.push(("to".to_owned(), iso(to)));
+            let label = graph_label(&pairs);
+            let load = task_panel::load(app, key, label.as_deref(), (from, to), now, Hrefs(fixed));
+            let loaded = match tokio::time::timeout(crate::upstream::TIMEOUT, load).await {
+                Ok(loaded) => loaded,
+                Err(_) => Loaded::Unavailable(Text::new("network.task.slow")),
+            };
+            Some(NetworkPanel::task(key, &pairs, loaded).1)
         }
-    };
-    // 課題のパネルは、図と同じ期間と label で引く（期間を書かなければ、既定の直近 24 時間のまま。筋から期間を決めない）。表の窓を
-    // 決めないので、表と並べて読む（セッションのパネルは表の窓を決めることがあるので、上で先に読む）。パネルの中のセッションへの link は、
-    // 効いている期間を明示して持つ（script の無い時も、押した先の図が同じ窓になる）。
-    let label = graph_label(&pairs);
-    let task_load = async {
-        let key = task.as_deref()?;
-        let load = task_panel::load(
-            app,
-            key,
-            label.as_deref(),
-            (from, to),
-            now,
-            Hrefs(hrefs.0.clone()),
-        );
-        Some(match tokio::time::timeout(budget(), load).await {
-            Ok(loaded) => loaded,
-            Err(_) => Loaded::Unavailable(Text::new("network.task.slow")),
-        })
-    };
-    let (task_loaded, table) = tokio::join!(task_load, table);
-    let panel = match (&session, loaded, &task, task_loaded) {
-        (Some(id), Some(loaded), _, _) => Some(NetworkPanel::session(id, &pairs, loaded).1),
-        (_, _, Some(key), Some(loaded)) => Some(NetworkPanel::task(key, &pairs, loaded).1),
         _ => None,
     };
-    let graph = graph_only(&pairs);
-    // 図の form は、図の絞りのほか（重ねた 2 つ目からの label・表の絞り・選んだセッション）を hidden で持つ。表の form は、表の絞りの
-    // ほか（期間・選んだセッション）を hidden で持つ。どちらも次の頁の after は落とす。
-    let mut graph_hidden = linked.clone();
-    if let Some(i) = graph_hidden.iter().position(|(n, _)| n == "label") {
-        graph_hidden.remove(i);
-    }
-    graph_hidden.retain(|(n, _)| !matches!(n.as_str(), "from" | "to" | "after"));
-    // 表の form の欄は、2 つ目からの label（初めの 1 つは図の絞りで、hidden で持つ）。
-    let mut table_linked = linked.clone();
-    let table_graph_label = table_linked
-        .iter()
-        .position(|(n, _)| n == "label")
-        .map(|i| table_linked.remove(i).1);
-    let mut clear = graph.clone();
-    clear.extend(kept.iter().map(Pick::pair));
     Ok(NetworkPage {
         css: &CSS_HREF,
         nav,
         network3d_js: &NETWORK3D_JS_HREF,
         network3d_css: &NETWORK3D_CSS_HREF,
         script: &NETWORK_JS_HREF,
-        data_src: format!("{LANES_PATH}{}", with(&graph)),
-        form: GraphForm::new(&graph),
-        graph_hidden,
-        stacked: p.all("label").nth(1).is_some(),
+        data_src: match params::query(&pairs) {
+            q if q.is_empty() => LANES_PATH.to_owned(),
+            q => format!("{LANES_PATH}?{q}"),
+        },
+        form: GraphForm::new(&pairs),
+        graph_hidden: kept.iter().map(Pick::pair).collect(),
         quick,
-        table_form: TableForm::new(&table_linked),
-        table_graph_label,
-        table_clear: format!("/graph/network{}#sessions", with(&clear)),
-        table,
         panel,
     })
 }
@@ -446,7 +368,7 @@ pub async fn panel(
     Path(id): Path<String>,
     q: Result<Query<Pairs>, QueryRejection>,
 ) -> Response {
-    let (status, panel) = match graph_pairs(q, &page_params(), &["label"]) {
+    let (status, panel) = match graph_pairs(q, PAGE_PARAMS) {
         Ok((pairs, _)) => {
             let loaded = session_panel::load(&app, &id, Hrefs(pairs.clone())).await;
             NetworkPanel::session(&id, &pairs, loaded)
@@ -498,7 +420,7 @@ pub async fn task_panel(
 fn task_window(
     q: Result<Query<Pairs>, QueryRejection>,
 ) -> Result<(Pairs, (OffsetDateTime, OffsetDateTime)), PageError> {
-    let (mut pairs, _) = graph_pairs(q, &page_params(), &["label"])?;
+    let (mut pairs, _) = graph_pairs(q, PAGE_PARAMS)?;
     pairs.retain(|(n, _)| n != "session" && n != "task");
     let at = |name: &str| {
         pairs
@@ -510,7 +432,7 @@ fn task_window(
     Ok((pairs, window))
 }
 
-/// 図の label（初めの 1 つ。図は初めの 1 つで絞る）。
+/// 図の label。
 fn graph_label(pairs: &Pairs) -> Option<String> {
     pairs
         .iter()
@@ -545,11 +467,11 @@ pub const OLD_LIST_PATH: &str = "/actors/";
 /// 前の一覧に期間が無い時に、相関図へ明示して付ける期間の日数（絞りの無い一覧の既定と同じ）。
 const OLD_LIST_DAYS: i64 = 7;
 
-/// `GET /actors/`・`/actors`（前のセッションの一覧）: 相関図の下の表（`/graph/network?…#sessions`）へ 308 で送る。`label`（重ねも）と
-/// 表の絞り・並べ・頁の引数（[`session_table::PARAMS`]）は同じ名で、期間 `active_from`・`active_to` は図の `from`・`to` の名で渡し、
-/// ほかの引数と空の値は落とす（値は送り先の相関図が確かめる）。期間が無ければ直近 7 日（今まで）を明示して付ける: 絞りの無い一覧の
-/// 既定と同じ組になる（絞りがあって期間の無い一覧は期間を切らなかったが、図は窓が要るので 7 日に縮む。次の頁の `after` は落とす）。
+/// `GET /actors/`・`/actors`（前のセッションの一覧）: 相関図へ 308 で送る。初めの `label` は同じ名で、期間 `active_from`・`active_to` は
+/// 図の `from`・`to` の名で渡し、ほかの引数（一覧の絞り・並べ・頁）と空の値は落とす（値は送り先の相関図が確かめる）。期間が無ければ
+/// 直近 7 日（今まで）を明示して付ける: 絞りの無い一覧の既定と同じ期間になる。
 pub async fn old_list(q: Result<Query<Pairs>, QueryRejection>) -> Response {
+    let mut labeled = false;
     let kept: Pairs = q
         .map(|Query(pairs)| pairs)
         .unwrap_or_default()
@@ -557,16 +479,16 @@ pub async fn old_list(q: Result<Query<Pairs>, QueryRejection>) -> Response {
         .filter(|(_, v)| !v.is_empty())
         .filter_map(|(n, v)| {
             let n = match n.as_str() {
-                "active_from" => "from".to_owned(),
-                "active_to" => "to".to_owned(),
-                name if session_table::PARAMS.contains(&name) => n,
+                "active_from" => "from",
+                "active_to" => "to",
+                "label" if !std::mem::replace(&mut labeled, true) => "label",
                 _ => return None,
             };
-            Some((n, v))
+            Some((n.to_owned(), v))
         })
         .collect();
     let to = if kept.iter().any(|(n, _)| n == "from" || n == "to") {
-        format!("/graph/network?{}#sessions", params::query(&kept))
+        format!("/graph/network?{}", params::query(&kept))
     } else {
         let (_, link) = params::recent_link(
             "/graph/network",
@@ -576,7 +498,7 @@ pub async fn old_list(q: Result<Query<Pairs>, QueryRejection>) -> Response {
             Text::plain(""),
             time::Duration::days(OLD_LIST_DAYS),
         );
-        format!("{link}#sessions")
+        link
     };
     axum::response::Redirect::permanent(&to).into_response()
 }
@@ -666,7 +588,7 @@ async fn lanes_answer(
     app: &App,
     q: Result<Query<Pairs>, QueryRejection>,
 ) -> Result<serde_json::Value, PageError> {
-    let (_, p) = graph_pairs(q, LANES_PARAMS, &[])?;
+    let (_, p) = graph_pairs(q, LANES_PARAMS)?;
     let label = p.one("label").map(str::to_owned);
     let at = |name: &str| {
         p.one(name).and_then(|v| {
@@ -789,7 +711,7 @@ fn note(text: Text) -> serde_json::Value {
     })
 }
 
-/// 相関図の額の材料: 期間を時の境に揃え（[`usage::align`]。一覧の額の列と同じ）、使用量を 1 度読む。待つ長さは castlist の口の期限の
+/// 相関図の額の材料: 期間を時の境に揃え（[`usage::align`]）、使用量を 1 度読む。待つ長さは castlist の口の期限の
 /// まま（使用量の読みは、全部の頁の期限をその少し前に置き、過ぎたら「途中まで」を返す。外から短く切ると、それも捨てる）。
 /// 出せない時は、額を載せず訳だけを返す（図は出す）。
 async fn lanes_spend(
@@ -812,7 +734,7 @@ async fn lanes_spend(
         Err(Misfit::NotAfter | Misfit::StartsLater) => return Spend::default(),
     };
     let shown = Some((millis(window.0), millis(window.1)));
-    let (hours, note) = match usage::read(app, window, label.into_iter().collect(), None).await {
+    let (hours, note) = match usage::read(app, window, label.into_iter().collect()).await {
         Read::Rows(rows) => (
             usage_summary::cost_by_hour(&rows)
                 .into_iter()
@@ -823,10 +745,8 @@ async fn lanes_spend(
                 .collect(),
             None,
         ),
-        // 待つ長さは渡していないので、時間切れは castlist の口の締め（全部の頁を待つ時間）で来る。
-        Read::Slow | Read::Cut(Cut::Time) => {
-            (BTreeMap::new(), note(Text::new("network.costNote.slow")))
-        }
+        // 時間切れは castlist の口の締め（全部の頁を待つ時間）で来る。
+        Read::Cut(Cut::Time) => (BTreeMap::new(), note(Text::new("network.costNote.slow"))),
         Read::Cut(Cut::Pages) => (BTreeMap::new(), note(Text::new("network.costNote.tooMany"))),
         Read::Unreadable(why) => (
             BTreeMap::new(),
