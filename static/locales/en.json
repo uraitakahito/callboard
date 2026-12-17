@@ -343,6 +343,7 @@
       "ciStoppedNone": "CI record: collection has stopped",
       "ciWaiting": "CI record: up to {{until}}. Collection is paused (resume time unknown)",
       "ciPartial": "CI record: some repos have not been read yet",
+      "ciPartialWaiting": "CI record: some repos have not been read yet. Collection is paused",
       "ciNoRepos": "CI record: no repos to measure",
       "ciUnset": "CI record: not configured",
       "ciSince": ". The record starts at {{since}}",

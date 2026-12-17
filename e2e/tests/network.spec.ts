@@ -1169,7 +1169,8 @@ test.describe('CI の帯', () => {
     expect(await shown()).toEqual(['1', '2', '3']);
   });
 
-  test('図の端の行に、どこまで取れているかを、収集の様子ごとに書く（英語も）', async ({ page }) => {
+  /** 図の端の行が、答え（ci）を替えるごとに書く字を見る命令を返す。 */
+  async function sayer(page: Page) {
     const line = page.locator('#network-ci');
     let ci: (now: number) => unknown = () => ({ state: 'unset', attempts: [] });
     await withCi(page, (now) => ci(now));
@@ -1181,6 +1182,11 @@ test.describe('CI の帯', () => {
       const when = await asOf(page);
       await expect(line).toHaveText(text((minutes) => clock(now - minutes * MINUTE, when)));
     };
+    return { line, says };
+  }
+
+  test('図の端の行に、どこまで取れているかと、読めない訳を書く', async ({ page }) => {
+    const { line, says } = await sayer(page);
     await says(() => ({ state: 'unset', attempts: [] }), () => 'CI の記録: 設定がありません');
     expect(await placed(page)).toEqual([]);
     await says(
@@ -1194,6 +1200,10 @@ test.describe('CI の帯', () => {
       (at) => `CI の記録: ${at(1)} まで。${at(-5)} に再開`,
     );
     await says((now) => record(now, [], { state: 'stopped', until: now - 90 * MINUTE }), (at) => `CI の記録: ${at(90)} で止まっています`);
+  });
+
+  test('図の端の行に、収集が止まっている・待っている・取れていない repo が在ることを書く（英語も）', async ({ page }) => {
+    const { says } = await sayer(page);
     // 初めて置いて収集が起きていない時は、repo も時刻も無い。止まっていることを先に言う。
     await says((now) => record(now, [], { state: 'stopped', until: null, repos: [] }), () => 'CI の記録: 収集が止まっています');
     await says((now) => record(now, [], { state: 'waiting' }), (at) => `CI の記録: ${at(1)} まで。収集は待っています（再開の時刻は分かりません）`);
@@ -1201,6 +1211,10 @@ test.describe('CI の帯', () => {
     await says(
       (now) => record(now, [], { until: null, repos: [{ name: 'octo/hello', until: null, since: null, failures: 3 }] }),
       () => 'CI の記録: まだ 1 度も取れていない repo があります。読めていない repo: octo/hello',
+    );
+    await says(
+      (now) => record(now, [], { state: 'waiting', until: null, repos: [{ name: 'octo/hello', until: null, since: null, failures: 0 }] }),
+      () => 'CI の記録: まだ 1 度も取れていない repo があります。収集は待っています',
     );
     await page.context().addCookies([{ name: 'callboard-lang', value: 'en', url: test.info().project.use.baseURL! }]);
     await says((now) => record(now, []), (at) => `CI record: up to ${at(1)} (2 repos)`);
