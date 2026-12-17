@@ -36,7 +36,6 @@
       "limit": "200k"
     },
     "asOf": "表示した時刻:",
-    "toNetwork": "相関図へ",
     "noRecord": "記録なし",
     "apiRequestCount": "API リクエスト",
     "window": {
