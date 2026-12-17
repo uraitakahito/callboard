@@ -2,6 +2,12 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+相関図の説明の段落を消す版（t-42cy）。図・凡例・パネル・CI の帯・設定・呼ぶ先の要る版は 5.9.0 と同じ。
+
+- **図の説明の段落**: 相関図（`/graph/network`）の凡例の上にあった、図の読み方と操作の長い段落を、日本語と英語の画面から消した。読み方と操作は、docs の「画面」の「相関図」にある。訳の鍵 `network.legend` を消した。
+
 ## 5.9.0
 
 相関図の下のセッションの表を消す版（t-5r6d）。図・パネル・CI の帯・設定・呼ぶ先の要る版は 5.8.1 と同じ。
