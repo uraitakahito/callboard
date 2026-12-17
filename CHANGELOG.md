@@ -2,6 +2,12 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+相関図の CI の帯が、多い時に新しい方から欠けないようにする版（ACTSW-1）。画面・道・設定・呼ぶ先の要る版は 5.8.0 と同じ。
+
+- **CI の記録**: 期間を 1 日ごとに分け、新しい方から読む。数（10,000 ほど）か時間（1 秒）の上限で止めた時は、読み終えた新しい日だけを描き、図の端の行に「新しい方だけを描いています」と出す（前は、数の上限では新しい方が欠け、時間の上限では CI の帯が 1 本も出なかった）。
+
 ## 5.8.0
 
 相関図に、GitHub Actions の CI の待ちと実行を帯で添える版（ACTSW-1）。記録は actions-stopwatch から読む。要る版: castlist・artifact-shelf・pagetray・four-keys は 5.7.1 と同じ。actions-stopwatch は任意で、使うなら 0.1.0 から。

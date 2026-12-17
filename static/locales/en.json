@@ -348,7 +348,7 @@
       "ciUnset": "CI record: not configured",
       "ciSince": ". The record starts at {{since}}",
       "ciFailing": ". Repos that cannot be read: {{repos}}",
-      "ciTruncated": ". There are many runs; only some are drawn, oldest first",
+      "ciTruncated": ". There are many runs; only the newer ones are drawn",
       "ciRepo": "{{repo}}: up to {{until}}",
       "ciRepoNone": "{{repo}}: not read yet",
       "ciRerun": "{{name}} (attempt {{n}})",

@@ -348,7 +348,7 @@
       "ciUnset": "CI の記録: 設定がありません",
       "ciSince": "。記録は {{since}} からです",
       "ciFailing": "。読めていない repo: {{repos}}",
-      "ciTruncated": "。多いので、古い方から一部だけを描いています",
+      "ciTruncated": "。多いので、新しい方だけを描いています",
       "ciRepo": "{{repo}}: {{until}} まで",
       "ciRepoNone": "{{repo}}: まだ取れていません",
       "ciRerun": "{{name}}（{{n}} 回目）",
