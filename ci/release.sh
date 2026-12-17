@@ -256,7 +256,7 @@ check() {
 
   digest=$(registry_digest "$tag")
   if [ "$(result push)" != success ]; then
-    [ -n "$digest" ] || ng "push が image を置く前に落ちた。image も本も出ていない。gh run view $id --log-failed で訳を見て直し、次の版で出す"
+    [ -n "$digest" ] || ng "push が image を置く前に落ちた。image も本も出ていない。gh run view $id --log-failed で訳を見る。「在るか無いかを決められない」なら、ghcr.io が戻ってから gh run rerun $id --failed で流し直す。ほかは直して、次の版で出す"
     echo "NG: push が、image を置いた後で落ちた（image は ${digest} で出ている）。run は流し直さない（「同じ tag がもうある」で必ず落ちる）。" >&2
     echo "    本は gh workflow run docs.yml --ref $tag で出す。release を書けていなければ（gh release view $tag）、Product Manager に知らせる。" >&2
     exit 1
