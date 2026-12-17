@@ -344,11 +344,13 @@
     const clock = (ms) => tickLabel(ms, 1, asOf);
     const repos = ci.repos ?? [];
     const until = () => {
+      // 止まっていることを先に言う（初めて置いて収集が起きていない時は、repo も時刻も無い）。
+      if (ci.state === 'stopped') return ci.until === null ? T('network.js.ciStoppedNone') : T('network.js.ciStopped', { until: clock(ci.until) });
       if (repos.length === 0) return T('network.js.ciNoRepos');
       if (ci.until === null) return T('network.js.ciPartial');
       const at = { until: clock(ci.until), count: repos.length };
-      if (ci.state === 'stopped') return T('network.js.ciStopped', at);
-      return ci.resumes ? T('network.js.ciResumes', { ...at, resumes: clock(ci.resumes) }) : T('network.js.ciUntil', at);
+      if (ci.resumes) return T('network.js.ciResumes', { ...at, resumes: clock(ci.resumes) });
+      return T(ci.state === 'waiting' ? 'network.js.ciWaiting' : 'network.js.ciUntil', at);
     };
     let text = ci.state === 'unset' ? T('network.js.ciUnset') : ci.note ? T(ci.note.code, ci.note.values) : until();
     if (ci.since) text += T('network.js.ciSince', { since: clock(ci.since) });
@@ -970,14 +972,16 @@
       tip.hidden = false;
       place();
     };
-    /** (x, y) の下の、いちばん手前の物: セッションの帯（part）か CI の試み（attempt）。 */
-    const bandAt = (x, y) => {
+    /** (x, y) の下の、いちばん手前のセッションの帯（part）と CI の試み（run）。 */
+    const hitsAt = (x, y) => {
       const ndc = new THREE.Vector2((x / width()) * 2 - 1, -(y / height()) * 2 + 1);
       raycaster.setFromCamera(ndc, graph.camera());
-      const hit = raycaster.intersectObjects(parts.filter((b) => b.visible), false)[0];
-      const run = ci.hit(raycaster);
-      if (run && (!hit || run.distance < hit.distance)) return { attempt: run.attempt };
-      return { part: hit?.object };
+      return { part: raycaster.intersectObjects(parts.filter((b) => b.visible), false)[0], run: ci.hit(raycaster) };
+    };
+    /** (x, y) の下の物。CI の線が手前に重なっていても、セッションの帯を先にする（押して開けるのは帯だけなので、CI で塞がない）。 */
+    const bandAt = (x, y) => {
+      const { part, run } = hitsAt(x, y);
+      return part ? { part: part.object } : { attempt: run?.attempt };
     };
     /** 今の pointer の下の帯を見て、説明と pointing を替える（点に重ねている間は、library に任せる）。 */
     const hoverBand = () => {
@@ -1083,9 +1087,15 @@
         rail: p.rail,
         lines: describeCi(p.attempt),
         visible: p.group.visible,
+        z: (p.z0 + p.z1) / 2,
         screen: graph.graph2ScreenCoords(p.x, p.y, (p.z0 + p.z1) / 2),
       })),
       ciMeshes: () => ci.meshes(),
+      /** 容れ物の中の (x, y) で、CI の試みがセッションの帯より手前に重なっていれば、その帯のセッションの id。 */
+      ciOver: (x, y) => {
+        const { part, run } = hitsAt(x, y);
+        return part && run && run.distance < part.distance ? part.object.userData.session.id : null;
+      },
       /** 帯を額の在る時の境で切った管（セッションの id・初めと終わり・その 1 時間の額・半径・不透明の度合い・重ねた時の説明の行）。 */
       bandParts: () =>
         parts.map((p) => ({

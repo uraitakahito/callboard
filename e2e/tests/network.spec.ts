@@ -1100,7 +1100,7 @@ test.describe('CI の帯', () => {
     expect(lines.get('2')![0]).toBe('octo/hello · ci（2 回目）');
     expect(lines.get('2')!.at(-1)).toBe('時間の上限で切れた');
     expect(lines.get('4')).toEqual(['octo/hello · ci', '毎晩の確かめ', expect.stringMatching(/ まで$/), '落ちた', '課題に結べない CI']);
-    expect(lines.get('5')!.slice(2)).toEqual([expect.stringMatching(/から（走っています）$/), 'runner 待ち 40 分', '課題 t-none（この図には出ていません）']);
+    expect(lines.get('5')!.slice(2)).toEqual([expect.stringMatching(/から（走っています）$/), 'runner 待ち 40 分（この期間の分）', '課題 t-none（この図には出ていません）']);
     // 重ねる（課題に結べない段は、ほかの物と重ならない）。
     await page.locator('#network').scrollIntoViewIfNeeded();
     const box = (await page.locator('#network').boundingBox())!;
@@ -1111,6 +1111,45 @@ test.describe('CI の帯', () => {
     // 押しても、パネルは出ない（CI の帯に、押した時の手は無い）。
     await page.mouse.click(box.x + at.x, box.y + at.y);
     await expect(page.locator('#session-panel')).toHaveCount(0);
+  });
+
+  test('CI の線が手前に重なっていても、セッションの帯の説明が出て、押すとパネルが開く', async ({ page }) => {
+    // 見本の帯は短いので、点と離して当てられる長さに延ばす。
+    await page.route('**/api/network/lanes*', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const now = body.window.to;
+      const [start, end] = [now - 900 * MINUTE, now - 10 * MINUTE];
+      const long = (s: any) => (s.lane === 't-23zs' ? { ...s, start, spend: [], spans: [{ start, end, open: false, inferred: false }] } : s);
+      const lanes = body.lanes.map((l: any) => (l.key === 't-23zs' ? { ...l, start } : l));
+      await route.fulfill({ response, json: { ...body, lanes, sessions: body.sessions.map(long), ci: record(now, [attempt(now, '1', 't-23zs', 900, 10)]) } });
+    });
+    await open(page);
+    // 筒の軸の側から筋を見る（CI は筋の内側なので、帯の手前に重なる。筒の向こう側の筋を見る時と同じ）。
+    const id = await page.evaluate(() => {
+      const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+      const session = net.sessions.find((s: any) => s.lane === 't-23zs');
+      const run = net.ci()[0];
+      const at = { x: session.fx, y: session.fy, z: run.z };
+      net.graph.cameraPosition({ x: at.x * 0.4, y: at.y * 0.4, z: at.z }, at, 0);
+      return session.id;
+    });
+    const spot = () =>
+      page.evaluate((id) => {
+        const net = (window as unknown as { callboardNetwork: any }).callboardNetwork;
+        const { x, y } = net.bandScreen(id, 0);
+        return { x, y, over: net.ciOver(x, y) };
+      }, id);
+    await expect.poll(async () => (await spot()).over, { message: 'CI が帯の手前に重なる' }).not.toBeNull();
+    const { x, y, over } = await spot();
+    await page.locator('#network').scrollIntoViewIfNeeded();
+    const box = (await page.locator('#network').boundingBox())!;
+    await page.mouse.move(box.x + x - 1, box.y + y);
+    await page.mouse.move(box.x + x, box.y + y);
+    await expect(page.locator('#network')).toHaveClass(/pointing/);
+    await expect(page.locator('#network-tip')).not.toContainText('octo/hello');
+    await page.mouse.click(box.x + x, box.y + y);
+    await expect(page.locator('#session-panel')).toHaveAttribute('data-session', over!);
   });
 
   test('「CI を出す」で隠せ、筋が絞りで消えればその CI も消える（課題に結べない CI は残る）', async ({ page }) => {
@@ -1155,6 +1194,9 @@ test.describe('CI の帯', () => {
       (at) => `CI の記録: ${at(1)} まで。${at(-5)} に再開`,
     );
     await says((now) => record(now, [], { state: 'stopped', until: now - 90 * MINUTE }), (at) => `CI の記録: ${at(90)} で止まっています`);
+    // 初めて置いて収集が起きていない時は、repo も時刻も無い。止まっていることを先に言う。
+    await says((now) => record(now, [], { state: 'stopped', until: null, repos: [] }), () => 'CI の記録: 収集が止まっています');
+    await says((now) => record(now, [], { state: 'waiting' }), (at) => `CI の記録: ${at(1)} まで。収集は待っています（再開の時刻は分かりません）`);
     await says((now) => record(now, [], { since: now - 60 * MINUTE }), (at) => `CI の記録: ${at(1)} まで（2 repo）。記録は ${at(60)} からです`);
     await says(
       (now) => record(now, [], { until: null, repos: [{ name: 'octo/hello', until: null, since: null, failures: 3 }] }),
