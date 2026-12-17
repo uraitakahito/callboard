@@ -438,7 +438,7 @@ dependencies = [
 
 [[package]]
 name = "callboard"
-version = "5.7.1"
+version = "5.8.0"
 dependencies = [
  "actions_stopwatch_client",
  "artifact_shelf_client",

@@ -347,7 +347,7 @@
       // 止まっていることを先に言う（初めて置いて収集が起きていない時は、repo も時刻も無い）。
       if (ci.state === 'stopped') return ci.until === null ? T('network.js.ciStoppedNone') : T('network.js.ciStopped', { until: clock(ci.until) });
       if (repos.length === 0) return T('network.js.ciNoRepos');
-      if (ci.until === null) return T('network.js.ciPartial');
+      if (ci.until === null) return T(ci.state === 'waiting' ? 'network.js.ciPartialWaiting' : 'network.js.ciPartial');
       const at = { until: clock(ci.until), count: repos.length };
       if (ci.resumes) return T('network.js.ciResumes', { ...at, resumes: clock(ci.resumes) });
       return T(ci.state === 'waiting' ? 'network.js.ciWaiting' : 'network.js.ciUntil', at);

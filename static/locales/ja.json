@@ -343,6 +343,7 @@
       "ciStoppedNone": "CI の記録: 収集が止まっています",
       "ciWaiting": "CI の記録: {{until}} まで。収集は待っています（再開の時刻は分かりません）",
       "ciPartial": "CI の記録: まだ 1 度も取れていない repo があります",
+      "ciPartialWaiting": "CI の記録: まだ 1 度も取れていない repo があります。収集は待っています",
       "ciNoRepos": "CI の記録: 測る repo がありません",
       "ciUnset": "CI の記録: 設定がありません",
       "ciSince": "。記録は {{since}} からです",
