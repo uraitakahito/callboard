@@ -396,7 +396,7 @@ fn error_page(nav: &Nav, status: StatusCode, message: &Text) -> Response {
 
 // --- 道 ---
 
-/// 画面の道。どれも `GET`（`HEAD` も受ける）。無い道は 404 の画面。
+/// 画面の道。file を上げる道（`pages::UPLOAD_ROUTE`）だけ `POST`、ほかはどれも `GET`（`HEAD` も受ける）。無い道は 404 の画面。
 pub fn routes(app: Arc<App>) -> Router {
     Router::new()
         .route("/", get(home))

@@ -12,8 +12,8 @@
 
 | 道 | 画面 | 読む先 |
 |---|---|---|
-| `/` | 入口。呼ぶ先が生きているかと版、それぞれの画面への link | みな |
-| `/graph/network` | 相関図。メンバーたちの起動の関わりを 3D で表示する。図の横にセッションのパネルと課題のパネル | castlist（課題のパネルのメッセージの数は pagetray） |
+| `/` | 入口。呼ぶ先が生きているかと版、それぞれの画面への link | castlist・artifact-shelf・pagetray・four-keys（actions-stopwatch には聞かない） |
+| `/graph/network` | 相関図。メンバーたちの起動の関わりを 3D で表示する。図の横にセッションのパネルと課題のパネル | castlist（課題のパネルのメッセージの数は pagetray、CI の帯は actions-stopwatch） |
 | `/usage/` | 使用量。セッションが使ったトークンの数と額の表 | castlist |
 | `/messages` | メッセージの一覧 | pagetray |
 | `/messages/tasks` | 課題の一覧。メッセージの記録を課題ごとにまとめる | pagetray |
@@ -43,7 +43,7 @@ castlist・pagetray と同じセキュリティの決まりを、callboard の�
 
 - host（callboard を動かす環境）の外からは届かない（`127.0.0.1` だけに出す）。`Host` が `127.0.0.1`・`localhost` でない要求と、`Origin` の付いた書く要求は 403（browser で開いたほかのページからの読み書きを断る物）。
 - 画面の応答には Content-Security-Policy を付け、callboard 自身が配る script と style だけを許す（inline の script と style も断る。form は callboard 自身へだけ送れる）。画面の字は日本語と英語で出す（サーバーが日本語を書き、英語はブラウザーの i18next が差し替える。JavaScript を切っても、相関図のほかは日本語で読める）。外の library（字の i18next と、相関図の 3D を描く three.js・3d-force-graph などを束ねた network3d。MIT・ISC・BSD-3-Clause・Apache-2.0）も CDN から読まず、npm の物と同じか（i18next）・lock から束ね直した物と同じか（network3d）を CI で確かめて callboard が配る。
-- 1 つの問い合わせは 5 秒まで（過ぎれば 503）、本文は 2 MiB まで（超えれば 413）。
+- 1 つの問い合わせは 5 秒まで（過ぎれば 503）、本文は 2 MiB まで（file を上げる道だけは 16 MiB まで。超えれば 413）。
 - castlist と pagetray には、browser から来た header（`Origin`・`Cookie` など）を渡さない。`Host: 127.0.0.1` で聞く。言語だけは、`ja` か `en` に直して `Accept-Language` で伝える（[画面](ui.md) の「呼ぶ先に頼む言語」）。
 - container を起動する・止める・版を上げるのは、DevOps Engineer メンバーだけ（repo の設定の `infra.callboard` は `tpm`。[起動と運用](run.md)）。
 

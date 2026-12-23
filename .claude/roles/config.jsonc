@@ -59,9 +59,9 @@
     // roster の guard の当て方（roster の docs-site の設定のページの「環境の手続き」）のうち、要るところだけ:
     // - 項目は命令の語で当てる。間に旗や値が挟まってもよい（container rm -f callboard・container stop -t 5 callboard も
     //   container rm callboard・container stop callboard の項目で当たる）。container の命令の旗はそろえてから当てるので、--name=callboard も --name callboard の項目で当たる。
-    // - 語で当たらなくても、命令の字に項目の字（--name=callboard の書き方も）が含まれれば止める（--name callboard-x など）。
-    //   CI の試しの container の名（smoke-callboard など）を的にする命令には当たらない。
-    //   字の含みだけで通すのは、roster・git commit・grep・rg だけの命令（roster file put の名を付ける旗の値など）。
+    // - 当てるのは命令の位置の語だけで、名は丸ごとの一致（roster の t-wdgr。2026-12-20 から。前は、語で当たらなくても、命令の字に項目の字が含まれれば止めていた）。
+    //   --name callboard-x や、CI の試しの container の名（smoke-callboard など）を的にする命令には当たらない。
+    //   引用した引数・commit の文・探す字・here-document の本文に名を書いても止まらない。
     // - 名を宣言した container（--name の項目）を的にする container の命令は、ここに書いていない動詞（exec・cp・commit・export など）でも
     //   止まる（ssh host '…' の中も）。読むだけの logs・inspect・stats・ls は通る（roster の t-d37r）。
     "callboard": {

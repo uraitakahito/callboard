@@ -8,7 +8,7 @@
 //! - 絞り込み・並べ替え・検索は link と form で動き、条件は URL に出る。引数の名と値は pagetray の画面と同じ
 //!   （`project`・`key`・`kind`・`role`・`workspace`・`q`・`reply`・`on`・`verdict`・`session`・`sort=created_at`・`at`（続きの印。
 //!   ListPages の `nextToken`）・`open`（本文の枠に出すページの path））。空の値・知らない値は、書かないのと同じ
-//!   （workspace だけは、空も条件）。値の形は pagetray が確かめる（断られたら、pagetray の訳を書いた 400 の画面）。
+//!   （workspace だけは、空も条件）。値の形は artifact-shelf が確かめる（断られたら、artifact-shelf の訳を書いた 400 の画面）。
 //! - 待ちの数と絞り込みの候補は、絞りに関わらず置き場の全部（GetPageFacets の答えのまま）。
 //! - Key の画面（project と Key を 1 つずつ選んだ時）だけ、file の枠と上げる枠を出す。
 //! - 字はみな HTML として逃がす。script（`static/pages.js`）が無くても、一覧は動く（上げる枠だけは script が要る）。
@@ -40,7 +40,7 @@ pub const UPLOAD_ROUTE: &str = "/api/artifact-shelf/projects/{project}/keys/{key
 /// 1 度に出す数（pagetray の画面と同じ）。
 const PAGE_SIZE: i32 = 200;
 
-/// レビューの判定の字（pagetray の定義の `Verdict`）と、画面に出す字の鍵。
+/// レビューの判定の字（artifact-shelf の定義の `Verdict`）と、画面に出す字の鍵。
 const VERDICTS: [(&str, &str); 4] = [
     ("approve", "pages.verdict.approve"),
     ("concerns", "pages.verdict.concerns"),
@@ -48,7 +48,7 @@ const VERDICTS: [(&str, &str); 4] = [
     ("not-assessed", "pages.verdict.notAssessed"),
 ];
 
-/// この画面の答えに付ける Content-Security-Policy。ほかの画面の物（[`crate::CSP`]）に、pagetray の link の頭を足す:
+/// この画面の答えに付ける Content-Security-Policy。ほかの画面の物（[`crate::CSP`]）に、artifact-shelf の link の頭を足す:
 /// 本文の枠（`frame-src`）と、file の枠の図（`img-src`）。`blob:` は、上げる前の図の見本。
 pub fn csp(pagetray: &str) -> HeaderValue {
     let csp = format!(
@@ -176,7 +176,7 @@ fn is_segment(s: &str) -> bool {
 }
 
 /// ページの path（`/<project>/<key>/<kind>-<n>.html`）を、project・Key・種類・番号の字に分ける。形が違えば None
-/// （pagetray の `parse_page_path` と同じ決まり。番号は、頭に 0 の無い数）。
+/// （artifact-shelf の `parse_page_path` と同じ決まり。番号は、頭に 0 の無い数）。
 fn page_parts(path: &str) -> Option<(&str, &str, &str, &str)> {
     let mut parts = path.strip_prefix('/')?.split('/');
     let (project, key, file) = (parts.next()?, parts.next()?, parts.next()?);
@@ -383,7 +383,7 @@ struct PagesPage<'a> {
     nav: NavAt<'a>,
     script: &'static str,
     events: &'static str,
-    /// 本文の枠・file の link と図の URL の頭（pagetray の link の頭）。
+    /// 本文の枠・file の link と図の URL の頭（artifact-shelf の link の頭）。
     store: &'a str,
     q: String,
     hidden: Vec<(&'static str, String)>,
@@ -490,7 +490,7 @@ pub async fn upload(
         .await
 }
 
-/// 条件を読み、pagetray に聞き、画面を組む。
+/// 条件を読み、artifact-shelf に聞き、画面を組む。
 async fn page(
     app: &App,
     q: Result<Query<Pairs>, QueryRejection>,
