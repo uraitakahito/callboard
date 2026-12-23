@@ -217,7 +217,7 @@ pub async fn load(app: &App, id: &str, hrefs: Hrefs) -> Loaded {
         return Loaded::NotFound;
     }
     // 節「使用量」の数は 3 つ目の問い。これが落ちても、パネルは出す（節にだけ訳を書く）。
-    let window = usage::recent(OffsetDateTime::now_utc());
+    let window = usage::recent(app.now());
     let search = usage::search(window, Vec::new(), Some(id.to_owned()));
     let (session, lineage, found) = tokio::join!(
         app.castlist.session(id),
