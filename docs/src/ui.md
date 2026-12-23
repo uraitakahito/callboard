@@ -5,7 +5,7 @@ callboard が HTML を組んで返す画面（askama。`templates/`）。callboa
 - 字はみな HTML として逃がす（ラベル・名・出来事の `detail` など、送り手が書いた字も）。
 - どの画面も、`<head>` で字の差し替えの script（取り込んだ i18next・訳 2 つ・`GET /static/i18n.js`。下の「画面の字の言語」）を読む。そのほかに script を使うのは相関図（`GET /static/network.js` と、束ねた 3D の library `network3d`）・メッセージの一覧（`GET /static/messages.js`）・課題の一覧と課題のやりとり（`GET /static/tasks.js`）・ページの一覧（`GET /static/pages.js`）だけで、callboard が配る file だけを読む。JavaScript を切っても日本語で読める（相関図は、URL で選んだセッションか課題のパネルだけ。図は描けない）。inline の script は無い。style は callboard が配る CSS（`GET /static/site.css`。相関図は、束ねた library の CSS `GET /static/vendor/network3d.css` も）だけで、inline の style も無い。どの file も binary に埋め込む。
 - どの画面にも Content-Security-Policy を付ける: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`。browser は、castlist と pagetray の API に直には聞かない（`connect-src 'self'`）。ページの一覧だけは、artifact-shelf が持つページの本文と file を browser が直に読むので、`img-src` と `frame-src` に artifact-shelf の link の頭を足した物を付ける（下の「ページの一覧」）。
-- 時刻は、日本時間（UTC+9）で表示する（castlist の画面は castlist が受け取った時刻、メッセージの一覧は送り手が書いた時刻、ページの一覧は pagetray が受け取った時刻）。ISO 8601 の字（UTC・ミリ秒まで）は `<time datetime>` と `title` に置く（時刻にマウスを重ねると表示される）。
+- 時刻は、日本時間（UTC+9）で表示する（castlist の画面は castlist が受け取った時刻、メッセージの一覧は送り手が書いた時刻、ページの一覧は artifact-shelf が受け取った時刻）。ISO 8601 の字（UTC・ミリ秒まで）は `<time datetime>` と `title` に置く（時刻にマウスを重ねると表示される）。
 - 明るい色と暗い色の両方を持つ（`prefers-color-scheme`）。
 - どの画面の頭にも、画面の間の link（相関図・使用量・Four Keys・ページ・メッセージ）を出す。
   - 今開いている画面の項目には `aria-current="page"` を付け、地を強調の色にした塊で出す（t-u84a）。画面の写しを小さく切っても、暗い色の画面でも、どの画面の写しかがわかるように。課題の一覧（`/messages/tasks`）と課題のやりとり（`/messages/tasks/{key}`）は「メッセージ」に付ける。入口と誤りの画面は、帯のどの項目でもないので付けない。
@@ -23,6 +23,8 @@ callboard が HTML を組んで返す画面（askama。`templates/`）。callboa
 | Four Keys | `/four-keys/` |
 | ページの一覧 | `/pages/` |
 | メッセージ | `/messages` |
+| 課題の一覧 | `/messages/tasks` |
+| 課題のやりとり | `/messages/tasks/{key}` |
 
 消した画面（セッションの一覧 `/actors/`・プロフィール `/actors/{id}`・タイムライン `/graph/timeline`）の道は、相関図へ 308 で送る（下の「前のセッションの一覧とプロフィール」と「前のタイムライン」）。
 
@@ -248,7 +250,7 @@ castlist の `ListUsage` を、セッションの 2 つの問いと一緒に、3
 
 - **3 つ目が落ちても、パネルは出す**: 数の問いが落ちた時（404・503・時間切れ）は、この節だけを「数を読めません（訳）。」にする。セッションの 2 つの問いのどちらかが落ちた時は、今までどおりパネルごと「そのセッションは無い」か、聞けない訳（断片の道は 404 か 503）。
 - 行が無ければ「この 31 日に、数の記録はありません。」。
-- **total input tokens の段々の線**: 横は時刻（日本時間。目盛りの決め方は `crates/server/src/ui/ticks.rs`）、縦は total input tokens。1 時間（UTC の時。行の区間の終わりの時刻 `toAt` で決める）ごとの、main の API リクエストの最大の total input tokens を、その時の初めから終わりまでの横の線にし、続く時は縦の線でつなぐ。記録の無い時は線を切る。200k に横の点線（縦の目盛りは、いつも 200k を含める）。横の幅は、数の記録の在る時の内だけ（その外の圧縮の印は描かない）。時にマウスを重ねると、時と値。横の範囲は、記録の在る初めの時から終わりの時まで（圧縮の印がその外なら、印まで延ばす）。main の API リクエストが無ければ、線の図は出さない。
+- **total input tokens の段々の線**: 横は時刻（日本時間。目盛りの決め方は `crates/server/src/ui/ticks.rs`）、縦は total input tokens。1 時間（UTC の時。行の区間の終わりの時刻 `toAt` で決める）ごとの、main の API リクエストの最大の total input tokens を、その時の初めから終わりまでの横の線にし、続く時は縦の線でつなぐ。記録の無い時は線を切る。200k に横の点線（縦の目盛りは、いつも 200k を含める）。横の幅は、数の記録の在る時の内だけ（その外の圧縮の印は描かない）。時にマウスを重ねると、時と値。横の範囲は、記録の在る初めの時から終わりの時まで（圧縮の印がその外でも、印まで延ばさない）。main の API リクエストが無ければ、線の図は出さない。
 - **圧縮の印**: このセッションの出来事のうち、期間の内の要約（`compacted`）の受け取った時刻に、縦の点線。マウスを重ねると、出来事の名と時刻と、`detail` に `preTokens`・`postTokens` が在れば「（180k → 30k）」の形で要約の前と後のトークン（Claude Code が付けた別の数なので、total input tokens とは呼ばない）。出来事は、パネルがもう読んでいる `GetSession` の答えから取る。
 - **図の作り**: サーバーで座標を出し、template が `<svg>` の中に `rect`・`line`・`path`・`text` を並べる（script は使わない）。座標の計算（縦の目盛り・段々の線の path）は `crates/server/src/ui/usage_chart.rs`（外に触らない純な計算で、単体の試験を持つ）、SVG は `templates/macros.html` の `chart`。幅 720 px・高さ 220 px の決まった大きさ（左に 64 px の縦の目盛りの字、下に 28 px の横の目盛りの字）。狭い画面では、図ごと横に送る。縦の目盛りは 0 から、1・2・5 × 10 の冪の刻みで 4 つほど（10k より細かくしない。字は「100k」）。字は SVG の `text`、図に `role="img"` と `aria-label`、マウスを重ねた時の字は `<title>`。線の色は `site.css` の `--chart-main`（model の色 `--m-opus` を借りるので、明るい色と暗い色の両方で替わる。点線は `--warn`）。CSP は替えない（`style=""` を使わない）。
 
@@ -388,6 +390,9 @@ id は英語のまま（castlist の API）。名は画面だけで、字は訳�
 |---|---|
 | `GET /static/site.css` | 画面の CSS（`text/css`） |
 | `GET /static/network.js` | 相関図の script（`application/javascript`） |
+| `GET /static/messages.js` | メッセージの一覧の script（`application/javascript`） |
+| `GET /static/pages.js` | ページの一覧の script（`application/javascript`） |
+| `GET /static/tasks.js` | 課題の一覧と課題のやりとりの script（`application/javascript`） |
 | `GET /static/vendor/i18next-27.2.9.min.js` | 取り込んだ i18next（画面の字の言語） |
 | `GET /static/locales/ja.js`・`GET /static/locales/en.js` | 日本語と英語の字（`static/locales/{ja,en}.json` を script に包んだ物。`application/javascript`） |
 | `GET /static/i18n.js` | 画面の字を差し替える script |
@@ -486,7 +491,7 @@ project と Key を 1 つずつ選んだ時（`?project=…&key=…`）だけ、
 - **file の枠**: その Key の file（新しい順に 200 まで）。名（押すと、artifact-shelf の file を別の tab で開く）・図なら小さな見本・大きさ・役割・置いた時刻・ページから参照する時の相対の path（`files/<語>-<番号>.<拡張子>`）・送り手。
 - **上げる枠**: file を選ぶ（か、落とす）と、拡張子と大きさを見て（受ける種類と上限は、artifact-shelf の `GetFileRules` の答え）、見本を出す。「秘密が写っていないか見た」に印を付けると、送れる。script が要る。
 - 送る先は、callboard の `POST /api/artifact-shelf/projects/{project}/keys/{key}/files?name=<語>.<拡張子>`（本文は file の中身。`Content-Type` は、その拡張子の種類）。callboard が、artifact-shelf の `CreateFile` に、**役割 `product-manager`** で渡す。browser からは、名・中身の種類・中身だけを受ける（役割・workspace・番号・時刻・付随する id を書いても、渡さない）。答えは、artifact-shelf の答え（置いた記録の 201 か、断った訳。種類が合わなければ 415）の状態・型・本文を返す（断った答えの本文には `code`・`values` を足す）。artifact-shelf に聞けなければ 503（artifact-shelf の答えを 4 秒まで待つ。時間切れの時は、置かれたかもしれないので、画面は file の枠を読み直し、確かめてから送り直すように書く）。
-- **この道のセキュリティ**: callboard の、ただ 1 つの書く道。この callboard の画面の form からの要求（`Origin` が `http://<Host>` とそのまま同じで、`Sec-Fetch-Site` が無いか `same-origin`）だけを通す。ほかの site・本文の枠の中のページ（pagetray の origin か、sandbox の `null`）・`Origin` の無い要求は 403。本文は 16 MiB まで（pagetray が file 1 つに受ける大きさ。ほかの道は 2 MiB）。project と Key の形が違う・名が無い要求は 400。
+- **この道のセキュリティ**: callboard の、ただ 1 つの書く道。この callboard の画面の form からの要求（`Origin` が `http://<Host>` とそのまま同じで、`Sec-Fetch-Site` が無いか `same-origin`）だけを通す。ほかの site・本文の枠の中のページ（artifact-shelf の origin か、sandbox の `null`）・`Origin` の無い要求は 403。本文は 16 MiB まで（artifact-shelf が file 1 つに受ける大きさ。ほかの道は 2 MiB）。project と Key の形が違う・名が無い要求は 400。
 - ほかの所（`roster file put` など）から、この Key に file が置かれると（`file` の知らせ）、file の枠を押さずに読み直す。
 
 pagetray の画面との違いは 5 つ: 一覧の道が `/pages/` の 1 つなこと（pagetray の `/<project>/`・`/<project>/<key>/` の道は無い）・時刻を callboard が日本時間で組むこと・値の形が違う引数と読めない続きの印を 400 の画面にすること・送り手の名の link が callboard の画面（そのセッションを選んだ相関図）なこと・未読の印を callboard の origin で覚え直すこと。

@@ -1,4 +1,4 @@
-# callboard の server。castlist と pagetray を API で呼び、画面の HTML を組んで返す。DB は持たない。
+# callboard の server。castlist・artifact-shelf・pagetray と、任意の four-keys・actions-stopwatch を API で呼び、画面の HTML を組んで返す。DB は持たない。
 # binary は callboard-server（src/main.rs）。release の image（Containerfile）に /callboard-server の名で入る。
 [package]
 name = "callboard"
