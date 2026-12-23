@@ -38,7 +38,7 @@ sha_for() {
 # 5 つの crate を作り直し、同じ commit に入れる。
 # artifact-shelf と pagetray の定義は ai.common（castlist の common.smithy）を使う。その版が固めている castlist の版と、
 # 下の castlist の版の common.smithy の形が合わない時は、smithy build が落ちる（その時は、castlist と 2 つの版を揃えて上げる）。
-# doc の字だけの違いなら落ちない（artifact-shelf 2.0.1・pagetray 4.0.1 は castlist v5.0.0 を固めるが、v5.1.1 の common.smithy は doc の字だけが違う。t-3xtr）。
+# doc の字だけの違いなら落ちない（artifact-shelf 2.0.1・pagetray 4.0.1 は castlist v5.0.0 を固めるが、v5.1.1〜v6.1.0 の common.smithy は doc の字だけが違う。t-3xtr）。
 # AI-59 で、ページと file は artifact-shelf に、メッセージの記録は pagetray 3.0.0 に分かれた。
 # 並びは「置く folder:file:digest」。
 # artifact-shelf 2.0.1・pagetray 4.0.1 の tag の model/model/ には diff-suppressions.smithy（smithy diff だけが読む metadata）も在るが、

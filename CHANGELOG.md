@@ -5,7 +5,7 @@
 ## Unreleased
 
 - **呼ぶ先の版（castlist）**: castlist の定義の留め（`ci/gen.sh` の `CASTLIST_TAG`）と、試験に使う image（`ci/upstream.env`）を 5.1.1 から 6.1.0 にし、`crates/castlist-client/` を作り直した（AI-82）。6.1.0 で足された欄（セッションの `cli`・使用量の `effort`）を読めるようにするため。callboard は frame の操作を呼ばないので、6.0.0 の変更（frame の受け渡しの名・`hints.explain`）は関わらない。`common.smithy` は替わっていない（artifact-shelf・pagetray は留めたまま）。足された欄はどれも任意なので、この変更だけなら前の版の castlist でも動く。画面と動かし方は替わらない。
-- **docs**: [作る](docs/src/development.md) の、castlist を build する例の tag を v6.1.0 にした。
+- **docs**: [作る](docs/src/development.md) の、castlist を build する例の tag を、日英とも v6.1.0 にした。
 
 ## 6.0.0
 
