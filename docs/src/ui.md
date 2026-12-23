@@ -102,7 +102,7 @@ Claude Code と Codex CLI のセッションが使ったトークンの数と額
   - **待つ長さ**: 候補は 1 秒（`CANDIDATE_TIMEOUT`。セッションのパネルとは別に、短く切る）で切る。候補は飾りで、使用量の数は `ListUsage` だけで決まるので、候補のために画面を待たせない。候補を引けない時（castlist が `ListSessions` に答えない・断った・1 秒を過ぎた）も、使用量の画面は出す（一覧は今の値だけ、欄は候補無し。log に 1 行）。
   - **課題の一覧は `tpm.subject` だけ**: 「課題ごと」の表は `tpm.subject` が無ければ `tpm.key` で分けるが、課題の一覧は `tpm.subject` だけから作る（絞りはラベルのどれも持つセッションなので、「`tpm.subject` か `tpm.key`」をまとめて選ぶ形は作れない）。`tpm.key` だけのセッション（表の「devops」など）は、「ほかのラベル」の欄で `tpm.key:…` を選ぶ。
   - 候補の数は、稼働したセッションの数で、使用量の行の無いセッションも入る。そのラベルを選ぶと、表が空になることがある。相関図の「ラベル」の欄は、手で打つ欄のまま。
-- **CLI の絞り**（AI-82。castlist 6.1.0 から）: 「CLI」の一覧（`<select name="cli">`）で、`claude`（Claude Code）か `codex`（Codex CLI）のセッションの行だけにする。castlist には送らず、`ListUsage` の答えのセッションの並び（`sessions`）の `cli` で、callboard が行を絞る（`usage_summary.rs` の `pick_cli`）。候補の `ListSessions` は 1,000 件で切れ、引けないこともあるので、頼らない。
+- **CLI の絞り**（AI-82。castlist 6.1.0 から）: 「CLI」の一覧（`<select name="cli">`）で、`claude`（Claude Code）か `codex`（Codex CLI）のセッションの行だけにする。castlist には送らず、`ListUsage` の答えのセッションの並び（`sessions`）の `cli` で、callboard が行を絞り込む（`usage_summary.rs` の `pick_cli`）。候補の `ListSessions` は 1,000 件で切れ、引けないこともあるので、頼らない。
   - 一覧は「みな」と、答えの行に出てきた CLI の名（名の順。「claude（12 セッション）」）。選んだ名が行に出てこなければ（期間の外など）、セッションの数を付けずに足す。値の形は castlist の名と同じ（英小文字・数字・`.`・`-` で 1〜64 字。違えば 400）。
   - CLI の分からない行（セッションの `cli` が無いか、`sessions` に無いセッションの行）は「みな」にだけ入る。在れば、絞りの下に「CLI の分からない行 N（「みな」にだけ入っています）」と出す（数は、選んだ時も「みな」の数）。castlist は、6.1.0 より前に登録したセッションの `cli` を鍵の種類（`claude.session`・`codex.session`）から補うので、ふつうは出ない。
   - 絞った後の行で、どの表も数える（「みな」の数は、絞らない時と同じ。絞った 2 つと分からない行を足すと「みな」に合う）。

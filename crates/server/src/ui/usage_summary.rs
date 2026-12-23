@@ -78,7 +78,7 @@ pub struct CliPick {
     pub unknown_rows: usize,
 }
 
-/// 行を、セッションの CLI で絞る（`cli` が無ければ絞らない）。CLI の分からない行は、名を選んだ時には入れない。
+/// 行を、セッションの CLI で絞り込む（`cli` が無ければ絞り込まない）。CLI の分からない行は、名を選んだ時には入れない。
 pub fn pick_cli(rows: Vec<Row>, sessions: &[Session], cli: Option<&str>) -> CliPick {
     let of: HashMap<&str, &str> = sessions
         .iter()
