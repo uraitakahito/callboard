@@ -3,7 +3,7 @@
 release は [`ci/release.sh`](https://github.com/uraitakahito/callboard/blob/main/ci/release.sh) で出す。手順と、それぞれの段の訳（落ちた時・rc・戻す時・機微な物が出てしまった時）は、script の頭の注に書いてある。
 
 ```sh
-ci/release.sh prepare <版>   # 版を上げる（Cargo.toml・Cargo.lock・CHANGELOG.md の Unreleased の節・概要の版）。差分を PR にして merge する
+ci/release.sh prepare <版>   # 版を上げる（Cargo.toml・Cargo.lock・CHANGELOG.md の Unreleased の節）。差分を PR にして merge する
 ci/release.sh tag <版>       # origin の main に tag v<版> を打って push する
 ci/release.sh check <版>     # release の run を待ち、image・latest・release の中身の一覧・本が出たかを見る
 ```
