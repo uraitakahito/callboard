@@ -23,13 +23,12 @@
 # ■ 流れ
 #   1. ci/release.sh prepare <版>
 #      Cargo.toml の [workspace.package] の version を上げ（Cargo.lock の callboard の版も替える）、CHANGELOG.md の
-#      `## Unreleased` の節を `## <版>` にし、docs/src/index.md の「v<版> を出した」の行を替える。README.md は本への link だけで、
-#      版を書かない。英語の本も版を書かない（日本語の本の概要を指す）。
-#      本は、release の workflow が image を置けた時に tag の commit から出て、tag は打ち直さないので、tag の前に替える。
+#      `## Unreleased` の節を `## <版>` にする。README.md（本への link だけ）と本には、出した版を書かないので、替えない。
+#      本は、release の workflow が image を置けた時に tag の commit から出て、tag は打ち直さないので、本に入れる直しは tag の前に merge する。
 #      CHANGELOG.md の節には、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch）の要る版を書く（無ければ prepare が注意を出す）。
 #   2. 書き替えた file を commit し、PR を出して merge する（CI が通ってから）。
 #   3. ci/release.sh tag <版>
-#      origin の main の先に tag を打って push する。打つ前に、main の Cargo.toml・CHANGELOG.md・docs/src/index.md が版に合うかと、
+#      origin の main の先に tag を打って push する。打つ前に、main の Cargo.toml・CHANGELOG.md が版に合うかと、
 #      前の release の run が終わっているかを見る（本は release の run の終わりに出るので、先に打った版の run が後で終わると、
 #      古い版の本が残る。だから、続けて打たない）。
 #      roster のメンバーは素の git push を打たないので、--no-push を付けて tag だけを打ち、roster push --tag v<版> で push する
@@ -47,15 +46,15 @@
 #        付ける（docs の「起動と運用」の命令は latest を取る）。rc と、新しい版の後に出した古い版の直しは、latest を動かさない。
 #      - docs: push が通った時だけ、docs の workflow（.github/workflows/docs.yml）を呼び、tag の commit の本を
 #        GitHub Pages（https://uraitakahito.github.io/callboard/）に出す。check か push が落ちれば docs は動かず、公開した本は
-#        前の版を指したまま（出ていない image の版を書いた概要を出さない）。tag の push だけでは、docs の workflow は本を出さない。
+#        前の版の物のまま（出ていない版の本を出さない）。tag の push だけでは、docs の workflow は本を出さない。
 #   5. ci/release.sh check <版>
 #      run を待ち、次を見る。どれかが違えば、何をするかを出して exit 1。
 #      - job が通ったか。落ちた job に合わせて、打つ命令を出す（下の「落ちた時」）。
-#      - job docs / deploy が skipped でなく通ったか（結びが誤って deploy の if が偽になると、job は skipped で run は緑になる）。
+#      - 本が出たか: job docs / deploy が skipped でなく通ったか（結びが誤って deploy の if が偽になると、job は skipped で
+#        run は緑になる）。本の頁に出した版は書かないので、公開した頁の中身は見ない。
 #      - release の中身の一覧が ci/image-contents.txt と同じか（callboard-server と licenses だけ）。この時、image はもう public。
 #        違っていたら、下の「決まり」の「機微な物が出てしまった時」をする。
 #      - ghcr.io の v<版> の digest が release の digest と同じか。latest を付ける版なら、latest も同じ digest か。
-#      - 公開した本の概要の頁に「v<版> を出した」があるか（GitHub Pages の配りの cache で遅れるので、しばらく待って見直す）。
 #   6. roster で、.callboard-version を新しい版にする PR を出す（DevOps Engineer メンバーが、この版で起動する。roster の docs の「開発」）。
 #   7. DevOps Engineer メンバーに、docs の「起動と運用」の「停止・再起動・バージョンアップ」を頼む（roster では roster ask devops）。
 #      castlist・pagetray の版も上げる release なら、先に castlist・pagetray を上げてから callboard を上げる（新しい操作を呼ぶ callboard を、
@@ -89,7 +88,6 @@ set -euo pipefail
 
 REPO=${RELEASE_REPO:-uraitakahito/callboard}
 IMAGE_PATH=uraitakahito/callboard
-PAGES_URL=https://uraitakahito.github.io/callboard/
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
 
@@ -133,9 +131,6 @@ prepare() {
   # 書き替える前に、みな替えられるかを見る（途中で落ちて、半分だけ替わった形にしない）。
   n=$(grep -cxF '## Unreleased' "$root/CHANGELOG.md" || true)
   [ "$n" = 1 ] || ng "CHANGELOG.md に \`## Unreleased\` の節が 1 つでない（${n} 個）。出す前の変更は、この節に書いておく"
-  # shellcheck disable=SC2016 # ` は字のまま当てる。
-  n=$(grep -cE '^v[0-9][^ ]* を出した（image は `ghcr\.io/uraitakahito/callboard:v[^`]*`）' "$root/docs/src/index.md" || true)
-  [ "$n" = 1 ] || ng "docs/src/index.md に「v<版> を出した（image は …）」の行が 1 つでない（${n} 個）"
   n=$(grep -cxF 'name = "callboard"' "$root/Cargo.lock" || true)
   [ "$n" = 1 ] || ng "Cargo.lock に callboard の package が 1 つでない（${n} 個）"
 
@@ -149,22 +144,17 @@ prepare() {
   # CHANGELOG.md: `## Unreleased` を `## <版>` に。
   awk -v v="$version" '$0 == "## Unreleased" { print "## " v; next } { print }' \
     "$root/CHANGELOG.md" >"$tmp" && cat "$tmp" >"$root/CHANGELOG.md"
-  # docs/src/index.md: 「v<版> を出した（image は `…:v<版>`）」の版の 2 か所。
-  sed -E "s/^v[0-9][^ ]* を出した（image は \`ghcr\\.io\\/uraitakahito\\/callboard:v[^\`]*\`）/v$version を出した（image は \`ghcr.io\\/uraitakahito\\/callboard:v$version\`）/" \
-    "$root/docs/src/index.md" >"$tmp" && cat "$tmp" >"$root/docs/src/index.md"
   rm -f "$tmp"
 
   # 替わったかを見直す（workflow の check と同じ突き合わせ）。
   "$here/check-release-version.sh" "v$version" "$root" >/dev/null
   grep -A1 -xF 'name = "callboard"' "$root/Cargo.lock" | grep -xF "version = \"$version\"" >/dev/null || ng "Cargo.lock の callboard の版を替えられなかった"
-  grep -qF "v$version を出した（image は \`ghcr.io/uraitakahito/callboard:v$version\`）" "$root/docs/src/index.md" ||
-    ng "docs/src/index.md の版を替えられなかった"
 
   # 節に、呼ぶ先の要る版が書いてあるか（書き方は決まっていないので、字だけ見て、無ければ注意を出す）。
   if ! awk -v h="## $version" '$0 == h { on = 1; next } on && /^## / { exit } on' "$root/CHANGELOG.md" | grep '要る版' >/dev/null; then
     echo "注意: CHANGELOG.md の ${version} の節に、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch）の要る版が書いてない。足してから PR にする" >&2
   fi
-  echo "${current} → ${version} に書き替えた（Cargo.toml・Cargo.lock・CHANGELOG.md・docs/src/index.md）。"
+  echo "${current} → ${version} に書き替えた（Cargo.toml・Cargo.lock・CHANGELOG.md）。"
   echo "次: 差分を commit して PR を出し、CI が通ったら merge する。その後 ci/release.sh tag ${version}"
 }
 
@@ -193,8 +183,6 @@ tag() {
   git -C "$root" show "$commit:CHANGELOG.md" >"$work/CHANGELOG.md"
   "$here/check-release-version.sh" "$tag" "$work" >/dev/null ||
     ng "origin の main（${commit}）が ${version} に合わない。先に ci/release.sh prepare ${version} の PR を merge する"
-  git -C "$root" show "$commit:docs/src/index.md" | grep -F "$tag を出した" >/dev/null ||
-    ng "origin の main の docs/src/index.md が「${tag} を出した」でない（本は tag の commit から出るので、tag の前に替える）"
 
   # 前の release の run が終わっているか（続けて打つと、古い版の本が後から出て残りうる）。
   running=$(gh api "repos/$REPO/actions/workflows/release.yml/runs?per_page=20" \
@@ -308,21 +296,6 @@ check() {
       fail=1
       ;;
   esac
-  if [ "$fail" = 0 ]; then
-    # GitHub Pages の配りの cache で、出てから見えるまで数分かかることがある。
-    seen=0
-    for _ in 1 2 3 4 5 6 7 8 9 10; do
-      if curl -fsS "$PAGES_URL" 2>/dev/null | grep -F "$tag を出した" >/dev/null; then
-        seen=1
-        break
-      fi
-      sleep 30
-    done
-    if [ "$seen" = 0 ]; then
-      echo "NG: ${PAGES_URL} に 5 分待っても「${tag} を出した」が無い（deploy は通った。少し置いて開き直す）" >&2
-      fail=1
-    fi
-  fi
   [ "$fail" = 0 ] || exit 1
 
   also=

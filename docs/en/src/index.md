@@ -15,8 +15,6 @@ This English edition is a translation of the Japanese edition, which is the sour
 - [Release](release.md): how a version is released and what goes into the image
 - [Development](development.md): tools, layout, definitions and generated code, tests
 
-The current version and its image are on the first page of the [Japanese edition](../index.html). What changed in each version is in [CHANGELOG.md](https://github.com/uraitakahito/callboard/blob/main/CHANGELOG.md) in the repo (Japanese).
-
 ## Screens
 
 | Path | Screen | Reads from |

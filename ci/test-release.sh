@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ci/release.sh の試験。一時の folder に repo の Cargo.toml・Cargo.lock・docs/src/index.md と、`## Unreleased` の節を見本の節に
+# ci/release.sh の試験。一時の folder に repo の Cargo.toml・Cargo.lock と、`## Unreleased` の節を見本の節に
 # 替えた CHANGELOG.md を写し、prepare を通る形と落ちる形で打つ。tag は引数の誤りだけを見る。check は、引数の誤りと、偽の gh と curl で、
 # ghcr.io の答え（在る・無い・聞けない）を読み分けるかを見る（網と本物の gh には触らない）。
 # 期待と違えば、その場合を出して exit 1。CI の job `test` が流す。
@@ -19,10 +19,9 @@ new=999.0.0
 repo() {
   local dir=$1 text=${2:-呼ぶ先の要る版は前の版と同じ。}
   rm -rf "$dir"
-  mkdir -p "$dir/ci" "$dir/docs/src"
+  mkdir -p "$dir/ci"
   cp "$here/release.sh" "$here/check-release-version.sh" "$dir/ci/"
   cp "$root/Cargo.toml" "$root/Cargo.lock" "$dir/"
-  cp "$root/docs/src/index.md" "$dir/docs/src/"
   # repo の CHANGELOG.md に Unreleased の節が既にあれば、それを除いてから足す（出す前の変更を書いている間も試験が通るように）。
   awk -v t="$text" '
     $0 == "## Unreleased" { skip = 1; next }
@@ -62,7 +61,7 @@ changed() {
   diff "$1" "$2" | grep -c '^<' || true
 }
 
-# 通る形: 4 つの file の、決めた行だけが替わる。
+# 通る形: 3 つの file の、決めた行だけが替わる。
 repo "$work/a"
 cp -R "$work/a" "$work/a.before"
 expect "版を上げる" 0 "$work/a" prepare "$new"
@@ -73,9 +72,6 @@ assert "Cargo.lock で替わったのは 1 行" test "$(changed "$work/a.before/
 assert "CHANGELOG.md に新しい版の節" grep -qxF "## $new" "$work/a/CHANGELOG.md"
 assert "CHANGELOG.md に Unreleased の節が残らない" sh -c "! grep -qxF '## Unreleased' '$work/a/CHANGELOG.md'"
 assert "CHANGELOG.md で替わったのは 1 行" test "$(changed "$work/a.before/CHANGELOG.md" "$work/a/CHANGELOG.md")" = 1
-assert "docs/src/index.md の版と image の tag が新しい版" \
-  grep -qF "v$new を出した（image は \`ghcr.io/uraitakahito/callboard:v$new\`）" "$work/a/docs/src/index.md"
-assert "docs/src/index.md で替わったのは 1 行" test "$(changed "$work/a.before/docs/src/index.md" "$work/a/docs/src/index.md")" = 1
 assert "要る版を書いた節では注意を出さない" sh -c "! grep -q '^注意: ' '$work/out.txt'"
 
 repo "$work/rc"
@@ -105,10 +101,6 @@ assert "Unreleased の節が無い時は Cargo.toml を替えない" diff "$work
 repo "$work/d"
 printf '\n## %s\n' "$new" >>"$work/d/CHANGELOG.md"
 expect "その版の節がもうある" 1 "$work/d" prepare "$new"
-
-repo "$work/e"
-grep -v 'を出した（image は' "$work/e/docs/src/index.md" >"$work/e.tmp" && mv "$work/e.tmp" "$work/e/docs/src/index.md"
-expect "docs/src/index.md に版の行が無い" 1 "$work/e" prepare "$new"
 
 # tag と check は、網と gh に触る前に、版の形で落ちる。
 repo "$work/f"

@@ -3,7 +3,7 @@
 A release is made with [`ci/release.sh`](https://github.com/uraitakahito/callboard/blob/main/ci/release.sh). The steps and the reasons for each (when something fails, rc tags, rolling back, when something sensitive got out) are in the comments at the top of the script (in Japanese).
 
 ```sh
-ci/release.sh prepare <version>   # raise the version (Cargo.toml, Cargo.lock, the Unreleased section of CHANGELOG.md, the version on the Japanese overview). Merge the diff through a PR
+ci/release.sh prepare <version>   # raise the version (Cargo.toml, Cargo.lock, the Unreleased section of CHANGELOG.md). Merge the diff through a PR
 ci/release.sh tag <version>       # create the tag v<version> on origin's main and push it
 ci/release.sh check <version>     # wait for the release run and check that the image, latest, the contents list in the release and the book came out
 ```
