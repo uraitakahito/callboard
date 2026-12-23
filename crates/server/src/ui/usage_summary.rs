@@ -41,6 +41,8 @@ pub struct Row {
     pub model: String,
     /// agent type の名（castlist の行の `agent`）。main の API リクエストなら無い。subagent かは [`Row::helper`] で見る。
     pub agent: Option<String>,
+    /// 行のリクエストの effort（castlist の行の `effort`。castlist 6.1.0 から。前に送った行と、effort の記録の無いリクエストには無い）。
+    pub effort: Option<String>,
     pub api_request_count: i64,
     /// 額（100 万分の 1 ドル）。
     pub cost: i64,
@@ -61,6 +63,87 @@ impl Row {
 pub struct Session {
     pub id: String,
     pub labels: HashMap<String, String>,
+    /// セッションを動かす CLI の名（castlist の `cli`。`claude`・`codex`）。castlist が鍵の種類からも引けなければ無い。
+    pub cli: Option<String>,
+}
+
+/// CLI の絞りの結果。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CliPick {
+    /// 絞った後の行（絞らなければ、みな）。
+    pub rows: Vec<Row>,
+    /// 行に出てきた CLI の名と、その CLI のセッションの数（名の順）。
+    pub clis: Vec<(String, usize)>,
+    /// CLI の分からない行の数（`sessions` に無いか、`cli` の無いセッションの行）。「みな」にだけ入る。
+    pub unknown_rows: usize,
+}
+
+/// 行を、セッションの CLI で絞る（`cli` が無ければ絞らない）。CLI の分からない行は、名を選んだ時には入れない。
+pub fn pick_cli(rows: Vec<Row>, sessions: &[Session], cli: Option<&str>) -> CliPick {
+    let of: HashMap<&str, &str> = sessions
+        .iter()
+        .filter_map(|s| s.cli.as_deref().map(|c| (s.id.as_str(), c)))
+        .collect();
+    let mut clis: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    let mut unknown_rows = 0;
+    for row in &rows {
+        match of.get(row.session_id.as_str()) {
+            Some(c) => {
+                clis.entry(c).or_default().insert(row.session_id.as_str());
+            }
+            None => unknown_rows += 1,
+        }
+    }
+    let clis = clis
+        .into_iter()
+        .map(|(c, ids)| (c.to_owned(), ids.len()))
+        .collect();
+    let rows = match cli {
+        None => rows,
+        Some(cli) => rows
+            .into_iter()
+            .filter(|r| of.get(r.session_id.as_str()) == Some(&cli))
+            .collect(),
+    };
+    CliPick {
+        rows,
+        clis,
+        unknown_rows,
+    }
+}
+
+/// effort（行の値）ごとの数の 1 行。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EffortLine {
+    /// effort の名。行に effort が無ければ無い（「記録なし」）。
+    pub name: Option<String>,
+    /// その effort の行を持つセッションの数（effort を替えたセッションは、どの effort にも数える）。
+    pub sessions: usize,
+    /// リクエストの数と額（main と subagent の計）。
+    pub api_request_count: i64,
+    pub cost: i64,
+}
+
+/// 行の effort ごとの数（額の大きい順、同じなら名の順で「記録なし」は後）。セッションの最新の値では補わない。
+pub fn by_effort(rows: &[Row]) -> Vec<EffortLine> {
+    let mut sums: BTreeMap<Option<&str>, (BTreeSet<&str>, i64, i64)> = BTreeMap::new();
+    for row in rows {
+        let sum = sums.entry(row.effort.as_deref()).or_default();
+        sum.0.insert(row.session_id.as_str());
+        sum.1 = sum.1.saturating_add(row.api_request_count);
+        sum.2 = sum.2.saturating_add(row.cost);
+    }
+    let mut lines: Vec<EffortLine> = sums
+        .into_iter()
+        .map(|(name, (ids, api_request_count, cost))| EffortLine {
+            name: name.map(str::to_owned),
+            sessions: ids.len(),
+            api_request_count,
+            cost,
+        })
+        .collect();
+    by_cost(&mut lines, |l| l.cost, |l| &l.name);
+    lines
 }
 
 /// まとめた物。
@@ -366,6 +449,7 @@ pub fn heat(cost: i64, whole: i64) -> Option<u8> {
 }
 
 /// 行とセッションと、セッションの id ごとの最新の effort から、行列を作る。`sessions` に無いセッションの行は、役割「無し」に入れる。
+/// 役割の行の effort は、行の値（[`Row::effort`]）で数え、行に値が無い時だけセッションの最新の値で補う。
 pub fn by_model(rows: &[Row], sessions: &[Session], efforts: &HashMap<String, String>) -> Matrix {
     let labels: HashMap<&str, &HashMap<String, String>> = sessions
         .iter()
@@ -387,6 +471,16 @@ pub fn by_model(rows: &[Row], sessions: &[Session], efforts: &HashMap<String, St
                     .map(String::as_str);
                 let line = roles.entry(role).or_default();
                 line.sessions.insert(row.session_id.as_str());
+                let effort = row
+                    .effort
+                    .as_deref()
+                    .or_else(|| efforts.get(&row.session_id).map(String::as_str));
+                if let Some(effort) = effort {
+                    line.efforts
+                        .entry(effort)
+                        .or_default()
+                        .insert(row.session_id.as_str());
+                }
                 line
             }
         };
@@ -412,8 +506,8 @@ pub fn by_model(rows: &[Row], sessions: &[Session], efforts: &HashMap<String, St
     let mut role_rows: Vec<MatrixRow> = roles
         .into_iter()
         .map(|(name, sum)| {
-            let sessions = count_efforts(&sum.sessions, efforts);
-            line(name, sum, sessions)
+            let counts = count_efforts(&sum.efforts);
+            line(name, sum, counts)
         })
         .collect();
     by_cost(&mut role_rows, |r| r.total.cost, |r| &r.name);
@@ -445,20 +539,15 @@ struct LineSum<'a> {
     total: Cell,
     /// 行のリクエストを持つセッション（上の組だけ使う）。
     sessions: BTreeSet<&'a str>,
+    /// effort ごとの、その effort のリクエストを持つセッション（上の組だけ使う）。
+    efforts: BTreeMap<&'a str, BTreeSet<&'a str>>,
 }
 
-/// セッションの、最新の effort ごとの数（セッションの多い順、同じなら名の順）。effort の分からないセッションは数えない。
-fn count_efforts(
-    sessions: &BTreeSet<&str>,
-    efforts: &HashMap<String, String>,
-) -> Vec<(String, usize)> {
-    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    for effort in sessions.iter().filter_map(|id| efforts.get(*id)) {
-        *counts.entry(effort.as_str()).or_default() += 1;
-    }
-    let mut out: Vec<(String, usize)> = counts
-        .into_iter()
-        .map(|(effort, n)| (effort.to_owned(), n))
+/// effort ごとのセッションの数（セッションの多い順、同じなら名の順）。effort の分からないセッションは数えない。
+fn count_efforts(efforts: &BTreeMap<&str, BTreeSet<&str>>) -> Vec<(String, usize)> {
+    let mut out: Vec<(String, usize)> = efforts
+        .iter()
+        .map(|(effort, ids)| ((*effort).to_owned(), ids.len()))
         .collect();
     // 安定な並べ替えなので、同じ数の間は名の順のまま。
     out.sort_by_key(|a| std::cmp::Reverse(a.1));
@@ -472,6 +561,7 @@ mod tests {
     fn session(id: &str, labels: &[(&str, &str)]) -> Session {
         Session {
             id: id.to_owned(),
+            cli: None,
             labels: labels
                 .iter()
                 .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -487,6 +577,7 @@ mod tests {
             to_at: 0,
             model: "claude-opus-5-5".to_owned(),
             agent: None,
+            effort: None,
             api_request_count: buckets.iter().map(|b| b.1).sum(),
             cost: buckets.iter().map(|b| b.2).sum(),
             peak_total_input_tokens,
@@ -1017,5 +1108,140 @@ mod tests {
                 cost: 0
             }
         );
+    }
+
+    // --- CLI と effort（castlist 6.1.0 の欄。AI-82） ---
+
+    fn with_cli(id: &str, cli: Option<&str>) -> Session {
+        Session {
+            cli: cli.map(str::to_owned),
+            ..session(id, &[("tpm.role", "se")])
+        }
+    }
+
+    fn with_effort(row: Row, effort: Option<&str>) -> Row {
+        Row {
+            effort: effort.map(str::to_owned),
+            ..row
+        }
+    }
+
+    fn sum(rows: &[Row]) -> (i64, i64) {
+        (
+            rows.iter().map(|r| r.api_request_count).sum(),
+            rows.iter().map(|r| r.cost).sum(),
+        )
+    }
+
+    #[test]
+    fn cli_で絞った_2_つと分からない行を足すと_みなに合い_みなは絞らない時と同じ() {
+        let sessions = [
+            with_cli("a", Some("claude")),
+            with_cli("b", Some("codex")),
+            with_cli("c", Some("claude")),
+            // cli の分からないセッション（castlist が鍵の種類からも引けなかった）。
+            with_cli("d", None),
+        ];
+        let rows = vec![
+            of("a", "m", None, 1, 10),
+            of("a", "m", Some("Explore"), 2, 20),
+            of("b", "gpt", None, 3, 30),
+            of("c", "m", None, 4, 40),
+            of("d", "m", None, 5, 50),
+            // sessions に無いセッションの行も、分からない行。
+            of("x", "m", None, 6, 60),
+        ];
+        let all = pick_cli(rows.clone(), &sessions, None);
+        assert_eq!(all.rows, rows);
+        assert_eq!(all.unknown_rows, 2);
+        assert_eq!(
+            all.clis,
+            vec![("claude".to_owned(), 2), ("codex".to_owned(), 1)]
+        );
+        let claude = pick_cli(rows.clone(), &sessions, Some("claude"));
+        let codex = pick_cli(rows.clone(), &sessions, Some("codex"));
+        assert_eq!(sum(&claude.rows), (7, 70));
+        assert_eq!(sum(&codex.rows), (3, 30));
+        let unknown: Vec<Row> = rows
+            .iter()
+            .filter(|r| ["d", "x"].contains(&r.session_id.as_str()))
+            .cloned()
+            .collect();
+        let (n, cost) = sum(&all.rows);
+        assert_eq!(
+            (n, cost),
+            (
+                sum(&claude.rows).0 + sum(&codex.rows).0 + sum(&unknown).0,
+                sum(&claude.rows).1 + sum(&codex.rows).1 + sum(&unknown).1
+            )
+        );
+        // 選んだ名の答えでも、名の候補と分からない行の数は、みなの物（絞りの下に出す数が替わらない）。
+        assert_eq!(claude.clis, all.clis);
+        assert_eq!(claude.unknown_rows, 2);
+        // 行に出てこない名を選んだら、行は無い。
+        assert!(pick_cli(rows, &sessions, Some("other")).rows.is_empty());
+    }
+
+    #[test]
+    fn effort_ごとの数は_行の値で数え_無い行は記録なしにして_額の大きい順() {
+        let rows = [
+            with_effort(of("a", "m", None, 1, 10), Some("high")),
+            with_effort(of("a", "m", Some("Explore"), 2, 20), Some("high")),
+            // 同じセッションが effort を替えたら、どちらにも数える。
+            with_effort(of("a", "m", None, 3, 30), Some("medium")),
+            with_effort(of("b", "m", None, 4, 5), Some("medium")),
+            with_effort(of("c", "m", None, 5, 1), None),
+        ];
+        let lines = by_effort(&rows);
+        let names: Vec<Option<&str>> = lines.iter().map(|l| l.name.as_deref()).collect();
+        assert_eq!(names, [Some("medium"), Some("high"), None]);
+        assert_eq!(
+            lines[0],
+            EffortLine {
+                name: Some("medium".to_owned()),
+                sessions: 2,
+                api_request_count: 7,
+                cost: 35,
+            }
+        );
+        assert_eq!(
+            (lines[1].sessions, lines[1].api_request_count, lines[1].cost),
+            (1, 3, 30)
+        );
+        assert_eq!(
+            (lines[2].sessions, lines[2].api_request_count, lines[2].cost),
+            (1, 5, 1)
+        );
+        // 計は行の計に合う。
+        assert_eq!(lines.iter().map(|l| l.cost).sum::<i64>(), sum(&rows).1);
+        assert!(by_effort(&[]).is_empty());
+    }
+
+    #[test]
+    fn 役割の行の_effort_は_行の値を先に使い_無い行だけ最新の値で補う() {
+        let sessions = [
+            session("a", &[("tpm.role", "se")]),
+            session("b", &[("tpm.role", "se")]),
+            session("c", &[("tpm.role", "se")]),
+        ];
+        let rows = [
+            // 行の値（high）が、最新の値（low）より先。
+            with_effort(of("a", "m", None, 1, 1), Some("high")),
+            // 前の行（effort 無し）は、最新の値で補う。
+            of("b", "m", None, 1, 1),
+            // 同じセッションの、effort の違う行。
+            with_effort(of("c", "m", None, 1, 1), Some("high")),
+            with_effort(of("c", "m", None, 1, 1), Some("medium")),
+        ];
+        let efforts: HashMap<String, String> = [("a", "low"), ("b", "medium")]
+            .into_iter()
+            .map(|(id, e)| (id.to_owned(), e.to_owned()))
+            .collect();
+        let matrix = by_model(&rows, &sessions, &efforts);
+        assert_eq!(
+            matrix.roles[0].efforts,
+            vec![("high".to_owned(), 2), ("medium".to_owned(), 2)]
+        );
+        assert_eq!(matrix.roles[0].sessions, 3);
     }
 }

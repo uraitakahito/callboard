@@ -7,7 +7,7 @@
 //   pm.1 は登録・tpm.1 は出来事（登場）・other.1 は model と effort（実際の値）。se.1 と se.2 には無い。
 // トークンの使用量の行（castlist 2.1.0 から。使用量の画面 /usage/ が読む）は 4 つ: se.1 の main（Opus。3 リクエスト・$1.50）と
 // subagent 2 つ（どちらも Opus。Explore 1 リクエスト・$0.10 と general-purpose 1 リクエスト・$0.15。計は 2 リクエスト・$0.25）、other.1 の main
-// （Haiku。1 リクエスト・$0.01）。どれも同じ 1 つの時（UTC）の行。model と agent type は model と役割ごとの行列（t-dues）のため。
+// （Haiku。1 リクエスト・$0.01）。main の 2 行は effort（se.1 は high・other.1 は low）を持つ。どれも同じ 1 つの時（UTC）の行。model と agent type は model と役割ごとの行列（t-dues）のため。
 // se.1 には要約（compacted。180k → 30k）の出来事を 1 つ置く（パネルの使用量の図の縦の印。usage.spec.ts）。印の時刻は castlist が
 // 受けた時刻で、図の横は数の行の在る時だけなので、数の行の時は、この出来事を castlist が受けた時刻から決める（手元の時計の
 // 今で別々に決めると、間に UTC の時が替わった回だけ、印が図の外に出る。AI-67）。
@@ -127,10 +127,11 @@ setup('見本の記録を置く', async ({ request }) => {
   });
 
   // トークンの使用量の行（使用量の画面）。
-  await send(request, 'put', '/api/usage/u-se1-main', usage(SE1, hour, 'claude-opus-5-5', undefined, 230_000, [[1, 1, 500_000], [9, 2, 1_000_000]]));
+  // main の 2 行は effort を持つ（castlist 6.1.0 から。se.1 は high・other.1 は low。subagent の 2 行は持たない。使用量の画面の effort ごとの表）。
+  await send(request, 'put', '/api/usage/u-se1-main', { ...usage(SE1, hour, 'claude-opus-5-5', undefined, 230_000, [[1, 1, 500_000], [9, 2, 1_000_000]]), effort: 'high' });
   await send(request, 'put', '/api/usage/u-se1-explore', usage(SE1, hour, 'claude-opus-5-5', 'Explore', 30_000, [[1, 1, 100_000]]));
   await send(request, 'put', '/api/usage/u-se1-general', usage(SE1, hour, 'claude-opus-5-5', 'general-purpose', 30_000, [[1, 1, 150_000]]));
-  await send(request, 'put', '/api/usage/u-other-main', usage(OTHER, hour, 'claude-haiku-5-5', undefined, 10_000, [[0, 1, 10_000]]));
+  await send(request, 'put', '/api/usage/u-other-main', { ...usage(OTHER, hour, 'claude-haiku-5-5', undefined, 10_000, [[0, 1, 10_000]]), effort: 'low' });
 
   const graph = await (await request.get(`${CASTLIST}/api/graph`)).json();
   expect(graph.nodes.map((n: { name: string }) => n.name).sort()).toEqual(['other.1', 'pm.1', 'se.1', 'se.2', 'tpm.1']);

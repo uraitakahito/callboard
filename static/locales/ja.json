@@ -522,7 +522,9 @@
       "role": "役割",
       "subject": "課題",
       "otherLabel": "ほかのラベル",
-      "choice_other": "{{name}}（{{count}} セッション）"
+      "choice_other": "{{name}}（{{count}} セッション）",
+      "cli": "CLI",
+      "cliUnknown": "CLI の分からない行 {{rows}}（「みな」にだけ入っています）"
     },
     "window": {
       "after": " まで（日本時間。期間を時の境に揃えています）。",
@@ -599,7 +601,7 @@
       "context": "total input tokens（中央・上から 1 割・最大・200k 以上のリクエスト）は、main の API リクエストだけで出します（subagent のリクエストは、自分の短い文脈で動くので混ぜません）。",
       "bands": "中央と上から 1 割は、{{width}} 刻みの段から出した近い値です（そのリクエストが入る段の下の端。「225k〜」は、225k 以上 250k 未満）。",
       "delay": "稼働中のセッションの数は、長くて 1 時間ほど遅れて出ます。",
-      "effort": "effort は、役割の行のセッションの今の値（最新）です。期間の内に effort を替えたセッションも、今の値で数えます。subagent の effort は記録にありません。",
+      "effort": "役割の行の下の effort は、使用量の行に記録された値で数え、行に値が無い時だけセッションの今の値（最新）で補います。effort を替えたセッションは、どの effort のセッションにも数えます。subagent の effort は記録にありません。",
       "helperModel": "subagent の model は、agent type の決まりで決まる物と、起こした main の model を受け継ぐ物があります。どの役割のセッションの subagent かは、役割で絞り込むと見られます。"
     },
     "empty": "この期間に、数の記録はありません。",
@@ -635,6 +637,11 @@
         "auditReader": "Auditor が件の証拠を集める時（audit-evidence の skill）だけ使う、読むだけの subagent。",
         "figureFixer": "文書の図を書き手の下書きから描き、Archify の visual-check の写しを見て位置だけを直す subagent（figure-fix の skill。Haiku）。"
       }
+    },
+    "efforts": {
+      "heading": "effort ごと",
+      "none": "記録なし",
+      "note": "effort は、使用量の行に記録された値です（castlist 6.1.0 から。その前に送った行と、effort の記録の無いリクエストは「記録なし」）。同じセッションが effort を替えたら、どの effort のセッションにも数えます。"
     }
   },
   "fourKeys": {
@@ -767,7 +774,8 @@
     "onlyTrue": "{{name}} は true だけ（絞らないなら付けない）",
     "pair": "{{name}} は「{{shape}}」の形（{{value}}）",
     "shape": {
-      "label": "鍵:値"
+      "label": "鍵:値",
+      "name": "英小文字・数字・.・- で 1〜64 字"
     },
     "period": "「{{label}}」の日時を読めません。日時の欄で選ぶか、2026-11-22T13:00 の形で入れてください。"
   },

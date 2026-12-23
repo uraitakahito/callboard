@@ -105,6 +105,20 @@ impl Params {
 }
 
 /// ラベルの絞りの値を、`鍵:値` の形として初めの `:` で分けられるか。
+/// CLI の名（`cli`）: castlist の名と同じ形（英小文字・数字・`.`・`-` で 1〜64 字）。
+pub fn cli(v: &str) -> Result<(), PageError> {
+    if is_name(v) {
+        Ok(())
+    } else {
+        Err(bad_request(
+            Text::new("params.pair")
+                .with("name", "cli")
+                .with_text("shape", &Text::new("params.shape.name"))
+                .with("value", v),
+        ))
+    }
+}
+
 pub fn label(v: &str) -> Result<(), PageError> {
     match v.split_once(':') {
         Some((key, value)) if is_name(key) && is_value(value) => Ok(()),

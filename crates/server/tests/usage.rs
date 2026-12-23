@@ -594,7 +594,7 @@ async fn 使用量の引数の誤りは_訳を書いた_400_の画面で_castlis
     for (uri, word) in [
         (
             "/usage/?nope=1",
-            "知らない引数: nope（使えるのは label・from・to）",
+            "知らない引数: nope（使えるのは label・cli・from・to）",
         ),
         // 幅の欄は、日ごとの額の図と一緒に外した（t-kd82）。
         ("/usage/?step=1h", "知らない引数: step"),
@@ -603,6 +603,11 @@ async fn 使用量の引数の誤りは_訳を書いた_400_の画面で_castlis
             "from は 1 つだけ付ける",
         ),
         ("/usage/?label=nocolon", "label は「鍵:値」の形（nocolon）"),
+        (
+            "/usage/?cli=Codex",
+            "cli は「英小文字・数字・.・- で 1〜64 字」の形（Codex）",
+        ),
+        ("/usage/?cli=a&cli=b", "cli は 1 つだけ付ける"),
         (
             "/usage/?from=yesterday",
             "「期間（から）」の日時を読めません。日時の欄で選ぶか、2026-11-22T13:00 の形で入れてください。",
@@ -1302,7 +1307,9 @@ async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_
         "{models}"
     );
     assert!(
-        models.contains("effort は、役割の行のセッションの今の値"),
+        models.contains(
+            "役割の行の下の effort は、使用量の行に記録された値で数え、行に値が無い時だけセッションの今の値（最新）で補います。"
+        ),
         "{models}"
     );
     assert!(models.contains("main の model を受け継ぐ物"), "{models}");
@@ -1391,4 +1398,203 @@ async fn effort_の分からないセッションがあれば_1_種類でもセ�
     assert_eq!(rows[0][0], "software-engineer medium（1 セッション）");
     // セッションがみな分かる行は、名だけ。
     assert_eq!(rows[1][0], "technical-program-manager medium");
+}
+
+// --- CLI の絞りと effort ごと（castlist 6.1.0 の欄。AI-82） ---
+
+/// [`sessions`] に CLI を付けた物（se.1・tpm.1 は claude、se.2 は codex、pm.1 は分からない）。
+fn sessions_with_cli() -> Vec<Value> {
+    let mut sessions = sessions();
+    for (row, cli) in sessions.iter_mut().zip(["claude", "codex", "claude"]) {
+        row["cli"] = json!(cli);
+    }
+    sessions
+}
+
+/// [`rows`] に effort を付けた物（se.1 の 3 行は high、se.2 は medium、tpm.1 と pm.1 は記録なし）。
+fn rows_with_effort() -> Vec<Value> {
+    let mut rows = rows();
+    for (row, effort) in rows.iter_mut().zip(["high", "high", "high", "medium"]) {
+        row["effort"] = json!(effort);
+    }
+    rows
+}
+
+async fn cli_app() -> App {
+    start(vec![usage_page(
+        rows_with_effort(),
+        sessions_with_cli(),
+        None,
+    )])
+    .await
+}
+
+/// effort ごとの表の、名の行の数の欄（左から。名は `<code>` か「記録なし」）。
+fn effort_cells(section: &str, name: &str) -> Vec<String> {
+    let at = section
+        .find(name)
+        .unwrap_or_else(|| panic!("{name} の行が無い: {section}"));
+    let start = section[..at].rfind("<tr>").unwrap();
+    let row = &section[start..start + section[start..].find("</tr>").unwrap()];
+    row.split("<td class=\"num\">")
+        .skip(1)
+        .map(|cell| common::unwrap_text(&cell[..cell.find("</td>").unwrap()]).to_owned())
+        .collect()
+}
+
+#[tokio::test]
+async fn cli_は使用量の答えのセッションから_名の順の一覧で選び_分からない行の数を絞りの下に出す() {
+    let app = cli_app().await;
+    let body = app.html(WINDOW).await;
+    let clis = select(&body, "cli");
+    assert_eq!(
+        texts(&clis),
+        [
+            ("", "すべて"),
+            ("claude", "claude（2 セッション）"),
+            ("codex", "codex（1 セッション）"),
+        ]
+    );
+    assert_eq!(selected(&clis), None);
+    // pm.1 の行（u-6）は CLI が分からない。「みな」の数は、絞らない時と同じ。
+    assert!(
+        body.contains(">CLI の分からない行 1（「みな」にだけ入っています）</p>"),
+        "{body}"
+    );
+    assert_eq!(fact(&body, "セッション"), "4");
+    assert_eq!(fact(&body, "額"), "$7.26");
+}
+
+#[tokio::test]
+async fn cli_で絞ると_その_cli_のセッションの行だけを数え_castlist_には送らない() {
+    let app = cli_app().await;
+    let claude = app.html(&format!("{WINDOW}&cli=claude")).await;
+    // se.1（$2.25）と tpm.1（$3.00）。
+    assert_eq!(fact(&claude, "セッション"), "2");
+    assert_eq!(fact(&claude, "額"), "$5.25");
+    assert_eq!(selected(&select(&claude, "cli")).as_deref(), Some("claude"));
+    let codex = app.html(&format!("{WINDOW}&cli=codex")).await;
+    // se.2（$2.00）。2 つと分からない行（$0.01）を足すと、「みな」の $7.26 に合う。
+    assert_eq!(fact(&codex, "セッション"), "1");
+    assert_eq!(fact(&codex, "額"), "$2.00");
+    // 分からない行の数は、選んだ時も「みな」の数を出す。
+    assert!(
+        codex.contains(">CLI の分からない行 1（「みな」にだけ入っています）</p>"),
+        "{codex}"
+    );
+    // castlist には cli を送らない（絞りは callboard の側）。
+    for asked in asked(&app) {
+        assert!(all(&asked, "cli").is_empty(), "{asked:?}");
+    }
+    // 行に出てこない名を選ぶと、表は出さず、一覧には名だけで残す。
+    let other = app.html(&format!("{WINDOW}&cli=other")).await;
+    assert!(!other.contains("<section id=\"total\">"), "{other}");
+    assert_eq!(selected(&select(&other, "cli")).as_deref(), Some("other"));
+}
+
+#[tokio::test]
+async fn cli_の分からない行が無ければ_絞りの下に注を出さない() {
+    let mut sessions = sessions_with_cli();
+    sessions[3]["cli"] = json!("claude");
+    let app = start(vec![usage_page(rows_with_effort(), sessions, None)]).await;
+    let body = app.html(WINDOW).await;
+    assert!(!body.contains("cli-unknown"), "{body}");
+}
+
+#[tokio::test]
+async fn effort_ごとの表は_行の値で数え_無い行は記録なしにして_額の大きい順に出す() {
+    let app = cli_app().await;
+    let body = app.html(WINDOW).await;
+    let efforts = section(&body, "efforts");
+    assert!(
+        efforts.contains("<h2 data-i18n=\"usage.efforts.heading\">effort ごと</h2>"),
+        "{efforts}"
+    );
+    // 記録なし（tpm.1 と pm.1。$3.01）・high（se.1。main と subagent で 9 リクエスト・$2.25）・medium（se.2）の順。
+    let at = |name: &str| {
+        efforts
+            .find(name)
+            .unwrap_or_else(|| panic!("{name}: {efforts}"))
+    };
+    assert!(
+        at(">記録なし</span>") < at("<code>high</code>"),
+        "{efforts}"
+    );
+    assert!(
+        at("<code>high</code>") < at("<code>medium</code>"),
+        "{efforts}"
+    );
+    assert_eq!(
+        effort_cells(efforts, ">記録なし</span>"),
+        ["2", "2", "$3.01", "41.5%", "$1.505"]
+    );
+    assert_eq!(
+        effort_cells(efforts, "<code>high</code>"),
+        ["1", "9", "$2.25", "31.0%", "$0.250"]
+    );
+    assert_eq!(
+        effort_cells(efforts, "<code>medium</code>"),
+        ["1", "5", "$2.00", "27.5%", "$0.400"]
+    );
+    // CLI で絞ると、effort の表も絞った行で数える。
+    let codex = app.html(&format!("{WINDOW}&cli=codex")).await;
+    let efforts = section(&codex, "efforts");
+    assert!(!efforts.contains("<code>high</code>"), "{efforts}");
+    assert!(!efforts.contains("記録なし</span></td>"), "{efforts}");
+}
+
+#[tokio::test]
+async fn cli_の絞りは_使用量が何頁に渡っても_候補が_1_000_件で切れても_引けなくても_同じ数を出す() {
+    let rows = rows_with_effort();
+    let sessions = sessions_with_cli();
+    // 使用量は 3 頁（se.1 の行とセッションは、頁をまたいで 2 度出る）。
+    let pages = vec![
+        usage_page(rows[..2].to_vec(), sessions[..1].to_vec(), Some("p1")),
+        usage_page(rows[2..4].to_vec(), sessions[..2].to_vec(), Some("p2")),
+        usage_page(rows[4..].to_vec(), sessions[2..].to_vec(), None),
+    ];
+    let config = || callboard::Config::default();
+    let apps = [
+        App::start_with(
+            with_sessions(usage_routes(pages.clone()), active()),
+            common::pagetray_routes(),
+            config(),
+        )
+        .await,
+        // 候補の ListSessions が 1,000 件を越えて切れた（次の頁の印が残る）。
+        App::start_with(
+            with_sessions_more(usage_routes(pages.clone()), active()[..1].to_vec()),
+            common::pagetray_routes(),
+            config(),
+        )
+        .await,
+        // 候補を引けない。
+        App::start_with(
+            with_sessions_down(usage_routes(pages.clone())),
+            common::pagetray_routes(),
+            config(),
+        )
+        .await,
+    ];
+    for app in &apps {
+        let all = app.html(WINDOW).await;
+        assert_eq!(fact(&all, "セッション"), "4");
+        assert_eq!(fact(&all, "額"), "$7.26");
+        assert_eq!(
+            texts(&select(&all, "cli")),
+            [
+                ("", "すべて"),
+                ("claude", "claude（2 セッション）"),
+                ("codex", "codex（1 セッション）"),
+            ]
+        );
+        assert!(
+            all.contains(">CLI の分からない行 1（「みな」にだけ入っています）</p>"),
+            "{all}"
+        );
+        let claude = app.html(&format!("{WINDOW}&cli=claude")).await;
+        assert_eq!(fact(&claude, "額"), "$5.25");
+        let codex = app.html(&format!("{WINDOW}&cli=codex")).await;
+        assert_eq!(fact(&codex, "額"), "$2.00");
+    }
 }

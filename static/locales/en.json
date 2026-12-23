@@ -523,7 +523,10 @@
       "subject": "Issue",
       "otherLabel": "Other label",
       "choice_one": "{{name}} ({{count}} session)",
-      "choice_other": "{{name}} ({{count}} sessions)"
+      "choice_other": "{{name}} ({{count}} sessions)",
+      "cli": "CLI",
+      "cliUnknown_one": "{{rows}} row with unknown CLI (included only in “All”)",
+      "cliUnknown_other": "{{rows}} rows with unknown CLI (included only in “All”)"
     },
     "window": {
       "after": " (Japan time; the period is aligned to the hour).",
@@ -602,7 +605,7 @@
       "context": "total input tokens (median, top 10%, max, requests ≥ 200k) count the main agent's API requests only (subagent requests run in their own short contexts, so they are left out).",
       "bands": "The median and top 10% are approximations from bands of {{width}} (the lower edge of the band the request falls in; \"225k–\" means at least 225k and under 250k).",
       "delay": "Numbers for running sessions can lag by up to about an hour.",
-      "effort": "Effort is the current (latest) value of the sessions in the role's row. Sessions that changed effort during the period are counted with their current value. Subagent effort is not recorded.",
+      "effort": "Effort under each role row counts the value recorded on the usage rows, and falls back to the session's current (latest) value only for rows without one. A session that changed effort is counted under each effort it used. Subagent effort is not recorded.",
       "helperModel": "A subagent's model is set either by the agent type's own setting or inherited from the main agent that started it. Filter by role to see which role's sessions the subagents belong to."
     },
     "empty": "No usage records in this period.",
@@ -638,6 +641,11 @@
         "auditReader": "A read-only subagent used only when the Auditor collects evidence for a case (the audit-evidence skill).",
         "figureFixer": "A subagent that draws a document figure from the writer's draft and, looking at Archify visual-check captures, adjusts positions only (the figure-fix skill; Haiku)."
       }
+    },
+    "efforts": {
+      "heading": "By effort",
+      "none": "Not recorded",
+      "note": "Effort is the value recorded on each usage row (from castlist 6.1.0; rows sent before that and requests without an effort record show “Not recorded”). A session that changed effort is counted under each effort it used."
     }
   },
   "fourKeys": {
@@ -770,7 +778,8 @@
     "onlyTrue": "{{name}} accepts only true (leave it out to not filter)",
     "pair": "{{name}} must have the form \"{{shape}}\" ({{value}})",
     "shape": {
-      "label": "key:value"
+      "label": "key:value",
+      "name": "1–64 lowercase letters, digits, “.” or “-”"
     },
     "period": "Cannot read the date and time in \"{{label}}\". Pick it in the date field or enter it as 2026-11-22T13:00."
   },

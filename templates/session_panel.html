@@ -23,6 +23,7 @@
 <h2 data-i18n="profile.state.heading">{{ "profile.state.heading"|t }}</h2>
 <dl class="facts">
 <dt data-i18n="list.col.state">{{ "list.col.state"|t }}</dt><dd>{% call m::presence(me) %}{% endcall %}{% if me.skewed %} {% call m::skew() %}{% endcall %}{% endif %}</dd>
+<dt>CLI</dt><dd>{% if let Some(c) = me.cli %}<code>{{ c }}</code>{% else %}<span class="none">—</span>{% endif %}</dd>
 <dt>model · effort</dt><dd>{% call m::setting(me) %}{% endcall %}{% if let Some(c) = current %} <span class="muted">（{% call m::text(c.source) %}{% endcall %}・{% call m::time(c.received) %}{% endcall %}）</span>{% endif %}</dd>
 <dt data-i18n="list.col.firstEntered">{{ "list.col.firstEntered"|t }}</dt><dd>{% call m::maybe_time(me.first_entered) %}{% endcall %}</dd>
 <dt data-i18n="list.col.lastExited">{{ "list.col.lastExited"|t }}</dt><dd>{% call m::maybe_time(me.last_exited) %}{% endcall %}</dd>
