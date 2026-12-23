@@ -81,6 +81,11 @@ async fn パネルは_名_id_issuer_ラベル_今の状態を出す() {
         state.contains("<code>claude-sonnet-5</code> · <code>high</code>"),
         "{state}"
     );
+    // セッションを動かす CLI（castlist 6.1.0 の GetSession の cli。AI-82）。
+    assert!(
+        state.contains("<dt>CLI</dt><dd><code>claude</code></dd>"),
+        "{state}"
+    );
     assert!(state.contains(&format!(
         "（<span data-i18n=\"profile.source.observed\">実際</span>・{}）",
         time("2026-11-22T02:30:00.000Z", "2026-11-22 11:30:00")
@@ -193,6 +198,7 @@ async fn 起点のセッションは_起動した人が無いと書き_人には
     session["linksOut"] = json!([]);
     session["settings"] = json!([]);
     session.as_object_mut().unwrap().remove("currentSettings");
+    session.as_object_mut().unwrap().remove("cli");
     session["events"] = json!([]);
     session["state"] = json!({"present": false, "inferred": false});
     let mut me = common::castlist::row(SE1, "pm.1", "human");
@@ -218,6 +224,11 @@ async fn 起点のセッションは_起動した人が無いと書き_人には
     assert!(!state.contains("class=\"event\""), "{state}");
     assert!(
         state.contains("<dt>model · effort</dt><dd><span class=\"none\">—</span></dd>"),
+        "{state}"
+    );
+    // cli の無い答え（前の castlist）では、CLI は — にする。
+    assert!(
+        state.contains("<dt>CLI</dt><dd><span class=\"none\">—</span></dd>"),
         "{state}"
     );
     assert!(

@@ -1,11 +1,12 @@
 // 使用量（/usage/）を、本物の castlist（2.1.0 から）を相手に、本物の browser で見る。数の行は seed.setup.ts が castlist の API
 // （PutUsage）で置く: se.1 の main（Opus。3 リクエスト・$1.50。段 1 に 1 リクエスト・段 9 に 2 リクエスト）と subagent（Opus。Explore 1 リクエスト・$0.10 と
-// general-purpose 1 リクエスト・$0.15）、other.1 の main（Haiku。1 リクエスト・$0.01）。セッションの最新の effort は se.1 が high・other.1 が low。
+// general-purpose 1 リクエスト・$0.15）、other.1 の main（Haiku。1 リクエスト・$0.01）。main の行の effort と、セッションの最新の effort は、se.1 が high・other.1 が low
+// （subagent の行は effort を持たない）。セッションはみな claude.session の鍵で置くので、CLI はみな claude（castlist 6.1.0 が鍵の種類から引く）。
 // 見本のセッションに役割のラベル（tpm.role）は無いので、役割は「（無し）」の 1 行。課題は tpm.key（t-23zs・t-99）。
 import { expect, test, type Page } from '@playwright/test';
 import { collectProblems } from './helpers';
 
-/** 表（役割ごと `roles`・役割ごとの total input tokens `role-contexts`・課題ごと `subjects`）の、名の行の、数の欄。 */
+/** 表（effort ごと `efforts`・役割ごと `roles`・役割ごとの total input tokens `role-contexts`・課題ごと `subjects`）の、名の行の、数の欄。 */
 const cells = (page: Page, section: string, name: string) =>
   page
     .locator(`#${section} tbody tr`)
@@ -22,7 +23,12 @@ test('使用量は、見本の数の行を、全体・役割ごと・課題ご�
   await expect(page.locator('#window')).toContainText('期間が無いので、直近 7 日');
   // 全体: セッション・リクエスト・額・1 リクエストあたりの額（$1.76 ÷ 6）・subagent のリクエスト。下に「API リクエスト」の説明 1 行（t-jyst の B2）。
   await expect(page.locator('#total dd')).toHaveText(['2', '6', '$1.76', '$0.293', '2（額 $0.25。全体の額の 14.2%）']);
-  await expect(page.locator('#total p.legend')).toContainText('API リクエスト: Claude Code が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です。');
+  await expect(page.locator('#total p.legend')).toContainText('API リクエスト: CLI が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です（Claude Code は応答 1 つ、Codex CLI は使った量の記録 1 つを 1 リクエストと数えます）。');
+  // effort ごと（額の大きい順）: セッション・リクエスト・total input tokens・出力のトークン（どれも main と subagent。見本の行のトークンは小さいので 0k）・額・比・1 リクエストあたり。subagent の 2 行は「記録なし」（AI-82）。
+  await expect(page.locator('#efforts tbody tr td:first-child')).toHaveText(['high', '記録なし', 'low']);
+  await expect(cells(page, 'efforts', 'high')).toHaveText(['1', '3', '0k', '0k', '$1.50', '85.2%', '$0.500']);
+  await expect(cells(page, 'efforts', '記録なし')).toHaveText(['1', '2', '0k', '0k', '$0.25', '14.2%', '$0.125']);
+  await expect(cells(page, 'efforts', 'low')).toHaveText(['1', '1', '0k', '0k', '$0.01', '0.6%', '$0.010']);
   // 役割ごとは 2 つの表（t-jyst の W3）。上: セッション・リクエスト（main）・額（main）・比・1 リクエストあたり（main。$1.51 ÷ 4）・subagent の額。
   await expect(page.locator('#roles tbody tr')).toHaveCount(1);
   await expect(cells(page, 'roles', '（無し）')).toHaveText(['2', '4', '$1.51', '85.8%', '$0.378', '$0.25']);
@@ -43,6 +49,18 @@ test('使用量は、見本の数の行を、全体・役割ごと・課題ご�
   await expect(page).toHaveURL(/label=tpm\.key(:|%3A)t-99/);
   await expect(page.locator('#total dd').first()).toHaveText('1');
   await expect(page.locator('#subjects tbody tr td:first-child')).toHaveText(['t-99']);
+
+  // CLI で絞る（callboard が絞る。AI-82）。見本はみな claude なので、claude は絞らない時と同じで、codex は一覧に無い。分からない行は無い。
+  await page.goto('/usage/');
+  await expect(page.locator('select[name="cli"] option')).toHaveText(['すべて', 'claude（2 セッション）']);
+  await page.locator('select[name="cli"]').selectOption('claude');
+  await page.getByRole('button', { name: '絞り込む' }).click();
+  await expect(page).toHaveURL(/cli=claude/);
+  await expect(page.locator('#total dd').first()).toHaveText('2');
+  await expect(page.locator('#cli-unknown')).toHaveCount(0);
+  await page.goto('/usage/?cli=codex');
+  await expect(page.locator('.empty')).toHaveText('この期間に、数の記録はありません。');
+  expect((await page.request.get('/usage/?cli=Codex!')).status()).toBe(400);
 
   // 期間の外には、記録が無い。31 日を越える期間は 400。
   await page.goto('/usage/?from=2000-01-01T00:00&to=2000-01-02T00:00');
@@ -229,6 +247,10 @@ test('英語の画面では、行列の見出しと行の名と下の行と effo
     ['Per request', '$0.350', '$0.010', '$0.293'],
   ]);
   await expect(page.locator('#models tbody td.heat-3')).toHaveAttribute('title', '$0.500 per request');
+  // effort ごとの表の「記録なし」と、CLI の一覧の字（AI-82）。
+  await expect(page.locator('#efforts h2')).toHaveText('By effort');
+  await expect(page.locator('#efforts tbody tr td:first-child')).toHaveText(['high', 'Not recorded', 'low']);
+  await expect(page.locator('select[name="cli"] option')).toHaveText(['All', 'claude (2 sessions)']);
   await expect(page.locator('#models tbody .helper', { hasText: 'general-purpose' })).toHaveAttribute(
     'title',
     'A catch-all subagent the main agent hands research or multi-step work to. The bigger the task handed over, the bigger the cost.',

@@ -62,7 +62,7 @@ fn binding(kind: &str, value: &str, is_key: bool, received: &str) -> Value {
 /// se.1 の GetSession の答え。
 pub fn se1_session() -> Value {
     json!({
-        "id": SE1, "name": "se.1", "kind": "ai", "issuer": "tpm",
+        "id": SE1, "name": "se.1", "kind": "ai", "issuer": "tpm", "cli": "claude",
         "sentAt": "2026-11-22T01:00:00Z", "receivedAt": "2026-11-22T01:00:00.5Z", "clockSkew": false,
         "labels": {"tpm.role": "se", "tpm.key": "t-23zs", "note": "<b>太字</b> & \"引用\""},
         "bindings": [

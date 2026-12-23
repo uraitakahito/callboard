@@ -12,6 +12,7 @@
 <div class="fields">
 <label><span data-i18n="usage.filters.role">{{ "usage.filters.role"|t }}</span> <select name="label">{% call choice_options(choices.roles) %}{% endcall %}</select></label>
 <label><span data-i18n="usage.filters.subject">{{ "usage.filters.subject"|t }}</span> <select name="label">{% call choice_options(choices.subjects) %}{% endcall %}</select></label>
+<label><span data-i18n="usage.filters.cli">{{ "usage.filters.cli"|t }}</span> <select name="cli">{% call choice_options(clis) %}{% endcall %}</select></label>
 {% for label in form.picked.others %}
 <label><span data-i18n="usage.filters.otherLabel">{{ "usage.filters.otherLabel"|t }}</span> <input name="label" value="{{ label }}" list="label-choices" placeholder="tpm.key:t-23zs"></label>
 {% endfor %}
@@ -24,6 +25,7 @@
 <div class="actions"><button type="submit" data-i18n="filters.submit">{{ "filters.submit"|t }}</button> <a href="/usage/" data-i18n="filters.clear">{{ "filters.clear"|t }}</a></div>
 </fieldset>
 </form>
+{% if let Some(note) = unknown_cli %}<p class="note" id="cli-unknown"{{ note.attrs()|safe }}>{{ note }}</p>{% endif %}
 <p class="note" id="window"><span data-i18n="common.window.before">{{ "common.window.before"|t }}</span>{% call m::time(from) %}{% endcall %}<span data-i18n="list.costs.middle">{{ "list.costs.middle"|t }}</span>{% call m::time(to) %}{% endcall %}{% if defaulted %}<span data-i18n="usage.window.afterDefaulted" data-i18n-options="{{ "days"|opts1(days) }}">{{ "usage.window.afterDefaulted"|t1("days", days) }}</span>{% else %}<span data-i18n="usage.window.after">{{ "usage.window.after"|t }}</span>{% endif %}</p>
 {% if too_many %}
 <p class="error" data-i18n="usage.tooMany" data-i18n-options="{{ "read"|opts1(read) }}">{{ "usage.tooMany"|t1("read", read) }}</p>
@@ -67,6 +69,20 @@
 <li data-i18n="usage.notes.effort">{{ "usage.notes.effort"|t }}</li>
 <li data-i18n="usage.notes.helperModel">{{ "usage.notes.helperModel"|t }}</li>
 </ul>
+</section>
+<section id="efforts">
+<h2 data-i18n="usage.efforts.heading">{{ "usage.efforts.heading"|t }}</h2>
+<div class="scroll">
+<table class="usage">
+<thead><tr><th>effort</th><th class="num" data-i18n="usage.col.sessions">{{ "usage.col.sessions"|t }}</th><th class="num" data-i18n="usage.col.allRequests">{{ "usage.col.allRequests"|t }}</th><th class="num" data-i18n="usage.col.allInputTokens">{{ "usage.col.allInputTokens"|t }}</th><th class="num" data-i18n="usage.col.allOutputTokens">{{ "usage.col.allOutputTokens"|t }}</th><th class="num" data-i18n="usage.col.allCost">{{ "usage.col.allCost"|t }}</th><th class="num" data-i18n="usage.col.share">{{ "usage.col.share"|t }}</th><th class="num" data-i18n="usage.col.allPerRequest">{{ "usage.col.allPerRequest"|t }}</th></tr></thead>
+<tbody>
+{% for e in t.efforts %}
+<tr><td>{% if let Some(name) = e.name %}<code>{{ name }}</code>{% else %}<span class="none" data-i18n="usage.efforts.none">{{ "usage.efforts.none"|t }}</span>{% endif %}</td><td class="num">{{ e.sessions }}</td><td class="num">{{ e.api_request_count }}</td><td class="num"><span{{ e.total_input_tokens.attrs()|safe }}>{{ e.total_input_tokens }}</span></td><td class="num"><span{{ e.output_tokens.attrs()|safe }}>{{ e.output_tokens }}</span></td><td class="num">{{ e.cost }}</td><td class="num">{% call m::maybe(e.share) %}{% endcall %}</td><td class="num">{% call m::maybe(e.per_request) %}{% endcall %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<p class="legend" data-i18n="usage.efforts.note">{{ "usage.efforts.note"|t }}</p>
 </section>
 <section id="roles">
 <h2 data-i18n="usage.roles.heading">{{ "usage.roles.heading"|t }}</h2>

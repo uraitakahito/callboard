@@ -56,6 +56,8 @@ test('パネルは、起動した人・引き継ぎ・食い違いを出し、li
   // /clear で退いた。
   await expect(panel.locator('#state')).toContainText('停止');
   await expect(panel.locator('#state .event')).toHaveText('交代');
+  // CLI（castlist 6.1.0 から。見本は claude.session の鍵で置いたので、castlist が鍵の種類から claude と引く。AI-82）。
+  await expect(panel.locator('#state dt:text-is("CLI") + dd')).toHaveText('claude');
   // 指定は opus、実際は sonnet。
   await expect(panel.locator('#settings .mismatch')).toHaveCount(1);
   // 引き継ぎ先へ（頁は替わらず、パネルと URL の session が替わる）。

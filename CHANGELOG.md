@@ -6,6 +6,15 @@
 
 - **呼ぶ先の版（castlist）**: castlist の定義の留め（`ci/gen.sh` の `CASTLIST_TAG`）と、試験に使う image（`ci/upstream.env`）を 5.1.1 から 6.1.0 にし、`crates/castlist-client/` を作り直した（AI-82）。6.1.0 で足された欄（セッションの `cli`・使用量の `effort`）を読めるようにするため。callboard は frame の操作を呼ばないので、6.0.0 の変更（frame の受け渡しの名・`hints.explain`）は関わらない。`common.smithy` は替わっていない（artifact-shelf・pagetray は留めたまま）。足された欄はどれも任意なので、この変更だけなら前の版の castlist でも動く。画面と動かし方は替わらない。
 - **docs**: [作る](docs/src/development.md) の、castlist を build する例の tag を、日英とも v6.1.0 にした。
+- **セッションのパネル**（相関図）: 「今の状態」の model · effort の前に「CLI」の行（castlist の `GetSession` の `cli`。`claude`・`codex`。無ければ「—」）を足した（AI-82）。
+- **使用量の画面**（`/usage/`）（AI-82）:
+  - **CLI の絞り**: 「CLI」の一覧（引数 `cli`。1 つだけ。形は castlist の名と同じで、違えば 400）を足した。castlist には送らず、`ListUsage` の答えのセッションの `cli` で callboard が行を絞る。CLI の分からない行は「すべて」にだけ入り、在れば絞りの下に数を出す。
+  - **effort ごと**の表（節の id `efforts`）を、「model と役割ごと」と「役割ごと」の間に足した。使用量の行の `effort` で数え、無い行は「記録なし」。セッションの数・リクエストの数・total input tokens の和・出力のトークンの和・額を出す（Codex CLI の model は額が $0 なので、トークンで比べる）。
+  - 「model と役割ごと」の役割の行の effort を、使用量の行の値で数え、行に値が無い時だけセッションの最新の値で補うようにした（前は、みなセッションの最新の値）。役割の行は main のリクエストだけで数える。表の下の注と、最新の値を引けなかった時の注も替えた（引けなくても、行に記録された effort は出す）。
+  - 「全体」の「API リクエスト」の説明に、Codex CLI では使った量の記録 1 つを 1 リクエストと数えることを足した。
+  - **要る castlist**: 絞りと effort の表は、castlist 6.1.0 から（`cli`・`effort` の欄）。前の版の castlist でも画面は出る（CLI はみな分からない行、effort はみな「記録なし」で、役割の行の effort は前と同じ最新の値）。
+  - 訳の鍵 `usage.filters.cli`・`usage.filters.cliUnknown`・`usage.efforts.*`・`params.shape.name` ・`usage.col.allInputTokens`・`usage.col.allOutputTokens` を足し、`usage.notes.effort`・`usage.models.effortUnread`・`usage.models.effortPartial`・`usage.total.requestsNote` の字を替えた。
+- **docs**: [画面](docs/src/ui.md)（日本語と英語）の使用量の画面に、CLI の絞りと effort ごとの表を書いた。
 
 ## 6.0.0
 

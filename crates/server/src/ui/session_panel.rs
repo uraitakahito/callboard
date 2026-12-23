@@ -141,6 +141,8 @@ pub struct Me {
     presence: Option<(Text, String)>,
     /// ラベルの全部（鍵・値。鍵の順）。
     labels: Vec<(String, String)>,
+    /// セッションを動かす CLI の名（`claude`・`codex`。castlist 6.1.0 から。前のセッションは castlist が鍵の種類から補う）。分からなければ無い。
+    cli: Option<String>,
     /// 最新の model と effort。
     setting: Option<(String, String)>,
     first_entered: Option<Time>,
@@ -530,6 +532,7 @@ fn panel(
                 .as_deref()
                 .map(|p| (event_name(p), p.to_owned())),
             labels,
+            cli: session.cli.clone(),
             setting: me.model.clone().zip(me.effort.clone()),
             first_entered: me.first_entered_at.as_ref().map(time),
             last_exited: me.last_exited_at.as_ref().map(time),

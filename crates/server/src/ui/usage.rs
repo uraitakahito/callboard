@@ -36,7 +36,7 @@ use crate::upstream::castlist::{Cut, SessionSearch, SessionUsage, UsageAnswer, U
 pub const PATH: &str = "/usage/";
 
 /// 引数の名。`label` は何度でも。
-const USAGE_PARAMS: &[&str] = &["label", "from", "to"];
+const USAGE_PARAMS: &[&str] = &["label", "cli", "from", "to"];
 
 /// 期間の欄の引数の名と、画面の見出しの字の鍵（読めない値の 400 の画面に書く）。
 const PERIOD: [&str; 2] = ["from", "to"];
@@ -363,7 +363,7 @@ struct MatrixRowView {
     described: bool,
     helper: Option<Text>,
     role: Option<String>,
-    /// セッションの最新の effort（1 種類なら名だけ、2 種類以上なら「medium（76 セッション）」の形を、セッションの多い順に）。
+    /// 行の main の API リクエストの effort（行の値を先に、無い行だけセッションの最新の値で補う。1 種類なら名だけ、2 種類以上なら「medium（76 セッション）」の形を、セッションの多い順に）。
     efforts: Vec<Text>,
     cells: Vec<Option<CellView>>,
     total: String,
@@ -384,7 +384,7 @@ struct MatrixView {
     /// 地の色の凡例（段の境の数を値で）と、段ごとの色見本の字（濃い順）。
     legend: Text,
     keys: Vec<(&'static str, Text)>,
-    /// effort を引けなかった・一部だけ引けた時の注。
+    /// 補いに使うセッションの最新の effort を、引けなかった・一部だけ引けた時の注（行に記録された effort は、どちらでも出す）。
     effort_note: Option<Text>,
 }
 
@@ -494,14 +494,28 @@ fn matrix(matrix: Matrix, efforts: &Efforts) -> MatrixView {
     }
 }
 
+/// effort ごとの表の行（行の値で数える。行に effort が無ければ `name` が無く、「記録なし」と出す）。
+struct EffortView {
+    name: Option<String>,
+    sessions: String,
+    api_request_count: String,
+    /// total input tokens の和と、出力のトークンの和（千の単位）。
+    total_input_tokens: Text,
+    output_tokens: Text,
+    cost: String,
+    share: Option<String>,
+    per_request: Option<String>,
+}
+
 struct Tables {
     total: TotalView,
     matrix: MatrixView,
+    efforts: Vec<EffortView>,
     roles: Vec<RoleView>,
     subjects: Vec<SubjectView>,
 }
 
-fn tables(summary: Summary, matrix: MatrixView) -> Tables {
+fn tables(summary: Summary, matrix: MatrixView, efforts: Vec<summary::EffortLine>) -> Tables {
     let whole = summary.total.cost;
     let sessions = |n: usize| count(i64::try_from(n).unwrap_or(i64::MAX));
     Tables {
@@ -515,6 +529,19 @@ fn tables(summary: Summary, matrix: MatrixView) -> Tables {
             helper_share: percent(summary.total.helper_cost, whole),
         },
         matrix,
+        efforts: efforts
+            .into_iter()
+            .map(|e| EffortView {
+                sessions: sessions(e.sessions),
+                api_request_count: count(e.api_request_count),
+                total_input_tokens: kilo(e.total_input_tokens),
+                output_tokens: kilo(e.output_tokens),
+                cost: dollars(e.cost),
+                share: percent(e.cost, whole),
+                per_request: per_request(e.cost, e.api_request_count),
+                name: e.name,
+            })
+            .collect(),
         roles: summary
             .roles
             .into_iter()
@@ -566,8 +593,17 @@ pub(super) fn rows_of(usage: Vec<SessionUsage>) -> Vec<summary::Row> {
                 session_id,
                 model: u.model,
                 agent: u.agent,
+                effort: u.effort,
                 api_request_count: u.api_request_count,
                 cost: u.cost_micro_usd,
+                // castlist 2.4.0 からはいつも在る。無ければ、castlist と同じく入力と cache の読みと書きを足す。
+                total_input_tokens: u.total_input_tokens.unwrap_or_else(|| {
+                    u.input_tokens
+                        .saturating_add(u.cache_read_tokens)
+                        .saturating_add(u.cache_write5m_tokens)
+                        .saturating_add(u.cache_write1h_tokens)
+                }),
+                output_tokens: u.output_tokens,
                 peak_total_input_tokens: u.peak_total_input_tokens,
                 buckets: u
                     .buckets
@@ -592,6 +628,7 @@ fn sessions_of(
         .map(|a| summary::Session {
             id: a.id,
             labels: a.labels,
+            cli: a.cli,
         })
         .collect()
 }
@@ -769,6 +806,8 @@ pub(super) fn line_chart(rows: &[summary::Row], marks: &[(i64, Text)]) -> Option
 #[derive(Default)]
 struct Form {
     picked: Picked,
+    /// 選んだ CLI の名（「すべて」なら無い）。
+    cli: Option<String>,
     from: String,
     to: String,
 }
@@ -780,6 +819,7 @@ impl Form {
         for (name, value) in pairs {
             match name.as_str() {
                 "label" => given.push(value.clone()),
+                "cli" => form.cli = Some(value.clone()),
                 "from" => form.from = params::to_local(value),
                 "to" => form.to = params::to_local(value),
                 _ => {}
@@ -841,6 +881,30 @@ impl ChoicesView {
     }
 }
 
+/// CLI の一覧（名の順。セッションの数を添える）。選んだ名が行に出てこなければ、名だけで足す（選んだままに見せる）。
+fn cli_choices(clis: &[(String, usize)], chosen: Option<&str>) -> Vec<ChoiceView> {
+    let mut list: Vec<ChoiceView> = clis
+        .iter()
+        .map(|(name, n)| ChoiceView {
+            selected: chosen == Some(name.as_str()),
+            text: Text::new("usage.filters.choice")
+                .with("name", name)
+                .with_num("count", *n),
+            value: name.clone(),
+        })
+        .collect();
+    if let Some(chosen) = chosen
+        && !clis.iter().any(|(name, _)| name == chosen)
+    {
+        list.push(ChoiceView {
+            value: chosen.to_owned(),
+            text: Text::plain(chosen),
+            selected: true,
+        });
+    }
+    list
+}
+
 #[derive(Template)]
 #[template(path = "usage.html")]
 struct UsagePage<'a> {
@@ -849,6 +913,10 @@ struct UsagePage<'a> {
     form: Form,
     /// 絞りの候補（表示と同じ期間に稼働したセッションのラベル）。
     choices: ChoicesView,
+    /// CLI の絞りの候補（使用量の行のセッションの `cli` から。名の順）。
+    clis: Vec<ChoiceView>,
+    /// CLI の分からない行がある時の注（「すべて」にだけ入る）。
+    unknown_cli: Option<Text>,
     /// 期間をすぐ選ぶ link（名と URL）。
     quick: Vec<(Text, String)>,
     /// 集めた期間（時の境に揃えた後）。
@@ -898,6 +966,9 @@ async fn usage_page(
         .all("label")
         .map(|v| params::label(v).map(|()| v.to_owned()))
         .collect::<Result<Vec<_>, _>>()?;
+    if let Some(v) = p.one("cli") {
+        params::cli(v)?;
+    }
     // 期間の欄の値は、上で RFC 3339 にそろえてある。
     let at = |name: &str| {
         p.one(name)
@@ -956,8 +1027,20 @@ async fn usage_page(
         let too_many = answer.truncated == Some(Cut::Pages);
         let too_slow = answer.truncated == Some(Cut::Time);
         let read = count(i64::try_from(answer.rows.len()).unwrap_or(i64::MAX));
-        let rows = rows_of(answer.rows);
         let sessions = sessions_of(answer.sessions);
+        // CLI の絞りは、使用量の答えのセッションの cli で、callboard の側でする（castlist には送らない。絞りの候補の
+        // ListSessions は 1,000 件で切れ、引けないこともあるので頼らない）。
+        let picked = summary::pick_cli(rows_of(answer.rows), &sessions, form.cli.as_deref());
+        let clis = cli_choices(&picked.clis, form.cli.as_deref());
+        let unknown_cli = (picked.unknown_rows > 0).then(|| {
+            Text::new("usage.filters.cliUnknown")
+                .with(
+                    "rows",
+                    count(i64::try_from(picked.unknown_rows).unwrap_or(i64::MAX)),
+                )
+                .with_num("count", picked.unknown_rows)
+        });
+        let rows = picked.rows;
         let tables = (!rows.is_empty()).then(|| {
             let by_model = summary::by_model(
                 &rows,
@@ -970,6 +1053,7 @@ async fn usage_page(
             tables(
                 summary::summarize(&rows, &sessions),
                 matrix(by_model, &efforts),
+                summary::by_effort(&rows),
             )
         });
         let page = UsagePage {
@@ -977,6 +1061,8 @@ async fn usage_page(
             nav: app.nav.at(Screen::Usage),
             form,
             choices,
+            clis,
+            unknown_cli,
             quick,
             from: time_of(from),
             to: time_of(to),
