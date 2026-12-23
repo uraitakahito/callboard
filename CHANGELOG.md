@@ -2,6 +2,11 @@
 
 版ごとに、画面と、呼ぶ先（castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch）の要る版と、動かし方（設定・image）が変わったかを書く。release の workflow は、tag の版の節（`## <版>`）が無いと何も出さない（`ci/check-release-version.sh`）。出す前の変更は `## Unreleased` の節に書き、出す時にその節を版の節にする。
 
+## Unreleased
+
+- **呼ぶ先の版（castlist）**: castlist の定義の留め（`ci/gen.sh` の `CASTLIST_TAG`）と、試験に使う image（`ci/upstream.env`）を 5.1.1 から 6.1.0 にし、`crates/castlist-client/` を作り直した（AI-82）。6.1.0 で足された欄（セッションの `cli`・使用量の `effort`）を読めるようにするため。callboard は frame の操作を呼ばないので、6.0.0 の変更（frame の受け渡しの名・`hints.explain`）は関わらない。`common.smithy` は替わっていない（artifact-shelf・pagetray は留めたまま）。足された欄はどれも任意なので、この変更だけなら前の版の castlist でも動く。画面と動かし方は替わらない。
+- **docs**: [作る](docs/src/development.md) の、castlist を build する例の tag を v6.1.0 にした。
+
 ## 6.0.0
 
 頭の帯の「ほかの画面」の hexascope を、改名した heptascope にする版。設定の名を替えたので、版の頭を上げる。呼ぶ先（castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch）の要る版は 5.9.1 と同じ。動かし方は、`CALLBOARD_HEXASCOPE_LINK_URL` を書いていなければ同じ（image を替えるだけ）。
