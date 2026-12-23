@@ -625,6 +625,10 @@ fn compacted_session() -> serde_json::Value {
     session
 }
 
+/// 節「使用量」の試験が固める「今」。直近 31 日の窓は時の境に切り上げるので、終わりは 07:00。固めないと、見本の出来事
+/// （2026-11-22）が 31 日を過ぎた日から窓の外に出て、圧縮の印が消える。
+const NOW: &str = "2026-11-22T06:20:00Z";
+
 async fn start_with_usage(session: serde_json::Value, usage: serde_json::Value) -> App {
     App::start_with(
         with_usage(
@@ -632,7 +636,13 @@ async fn start_with_usage(session: serde_json::Value, usage: serde_json::Value) 
             vec![usage],
         ),
         common::pagetray_routes(),
-        callboard::Config::default(),
+        callboard::Config {
+            now: Some(
+                time::OffsetDateTime::parse(NOW, &time::format_description::well_known::Rfc3339)
+                    .unwrap(),
+            ),
+            ..callboard::Config::default()
+        },
     )
     .await
 }
@@ -694,21 +704,8 @@ async fn 使用量の節は_直近_31_日の_そのセッションの額とリ�
     };
     assert_eq!(one("sessionId"), Some(SE1));
     assert_eq!(one("label"), None);
-    let at = |name: &str| {
-        time::OffsetDateTime::parse(
-            one(name).unwrap(),
-            &time::format_description::well_known::Rfc3339,
-        )
-        .unwrap()
-    };
-    let (from, to) = (at("from"), at("to"));
-    let now = time::OffsetDateTime::now_utc();
-    assert_eq!((to.minute(), to.second()), (0, 0));
-    assert!(
-        to >= now - time::Duration::seconds(5) && to - now <= time::Duration::HOUR,
-        "{to}"
-    );
-    assert_eq!(to - from, time::Duration::days(31));
+    assert_eq!(one("to"), Some("2026-11-22T07:00:00Z"));
+    assert_eq!(one("from"), Some("2026-10-22T07:00:00Z"));
 }
 
 #[tokio::test]
