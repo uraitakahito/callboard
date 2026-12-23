@@ -23,12 +23,12 @@ test('使用量は、見本の数の行を、全体・役割ごと・課題ご�
   await expect(page.locator('#window')).toContainText('期間が無いので、直近 7 日');
   // 全体: セッション・リクエスト・額・1 リクエストあたりの額（$1.76 ÷ 6）・subagent のリクエスト。下に「API リクエスト」の説明 1 行（t-jyst の B2）。
   await expect(page.locator('#total dd')).toHaveText(['2', '6', '$1.76', '$0.293', '2（額 $0.25。全体の額の 14.2%）']);
-  await expect(page.locator('#total p.legend')).toContainText('API リクエスト: Claude Code が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です。');
-  // effort ごと（額の大きい順）: セッション・リクエスト（main と subagent）・額・比・1 リクエストあたり。subagent の 2 行は「記録なし」（AI-82）。
+  await expect(page.locator('#total p.legend')).toContainText('API リクエスト: CLI が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です（Claude Code は応答 1 つ、Codex CLI は使った量の記録 1 つを 1 リクエストと数えます）。');
+  // effort ごと（額の大きい順）: セッション・リクエスト・total input tokens・出力のトークン（どれも main と subagent。見本の行のトークンは小さいので 0k）・額・比・1 リクエストあたり。subagent の 2 行は「記録なし」（AI-82）。
   await expect(page.locator('#efforts tbody tr td:first-child')).toHaveText(['high', '記録なし', 'low']);
-  await expect(cells(page, 'efforts', 'high')).toHaveText(['1', '3', '$1.50', '85.2%', '$0.500']);
-  await expect(cells(page, 'efforts', '記録なし')).toHaveText(['1', '2', '$0.25', '14.2%', '$0.125']);
-  await expect(cells(page, 'efforts', 'low')).toHaveText(['1', '1', '$0.01', '0.6%', '$0.010']);
+  await expect(cells(page, 'efforts', 'high')).toHaveText(['1', '3', '0k', '0k', '$1.50', '85.2%', '$0.500']);
+  await expect(cells(page, 'efforts', '記録なし')).toHaveText(['1', '2', '0k', '0k', '$0.25', '14.2%', '$0.125']);
+  await expect(cells(page, 'efforts', 'low')).toHaveText(['1', '1', '0k', '0k', '$0.01', '0.6%', '$0.010']);
   // 役割ごとは 2 つの表（t-jyst の W3）。上: セッション・リクエスト（main）・額（main）・比・1 リクエストあたり（main。$1.51 ÷ 4）・subagent の額。
   await expect(page.locator('#roles tbody tr')).toHaveCount(1);
   await expect(cells(page, 'roles', '（無し）')).toHaveText(['2', '4', '$1.51', '85.8%', '$0.378', '$0.25']);

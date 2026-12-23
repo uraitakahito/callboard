@@ -74,10 +74,10 @@
 <h2 data-i18n="usage.efforts.heading">{{ "usage.efforts.heading"|t }}</h2>
 <div class="scroll">
 <table class="usage">
-<thead><tr><th>effort</th><th class="num" data-i18n="usage.col.sessions">{{ "usage.col.sessions"|t }}</th><th class="num" data-i18n="usage.col.allRequests">{{ "usage.col.allRequests"|t }}</th><th class="num" data-i18n="usage.col.allCost">{{ "usage.col.allCost"|t }}</th><th class="num" data-i18n="usage.col.share">{{ "usage.col.share"|t }}</th><th class="num" data-i18n="usage.col.allPerRequest">{{ "usage.col.allPerRequest"|t }}</th></tr></thead>
+<thead><tr><th>effort</th><th class="num" data-i18n="usage.col.sessions">{{ "usage.col.sessions"|t }}</th><th class="num" data-i18n="usage.col.allRequests">{{ "usage.col.allRequests"|t }}</th><th class="num" data-i18n="usage.col.allInputTokens">{{ "usage.col.allInputTokens"|t }}</th><th class="num" data-i18n="usage.col.allOutputTokens">{{ "usage.col.allOutputTokens"|t }}</th><th class="num" data-i18n="usage.col.allCost">{{ "usage.col.allCost"|t }}</th><th class="num" data-i18n="usage.col.share">{{ "usage.col.share"|t }}</th><th class="num" data-i18n="usage.col.allPerRequest">{{ "usage.col.allPerRequest"|t }}</th></tr></thead>
 <tbody>
 {% for e in t.efforts %}
-<tr><td>{% if let Some(name) = e.name %}<code>{{ name }}</code>{% else %}<span class="none" data-i18n="usage.efforts.none">{{ "usage.efforts.none"|t }}</span>{% endif %}</td><td class="num">{{ e.sessions }}</td><td class="num">{{ e.api_request_count }}</td><td class="num">{{ e.cost }}</td><td class="num">{% call m::maybe(e.share) %}{% endcall %}</td><td class="num">{% call m::maybe(e.per_request) %}{% endcall %}</td></tr>
+<tr><td>{% if let Some(name) = e.name %}<code>{{ name }}</code>{% else %}<span class="none" data-i18n="usage.efforts.none">{{ "usage.efforts.none"|t }}</span>{% endif %}</td><td class="num">{{ e.sessions }}</td><td class="num">{{ e.api_request_count }}</td><td class="num"><span{{ e.total_input_tokens.attrs()|safe }}>{{ e.total_input_tokens }}</span></td><td class="num"><span{{ e.output_tokens.attrs()|safe }}>{{ e.output_tokens }}</span></td><td class="num">{{ e.cost }}</td><td class="num">{% call m::maybe(e.share) %}{% endcall %}</td><td class="num">{% call m::maybe(e.per_request) %}{% endcall %}</td></tr>
 {% endfor %}
 </tbody>
 </table>

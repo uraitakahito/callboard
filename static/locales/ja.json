@@ -524,7 +524,7 @@
       "otherLabel": "ほかのラベル",
       "choice_other": "{{name}}（{{count}} セッション）",
       "cli": "CLI",
-      "cliUnknown": "CLI の分からない行 {{rows}}（「みな」にだけ入っています）"
+      "cliUnknown": "CLI の分からない行 {{rows}}（「すべて」にだけ入っています）"
     },
     "window": {
       "after": " まで（日本時間。期間を時の境に揃えています）。",
@@ -539,7 +539,7 @@
       "helperCost": "（額 {{cost}}）",
       "helperCostShare": "（額 {{cost}}。全体の額の {{share}}）",
       "perRequest": "1 リクエストあたりの額（main と subagent）",
-      "requestsNote": "API リクエスト: Claude Code が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です。指示 1 つの間に何度もリクエストを送るので、指示の数よりずっと多くなります。subagent のリクエストも 1 つずつ数えます。"
+      "requestsNote": "API リクエスト: CLI が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です（Claude Code は応答 1 つ、Codex CLI は使った量の記録 1 つを 1 リクエストと数えます）。指示 1 つの間に何度もリクエストを送るので、指示の数よりずっと多くなります。subagent のリクエストも 1 つずつ数えます。"
     },
     "models": {
       "heading": "model と役割ごと",
@@ -550,8 +550,8 @@
       "perRequestRow": "1 リクエストあたり",
       "effortSessions": "{{effort}}（{{count}} セッション）",
       "legend": "地の色は、升の額の、全体の額に対する比です（濃い: {{high}}% 以上・中ほど: {{low}}% 以上 {{high}}% 未満・薄い: {{low}}% 未満）。升にマウスを重ねると、1 リクエストあたりの額を表示します。点線の下線の付いた役割・agent type の名にマウスを重ねると、何をする物かの説明を表示します。",
-      "effortUnread": "effort を引けませんでした（ほかの数は出しています）。",
-      "effortPartial": "effort は、新しく登場した {{sessions}} セッションの分だけです（期間に稼働したセッションが、それより多い）。",
+      "effortUnread": "セッションの最新の effort を引けませんでした。行に effort の記録の無いリクエストは、最新の値で補っていません（行に記録された effort と、ほかの数は出しています）。",
+      "effortPartial": "行に effort の記録の無いリクエストを最新の値で補ったのは、新しく登場した {{sessions}} セッションの分だけです（期間に稼働したセッションが、それより多い）。",
       "key": {
         "high": "濃い: {{high}}% 以上",
         "mid": "中ほど: {{low}}% 以上 {{high}}% 未満",
@@ -574,6 +574,8 @@
       "subject": "課題",
       "allRequests": "リクエスト（main と subagent）",
       "allCost": "額（main と subagent）",
+      "allInputTokens": "total input tokens（main と subagent）",
+      "allOutputTokens": "出力のトークン（main と subagent）",
       "mainPerRequest": "1 リクエストあたり（main）",
       "allPerRequest": "1 リクエストあたり（main と subagent）",
       "overShare": "その割合",
@@ -601,7 +603,7 @@
       "context": "total input tokens（中央・上から 1 割・最大・200k 以上のリクエスト）は、main の API リクエストだけで出します（subagent のリクエストは、自分の短い文脈で動くので混ぜません）。",
       "bands": "中央と上から 1 割は、{{width}} 刻みの段から出した近い値です（そのリクエストが入る段の下の端。「225k〜」は、225k 以上 250k 未満）。",
       "delay": "稼働中のセッションの数は、長くて 1 時間ほど遅れて出ます。",
-      "effort": "役割の行の下の effort は、使用量の行に記録された値で数え、行に値が無い時だけセッションの今の値（最新）で補います。effort を替えたセッションは、どの effort のセッションにも数えます。subagent の effort は記録にありません。",
+      "effort": "役割の行の下の effort は、その役割の main の API リクエストだけで、使用量の行に記録された値を先に使い、行に値が無い時だけセッションの今の値（最新）で補って数えます。effort を替えたセッションは、どの effort のセッションにも数えます。subagent の effort は、下の「effort ごと」の表に入ります。",
       "helperModel": "subagent の model は、agent type の決まりで決まる物と、起こした main の model を受け継ぐ物があります。どの役割のセッションの subagent かは、役割で絞り込むと見られます。"
     },
     "empty": "この期間に、数の記録はありません。",
@@ -641,7 +643,7 @@
     "efforts": {
       "heading": "effort ごと",
       "none": "記録なし",
-      "note": "effort は、使用量の行に記録された値です（castlist 6.1.0 から。その前に送った行と、effort の記録の無いリクエストは「記録なし」）。同じセッションが effort を替えたら、どの effort のセッションにも数えます。"
+      "note": "effort は、使用量の行に記録された値です（castlist 6.1.0 から。その前に送った行と、effort の記録の無いリクエストは「記録なし」）。同じセッションが effort を替えたら、どの effort のセッションにも数えます。トークンは和で、total input tokens は入力と cache の読みと書き、出力は Codex CLI では考える分を含みます。Codex CLI の model（gpt-*）は値段の表に無いので額は $0 で、トークンで比べます。"
     }
   },
   "fourKeys": {

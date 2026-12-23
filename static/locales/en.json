@@ -541,7 +541,7 @@
       "helperCost": " (cost {{cost}})",
       "helperCostShare": " (cost {{cost}}; {{share}} of the total cost)",
       "perRequest": "Cost per request (main + subagents)",
-      "requestsNote": "API requests: the number of requests Claude Code sent to the AI model, each getting one response back. Claude Code sends many requests for one instruction, so this is far more than the number of instructions. Requests from subagents count too."
+      "requestsNote": "API requests: the number of requests the CLI sent to the AI model, each getting one response back (Claude Code counts one response, Codex CLI one usage record, as one request). Claude Code sends many requests for one instruction, so this is far more than the number of instructions. Requests from subagents count too."
     },
     "models": {
       "heading": "By model and role",
@@ -554,8 +554,8 @@
       "effortSessions_one": "{{effort}} ({{count}} session)",
       "effortSessions_other": "{{effort}} ({{count}} sessions)",
       "legend": "Cell shading shows the cell's share of the total cost (dark: {{high}}% or more; medium: {{low}}% to under {{high}}%; light: under {{low}}%). Hover over a cell to see the cost per request. Hover over a role or agent type name with a dotted underline to see what it does.",
-      "effortUnread": "Could not read effort (the other numbers are shown).",
-      "effortPartial": "Effort covers only the {{sessions}} most recently entered sessions (more sessions were active in the period).",
+      "effortUnread": "Could not read the sessions' latest effort. Requests without an effort on their row are not filled in with the latest value (the effort recorded on rows and the other numbers are shown).",
+      "effortPartial": "Requests without an effort on their row were filled in with the latest value only for the {{sessions}} most recently entered sessions (more sessions were active in the period).",
       "key": {
         "high": "Dark: {{high}}% or more",
         "mid": "Medium: {{low}}% to under {{high}}%",
@@ -578,6 +578,8 @@
       "subject": "Issue",
       "allRequests": "Requests (main + subagents)",
       "allCost": "Cost (main + subagents)",
+      "allInputTokens": "Total input tokens (main + subagents)",
+      "allOutputTokens": "Output tokens (main + subagents)",
       "mainPerRequest": "Per request (main)",
       "allPerRequest": "Per request (main + subagents)",
       "overShare": "Share",
@@ -605,7 +607,7 @@
       "context": "total input tokens (median, top 10%, max, requests ≥ 200k) count the main agent's API requests only (subagent requests run in their own short contexts, so they are left out).",
       "bands": "The median and top 10% are approximations from bands of {{width}} (the lower edge of the band the request falls in; \"225k–\" means at least 225k and under 250k).",
       "delay": "Numbers for running sessions can lag by up to about an hour.",
-      "effort": "Effort under each role row counts the value recorded on the usage rows, and falls back to the session's current (latest) value only for rows without one. A session that changed effort is counted under each effort it used. Subagent effort is not recorded.",
+      "effort": "Effort under each role row counts only that role's main API requests, using the value recorded on the usage rows first and falling back to the session's current (latest) value only for rows without one. A session that changed effort is counted under each effort it used. Subagent effort is in the “By effort” table below.",
       "helperModel": "A subagent's model is set either by the agent type's own setting or inherited from the main agent that started it. Filter by role to see which role's sessions the subagents belong to."
     },
     "empty": "No usage records in this period.",
@@ -645,7 +647,7 @@
     "efforts": {
       "heading": "By effort",
       "none": "Not recorded",
-      "note": "Effort is the value recorded on each usage row (from castlist 6.1.0; rows sent before that and requests without an effort record show “Not recorded”). A session that changed effort is counted under each effort it used."
+      "note": "Effort is the value recorded on each usage row (from castlist 6.1.0; rows sent before that and requests without an effort record show “Not recorded”). A session that changed effort is counted under each effort it used. Tokens are sums: total input tokens are input plus cache reads and writes, and for Codex CLI output includes reasoning. Codex CLI models (gpt-*) are not in the price table, so their cost is $0; compare them by tokens."
     }
   },
   "fourKeys": {

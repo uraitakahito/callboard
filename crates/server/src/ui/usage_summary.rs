@@ -46,6 +46,10 @@ pub struct Row {
     pub api_request_count: i64,
     /// 額（100 万分の 1 ドル）。
     pub cost: i64,
+    /// 区間の total input tokens の和（トークン。入力 ＋ cache の読みと書き。castlist の行の `totalInputTokens`）。
+    pub total_input_tokens: i64,
+    /// 区間の出力のトークンの和（castlist の行の `outputTokens`。Codex では考える分を含む）。
+    pub output_tokens: i64,
     /// 最大の total input tokens（トークン）。
     pub peak_total_input_tokens: i64,
     pub buckets: Vec<Bucket>,
@@ -74,7 +78,7 @@ pub struct CliPick {
     pub rows: Vec<Row>,
     /// 行に出てきた CLI の名と、その CLI のセッションの数（名の順）。
     pub clis: Vec<(String, usize)>,
-    /// CLI の分からない行の数（`sessions` に無いか、`cli` の無いセッションの行）。「みな」にだけ入る。
+    /// CLI の分からない行の数（`sessions` に無いか、`cli` の無いセッションの行）。「すべて」にだけ入る。
     pub unknown_rows: usize,
 }
 
@@ -122,24 +126,30 @@ pub struct EffortLine {
     /// リクエストの数と額（main と subagent の計）。
     pub api_request_count: i64,
     pub cost: i64,
+    /// total input tokens の和と、出力のトークンの和（main と subagent の計。最大の値は足さないので持たない）。
+    pub total_input_tokens: i64,
+    pub output_tokens: i64,
 }
 
 /// 行の effort ごとの数（額の大きい順、同じなら名の順で「記録なし」は後）。セッションの最新の値では補わない。
 pub fn by_effort(rows: &[Row]) -> Vec<EffortLine> {
-    let mut sums: BTreeMap<Option<&str>, (BTreeSet<&str>, i64, i64)> = BTreeMap::new();
+    let mut sums: BTreeMap<Option<&str>, (BTreeSet<&str>, EffortLine)> = BTreeMap::new();
     for row in rows {
-        let sum = sums.entry(row.effort.as_deref()).or_default();
-        sum.0.insert(row.session_id.as_str());
-        sum.1 = sum.1.saturating_add(row.api_request_count);
-        sum.2 = sum.2.saturating_add(row.cost);
+        let (ids, sum) = sums.entry(row.effort.as_deref()).or_default();
+        ids.insert(row.session_id.as_str());
+        sum.api_request_count = sum.api_request_count.saturating_add(row.api_request_count);
+        sum.cost = sum.cost.saturating_add(row.cost);
+        sum.total_input_tokens = sum
+            .total_input_tokens
+            .saturating_add(row.total_input_tokens);
+        sum.output_tokens = sum.output_tokens.saturating_add(row.output_tokens);
     }
     let mut lines: Vec<EffortLine> = sums
         .into_iter()
-        .map(|(name, (ids, api_request_count, cost))| EffortLine {
+        .map(|(name, (ids, sum))| EffortLine {
             name: name.map(str::to_owned),
             sessions: ids.len(),
-            api_request_count,
-            cost,
+            ..sum
         })
         .collect();
     by_cost(&mut lines, |l| l.cost, |l| &l.name);
@@ -412,7 +422,7 @@ pub struct MatrixRow {
     pub cells: Vec<Option<Cell>>,
     /// 行の計。
     pub total: Cell,
-    /// 上の組だけ: その行の main の API リクエストを持つセッションの、最新の effort ごとのセッションの数（セッションの多い順、同じなら名の順）。effort の分からないセッションは数えない。
+    /// 上の組だけ: その行の main の API リクエストを持つセッションの、effort ごとのセッションの数（effort は行の値を先に、無い行だけセッションの最新の値で補う。セッションの多い順、同じなら名の順）。effort の分からないセッションは数えない。
     pub efforts: Vec<(String, usize)>,
     /// 上の組だけ: その行の main の API リクエストを持つセッションの数（effort の分からないセッションも入れる）。下の組は 0。
     pub sessions: usize,
@@ -580,6 +590,8 @@ mod tests {
             effort: None,
             api_request_count: buckets.iter().map(|b| b.1).sum(),
             cost: buckets.iter().map(|b| b.2).sum(),
+            total_input_tokens: 0,
+            output_tokens: 0,
             peak_total_input_tokens,
             buckets: buckets
                 .iter()
@@ -1202,6 +1214,8 @@ mod tests {
                 sessions: 2,
                 api_request_count: 7,
                 cost: 35,
+                total_input_tokens: 0,
+                output_tokens: 0,
             }
         );
         assert_eq!(
@@ -1215,6 +1229,66 @@ mod tests {
         // 計は行の計に合う。
         assert_eq!(lines.iter().map(|l| l.cost).sum::<i64>(), sum(&rows).1);
         assert!(by_effort(&[]).is_empty());
+    }
+
+    /// 入力（total input tokens）と出力のトークンを決めた行。
+    fn with_tokens(row: Row, total_input_tokens: i64, output_tokens: i64) -> Row {
+        Row {
+            total_input_tokens,
+            output_tokens,
+            ..row
+        }
+    }
+
+    #[test]
+    fn effort_ごとの数は_トークンを足し_回数と額が同じでもトークンで比べられる() {
+        // Codex の gpt 系は額が 0 なので、回数が同じだとトークンでしか比べられない。
+        let rows = [
+            with_tokens(
+                with_effort(of("a", "gpt", None, 2, 0), Some("high")),
+                300_000,
+                9_000,
+            ),
+            with_tokens(
+                with_effort(of("a", "gpt", Some("Explore"), 1, 0), Some("high")),
+                50_000,
+                1_000,
+            ),
+            with_tokens(
+                with_effort(of("b", "gpt", None, 3, 0), Some("medium")),
+                120_000,
+                2_000,
+            ),
+            with_tokens(with_effort(of("c", "gpt", None, 3, 0), None), 10_000, 500),
+        ];
+        let lines = by_effort(&rows);
+        let got: Vec<(Option<&str>, i64, i64, i64, i64)> = lines
+            .iter()
+            .map(|l| {
+                (
+                    l.name.as_deref(),
+                    l.api_request_count,
+                    l.cost,
+                    l.total_input_tokens,
+                    l.output_tokens,
+                )
+            })
+            .collect();
+        // 額が同じ（0）なら名の順で、記録なしは後。
+        assert_eq!(
+            got,
+            [
+                (Some("high"), 3, 0, 350_000, 10_000),
+                (Some("medium"), 3, 0, 120_000, 2_000),
+                (None, 3, 0, 10_000, 500),
+            ]
+        );
+        // 計は行の計に合う。
+        assert_eq!(
+            lines.iter().map(|l| l.total_input_tokens).sum::<i64>(),
+            480_000
+        );
+        assert_eq!(lines.iter().map(|l| l.output_tokens).sum::<i64>(), 12_500);
     }
 
     #[test]

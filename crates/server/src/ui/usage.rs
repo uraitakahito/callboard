@@ -363,7 +363,7 @@ struct MatrixRowView {
     described: bool,
     helper: Option<Text>,
     role: Option<String>,
-    /// セッションの最新の effort（1 種類なら名だけ、2 種類以上なら「medium（76 セッション）」の形を、セッションの多い順に）。
+    /// 行の main の API リクエストの effort（行の値を先に、無い行だけセッションの最新の値で補う。1 種類なら名だけ、2 種類以上なら「medium（76 セッション）」の形を、セッションの多い順に）。
     efforts: Vec<Text>,
     cells: Vec<Option<CellView>>,
     total: String,
@@ -384,7 +384,7 @@ struct MatrixView {
     /// 地の色の凡例（段の境の数を値で）と、段ごとの色見本の字（濃い順）。
     legend: Text,
     keys: Vec<(&'static str, Text)>,
-    /// effort を引けなかった・一部だけ引けた時の注。
+    /// 補いに使うセッションの最新の effort を、引けなかった・一部だけ引けた時の注（行に記録された effort は、どちらでも出す）。
     effort_note: Option<Text>,
 }
 
@@ -499,6 +499,9 @@ struct EffortView {
     name: Option<String>,
     sessions: String,
     api_request_count: String,
+    /// total input tokens の和と、出力のトークンの和（千の単位）。
+    total_input_tokens: Text,
+    output_tokens: Text,
     cost: String,
     share: Option<String>,
     per_request: Option<String>,
@@ -531,6 +534,8 @@ fn tables(summary: Summary, matrix: MatrixView, efforts: Vec<summary::EffortLine
             .map(|e| EffortView {
                 sessions: sessions(e.sessions),
                 api_request_count: count(e.api_request_count),
+                total_input_tokens: kilo(e.total_input_tokens),
+                output_tokens: kilo(e.output_tokens),
                 cost: dollars(e.cost),
                 share: percent(e.cost, whole),
                 per_request: per_request(e.cost, e.api_request_count),
@@ -591,6 +596,14 @@ pub(super) fn rows_of(usage: Vec<SessionUsage>) -> Vec<summary::Row> {
                 effort: u.effort,
                 api_request_count: u.api_request_count,
                 cost: u.cost_micro_usd,
+                // castlist 2.4.0 からはいつも在る。無ければ、castlist と同じく入力と cache の読みと書きを足す。
+                total_input_tokens: u.total_input_tokens.unwrap_or_else(|| {
+                    u.input_tokens
+                        .saturating_add(u.cache_read_tokens)
+                        .saturating_add(u.cache_write5m_tokens)
+                        .saturating_add(u.cache_write1h_tokens)
+                }),
+                output_tokens: u.output_tokens,
                 peak_total_input_tokens: u.peak_total_input_tokens,
                 buckets: u
                     .buckets
@@ -793,7 +806,7 @@ pub(super) fn line_chart(rows: &[summary::Row], marks: &[(i64, Text)]) -> Option
 #[derive(Default)]
 struct Form {
     picked: Picked,
-    /// 選んだ CLI の名（「みな」なら無い）。
+    /// 選んだ CLI の名（「すべて」なら無い）。
     cli: Option<String>,
     from: String,
     to: String,
@@ -902,7 +915,7 @@ struct UsagePage<'a> {
     choices: ChoicesView,
     /// CLI の絞りの候補（使用量の行のセッションの `cli` から。名の順）。
     clis: Vec<ChoiceView>,
-    /// CLI の分からない行がある時の注（「みな」にだけ入る）。
+    /// CLI の分からない行がある時の注（「すべて」にだけ入る）。
     unknown_cli: Option<Text>,
     /// 期間をすぐ選ぶ link（名と URL）。
     quick: Vec<(Text, String)>,

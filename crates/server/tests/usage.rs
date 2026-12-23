@@ -257,7 +257,7 @@ async fn 使用量は_全体の数を出し_main_と_subagent_を分ける() {
     );
     // 「API リクエスト」が何の数かの説明 1 行（t-jyst の B2）。
     assert!(
-        section(&body, "total").contains("<p class=\"legend\" data-i18n=\"usage.total.requestsNote\">API リクエスト: Claude Code が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です。"),
+        section(&body, "total").contains("<p class=\"legend\" data-i18n=\"usage.total.requestsNote\">API リクエスト: CLI が AI（model）にリクエストを送り、返事（レスポンス）を 1 つ受け取った数です（Claude Code は応答 1 つ、Codex CLI は使った量の記録 1 つを 1 リクエストと数えます）。"),
         "{body}"
     );
 }
@@ -1308,7 +1308,7 @@ async fn model_と役割ごとの行列は_役割と_agent_type_を行に_model_
     );
     assert!(
         models.contains(
-            "役割の行の下の effort は、使用量の行に記録された値で数え、行に値が無い時だけセッションの今の値（最新）で補います。"
+            "役割の行の下の effort は、その役割の main の API リクエストだけで、使用量の行に記録された値を先に使い、行に値が無い時だけセッションの今の値（最新）で補って数えます。"
         ),
         "{models}"
     );
@@ -1350,7 +1350,41 @@ async fn effort_を引けなければ_effort_を出さず注を書き_ほかの�
             "$4.00"
         ]
     );
-    assert!(models.contains("effort を引けませんでした"), "{models}");
+    assert!(
+        models.contains("セッションの最新の effort を引けませんでした。行に effort の記録の無いリクエストは、最新の値で補っていません"),
+        "{models}"
+    );
+}
+
+#[tokio::test]
+async fn 候補を引けなくても_行に記録された_effort_は役割の行に出す() {
+    let mut rows = model_rows();
+    // se.1 の main の 2 行だけに effort。se.2 の main は記録なし（最新の値で補えないので数えず、
+    // 分からないセッションがあるので数を付ける）。
+    for row in &mut rows[..2] {
+        row["effort"] = json!("high");
+    }
+    let app = App::start_with(
+        with_sessions_slow(
+            usage_routes(vec![usage_page(rows, sessions(), None)]),
+            active_efforts(),
+            std::time::Duration::from_secs(3),
+        ),
+        common::pagetray_routes(),
+        callboard::Config::default(),
+    )
+    .await;
+    let (status, _, body) = app.send(get(WINDOW)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let models = section(&body, "models");
+    assert_eq!(
+        grid(models, "tbody")[0][0],
+        "software-engineer high（1 セッション）"
+    );
+    assert!(
+        models.contains("セッションの最新の effort を引けませんでした"),
+        "{models}"
+    );
 }
 
 #[tokio::test]
@@ -1365,7 +1399,7 @@ async fn セッションが_1_頁の上限を越えたら_effort_は新しく登
         "technical-program-manager medium"
     );
     assert!(
-        models.contains("effort は、新しく登場した 1,000 セッションの分だけです"),
+        models.contains("行に effort の記録の無いリクエストを最新の値で補ったのは、新しく登場した 1,000 セッションの分だけです"),
         "{models}"
     );
 }
@@ -1456,9 +1490,9 @@ async fn cli_は使用量の答えのセッションから_名の順の一覧で
         ]
     );
     assert_eq!(selected(&clis), None);
-    // pm.1 の行（u-6）は CLI が分からない。「みな」の数は、絞らない時と同じ。
+    // pm.1 の行（u-6）は CLI が分からない。「すべて」の数は、絞らない時と同じ。
     assert!(
-        body.contains(">CLI の分からない行 1（「みな」にだけ入っています）</p>"),
+        body.contains(">CLI の分からない行 1（「すべて」にだけ入っています）</p>"),
         "{body}"
     );
     assert_eq!(fact(&body, "セッション"), "4");
@@ -1474,12 +1508,12 @@ async fn cli_で絞ると_その_cli_のセッションの行だけを数え_cas
     assert_eq!(fact(&claude, "額"), "$5.25");
     assert_eq!(selected(&select(&claude, "cli")).as_deref(), Some("claude"));
     let codex = app.html(&format!("{WINDOW}&cli=codex")).await;
-    // se.2（$2.00）。2 つと分からない行（$0.01）を足すと、「みな」の $7.26 に合う。
+    // se.2（$2.00）。2 つと分からない行（$0.01）を足すと、「すべて」の $7.26 に合う。
     assert_eq!(fact(&codex, "セッション"), "1");
     assert_eq!(fact(&codex, "額"), "$2.00");
-    // 分からない行の数は、選んだ時も「みな」の数を出す。
+    // 分からない行の数は、選んだ時も「すべて」の数を出す。
     assert!(
-        codex.contains(">CLI の分からない行 1（「みな」にだけ入っています）</p>"),
+        codex.contains(">CLI の分からない行 1（「すべて」にだけ入っています）</p>"),
         "{codex}"
     );
     // castlist には cli を送らない（絞りは callboard の側）。
@@ -1526,21 +1560,104 @@ async fn effort_ごとの表は_行の値で数え_無い行は記録なしに�
     );
     assert_eq!(
         effort_cells(efforts, ">記録なし</span>"),
-        ["2", "2", "$3.01", "41.5%", "$1.505"]
+        ["2", "2", "0k", "0k", "$3.01", "41.5%", "$1.505"]
     );
     assert_eq!(
         effort_cells(efforts, "<code>high</code>"),
-        ["1", "9", "$2.25", "31.0%", "$0.250"]
+        ["1", "9", "0k", "0k", "$2.25", "31.0%", "$0.250"]
     );
     assert_eq!(
         effort_cells(efforts, "<code>medium</code>"),
-        ["1", "5", "$2.00", "27.5%", "$0.400"]
+        ["1", "5", "0k", "0k", "$2.00", "27.5%", "$0.400"]
     );
     // CLI で絞ると、effort の表も絞った行で数える。
     let codex = app.html(&format!("{WINDOW}&cli=codex")).await;
     let efforts = section(&codex, "efforts");
     assert!(!efforts.contains("<code>high</code>"), "{efforts}");
     assert!(!efforts.contains("記録なし</span></td>"), "{efforts}");
+}
+
+#[tokio::test]
+async fn effort_ごとの表は_トークンを足し_回数と額が同じ_codex_の行もトークンで比べられる() {
+    // se.2（codex）の 3 行: 回数はどれも 3・額は 0（gpt-* は値段の表に無い）で、トークンだけが違う。
+    let codex = |id: &str, effort: Option<&str>, input: i64, output: i64| {
+        let mut row = usage_row(
+            id,
+            SE2,
+            None,
+            "2026-11-22T02:10:00Z",
+            json!({"apiRequestCount": 3, "costMicroUsd": 0, "totalInputTokens": input, "outputTokens": output,
+                   "buckets": usage_buckets(&[(0, 3, 0)])}),
+        );
+        row["model"] = json!("gpt-6.3-astra");
+        if let Some(effort) = effort {
+            row["effort"] = json!(effort);
+        }
+        row
+    };
+    let mut rows = rows_with_effort();
+    rows.retain(|row| row["sessionId"] != json!(SE2));
+    rows.extend([
+        codex("c-1", Some("high"), 350_000, 10_000),
+        codex("c-2", Some("medium"), 120_000, 2_000),
+        codex("c-3", None, 10_000, 500),
+    ]);
+    let app = start(vec![usage_page(rows, sessions_with_cli(), None)]).await;
+    let body = app.html(&format!("{WINDOW}&cli=codex")).await;
+    let efforts = section(&body, "efforts");
+    // 額が同じ（0）なので名の順、「記録なし」は後ろ。額の比は、全体が 0 なので「—」。
+    let at = |name: &str| {
+        efforts
+            .find(name)
+            .unwrap_or_else(|| panic!("{name}: {efforts}"))
+    };
+    assert!(
+        at("<code>high</code>") < at("<code>medium</code>"),
+        "{efforts}"
+    );
+    assert!(
+        at("<code>medium</code>") < at(">記録なし</span>"),
+        "{efforts}"
+    );
+    assert_eq!(
+        effort_cells(efforts, "<code>high</code>"),
+        [
+            "1",
+            "3",
+            "350k",
+            "10k",
+            "$0.00",
+            "<span class=\"none\">—</span>",
+            "$0.000"
+        ]
+    );
+    assert_eq!(
+        effort_cells(efforts, "<code>medium</code>"),
+        [
+            "1",
+            "3",
+            "120k",
+            "2k",
+            "$0.00",
+            "<span class=\"none\">—</span>",
+            "$0.000"
+        ]
+    );
+    assert_eq!(
+        effort_cells(efforts, ">記録なし</span>"),
+        [
+            "1",
+            "3",
+            "10k",
+            "1k",
+            "$0.00",
+            "<span class=\"none\">—</span>",
+            "$0.000"
+        ]
+    );
+    // 全体の数（総和）: 3 つの行を足した 9 リクエスト・$0.00。
+    assert_eq!(fact(&body, "セッション"), "1");
+    assert_eq!(fact(&body, "額"), "$0.00");
 }
 
 #[tokio::test]
@@ -1589,7 +1706,7 @@ async fn cli_の絞りは_使用量が何頁に渡っても_候補が_1_000_件�
             ]
         );
         assert!(
-            all.contains(">CLI の分からない行 1（「みな」にだけ入っています）</p>"),
+            all.contains(">CLI の分からない行 1（「すべて」にだけ入っています）</p>"),
             "{all}"
         );
         let claude = app.html(&format!("{WINDOW}&cli=claude")).await;
