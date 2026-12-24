@@ -10,7 +10,7 @@ ci/release.sh check <version>     # wait for the release run and check that the 
 
 - The image is public. Only the release workflow (`.github/workflows/release.yml`) publishes it; never push an image from your own environment. The script only creates the tag.
 - Roster members create only the tag with `tag --no-push` and push it with `roster push --tag v<version>`.
-- After the release, open a PR in roster that raises `.callboard-version`, and ask a DevOps Engineer member for "Stop, restart and upgrade" in [Startup and operations](run.md) (`check` prints this too).
+- roster no longer runs callboard from 2026-12-24 and no longer holds its version file (`.callboard-version`). Nothing needs raising in roster after a release.
 
 ## What goes into the image
 

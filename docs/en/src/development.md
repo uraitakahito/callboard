@@ -33,7 +33,7 @@ ci/gen.sh --check                                                  # whether the
 ci/gen.sh --lock                                                   # regenerate the list of the jars of the generator and its dependencies (model/smithy-lock.json) (when the Maven artifacts or the repositories in model/smithy-build.json were changed; gen.sh fetches the jars in this list and checks their sha1, and does not let the Smithy CLI resolve dependencies through Maven)
 ```
 
-Start only a trial callboard locally. Only the DevOps Engineer member starts and stops the container of the running callboard ([Startup and operations](run.md)).
+Start only a trial callboard locally (roster no longer runs callboard from 2026-12-24; see [Startup and operations](run.md)).
 
 ### What the browser tests run against
 

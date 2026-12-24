@@ -10,7 +10,7 @@ ci/release.sh check <版>     # release の run を待ち、image・latest・rel
 
 - image は public。出すのは release の workflow（`.github/workflows/release.yml`）だけで、手元から image を push しない。script も tag を打つだけ。
 - roster のメンバーは `tag --no-push` で tag だけを打ち、`roster push --tag v<版>` で push する。
-- 出た後に、roster の `.callboard-version` を上げる PR を出し、DevOps Engineer メンバーに[起動と運用](run.md)の「停止・再起動・バージョンアップ」を頼む（`check` の終わりにも出る）。
+- roster は 2026-12-24 から callboard を動かさず、版の file（`.callboard-version`）も持たない。出た後に roster で上げる物は無い。
 
 ## image に入る物
 
