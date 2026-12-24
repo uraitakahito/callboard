@@ -56,10 +56,10 @@
 #        違っていたら、下の「決まり」の「機微な物が出てしまった時」をする。
 #      - ghcr.io の v<版> の digest が release の digest と同じか。latest を付ける版なら、latest も同じ digest か。
 #   6. roster は 2026-12-24 から callboard を動かさず、.callboard-version も持たない（roster の t-5f7p）。roster で上げる物は無い。
-#   7. DevOps Engineer メンバーに、docs の「起動と運用」の「停止・再起動・バージョンアップ」を頼む（roster では roster ask devops）。
+#   7. 自分で動かしている callboard があれば、docs の「起動と運用」の「停止・再起動・バージョンアップ」で上げる。
 #      castlist・pagetray の版も上げる release なら、先に castlist・pagetray を上げてから callboard を上げる（新しい操作を呼ぶ callboard を、
 #      古い castlist・pagetray に向けると、その画面が 503 になる）。
-#   6・7 は別の repo と別のメンバーの手なので、この script はしない（check の終わりに出す）。
+#   6・7 はこの script の外の手なので、この script はしない（check の終わりに出す）。
 #
 # ■ 落ちた時（check が、落ち方に合わせて命令を出す。流し直しは人が打つ）
 # - check が落ちた: image も本も出ていない。gh run view <id> --log-failed で訳を見て直し、次の版で出す（出した tag は打ち直さない）。
@@ -302,7 +302,7 @@ check() {
   echo "${tag} を出した（${digest}${also}）。本も出た。"
   echo "次（この script はしない）:"
   echo "  - roster は callboard を動かさない（2026-12-24 から）。roster で上げる物は無い"
-  echo "  - DevOps Engineer メンバーに、docs の「起動と運用」の「停止・再起動・バージョンアップ」を頼む（roster ask devops）。"
+  echo "  - 自分で動かしている callboard があれば、docs の「起動と運用」の「停止・再起動・バージョンアップ」で上げる"
   echo "    castlist・pagetray の版も上げる release なら、先にそちらを上げる"
 }
 
