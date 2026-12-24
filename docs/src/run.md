@@ -3,7 +3,7 @@
 Apple Container（`container` CLI）で、release の image を動かす。host（callboard を動かす環境）の `127.0.0.1` だけに出し、LAN にもインターネットにも開かない。
 
 > [!WARNING]
-> callboard の container を起動する・止める・消す・版を上げるのは、roster では **DevOps Engineer メンバーだけ**がする（repo の `.claude/roles/config.jsonc` の `infra.callboard` は `tpm`で、`--name callboard`・`container start callboard`・`container stop callboard` などに当たる命令は、ほかのメンバーには断られる）。ほかのメンバーは `roster ask devops` で頼む。
+> roster の画面のサーバーは、2026-12-24 に lightboard に替わった。roster は callboard の container を作らず、この repo の `.claude/roles/config.jsonc` の守りの宣言（`infra.callboard`）も外した（roster の t-5f7p）。
 
 | 物 | 値 |
 |---|---|

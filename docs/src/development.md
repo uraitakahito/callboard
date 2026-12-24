@@ -33,7 +33,7 @@ ci/gen.sh --check                                                  # 取った�
 ci/gen.sh --lock                                                   # 生成器とその依存の jar の一覧（model/smithy-lock.json）を作り直す（model/smithy-build.json の Maven の物か取り先を替えた時。gen.sh はこの一覧の jar を取って sha1 を見、Smithy の CLI に Maven で依存を解かせない）
 ```
 
-手元で起動するのは、試しの callboard だけにする。動いている callboard の container を起動する・止めるのは、DevOps Engineer メンバーだけ（[起動と運用](run.md)）。
+手元で起動するのは、試しの callboard だけにする（roster は 2026-12-24 から callboard を動かさない。[起動と運用](run.md)）。
 
 ### browser の試験の相手
 
