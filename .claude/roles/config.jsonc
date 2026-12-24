@@ -51,29 +51,4 @@
       },
     ],
   },
-  "infra": {
-    // 画面のサーバー（callboard の container）。止めると、Product Manager が開いている画面が出なくなる。
-    // data も volume も持たないので、起こし直しても失う物は無い。起こす・止める・版を上げるのは、pagetray と同じ
-    // 「TPM に相談」（guard: tpm。DevOps Engineer メンバーだけが打てる。Product Manager の答え: AI-32 の confirm-4 の項目 4）。
-    // 起こし方は docs の「起動と運用」（docs/src/run.md）。
-    // roster の guard の当て方（roster の docs-site の設定のページの「環境の手続き」）のうち、要るところだけ:
-    // - 項目は命令の語で当てる。間に旗や値が挟まってもよい（container rm -f callboard・container stop -t 5 callboard も
-    //   container rm callboard・container stop callboard の項目で当たる）。container の命令の旗はそろえてから当てるので、--name=callboard も --name callboard の項目で当たる。
-    // - 当てるのは命令の位置の語だけで、名は丸ごとの一致（roster の t-wdgr。2026-12-20 から。前は、語で当たらなくても、命令の字に項目の字が含まれれば止めていた）。
-    //   --name callboard-x や、CI の試しの container の名（smoke-callboard など）を的にする命令には当たらない。
-    //   引用した引数・commit の文・探す字・here-document の本文に名を書いても止まらない。
-    // - 名を宣言した container（--name の項目）を的にする container の命令は、ここに書いていない動詞（exec・cp・commit・export など）でも
-    //   止まる（ssh host '…' の中も）。読むだけの logs・inspect・stats・ls は通る（roster の t-d37r）。
-    "callboard": {
-      "guard": "tpm",
-      "match": [
-        "--name callboard",
-        "container start callboard",
-        "container stop callboard",
-        "container kill callboard",
-        "container delete callboard",
-        "container rm callboard",
-      ],
-    },
-  },
 }

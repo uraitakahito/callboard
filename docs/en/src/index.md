@@ -56,7 +56,6 @@ callboard has the same security rules at its entrance as castlist and pagetray.
 - The server writes the screens in Japanese, and i18next in the browser swaps in English. With JavaScript off, every screen except the Network graph can still be read in Japanese.
 - One request may take up to 5 seconds (503 after that), and a body may be up to 2 MiB (16 MiB on the file upload path only; 413 above that).
 - Headers that came from the browser (`Origin`, `Cookie` and others) are not passed to castlist and pagetray. callboard calls them with `Host: 127.0.0.1`. Only the language is passed on, normalized to `ja` or `en`, in `Accept-Language`.
-- In roster, only the DevOps Engineer member starts, stops or upgrades the container (see [Startup and operations](run.md)).
 
 ## License
 

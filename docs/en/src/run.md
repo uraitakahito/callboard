@@ -3,7 +3,7 @@
 Run the release image with Apple Container (the `container` CLI). Publish it only on `127.0.0.1` of the host (the environment that runs callboard); do not open it to the LAN or the internet.
 
 > [!WARNING]
-> In roster, **only the DevOps Engineer member** starts, stops, deletes or upgrades the callboard container (`infra.callboard` in the repo's `.claude/roles/config.jsonc` is `tpm`, and commands that match `--name callboard`, `container start callboard`, `container stop callboard` and the like are refused for other members). Other members ask with `roster ask devops`.
+> roster's screen server moved to lightboard on 2026-12-24. roster no longer creates the callboard container, and the guard declaration (`infra.callboard`) was removed from this repo's `.claude/roles/config.jsonc` (roster t-5f7p).
 
 | Item | Value |
 |---|---|
