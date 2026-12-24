@@ -1,5 +1,8 @@
 # callboard
 
+> [!WARNING]
+> **This repository is deprecated.** No new features will be added. Its successor is [lightboard](https://github.com/uraitakahito/lightboard) (the screen server moved from callboard to lightboard on 2026-12-24).
+
 [日本語](../index.html)
 
 callboard is a server that brings together the screens of [castlist](https://github.com/uraitakahito/castlist) (session ledger), [artifact-shelf](https://github.com/uraitakahito/artifact-shelf) (page store), [pagetray](https://github.com/uraitakahito/pagetray) (message log) and, optionally, [four-keys](https://github.com/uraitakahito/four-keys) (four development metrics).
