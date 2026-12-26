@@ -5,8 +5,9 @@
 # 4 分止まり、DNS も引けずに落ちた（AI-90。その時の取り先は Docker Hub）。build ごとやり直すと、本物の落ちも 2 度流れて見えにくくなるので、やり直すのは取りだけ。
 # digest で固めてあるので、取り直しても中身は変わらない。
 #   - 1 回の取りは PULL_IMAGE_TRY_SECONDS 秒で切る（止まったまま待たない。ふつうは 10 秒ほど）。
-#   - 待ちは PULL_IMAGE_WAIT 秒から倍ずつ、PULL_IMAGE_MAX_WAIT 秒まで延ばす。置き場ごとに、始めから PULL_IMAGE_TOTAL_SECONDS 秒たつまで
-#     取り直す（数分続く不調を越えられる長さ。回数で切ると、DNS の誤りはすぐ返るので、数十秒で尽きる）。その終わりの 1 回も取れなければ落ちる
+#   - 待ちは PULL_IMAGE_WAIT 秒から倍ずつ、PULL_IMAGE_MAX_WAIT 秒まで延ばす。始めから PULL_IMAGE_TOTAL_SECONDS 秒たつまで
+#     取り直す（数分続く不調を越えられる長さ。回数で切ると、DNS の誤りはすぐ返るので、数十秒で尽きる）。この長さは、初めの置き場の取りでは
+#     1 度の打ちの image みなで分け合い（script の始めから数える）、予備の取りでは、予備に替えた時から数える。その終わりの 1 回も取れなければ落ちる
 #     （--build-args の時の ECR Public の docker/library の image は、落ちる前に予備から取る。下）。
 #   - 在らない image・digest・CPU の違い（書き違い）と、取った物が digest と違う時は、待っても直らないので、やり直さずに落ちる。
 #   - login が断られた時（incorrect username or password・too many failed login attempts）も、やり直さずに落ちる。待っても直らず、続けて取りに行くと
@@ -58,13 +59,18 @@ for file in "$@"; do
 done
 
 [ -z "$args_file" ] || : >"$args_file"
+# 長さは、script の始めからの秒（base + SECONDS）で数える。SECONDS は 1 秒刻みなので、途中の値を引いて差を取ると 1 秒まで短く出る。
+# 予備に替える時は、SECONDS を 0 に戻し、それまでの秒を base に足す（替えた時からの秒が、SECONDS でずれずに数えられる）。
+SECONDS=0
+base=0
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 
-# 1 つの置き場から取る（$2 は、予備なら mirror）。0 = 取れた・3 = 月の上限で断られた・4 = 長さを使い切っても取れなかった。
+# 1 つの置き場から取る（$2 は、予備なら mirror。$3 は長さを数え始めた時の、script の始めからの秒）。
+# 0 = 取れた・3 = 月の上限で断られた・4 = 長さを使い切っても取れなかった。
 # login の断りと書き違いは、その場で落ちる。
 pull() {
-  local src=$1 kind=${2:-} wait=$first_wait code why left start=$SECONDS
+  local src=$1 kind=$2 start=$3 wait=$first_wait code why left spent
   while true; do
     code=0
     timeout -k 5 "$try_seconds" docker pull --quiet "$src" >"$log" 2>&1 || code=$?
@@ -88,14 +94,15 @@ pull() {
     why="誤りが返った"
     # 124 は timeout が切った印。TERM で終わらず KILL で切った時は 137。
     case "$code" in 124 | 137) why="${try_seconds} 秒で終わらないので切った" ;; esac
-    left=$((total_seconds - (SECONDS - start)))
+    spent=$((base + SECONDS - start))
+    left=$((total_seconds - spent))
     if [ "$left" -le 0 ]; then
-      echo "::warning::$src を取れないまま $((SECONDS - start)) 秒たった（終わりの回は、${why}）"
+      echo "::warning::$src を取れないまま ${spent} 秒たった（終わりの回は、${why}）"
       return 4
     fi
     [ "$wait" -le "$max_wait" ] || wait=$max_wait
     [ "$wait" -le "$left" ] || wait=$left
-    echo "::warning::$src を取り損ねた（${why}。始めから $((SECONDS - start)) 秒）。${wait} 秒待って取り直す"
+    echo "::warning::$src を取り損ねた（${why}。始めから ${spent} 秒）。${wait} 秒待って取り直す"
     sleep "$wait"
     wait=$((wait * 2))
   done
@@ -103,7 +110,7 @@ pull() {
 
 for ref in "${refs[@]}"; do
   code=0
-  pull "$ref" || code=$?
+  pull "$ref" "" 0 || code=$?
   if [ "$code" -eq 0 ]; then
     echo "取った: $ref"
     continue
@@ -123,7 +130,9 @@ for ref in "${refs[@]}"; do
     *) echo "::warning::$ref を ECR Public から取れなかった。落ちる前に、同じ digest を $mirror から取る" ;;
   esac
   code=0
-  pull "$mirror" mirror || code=$?
+  base=$((base + SECONDS))
+  SECONDS=0
+  pull "$mirror" mirror "$base" || code=$?
   if [ "$code" -ne 0 ]; then
     echo "::error::予備の $mirror も取れなかった"
     exit 1

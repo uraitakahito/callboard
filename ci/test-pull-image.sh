@@ -82,6 +82,11 @@ total=3 expect "長さを使い切るまで取り直し、それでも取れな�
 $eof
 $eof
 $eof" "$work/upstream.env"
+# 長さは 1 度の打ちの image みなで分け合う。1 つ目を取るのに長さ（3 秒）を使い切ったら、2 つ目は 1 度落ちたら取り直さない。
+total=3 expect "長さは image みなで分け合い、使い切った後の image は取り直さない" 1 4 "予備の置き場を使わない取り" "$eof
+$eof
+ok
+$eof" "$work/Containerfile" "$work/upstream.env"
 expect "取りすぎの断り（login とは別）は、待って取り直す" 0 2 "::warning::" "toomanyrequests: Rate exceeded" "$work/Containerfile"
 # login の断りは、待っても直らず、続けると断りが長引きうるので、取り直さずに落ちる。
 expect "login が断られたら、すぐ落ちる" 1 1 "login を断った" "unauthorized: incorrect username or password" "$work/Containerfile"
