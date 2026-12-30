@@ -1,5 +1,5 @@
-# callboard の本（mdBook。日本語）。作るのは `mdbook build docs`（CI の docs.yml も同じ）。
-# 英語の本は docs/en/（`mdbook build docs/en`。この本の出力の下の en/ に出るので、この本の後に作る）。
+# callboard の本（mdBook。日本語）。作るのは `mdbook build docs`。CI の docs.yml と push の前の確かめは、`ci/docs-build.sh docs` で作り、ERROR・WARN の行が出たら落とす。
+# 英語の本は docs/en/（`mdbook build docs/en`。CI と push の前は `ci/docs-build.sh docs/en`。この本の出力の下の en/ に出るので、この本の後に作る）。
 [book]
 title = "callboard"
 description = "castlist と pagetray の画面をまとめるサーバー"
@@ -8,6 +8,8 @@ src = "src"
 
 [build]
 build-dir = "book"
+# SUMMARY.md に在って file の無い章を、空のページで作らずに落とす（既定の true では、黙って空の file を作る）。
+create-missing = false
 
 [output.html]
 # 表の幅（本文より広く出してよい）。英語の本も同じ中身の file を読む（docs/en/tables.css）。

@@ -23,11 +23,12 @@ ci/test-check-image-absent.sh                                      # 同じ tag 
 ci/test-is-newest-release.sh                                       # release の tag が rc を除いていちばん新しい版か（image に latest も付けるか）の試験
 ci/test-release.sh                                                 # release を出す手順（ci/release.sh）の試験
 ci/test-pull-image.sh                                              # CI の image の取りのやり直しの試験（偽の docker で打つ）
+ci/test-docs-build.sh --with-mdbook                                # 本の作りの検査（ci/docs-build.sh）の試験（偽の mdbook と、本物の mdbook で欠けた日本語の本の写し）
 ci/check-vendor.sh                                                 # 取り込んだ i18next が npm の物と同じか（static/vendor/SOURCES.md）
 ci/check-bundle.sh                                                 # 束ねた 3D の library（static/vendor/network3d.*）が、vendor/network3d/ の lock から束ね直した物と同じか（Node と pnpm が要る）
 (cd e2e && CALLBOARD_E2E_CASTLIST=<castlist-server の binary> CALLBOARD_E2E_ARTIFACT_SHELF=<artifact-shelf-server の binary> CALLBOARD_E2E_PAGETRAY=<pagetray-server の binary> CALLBOARD_E2E_FOUR_KEYS=<four-keys-server の binary> pnpm test)   # 画面を、本物の castlist・artifact-shelf・pagetray・four-keys を相手に、本物の browser で見る（下の「browser の試験の相手」）
 CALLBOARD_LISTEN=127.0.0.1:18813 CALLBOARD_CASTLIST_URL=http://127.0.0.1:8802 CALLBOARD_ARTIFACT_SHELF_URL=http://127.0.0.1:8801 CALLBOARD_PAGETRAY_URL=http://127.0.0.1:8806 CALLBOARD_FOUR_KEYS_URL=http://127.0.0.1:8807 CALLBOARD_ACTIONS_STOPWATCH_URL=http://127.0.0.1:8809 cargo run --bin callboard-server   # 手元で起動する（動いている callboard の 8803 とは別の port。呼ぶ先は読むだけ。four-keys と actions-stopwatch は任意）
-mdbook build docs && mdbook build docs/en                          # この本を作る（日本語の本、英語の本の順。英語の本は docs/book/en に出る）
+ci/docs-build.sh docs && ci/docs-build.sh docs/en                  # この本を作る（日本語の本、英語の本の順。英語の本は docs/book/en に出る。mdbook build の出力に ERROR・WARN の行が出たら落とす）
 ci/gen.sh                                                          # castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch の定義を tag から取り直し、呼ぶ側の crate を作り直す
 ci/gen.sh --check                                                  # 取った定義と、作り直した物が、入れてある物と同じか（CI の job model）
 ci/gen.sh --lock                                                   # 生成器とその依存の jar の一覧（model/smithy-lock.json）を作り直す（model/smithy-build.json の Maven の物か取り先を替えた時。gen.sh はこの一覧の jar を取って sha1 を見、Smithy の CLI に Maven で依存を解かせない）
@@ -99,6 +100,7 @@ callboard は自分の API の定義を持たない。castlist・artifact-shelf�
 | latest の判定 | release の tag が、rc を除いていちばん新しい版か（image に `latest` も付けるか）を、新しい版・古い版・版の数の大きさ・rc・古い版の直し・誤った引数で打つ | `ci/test-is-newest-release.sh`（CI の job `test`） |
 | release の手順 | `ci/release.sh prepare` が、写した `Cargo.toml`・`Cargo.lock`・`CHANGELOG.md` の決めた行だけを替えること（rc の版も）、要る版を書いていない節に注意を出すこと、版の形の誤り・今と同じ版・`## Unreleased` の節が無い・その版の節がもうある時に、file を替えずに落ちることと、`tag`・`check` の引数の誤りと、`check` が ghcr.io の答え（在る・無い・聞けない）を読み分けることを、偽の gh と curl で打つ（網と本物の gh には触らない） | `ci/test-release.sh`（CI の job `test`） |
 | image の取り | image を先に取る script を、偽の docker で打つ（途中で落ちる・答えずに止まる時は取り直し、在らない image・digest と、digest の違いと、login の断りはすぐ落ちる。`--build-args` の時は、ECR Public の断りと使い切りで予備から取る） | `ci/test-pull-image.sh`（CI の job `test`） |
+| 本の作り | 本を作る `ci/docs-build.sh`（mdbook は `\{{#include …}}` の先が無くても exit 0 で終わるので、ERROR・WARN の行が出たら落とす。SUMMARY.md の章の file が無い時は、`book.toml` の `create-missing = false` で mdbook が落ちる）を、偽の mdbook で打つ。`--with-mdbook` では、本物の mdbook で、日本語の本の写し（そのまま・include の先が無い・章の file が無い）も作る | `ci/test-docs-build.sh`（CI の job `test`）・`ci/test-docs-build.sh --with-mdbook`（docs.yml と push の前の確かめ） |
 | image | 空の image の中で起動し、出した版の castlist・artifact-shelf・pagetray・four-keys・actions-stopwatch の image に名で届き（入口の「つながっています」が 4 つ。actions-stopwatch は入口に出ないので、材料の `ci` で見る）、相関図と材料の道が本物の castlist を通して、Four Keys の頁が本物の four-keys を通して出て、断るべき物を断り、止める合図で終わる | `ci/smoke-image.sh <image>`（CI の job `image`） |
 
 ## 待たせない書き方

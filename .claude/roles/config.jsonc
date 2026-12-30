@@ -41,13 +41,18 @@
         "run": ["ci/test-release.sh"],
       },
       {
+        // mdbook は include の先が無くても exit 0 なので、ERROR・WARN の行が出たら落とす script で作る（docs.yml と同じ）。
         "name": "docs-build",
-        "run": ["mdbook", "build", "docs"],
+        "run": ["ci/docs-build.sh", "docs"],
       },
       // 英語の本（docs/en/）。日本語の本の出力の下の en/ に出るので、docs-build の後に流す。
       {
         "name": "docs-en-build",
-        "run": ["mdbook", "build", "docs/en"],
+        "run": ["ci/docs-build.sh", "docs/en"],
+      },
+      {
+        "name": "test-docs-build",
+        "run": ["ci/test-docs-build.sh", "--with-mdbook"],
       },
     ],
   },
