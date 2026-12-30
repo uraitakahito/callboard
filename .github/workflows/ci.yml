@@ -49,6 +49,8 @@ jobs:
       - run: ci/test-release.sh
       # image の取りのやり直し（ci/pull-image.sh）の試験。偽の docker で、途中で落ちる・止まる・在らない、を見る。
       - run: ci/test-pull-image.sh
+      # 本の作りの検査（ci/docs-build.sh。docs.yml が使う）の試験。偽の mdbook で、ERROR・WARN の行と exit を見る。
+      - run: ci/test-docs-build.sh
       # 取り込んだ外の JavaScript（static/vendor/）が、npm に出ている物と同じか（static/vendor/SOURCES.md）。
       - run: ci/check-vendor.sh
       # 見張りが、違いを本当に当てるか（当てなければ落とす）。どれも、落ちた訳（NG の行）まで見る。
